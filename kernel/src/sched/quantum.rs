@@ -22,9 +22,20 @@ pub struct Credit {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Usage {
+    pub service_ns: u64,
     pub ticks: u64,
     pub expired: bool,
     pub budget_ticks: u32,
+}
+
+impl Credit {
+    pub fn meets_floor(&self, calibrated: bool) -> bool {
+        if calibrated {
+            u64::from(self.budget_ticks) * NS_PER_TICK >= self.consumed_ns.saturating_add(1_000_000)
+        } else {
+            u64::from(self.budget_ticks) > self.fallback_ticks
+        }
+    }
 }
 
 impl Slice {
@@ -77,6 +88,11 @@ impl Slice {
             }
         });
         Usage {
+            service_ns: if calibrated {
+                self.elapsed_ns(now_ns)
+            } else {
+                ticks.saturating_mul(NS_PER_TICK)
+            },
             ticks,
             expired: self.start_ns.is_some() && ticks >= self.budget_ticks,
             budget_ticks: self.budget_ticks as u32,
@@ -166,6 +182,7 @@ mod tests {
         assert_eq!(
             s.finish(0, false),
             Some(Usage {
+                service_ns: NS_PER_TICK,
                 ticks: 1,
                 expired: false,
                 budget_ticks: 5
@@ -182,6 +199,7 @@ mod tests {
         assert_eq!(
             s.timer(100 + 60_000_000, true),
             Usage {
+                service_ns: 60_000_000,
                 ticks: 6,
                 expired: true,
                 budget_ticks: 5

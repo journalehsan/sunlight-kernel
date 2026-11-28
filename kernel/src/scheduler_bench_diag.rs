@@ -253,7 +253,7 @@ pub fn observe(sched: &Scheduler, outgoing: Option<usize>, result: u64, reason: 
             if sample < MAX_WAITS {
                 w.bursts[sample] = p.burst_score;
                 w.dispatch_at[sample] = now.saturating_sub(state.start);
-                w.budgets[sample] = p.quantum_override.unwrap_or(5 + p.burst_score * 45 / 1024);
+                w.budgets[sample] = crate::sched::quantum_ticks(p);
             }
             w.wait(now);
             w.selected_ns = now;

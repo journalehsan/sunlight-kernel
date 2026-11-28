@@ -168,7 +168,6 @@ const SHORT_BURST_PENALTY: u32 = 48; // temporary de-prio by bumping burst (lowe
 // === Feature 3: Nice-weighted counter system (RoundRobin mode only) ===
 pub const MAX_CREDIT: i32 = 6;
 pub const MAX_DEBT: i32 = -8; // asymmetric: easier to be demoted
-pub const PROMOTE_LIMIT: i32 = 3;
 pub const SKIP_LIMIT: i32 = -3;
 pub const DECAY_RATE: i32 = 1;
 pub const STARVATION_BOOST: i32 = 2;
@@ -182,6 +181,9 @@ pub enum BurstReason {
 
 /// Update burst score based on why the task yielded
 pub fn update_burst_score(process: &mut Process, reason: BurstReason) {
+    if SCHEDULER_MODE == SchedulerMode::RoundRobin {
+        return;
+    }
     match reason {
         BurstReason::EarlyBlock => {
             process.burst_score = process
@@ -246,7 +248,10 @@ fn calculate_quantum_with_nice(burst_score: u32, nice: i8) -> u32 {
 
 /// Returns the quantum (in ticks) a process should run for, honoring any
 /// promotion override set by the RoundRobin counter system. [FEAT-3]
-fn quantum_ticks(process: &Process) -> u32 {
+pub(crate) fn quantum_ticks(process: &Process) -> u32 {
+    if SCHEDULER_MODE == SchedulerMode::RoundRobin {
+        return 1 + process.burst_score * 7 / BURST_SCORE_MAX;
+    }
     process
         .quantum_override
         .unwrap_or_else(|| calculate_quantum_with_nice(process.burst_score, process.nice))
@@ -1209,7 +1214,7 @@ impl Scheduler {
     /// Account runtime and apply the Phase 4 short-burst churn penalty.
     pub fn account_and_apply_churn_penalty(&mut self) -> u64 {
         let delta = self.account_current_runtime();
-        if delta > 0 && delta < SHORT_BURST_NS {
+        if SCHEDULER_MODE == SchedulerMode::Bore && delta > 0 && delta < SHORT_BURST_NS {
             let cpu_id = current_cpu_id();
             if let Some(current) = self.core_current_task(cpu_id) {
                 if current < self.processes.len() {
@@ -1286,13 +1291,24 @@ impl Scheduler {
         if let Some((usage, credit)) = usage {
             let p = &mut self.processes[idx];
             p.timeslice_used = usage.ticks.min(u32::MAX as u64) as u32;
-            if preserve_turn && credit.is_some() {
+            if preserve_turn
+                && credit.as_ref().is_some_and(|credit| credit.meets_floor(calibrated))
+            {
                 p.slice_credit = credit;
                 return; // Policy feedback belongs to the whole turn, once.
             }
             // Retire the old override before modifying burst/quantum policy.
             if SCHEDULER_MODE == SchedulerMode::RoundRobin {
                 on_task_ran(p, usage.ticks, usage.budget_ticks);
+                let ceiling = 2 * quantum::NS_PER_TICK;
+                let sample = (usage.service_ns.min(ceiling) * u64::from(BURST_SCORE_MAX)
+                    / ceiling) as u32;
+                let step = p.burst_score.abs_diff(sample).div_ceil(4);
+                if sample >= p.burst_score {
+                    p.burst_score += step;
+                } else {
+                    p.burst_score -= step;
+                }
             } else {
                 p.quantum_override = None;
                 p.aging_boosted_this_pick = false;
@@ -1787,23 +1803,6 @@ impl Scheduler {
             }
 
             accumulate_counter(&mut self.processes[idx]);
-
-            // High priority promotion.
-            if self.processes[idx].nice < 0
-                && self.processes[idx].counter >= PROMOTE_LIMIT
-                && self.processes[idx].quantum_override.is_none()
-            {
-                self.processes[idx].counter =
-                    0_i32.max(self.processes[idx].counter - PROMOTE_LIMIT);
-                let base_q = calculate_quantum_with_nice(
-                    self.processes[idx].burst_score,
-                    self.processes[idx].nice,
-                );
-                let quantum_override_value = ((base_q * 110) / 100).min(QUANTUM_MAX);
-                self.processes[idx].quantum_override = Some(quantum_override_value);
-                self.processes[idx].aging_boosted_this_pick = false;
-                return Some(idx);
-            }
 
             // Low priority skip.
             if self.processes[idx].nice > 0
