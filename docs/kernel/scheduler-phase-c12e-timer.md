@@ -1,5 +1,10 @@
 # Scheduler Phase C1.2E: timer responsiveness and mixed workloads
 
+This report records its original scheduler build and measurements. The
+November 2026 RR revision changed slice sizing, wake-priority admission,
+and optional carry placement. The measurements below apply to the recorded
+builds. [Current RR policy and verification](rr-slice-policy.md)
+
 ## Scope and measurement protocol
 
 This extends [C1.2D](scheduler-phase-c12d-latency.md) with actual guest

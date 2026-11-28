@@ -150,6 +150,66 @@ fn vacant(device: &DeviceLease) {
 }
 
 #[test]
+fn two_authenticated_parents_keep_mounts_and_settlement_independent() {
+    let namespace = namespace();
+    let shared = namespace.shared();
+    let second_target = "/mnt/second";
+    let second_file = "/mnt/second/NEW.TXT";
+    shared.lock().mkdir(second_target, 0, 0, 0o755).unwrap();
+    let (first, first_media, first_session) = device(true);
+    let (second, second_media, second_session) = device(true);
+    let mut first_mount = namespace.publish_device_attachment(
+        namespace.stage_device_attachment(TARGET, first.clone(), &first_session, &first_media).unwrap()
+    ).unwrap();
+    let mut second_mount = namespace.publish_device_attachment(
+        namespace.stage_device_attachment(second_target, second.clone(), &second_session, &second_media).unwrap()
+    ).unwrap();
+    assert_ne!(first_mount.id(), second_mount.id());
+    let first_lease = first.snapshot().lease.unwrap();
+    let second_lease = second.snapshot().lease.unwrap();
+    assert!(first.read_authenticated(&first_session, &second_lease, Extent {
+        offset: 0, length: BLOCK_SIZE as u64,
+    }).is_err());
+    assert!(second.read_authenticated(&first_session, &second_lease, Extent {
+        offset: 0, length: BLOCK_SIZE as u64,
+    }).is_err());
+    assert_eq!(first.snapshot().status, Status::Active);
+    assert_eq!(second.snapshot().status, Status::Active);
+
+    for (path, payload) in [(FILE, b"first!"), (second_file, b"second")] {
+        let mut fs = shared.lock();
+        let handle = fs.create_file_exclusive(path, 0, 0, 0o600).unwrap();
+        assert_eq!(fs.write(handle, 0, payload).unwrap(), payload.len());
+        fs.close(handle).unwrap();
+    }
+    namespace.withdraw_device_attachment(&mut first_mount).unwrap();
+    vacant(&first);
+    assert_eq!(second.snapshot().lease, Some(second_lease));
+    assert!(matches!(shared.lock().open(FILE), Err(FsError::NotFound)));
+    for (path, expected) in [(second_file, b"second"), (FILE, b"first!")] {
+        if path == FILE {
+            first_mount = namespace.publish_device_attachment(
+                namespace.stage_device_attachment(TARGET, first.clone(), &first_session, &first_media).unwrap()
+            ).unwrap();
+            assert!(first.read_authenticated(&first_session, &first_lease, Extent {
+                offset: 0, length: BLOCK_SIZE as u64,
+            }).is_err());
+        }
+        let mut fs = shared.lock();
+        let handle = fs.open(path).unwrap();
+        let mut payload = [0; 6];
+        assert_eq!(fs.read(handle, 0, &mut payload).unwrap(), payload.len());
+        assert_eq!(&payload, expected);
+        fs.close(handle).unwrap();
+    }
+    namespace.withdraw_device_attachment(&mut second_mount).unwrap();
+    vacant(&second);
+    assert_eq!(first.snapshot().status, Status::Active);
+    namespace.withdraw_device_attachment(&mut first_mount).unwrap();
+    vacant(&first);
+}
+
+#[test]
 fn authenticated_fat_attachment_survives_reopen_and_fences_closing_views() {
     let namespace = namespace();
     let (device, media, session) = device(true);

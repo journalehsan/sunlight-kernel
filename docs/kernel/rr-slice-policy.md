@@ -53,3 +53,32 @@ conservative budget bound of `5(N + 1) × S_max` including the initial wake
 task. Both bounds assume local eligibility and FIFO hogs that remain runnable.
 Timer delivery, pinned or ineligible contexts, and time spent outside
 preemptible execution can extend observed wall-clock wait.
+
+## Verification recorded on 2026-11-28
+
+Each commit was built from the existing worktree, which included pre-existing
+local edits. Each QEMU UEFI boot reported one logical CPU, reached Phase 3.0
+and Phase 2.6, and completed the 1,000-call IPC round-trip test.
+
+| Commit | Policy change | Guest configuration | Boot | `Process` size | Delta from baseline |
+| --- | --- | --- | --- | ---: | ---: |
+| `5edf24651` | Runtime EMA and carry floor | Default RR | Pass | 4,032 B | 0 B |
+| `2a2cac50a` | Nice skip aging and priority-bypass cap | Default RR | Pass | 4,032 B | 0 B |
+| `d16f5bc39` | FIFO tail placement switch | RR with `rr_carry_tail` | Pass | 4,032 B | 0 B |
+
+Layout sizes came from `pahole -C Process` on the linked debug kernel ELF.
+The baseline layout was 4,032 bytes. Local evidence is under
+`target/rr-revision/`, with boot logs in `ema/uefi-serial.log`,
+`skip/serial.log`, and `carry/serial.log`.
+
+The focused scheduler host suite passed. The production-selector probe
+exercised all 21 supported nice values at burst scores 0, 256, and 1024.
+The dispatcher fixture covered a sub-floor carry, FIFO admission after four
+wake bypasses, and both carry placements. With tail placement it verified
+that three hogs run ahead of the interrupted task and that the task consumes
+only its original remaining budget on resumption.
+
+The boot and host checks establish functional coverage for this revision.
+The latency figures above are calculated service-budget bounds. Native
+keystroke latency, guest fairness and throughput, and a multi-vCPU
+performance matrix for this policy revision remain unmeasured.

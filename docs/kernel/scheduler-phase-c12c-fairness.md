@@ -1,5 +1,10 @@
 # Scheduler Phase C1.2C: isolated CPU-service fairness correction
 
+This report records its original scheduler build and measurements. The
+November 2026 RR revision changed slice sizing, wake-priority admission,
+and optional carry placement. The measurements below apply to the recorded
+builds. [Current RR policy and verification](rr-slice-policy.md)
+
 Measured 2026-10-18. This phase preserves per-CPU RR FIFOs, the global SCHEDULER
 mutex, work stealing, stack handoff pins, deferred reclamation and reschedule
 rearming. It adds no scheduling class, MLFQ, EEVDF or lock restructuring.

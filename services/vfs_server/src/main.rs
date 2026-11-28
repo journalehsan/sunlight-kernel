@@ -684,6 +684,11 @@ fn linux_mount_fixture() -> ! {
                 if committed && !withdrawal_seen {
                     withdrawal_seen = true;
                     log("[VFS-C1E12] Linux mountinfo and statfs confirm FAT withdrawal");
+                    let ack = linux_fixture_call(
+                        2, b"/tmp/c1e12-linux-withdrawn\0".as_ptr() as u64, 0xc1, 0o600,
+                    );
+                    assert!(ack >= 0);
+                    assert_eq!(linux_fixture_call(3, ack as u64, 0, 0), 0);
                 }
                 if !passed {
                     #[cfg(feature = "vfs-c1e7-test")]

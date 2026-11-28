@@ -1776,11 +1776,6 @@ fn park_ordinary_spawn(frame: &mut SyscallFrame) -> u64 {
 /// Handle a spawn IPC call directly in the kernel.
 /// Extracts path from the message words and spawns a new process.
 fn handle_spawn_call(frame: &mut SyscallFrame, msg: IpcMsg) -> u64 {
-    #[cfg(feature = "vfs_c2i1_candidate")]
-    if !crate::persistent_boot_mount::ready() {
-        IpcMsg::with_label(crate::ipc::SpawnMsg::ERROR).to_registers(frame);
-        return 0;
-    }
     let path = decode_path_from_words(&msg.words);
     #[cfg(feature = "vfs_c1a_candidate")]
     {
@@ -1799,6 +1794,11 @@ fn handle_spawn_call(frame: &mut SyscallFrame, msg: IpcMsg) -> u64 {
             Some(Err(error)) => return spawn_ipc_error(frame, error),
             None => {}
         }
+    }
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if !crate::persistent_boot_mount::ready() {
+        IpcMsg::with_label(crate::ipc::SpawnMsg::ERROR).to_registers(frame);
+        return 0;
     }
     let authenticated_session = msg.label == crate::ipc::SpawnMsg::SPAWN_AUTHENTICATED;
     let (mut uid, mut gid, mut service_caps) = if authenticated_session {
@@ -7629,11 +7629,12 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
     if (0x100..=0x105).contains(&frame.rdi)
         || (cfg!(feature = "vfs-n1o-test") && (0x106..=0x109).contains(&frame.rdi))
         || (cfg!(feature = "vfs_c1e2_test") && frame.rdi == 0x10b)
+        || (cfg!(feature = "vfs_c2i1_candidate") && matches!(frame.rdi, 0x10d | 0x10e))
     {
         let op = frame.rdi;
         let lba = frame.rdx;
         if frame.r9 != 0 || frame.r10 != 0 || frame.r12 != 0
-            || (matches!(op, 0x100 | 0x103 | 0x104 | 0x106..=0x109 | 0x10b)
+            || (matches!(op, 0x100 | 0x103 | 0x104 | 0x106..=0x109 | 0x10b | 0x10d | 0x10e)
                 && (frame.rsi != 0 || lba != 0))
         {
             return u64::MAX;

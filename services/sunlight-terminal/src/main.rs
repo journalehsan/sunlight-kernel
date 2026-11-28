@@ -548,18 +548,25 @@ impl PtySession {
             return true;
         }
         #[cfg(not(test))]
-        match ipc_call_timeout(
-            self.service_cap,
-            IpcMsg::with_label(PtyMsg::CLOSE_SESSION)
-                .word(0, self.id)
-                .word(1, self.generation)
-                .with_cap(0, self.control),
-            CLOSE_TIMEOUT_MS,
-        ) {
-            Ok(reply) if reply.label == PtyMsg::REPLY => true,
-            _ => {
-                debug_log("[TERM] PTY session close failed\n");
-                false
+        {
+            let mut attempts = 0;
+            loop {
+                attempts += 1;
+                break match ipc_call_timeout(
+                    self.service_cap,
+                    IpcMsg::with_label(PtyMsg::CLOSE_SESSION)
+                        .word(0, self.id)
+                        .word(1, self.generation)
+                        .with_cap(0, self.control),
+                    CLOSE_TIMEOUT_MS,
+                ) {
+                    Ok(reply) if reply.label == PtyMsg::REPLY => true,
+                    _ if attempts < 3 => continue,
+                    _ => {
+                        debug_log("[TERM] PTY session close failed\n");
+                        false
+                    }
+                };
             }
         }
     }

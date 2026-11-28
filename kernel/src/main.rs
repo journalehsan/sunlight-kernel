@@ -2525,7 +2525,11 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         }
     };
     #[cfg(feature = "vfs_c2i1_candidate")]
-    persistent_boot_mount::reserve(info, hhdm_offset);
+    persistent_boot_mount::reserve(
+        info,
+        hhdm_offset,
+        table.partitions().iter().any(|partition| partition.fat_candidate),
+    );
     if option_env!("SUNLIGHT_BTOP16_TRACE") == Some("1") {
         for index in 0..sunlight_block::registry::MAX_DEVICES {
             let info = storage::DEVICES.lock().enumerate(index);
@@ -2702,6 +2706,12 @@ fn init_kernel_vfs(seed: &'static [sunlight_fs::RamEntry]) {
     }
 
     let partition = *BLOCK_PARTITION.lock();
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    let partition = partition.filter(|_| {
+        let parent = VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire);
+        !vfs_n1j_test::reserves_storage_parent(parent)
+            && !persistent_boot_mount::fences_parent(parent)
+    });
     if let Some(partition) = partition.filter(|partition| {
         VIRTIO_BLK.lock().0.is_some()
             && option_env!("SUNLIGHT_RUNTIME_STORAGE_TEST") != Some("1")

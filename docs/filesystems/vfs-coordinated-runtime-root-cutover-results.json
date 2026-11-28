@@ -1,0 +1,52 @@
+{
+  "milestone": "VFS-C2I4",
+  "status": "PARTIAL",
+  "source_activation": "PARTIAL",
+  "production_activation": "NOT_RUN",
+  "production_defaults_changed": false,
+  "log_directory": "target/vfs-c2i4",
+  "ownership": {
+    "before": {"references": 71, "findings": 4, "no_growth": "FAIL", "ordinary_gate": "FAIL"},
+    "after": {"references": 71, "findings": 4, "no_growth": "FAIL", "ordinary_gate": "FAIL"},
+    "retired_producers": [],
+    "removed_dependencies": [],
+    "remaining": {
+      "storage::mount": "Legacy StorageCtl for unreserved VirtIO and USB requires exclusive service-backed attach, flush and detach.",
+      "linux_procfs::mountinfo_snapshot": "Ordinary Linux readers still require the legacy mount graph until all supported crossings are published and routed.",
+      "sys_linux_statfs": "Legacy Linux callers still need capacity on mounts absent from the authoritative service graph.",
+      "process::mmap::sys_mmap": "Readable legacy regular-file descriptions still require positional copy until creation and inheritance migrate and references settle."
+    }
+  },
+  "executed_host": {
+    "kernel_lib": {"status": "PASS", "tests": 224, "log": "host.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "filesystem_ipc_block_vfs_service_libraries": {"status": "PASS", "tests": 468, "log": "service-lib.log"},
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"},
+    "scheduler": {"status": "PASS", "log": "scheduler.log"},
+    "initial_host_service_binary_attempt": {"status": "FAIL", "reason": "Guest-only attachment imports and duplicate panic handler under Linux test harness; hosted library retry passed.", "log": "service.log"}
+  },
+  "builds": {
+    "production_release": {"status": "PASS", "log": "production.log"},
+    "candidate_release": {"status": "PASS", "log": "candidate.log"},
+    "compressed_candidate_release": {"status": "PASS", "log": "compressed.log"}
+  },
+  "fixture": {
+    "status": "BLOCKED",
+    "reason": "Prior C2C GPT image and checksum manifest unavailable in this checkout; no fixture mounted or modified.",
+    "historical_sha256": "d8f4dfaa81d5c70e4eb7541fc63d80e3bd8c61640d4690529cd85bf1af7f7363"
+  },
+  "qualification": {
+    "guarded_ordinary_boot": "BLOCKED",
+    "isolated_native_boot": "NOT_RUN",
+    "bootstrap_and_independent_tty": "NOT_RUN",
+    "required_mount_and_authenticated_activation": "NOT_RUN",
+    "generic_native_and_linux_file_ops": "NOT_RUN",
+    "descriptor_creation_and_directory_relative_operations": "NOT_RUN",
+    "worker_publication_and_shared_cwd": "NOT_RUN",
+    "private_mmap_and_executable_acquisition": "NOT_RUN",
+    "protected_file_publication": "NOT_RUN",
+    "mountinfo_and_statfs": "NOT_RUN",
+    "service_loss_without_fallback": "NOT_RUN",
+    "exit_exec_and_reference_settlement": "NOT_RUN"
+  }
+}

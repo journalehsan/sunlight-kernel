@@ -1,5 +1,10 @@
 # Scheduler Phase C1/C1.2: instrumentation and performance pilot status
 
+This report records its original scheduler build and measurements. The
+November 2026 RR revision changed slice sizing, wake-priority admission,
+and optional carry placement. The measurements below apply to the recorded
+builds. [Current RR policy and verification](rr-slice-policy.md)
+
 Date: 2026-10-18. Source state: Phase B described in
 [scheduler-hardening.md](scheduler-hardening.md). This report records the
 available evidence and defines the next measurable baseline. It does not claim

@@ -1,5 +1,10 @@
 # SunlightOS scheduler audit — Phase A
 
+The November 2026 RR policy follow-up records the current quantum formula,
+the revised positive-nice admission rule, and single-vCPU evidence. The Phase A
+starvation counterexample below remains the baseline for finding F3.
+[Current RR policy and verification](rr-slice-policy.md)
+
 See the [SMP work-stealing audit](scheduler-smp-stealing.md) for the current
 Round Robin path and open findings.
 

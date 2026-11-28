@@ -1,6 +1,6 @@
 # SunlightOS Kernel — Multicore Scheduler: Plan & Implementation Record
 
-This document records the original SMP scheduler plan and its early implementation. See the [SMP work-stealing audit](kernel/scheduler-smp-stealing.md) for current Round Robin selection, remote wakeups, and open findings.
+This document records the original SMP scheduler plan and its early implementation. See the [SMP work-stealing audit](kernel/scheduler-smp-stealing.md) for current Round Robin selection, remote wakeups, and open findings. The [RR slice policy](kernel/rr-slice-policy.md) records the current EMA, admission rules, and single-vCPU verification.
 
 ---
 

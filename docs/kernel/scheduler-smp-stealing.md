@@ -1,5 +1,12 @@
 # SMP scheduler work stealing
 
+The current local RR selector uses a 1–8 tick EMA-based budget,
+nice-scaled FIFO deferrals, and a per-CPU cap of four consecutive
+wake-priority bypasses. Carried turns resume from the front by default.
+The opt-in `rr_carry_tail` feature appends them to the FIFO. These
+policy changes were boot-tested on one vCPU.
+[Current RR policy and verification](rr-slice-policy.md)
+
 Source review of the current working tree on 2026-11-25. The findings below
 describe code paths and possible outcomes. This review did not run QEMU or
 measure scheduler latency or lock contention.

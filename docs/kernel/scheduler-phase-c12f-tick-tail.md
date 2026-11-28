@@ -1,5 +1,10 @@
 # Scheduler Phase C1.2F: tick dependency and extreme tails
 
+This report records its original scheduler build and measurements. The
+November 2026 RR revision changed slice sizing, wake-priority admission,
+and optional carry placement. The measurements below apply to the recorded
+builds. [Current RR policy and verification](rr-slice-policy.md)
+
 This investigates the C1.2E candidate, rather than assuming that its approximately
 20 ms median is imposed by a 10 ms clock. Evidence is retained under
 [`target/scheduler-c12f/` evidence index](../../target/scheduler-c12f/evidence.md);

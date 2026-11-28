@@ -43,7 +43,12 @@ pub(crate) fn required(sched: &Scheduler) -> Result<bool, Error> {
         return Err(Error::Busy);
     }
     let owner = sched.current_shared_process();
-    Ok(owner.vfs_downloads_cwd || owner.vfs_stat_routed || owner.vfs_file_routed)
+    let routed = owner.vfs_downloads_cwd || owner.vfs_stat_routed || owner.vfs_file_routed;
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if routed && !crate::persistent_boot_mount::ready() {
+        return Err(Error::Preparation);
+    }
+    Ok(routed)
 }
 
 pub(crate) fn stage(
@@ -138,6 +143,10 @@ pub(crate) fn resume(
         sched,
         &caps,
         |sched| {
+            #[cfg(feature = "vfs_c2i1_candidate")]
+            if !crate::persistent_boot_mount::ready() {
+                return Err(Error::Preparation);
+            }
             let worker = sched
                 .pending_children
                 .private(claim.child)

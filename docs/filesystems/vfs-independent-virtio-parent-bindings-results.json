@@ -1,0 +1,36 @@
+{
+  "milestone": "VFS-C2J1A",
+  "status": "PARTIAL",
+  "logs": "target/vfs-c2j1a",
+  "host": {
+    "kernel_candidate": {"status": "PASS", "tests": 226, "log": "host-lib.log"},
+    "block_virtio_fat_fs_ipc": {"status": "PASS", "tests": 420, "log": "libs-final.log"},
+    "service_attachment": {"status": "PASS", "tests": 95, "log": "service-host.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "production.log"},
+    "candidate": {"status": "PASS", "log": "candidate.log"},
+    "compressed_candidate": {"status": "PASS", "log": "compressed.log"},
+    "candidate_service": {"status": "PASS", "log": "service.log"}
+  },
+  "native": {
+    "ordinary_guest": {"status": "NOT_RUN", "reason": "Ownership guard rejected ordinary boot"},
+    "two_physical_parents": {"status": "NOT_RUN", "reason": "Existing isolated C2B harness and verifier qualify one disposable disk"},
+    "independent_closed_images": "NOT_RUN",
+    "two_parent_service_retirement": "NOT_RUN",
+    "raw_mbr_gpt_candidate": "NOT_RUN",
+    "dma_per_parent_bytes": null,
+    "dma_aggregate_bytes": null,
+    "dma_measurement": "NOT_RUN",
+    "prior_c2j1_withdrawal": {"status": "PASS", "scope": "Prior unchanged single-parent evidence, both FSInfo variants"}
+  },
+  "ownership": {
+    "before": {"check": "FAIL", "no_growth": "FAIL", "references": 71},
+    "after": {"check": "FAIL", "no_growth": "FAIL", "references": 71},
+    "removed_constructor_callers": [],
+    "remaining_findings": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"]
+  },
+  "historical_c2c_checksum": {"status": "BLOCKED", "reason": "Original manifest unavailable"}
+}

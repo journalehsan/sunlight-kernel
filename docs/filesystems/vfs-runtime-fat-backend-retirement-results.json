@@ -1,0 +1,52 @@
+{
+  "milestone": "VFS-C2J",
+  "status": "PARTIAL",
+  "production_defaults_changed": false,
+  "log_directory": "target/vfs-c2j",
+  "ownership": {
+    "before": {"references": 71, "findings": 4, "no_growth": "FAIL", "ordinary_gate": "FAIL"},
+    "after": {"references": 71, "findings": 4, "no_growth": "FAIL", "ordinary_gate": "FAIL"},
+    "removed_constructor_calls": [],
+    "storage_mount_finding_removed": false,
+    "remaining": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"]
+  },
+  "candidate_storage": {
+    "status": "PARTIAL",
+    "manual": ["single raw FAT volume", "single eligible MBR FAT extent", "single eligible unconfigured GPT FAT extent"],
+    "fstab": "Existing exact configured GPT source and target through the same transaction",
+    "limit": "One explicitly designated disposable non-boot VirtIO parent",
+    "native_new_paths": "NOT_RUN",
+    "native_new_resource_accounting": "NOT_RUN"
+  },
+  "host": {
+    "kernel_default": {"status": "PASS", "tests": 223, "log": "host.log"},
+    "kernel_candidate": {"status": "PASS", "tests": 225, "log": "host-candidate.log"},
+    "filesystem_service_ipc_block_virtio": {"status": "PASS", "tests": 514, "log": "libs.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "production-final.log"},
+    "candidate": {"status": "PASS", "log": "candidate-final.log"},
+    "compressed_candidate": {"status": "PASS", "log": "compressed-final.log"}
+  },
+  "prior_fixture": {
+    "status": "BLOCKED",
+    "reason": "target/vfs-c2e/c2c-fixture.sha256 unavailable",
+    "log": "fixture.log"
+  },
+  "ordinary_guest": {"status": "NOT_RUN", "prerequisite": "BLOCKED by ownership findings"},
+  "isolated_c2b_unknown_fsinfo": {
+    "status": "FAIL",
+    "reason": "Missing C1E12 Linux mountinfo and statfs confirmation after FAT withdrawal",
+    "log": "native-unknown.log",
+    "serial": "target/vfs-n1o-qemu-ufvolkdg/serial.log"
+  },
+  "isolated_c2b_populated_fsinfo": {
+    "status": "FAIL",
+    "reason": "Missing C1E12 Linux mountinfo and statfs confirmation after FAT withdrawal",
+    "log": "native-populated.log",
+    "serial": "target/vfs-n1o-qemu-gk878tc8/serial.log",
+    "observed": {"fenced_aliases": 2, "settled_leases": 7, "pending": 0, "mapping_users": 0, "retained_dma_bytes": 20480, "final_caller_frames": 22326, "final_regions": 4, "final_page_tables": 50, "final_descriptor_rows": 0, "final_descriptor_refs": 0}
+  }
+}

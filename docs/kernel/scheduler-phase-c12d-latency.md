@@ -1,5 +1,10 @@
 # Scheduler Phase C1.2D: timer-service latency and fairness
 
+This report records its original scheduler build and measurements. The
+November 2026 RR revision changed slice sizing, wake-priority admission,
+and optional carry placement. The measurements below apply to the recorded
+builds. [Current RR policy and verification](rr-slice-policy.md)
+
 Follow-up: [C1.2E measurements and corrections](scheduler-phase-c12e-timer.md)
 reproduce the retained raw captures, distinguish actual wakes from queue
 insertion, and explain why the tick-phase metric below is not independent

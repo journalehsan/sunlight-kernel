@@ -1,9 +1,10 @@
-//! One disposable queue, driven by the existing authenticated VFS lifecycle.
+//! Disposable queues driven by the existing authenticated VFS lifecycle.
 use crate::{
     capability::delivery::RecipientIdentity,
     device_lease::*,
     vfs_n1i_test::{initialize, sector, Probe},
 };
+use alloc::vec::Vec;
 use spin::Mutex;
 use sunlight_block::{contract::Operation as WireOp, quiesce::DrainOutcome};
 use sunlight_ipc::vfs_rpc::{lifecycle::Caller, registration::Registration};
@@ -15,6 +16,8 @@ struct Binding {
     committed_generation: Option<u64>,
     #[cfg(feature = "vfs_c1e1_test")]
     storage: Option<StorageReservation>,
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    wire_generation: Option<u64>,
     registration: Registration,
     session: Session,
     pending: Option<(Lease, Operation, sunlight_block::contract::RequestId)>,
@@ -53,11 +56,43 @@ struct Qualification {
     done: bool,
 }
 
-static TEST: Mutex<Option<Qualification>> = Mutex::new(None);
+static TEST: Mutex<Vec<Qualification>> = Mutex::new(Vec::new());
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+pub(crate) fn has_storage_parent() -> bool {
+    !TEST.lock().is_empty()
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+static NEXT_GENERATION: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(1);
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+fn next_generation() -> Result<u64, Error> {
+    use core::sync::atomic::Ordering::Relaxed;
+    NEXT_GENERATION.fetch_update(Relaxed, Relaxed, |id| id.checked_add(1))
+        .map_err(|_| Error::Busy)
+}
+
+#[cfg(feature = "vfs_c1e1_test")]
+fn transaction(test: &Qualification, registration: Registration, caller: Caller, request: u64) -> bool {
+    test.binding.as_ref().is_some_and(|binding| {
+        binding.registration == registration && binding.storage.as_ref().is_some_and(|entry| {
+            entry.request == request && entry.caller == caller
+        })
+    })
+}
+
+#[cfg(feature = "vfs-n1m-test")]
+fn matches_generation(binding: &Binding, generation: u64) -> bool {
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    return binding.active.is_some() && binding.wire_generation == Some(generation);
+    #[cfg(not(feature = "vfs_c2i1_candidate"))]
+    binding.active.as_ref().is_some_and(|lease| lease.generation() == generation)
+}
 
 #[cfg(feature = "vfs_c1e2_test")]
 pub(crate) fn reserves_storage_parent(parent: u64) -> bool {
-    TEST.lock().as_ref().is_some_and(|test| test.physical.id == parent)
+    TEST.lock().iter().any(|test| test.physical.id == parent)
 }
 
 #[cfg(not(feature = "vfs_c1c_test"))]
@@ -101,9 +136,12 @@ pub(crate) fn install(
             block_bytes: 512,
         })
         .unwrap();
-    assert!(TEST
-        .lock()
-        .replace(Qualification {
+    let mut slots = TEST.lock();
+    #[cfg(feature = "vfs_c1c_test")]
+    assert!(!slots.iter().any(|test| test.physical.id == physical.id));
+    #[cfg(not(feature = "vfs_c2i1_candidate"))]
+    assert!(slots.is_empty());
+    slots.push(Qualification {
             probe,
             media,
             #[cfg(feature = "vfs_c1c_test")]
@@ -114,16 +152,23 @@ pub(crate) fn install(
             queue,
             bounce,
             done: false,
-        })
-        .is_none());
+        });
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    crate::serial_println!(
+        "[VFS-C2J1A] retained parent={} queue={:#x} bounce={:#x} bytes={} bindings={} aggregate_bytes={}",
+        physical.id, queue.as_u64(), bounce.as_u64(), (QUEUE_PAGES + 1) * 4096,
+        slots.len(), slots.len() * (QUEUE_PAGES + 1) * 4096
+    );
 }
 
 pub(crate) fn bind(registration: Registration) {
     let mut slot = TEST.lock();
-    let Some(test) = slot.as_mut() else { return };
-    if test.binding.is_some() || test.done {
-        return;
+    for test in slot.iter_mut().filter(|test| test.binding.is_none() && !test.done) {
+        bind_parent(test, registration);
     }
+}
+
+fn bind_parent(test: &mut Qualification, registration: Registration) {
     let session = test
         .probe
         .authority
@@ -134,6 +179,8 @@ pub(crate) fn bind(registration: Registration) {
         committed_generation: None,
         #[cfg(feature = "vfs_c1e1_test")]
         storage: None,
+        #[cfg(feature = "vfs_c2i1_candidate")]
+        wire_generation: None,
         registration,
         session,
         pending: None,
@@ -155,7 +202,7 @@ pub(crate) fn acquire_storage(
     source: u64,
 ) -> Result<u64, Error> {
     let mut slot = TEST.lock();
-    let test = slot.as_mut().filter(|test| !test.done).ok_or(Error::Unauthorized)?;
+    let test = slot.iter_mut().find(|test| !test.done && test.source.id == source).ok_or(Error::Stale)?;
     let binding = test.binding.as_mut()
         .filter(|binding| binding.registration == registration && binding.retirement.is_none())
         .ok_or(Error::Unauthorized)?;
@@ -167,13 +214,18 @@ pub(crate) fn acquire_storage(
     {
         return Err(Error::Stale);
     }
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    let generation = next_generation()?;
     let lease = test.probe.authority.acquire_authenticated(
         &test.media,
         &binding.session,
         Extent { offset: 0, length: test.physical.blocks.checked_mul(512).ok_or(Error::Unauthorized)? },
         READ_WRITE,
     )?;
+    #[cfg(not(feature = "vfs_c2i1_candidate"))]
     let generation = lease.generation();
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    { binding.wire_generation = Some(generation); }
     binding.storage = Some(StorageReservation {
         caller, request, source, media: test.media.clone(), generation, cancelled: false,
         #[cfg(feature = "vfs_c1e2_test")]
@@ -196,7 +248,7 @@ pub(crate) fn storage_reply(
     consume: bool,
 ) -> bool {
     let mut slot = TEST.lock();
-    let Some(test) = slot.as_mut() else { return false };
+    let Some(test) = slot.iter_mut().find(|test| transaction(test, registration, caller, request)) else { return errno != 0 };
     let Some(binding) = test.binding.as_mut()
         .filter(|binding| binding.registration == registration && binding.retirement.is_none())
     else { return false };
@@ -211,7 +263,7 @@ pub(crate) fn storage_reply(
         {
             return false;
         }
-        binding.active.as_ref().is_some_and(|lease| lease.generation() == generation)
+        matches_generation(binding, generation)
             && snapshot.status == Status::Active
             && snapshot.outstanding == 0 && snapshot.retained_data == 0 && !snapshot.flush_pending
     } else {
@@ -238,7 +290,7 @@ pub(crate) fn storage_reply(
 #[cfg(feature = "vfs_c1e1_test")]
 pub(crate) fn cancel_storage(registration: Registration, caller: Caller, request: u64) {
     let mut slot = TEST.lock();
-    let Some(binding) = slot.as_mut().and_then(|test| test.binding.as_mut())
+    let Some(binding) = slot.iter_mut().find(|test| transaction(test, registration, caller, request)).and_then(|test| test.binding.as_mut())
         .filter(|binding| binding.registration == registration)
     else { return };
     if let Some(reservation) = binding.storage.as_mut()
@@ -260,7 +312,7 @@ pub(crate) fn validate_storage_publication(
     commit_generation: Option<u64>,
 ) -> bool {
     let mut slot = TEST.lock();
-    let Some(test) = slot.as_mut().filter(|test| !test.done) else { return false };
+    let Some(test) = slot.iter_mut().find(|test| !test.done && transaction(test, registration, caller, cookie)) else { return false };
     let Some(binding) = test.binding.as_mut().filter(|binding| {
         binding.registration == registration && binding.retirement.is_none()
     }) else { return false };
@@ -269,9 +321,8 @@ pub(crate) fn validate_storage_publication(
     let valid = entry.caller == caller && entry.request == cookie && entry.received && entry.ready
         && !entry.cancelled && entry.media == test.media && entry.source == test.source.id
         && binding.settled.is_none()
-        && binding.active.as_ref().is_some_and(|lease| {
-            lease.generation() == entry.generation && lease.owner() == registration
-        })
+        && matches_generation(binding, entry.generation)
+        && binding.active.as_ref().is_some_and(|lease| lease.owner() == registration)
         && snapshot.status == Status::Active && snapshot.outstanding == 0
         && snapshot.retained_data == 0 && !snapshot.flush_pending
         && test.probe.device.mapping_users() == Some(0)
@@ -294,12 +345,12 @@ pub(crate) fn validate_storage_publication(
 #[cfg(feature = "vfs_c2i1_candidate")]
 pub(crate) fn committed_storage_live(source: u64) -> bool {
     let slot = TEST.lock();
-    slot.as_ref().filter(|test| !test.done && test.source.id == source).is_some_and(|test| {
+    slot.iter().filter(|test| !test.done && test.source.id == source).any(|test| {
         test.binding.as_ref().is_some_and(|binding| {
             binding.retirement.is_none()
                 && binding.settled.is_none()
                 && binding.committed_generation.is_some_and(|generation| {
-                    binding.active.as_ref().is_some_and(|lease| lease.generation() == generation)
+                    matches_generation(binding, generation)
                 })
                 && test.probe.authority.snapshot().status == Status::Active
         })
@@ -309,7 +360,7 @@ pub(crate) fn committed_storage_live(source: u64) -> bool {
 #[cfg(not(feature = "vfs-n1m-test"))]
 pub(crate) fn run_registered(caller: Caller) {
     let mut slot = TEST.lock();
-    let Some(test) = slot.as_mut().filter(|test| !test.done) else {
+    let Some(test) = slot.first_mut().filter(|test| !test.done) else {
         return;
     };
     let Some(binding) = test.binding.as_mut() else {
@@ -395,8 +446,14 @@ pub(crate) fn native_block(
 ) -> Result<u64, Error> {
     let mut slot = TEST.lock();
     let test = slot
-        .as_mut()
-        .filter(|test| !test.done)
+        .iter_mut()
+        .find(|test| !test.done && test.binding.as_ref().is_some_and(|binding| {
+            let owner = binding.registration.owner;
+            owner.pid == caller.pid && owner.incarnation == caller.incarnation
+                && owner.address_space_generation == caller.address_space_generation
+                && (op == 0x100 && !cfg!(feature = "vfs_c1e1_test")
+                    || matches_generation(binding, generation))
+        }))
         .ok_or(Error::Unauthorized)?;
     let binding = test.binding.as_mut().ok_or(Error::Unauthorized)?;
     let owner = binding.registration.owner;
@@ -448,8 +505,21 @@ pub(crate) fn native_block(
     let lease = binding
         .active
         .as_ref()
-        .filter(|lease| lease.generation() == generation)
         .ok_or(Error::Stale)?;
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if matches!(op, 0x101..=0x103 | 0x10d | 0x10e) {
+        if binding.settled.is_some()
+            || crate::storage::DEVICES.lock().resolve_extent(test.source.id)
+                != Some((test.physical, test.source))
+        {
+            return Err(Error::Stale);
+        }
+        match op {
+            0x10d => return Ok(test.source.start),
+            0x10e => return Ok(test.source.blocks),
+            _ => {}
+        }
+    }
     if cfg!(feature = "vfs-n1o-test") && matches!(op, 0x104 | 0x105) {
         return Err(Error::Unauthorized);
     }
@@ -533,6 +603,8 @@ pub(crate) fn native_block(
             assert_eq!(probe.device.mapping_users(), Some(0));
             binding.settled = None;
             binding.active = None;
+            #[cfg(feature = "vfs_c2i1_candidate")]
+            { binding.wire_generation = None; binding.committed_generation = None; }
             #[cfg(feature = "vfs_c1e1_test")]
             if binding.storage.as_ref().is_some_and(|entry| {
                 entry.cancelled || {
@@ -570,7 +642,12 @@ pub(crate) fn native_block(
 
 pub(crate) fn withdraw(registration: Registration) {
     let mut slot = TEST.lock();
-    let Some(test) = slot.as_mut() else { return };
+    for test in slot.iter_mut() {
+        withdraw_parent(test, registration);
+    }
+}
+
+fn withdraw_parent(test: &mut Qualification, registration: Registration) {
     let Some(binding) = test
         .binding
         .as_mut()
@@ -608,9 +685,7 @@ pub(crate) fn withdraw(registration: Registration) {
 
 pub(crate) fn image_retired(image: RecipientIdentity) {
     let mut slot = TEST.lock();
-    let Some(binding) = slot.as_mut().and_then(|test| test.binding.as_mut()) else {
-        return;
-    };
+    for binding in slot.iter_mut().filter_map(|test| test.binding.as_mut()) {
     let owner = binding.registration.owner;
     if binding.retirement.is_some()
         && owner.pid == image.pid as u64
@@ -619,11 +694,17 @@ pub(crate) fn image_retired(image: RecipientIdentity) {
     {
         binding.image_retired = true;
     }
+    }
 }
 
 pub(crate) fn settle_retired() {
     let mut slot = TEST.lock();
-    let Some(test) = slot.as_mut() else { return };
+    for test in slot.iter_mut() {
+        settle_parent(test);
+    }
+}
+
+fn settle_parent(test: &mut Qualification) {
     if !test
         .binding
         .as_ref()

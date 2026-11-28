@@ -3657,7 +3657,33 @@ guest replay is **NOT_RUN**. See the
 [C2I3B report](vfs-protected-ssh-file-ownership.md) and
 [results](vfs-protected-ssh-file-ownership-results.json).
 
-C2I4 must qualify the protected and shared-worker paths in guarded native
+C2I4 is **PARTIAL**. The existing ordinary and worker publication paths
+recheck persistent readiness, and early kernel FAT attachment checks
+whole-device fencing. Production routing and all four guard findings
+remain. See the [cutover report](vfs-coordinated-runtime-root-cutover.md)
+and [results](vfs-coordinated-runtime-root-cutover-results.json).
+
+VFS-C2J is **PARTIAL**. The reserved non-boot VirtIO path supports a
+unique manual raw, MBR or GPT source and supplies authenticated extent
+geometry to the existing FAT attachment transaction. The runtime
+constructor remains for unreserved VirtIO and USB. Both gates still
+report 71 references and four findings. Continue by integrating registered
+USB transport settlement and per-parent VirtIO lease ownership, then
+migrate automatic runtime publication before retiring the kernel
+constructor. See the [C2J report](vfs-runtime-fat-backend-retirement.md)
+and [results](vfs-runtime-fat-backend-retirement-results.json).
+
+VFS-C2J1A is **PARTIAL**. The opt-in candidate now binds the existing
+authenticated lease and transport lifecycle independently to each eligible
+registered VirtIO parent. Explicit StorageCtl preparation and publication
+remain the entry points. Hosted N1D tests cover two concurrent attachments
+and independent withdrawal and persistence. Two-disk guest dispatch,
+closed-image verification and DMA accounting remain unqualified.
+See the [C2J1A report](vfs-independent-virtio-parent-bindings.md) and
+[results](vfs-independent-virtio-parent-bindings-results.json).
+C2J1B still owns automatic startup publication.
+
+The remaining cutover must qualify the protected and shared-worker paths in guarded native
 boot, install authoritative root and cwd admission for remaining ordinary
 callers, publish the remaining exclusive persistent mounts and runtime
 storage, and switch topology, capacity and regular-file mapping to that

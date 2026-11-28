@@ -1,5 +1,10 @@
 # Scheduler Phase C1.2B: single-vCPU fairness and repeatability
 
+This report records its original scheduler build and measurements. The
+November 2026 RR revision changed slice sizing, wake-priority admission,
+and optional carry placement. The measurements below apply to the recorded
+builds. [Current RR policy and verification](rr-slice-policy.md)
+
 Follow-up: [Phase C1.2C correction and measurements](scheduler-phase-c12c-fairness.md).
 This report and its CSV retain the uncorrected C1.2B evidence.
 

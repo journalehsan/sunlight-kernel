@@ -112,6 +112,13 @@ The canonical order remains S -> one core; no two core locks are held together.
 
 ## Quantum and runtime contract
 
+The November 2026 RR revision starts a 1–8 tick budget from a per-task
+runtime EMA. It preserves enough residual budget to resume the same turn
+after priority interruption, with a 1 ms calibrated or one-tick fallback
+floor. Front placement is the default. The opt-in `rr_carry_tail` feature
+uses FIFO tail placement. C1.2C and Phase B below describe their original
+contracts. [Current RR policy and verification](rr-slice-policy.md)
+
 **C1.2C amendment:** [CPU-service fairness](scheduler-phase-c12c-fairness.md)
 refines Phase B's dispatch-slice contract below. An unrelated equal/lower-nice-
 priority wake now consumes the request without ending an unexpired RR turn.
@@ -162,6 +169,15 @@ timer opportunities/quantum expiry, not a hard real-time execution guarantee.
 
 ## RR fairness contract and preserved reproduction
 
+The current RR selector scales the positive-nice skip threshold by nice
+and repays more debt on a skip than the next visit can charge. The
+100-global-tick rescue still waives the skip when exceeded. Wake-priority
+selection can bypass FIFO four consecutive times before a normal dispatch
+is required. These rules govern local admission.
+[Current RR policy](rr-slice-policy.md)
+
+The following discussion and table record Phase B.
+
 The supported nice range remains -10..+10. Normal ordering remains local FIFO,
 with existing nice credit/debt/promotion and finite skip passes. A task whose
 time since last dispatch exceeds `AGING_THRESHOLD_TICKS` (100 global ticks)
@@ -191,8 +207,8 @@ with a remote pin and verifies the deferred queue entry survives release.
 The unchanged debt accumulation/skip policy caused the reproduction. The host
 fixture stubs architectural dispatch, real interrupts and stealing; these
 counts and simulated waits are not guest timing or promised service shares.
-Assertions cover bounded fixture service after the fix while preserving the
-old counterexample. The test uses the real selector rather than a copied fix.
+The current host probe checks bounded fixture service under the revised rule
+while preserving the old counterexample. The test uses the real selector rather than a copied fix.
 
 ## Validation and reproducibility
 

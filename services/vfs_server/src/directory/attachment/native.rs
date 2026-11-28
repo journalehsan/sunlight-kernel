@@ -40,14 +40,20 @@ impl Drop for Lease {
     }
 }
 
-pub struct Device(Arc<Lease>, bool);
+pub struct Device {
+    lease: Arc<Lease>,
+    fail_read: bool,
+    start: u64,
+    blocks: u64,
+}
 
 impl Device {
     fn sector(&self, op: u64, ptr: u64, lba: u64) -> Result<(), BlockError> {
-        if lba >= BLOCKS {
+        if lba >= self.blocks {
             return Err(BlockError::OutOfRange);
         }
-        (call(op, ptr, START + lba, self.0 .0) == 0)
+        let physical_lba = self.start.checked_add(lba).ok_or(BlockError::OutOfRange)?;
+        (call(op, ptr, physical_lba, self.lease.0) == 0)
             .then_some(())
             .ok_or(BlockError::Io)
     }
@@ -55,7 +61,7 @@ impl Device {
 
 impl BlockDevice for Device {
     fn read_block(&mut self, lba: u64, bytes: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
-        if self.1 {
+        if self.fail_read {
             return Err(BlockError::Io);
         }
         self.sector(0x101, bytes.as_mut_ptr() as u64, lba)
@@ -66,11 +72,11 @@ impl BlockDevice for Device {
     }
 
     fn flush(&mut self) -> Result<(), BlockError> {
-        self.0.control(0x103).map_err(|_| BlockError::Io)
+        self.lease.control(0x103).map_err(|_| BlockError::Io)
     }
 
     fn block_count(&self) -> u64 {
-        BLOCKS
+        self.blocks
     }
 }
 
@@ -86,8 +92,22 @@ fn stage(namespace: &DirectoryNamespace<Device>, lease: Arc<Lease>) -> Result<Re
 }
 
 fn stage_reserved(reservation: Reservation<Device>, lease: Arc<Lease>) -> Result<Ready, Error> {
-    let fail_read = cfg!(feature = "vfs-c1e2-test") && reservation.target == "/mnt/bad";
-    let mut fat = Fat32::mount(Device(lease.clone(), fail_read)).ok_or(FsError::Io)?;
+    let fail_read = cfg!(feature = "vfs-c1e2-test") && !cfg!(feature = "vfs-c2i1-candidate")
+        && reservation.target == "/mnt/bad";
+    let (start, blocks) = if cfg!(feature = "vfs-c2i1-candidate") {
+        let start = call(0x10d, 0, 0, lease.0);
+        let blocks = call(0x10e, 0, 0, lease.0);
+        if start == u64::MAX || blocks == 0 || blocks == u64::MAX
+            || start.checked_add(blocks).is_none()
+        {
+            return Err(Error::Stale);
+        }
+        (start, blocks)
+    } else {
+        (START, BLOCKS)
+    };
+    let mut fat = Fat32::mount(Device { lease: lease.clone(), fail_read, start, blocks })
+        .ok_or(FsError::Io)?;
     fat.validate_root_chain().map_err(|_| FsError::Io)?;
     fat.sample_capacity(1024).map_err(|_| FsError::Io)?;
     let mut backend = FatFs::new_attachment(fat);
@@ -279,6 +299,18 @@ fn committed_fixture(source: u64, log: fn(&str)) {
         assert_eq!(storage_call(api::UNMOUNT, mount, 0), 0);
         assert_eq!(storage_call(api::UNMOUNT, mount, 0), (-2i64) as u64);
         assert!(stat(b"/mnt/volume/KEEP.TXT").is_err());
+        #[cfg(feature = "vfs-c1e12-test")]
+        if _cycle == 0 {
+            let ack = b"/tmp/c1e12-linux-withdrawn";
+            assert!((0..8192).any(|_| {
+                if stat(ack).is_ok() {
+                    return true;
+                }
+                sunlight_ipc::process_yield();
+                false
+            }), "Linux FAT withdrawal probe did not finish");
+            sunlight_libc::unlink(ack).unwrap();
+        }
         log("[VFS-C1E10] exactly one attachment committed and withdrawn; payload verified");
     }
 }
@@ -530,7 +562,7 @@ fn settle(lease: &Lease) -> Result<(), Error> {
 #[cfg(feature = "vfs-c1e2-test")]
 #[derive(Default)]
 pub struct RetainedStorage {
-    retained: Option<(sunlight_ipc::vfs_rpc::lifecycle::Caller, u64, u64, Ready)>,
+    retained: alloc::vec::Vec<(sunlight_ipc::vfs_rpc::lifecycle::Caller, u64, u64, Ready)>,
 }
 
 #[cfg(feature = "vfs-c1e2-test")]
@@ -569,7 +601,7 @@ impl RetainedStorage {
         let owner = namespace.attachment_owner().map_err(storage_errno)?;
         let mut work = owner.lock().prepare_device_withdrawal(id)
             .map_err(|error| storage_errno(error.into()))?;
-        let lease = work.device().0.clone();
+        let lease = work.device().lease.clone();
         let withdrawal = (|| {
             work.synchronize()?;
             lease.control(0x106)?;
@@ -584,11 +616,11 @@ impl RetainedStorage {
 
     pub fn reap_cancelled(&mut self, log: fn(&str)) {
         let retained = &mut self.retained;
-        if let Some((_, _, _, ready)) = retained.as_ref() {
-            if call(0x10b, 0, 0, ready.lease.0) == 1 {
-                let (_, _, _, ready) = retained.take().unwrap();
-                abort_ready(ready, log).expect("cancelled preparation settlement");
-            }
+        while let Some(index) = retained.iter().position(|(_, _, _, ready)| {
+            call(0x10b, 0, 0, ready.lease.0) == 1
+        }) {
+            let (_, _, _, ready) = retained.swap_remove(index);
+            abort_ready(ready, log).expect("cancelled preparation settlement");
         }
     }
 
@@ -608,6 +640,9 @@ impl RetainedStorage {
             return None;
         }
         let retained = &mut self.retained;
+        let prepared = retained.iter().position(|(caller, cookie, _, _)| {
+            *caller == request.caller && *cookie == request.token
+        });
         let mut reply = api::Reply {
             registration,
             caller: request.caller,
@@ -640,10 +675,8 @@ impl RetainedStorage {
                 }
             }
             api::ABORT_STORAGE => {
-                if retained.as_ref().is_some_and(|(caller, id, _, _)| {
-                    *caller == request.caller && *id == request.token
-                }) {
-                    let (_, _, _, ready) = retained.take().unwrap();
+                if let Some(index) = prepared {
+                    let (_, _, _, ready) = retained.swap_remove(index);
                     if abort_ready(ready, log).is_err() {
                         reply.errno = 5;
                     }
@@ -654,10 +687,8 @@ impl RetainedStorage {
             #[cfg(feature = "vfs-c1e10-test")]
             api::PUBLISH_STORAGE => {
                 use sunlight_ipc::storage::service_mount_id;
-                match retained.take() {
-                    Some((caller, cookie, source, ready))
-                        if caller == request.caller && cookie == request.token =>
-                    {
+                match prepared.map(|index| retained.swap_remove(index)) {
+                    Some((caller, cookie, source, ready)) => {
                         let Ready { reservation, backend, lease } = ready;
                         let mut backend = Some(backend);
                         let installed = (|| {
@@ -675,25 +706,20 @@ impl RetainedStorage {
                                 reply.result1 = lease.0;
                             }
                             Err(error) => {
-                                *retained = Some((caller, cookie, source, Ready {
+                                retained.push((caller, cookie, source, Ready {
                                     reservation, backend: backend.unwrap(), lease,
                                 }));
                                 reply.errno = storage_errno(error);
                             }
                         }
                     }
-                    other => {
-                        *retained = other;
-                        reply.errno = 2;
-                    }
+                    None => reply.errno = 2,
                 }
             }
             #[cfg(not(feature = "vfs-c1e10-test"))]
             api::PUBLISH_STORAGE => {
-                reply.errno = match retained.as_ref() {
-                    Some((caller, cookie, _, ready))
-                        if *caller == request.caller && *cookie == request.token =>
-                    {
+                reply.errno = match prepared.map(|index| &retained[index]) {
+                    Some((_, cookie, _, ready)) => {
                         match ready.reservation.lock(namespace) {
                             Ok(guard) => {
                                 drop(guard);
@@ -721,7 +747,6 @@ impl RetainedStorage {
             api::PREPARE_STORAGE => {
                 match prepare_retained(namespace, &request, log) {
                     Ok(ready) => {
-                        assert!(retained.is_none());
                         reply.result0 = ready.lease.0;
                         reply.result1 = request.request_id;
                         if request.caller.pid == sunlight_ipc::storage::FIXTURE_RETIRING_PID {
@@ -732,7 +757,7 @@ impl RetainedStorage {
                             log("[VFS-C1E2] parked caller retired; late reply rejected");
                             return Some(true);
                         }
-                        *retained = Some((request.caller, request.request_id, request.token, ready));
+                        retained.push((request.caller, request.request_id, request.token, ready));
                     }
                     Err(_) => reply.errno = 5,
                 }
@@ -752,7 +777,10 @@ impl RetainedStorage {
         if accepted {
             assert!(!api::reply(registration.epoch, &encoded));
         } else if reply.op == api::PREPARE_STORAGE && reply.errno == 0 {
-            let (_, _, _, ready) = retained.take().unwrap();
+            let index = retained.iter().position(|(caller, cookie, _, _)| {
+                *caller == request.caller && *cookie == request.request_id
+            }).unwrap();
+            let (_, _, _, ready) = retained.swap_remove(index);
             abort_ready(ready, log).expect("unacknowledged preparation settlement");
         } else if reply.op == api::PUBLISH_STORAGE && reply.errno == 0 {
             if Self::unmount(namespace, registration.epoch, reply.result0).is_err() {
@@ -797,6 +825,11 @@ fn prepare_retained(
     }
     let lease = Arc::new(Lease(generation));
     let prepared = stage_reserved(reservation, lease.clone()).and_then(|mut ready| {
+        if cfg!(feature = "vfs-c2i1-candidate") {
+            drop(ready.reservation.lock(namespace)?);
+            ready.lease.control(0x109)?;
+            return Ok(ready);
+        }
         if target == "/mnt/exit" {
             log("[VFS-C1E2] exiting with private FAT and active lease before reply");
             sunlight_ipc::ProcessExit::exit(0);

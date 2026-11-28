@@ -27,6 +27,13 @@ pub(crate) enum Progress {
     Published(usize, alloc::boxed::Box<Launch>),
 }
 
+#[cfg(feature = "vfs_c2i1_candidate")]
+fn mounts_ready(launch: &Launch, sched: &Scheduler, parent: &Process) -> bool {
+    crate::persistent_boot_mount::ready()
+        || (matches!(launch, Launch::Native { bootstrap_fstab: true, .. })
+            && sched.supervision.is_bootstrap(Scheduler::supervision_identity(parent)))
+}
+
 pub(crate) fn stage(
     mut child: Process,
     launch: Launch,
@@ -36,6 +43,11 @@ pub(crate) fn stage(
     caps: &CapabilityBroker,
 ) -> Result<Progress, SpawnError> {
     let idx = sched.current_process_index().expect("launching task");
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if !mounts_ready(&launch, sched, &sched.processes[idx]) {
+        unsafe { crate::process::spawn::rollback_initial_image(&mut child, pmm, hhdm) };
+        return Err(SpawnError::NamespaceUnavailable);
+    }
     let mut storage = match crate::process::thread_admission::try_box_uninit() {
         Ok(storage) => storage,
         Err(_) => {
@@ -128,10 +140,7 @@ pub(crate) fn resume(
         |sched| {
             let parent = &sched.processes[idx];
             #[cfg(feature = "vfs_c2i1_candidate")]
-            if !crate::persistent_boot_mount::ready()
-                && !(matches!(&*launch, Launch::Native { bootstrap_fstab: true, .. })
-                    && sched.supervision.is_bootstrap(Scheduler::supervision_identity(parent)))
-            {
+            if !mounts_ready(&launch, sched, parent) {
                 return Err(Error::Preparation);
             }
             let valid = match &*launch {

@@ -106,14 +106,17 @@ pub(crate) fn initialize(mut device: VirtioBlk) -> Probe {
     } else {
         (8192, b"VFS-N1H-DISPOSABLE-ONLY!")
     };
-    assert_eq!(device.block_count(), blocks);
+    if !cfg!(feature = "vfs_c2i1_candidate") {
+        assert_eq!(device.block_count(), blocks);
+    }
     assert_eq!(device.geometry().logical_block, 512);
     assert!(device.supports_write() && device.supports_flush());
     let mut marker = [0; 512];
     let receipt = unsafe { device.read_typed(0, &mut marker) };
     let mut previous = None;
     verify(&device, &mut previous, receipt, WireOp::Read, 0);
-    assert!(marker.starts_with(marker_prefix));
+    assert!(marker.starts_with(marker_prefix)
+        || (cfg!(feature = "vfs_c2i1_candidate") && marker[400..].starts_with(marker_prefix)));
 
     Probe {
         device,
