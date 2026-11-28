@@ -13,7 +13,7 @@
 //! - Mid score (257-768) => MEDIUM tier
 //! - High score (769-1024)=> LOW tier (CPU-bound tasks get longer quanta but lower dispatch freq)
 //!
-//! Burst score is adjusted by:
+//! In BORE mode, burst score is adjusted by:
 //! - Early block / short run (< ~3 ticks or <2ms) => decrease burst (more interactive credit)
 //! - Full quantum consumption => increase burst (CPU-bound behavior)
 //! - Periodic aging for tasks waiting >100 ticks => mild decrease (anti-starvation)
@@ -23,28 +23,11 @@
 //!
 //! Burst score is always clamped to [BURST_SCORE_MIN, BURST_SCORE_MAX].
 //!
-//! ### Nice Value (i8)
-//! - Negative nice => higher priority. Tasks gain "credit" faster and may be
-//!   promoted with a small quantum bonus.
-//! - Positive nice => lower priority. Tasks accumulate "debt" and may be skipped
-//!   for a cycle.
-//! - nice==0 => pure round-robin (counter system bypassed).
-//!
-//! The effective quantum is:
-//!   quantum = calculate_quantum_with_nice(burst_score, nice)
-//!   where positive nice inflates the score (longer slice) and negative deflates it.
-//!
-//! ### Quantum
-//! - Base range: [QUANTUM_MIN, QUANTUM_MAX] ticks (~5..50 at 100 Hz).
-//! - Interactive tasks (low burst) receive shorter quanta for responsiveness.
-//! - CPU-bound (high burst) receive longer quanta to reduce switch overhead.
-//!
-//! quantum_override may be set by the nice promotion logic for one shot bonuses.
-//!
-//! In RR, an equal/lower-priority wake leaves the current unexpired turn intact.
-//! A queued task with lower nice may interrupt it; the interrupted task retains
-//! its frozen residual budget and resumes ahead of peers. Forced interruptions
-//! do not produce voluntary short-burst feedback. Yield/block/exit retire a turn.
+//! ### Round Robin
+//! The dispatch slice ranges from 1 to 8 ticks, based on a per-task EMA of
+//! execution over completed turns. Nice controls wake preemption and whether
+//! a positive-nice task defers an admission. An interrupted turn can retain
+//! its remainder. Yield, block, exit and expiration retire the turn.
 //!
 //! ### Per-Core Tiered Queues (BORE mode)
 //! Each `CoreState` maintains three ready queues (high/med/low). pick_next_bore
@@ -55,8 +38,8 @@
 //! ### Aging & Starvation Prevention
 //! - Every AGING_INTERVAL_TICKS, tasks that have waited > AGING_THRESHOLD_TICKS
 //!   without running receive a small burst reduction (but never below
-//!   MINIMUM_AGED_BURST_SCORE) and a starvation boost in the RR counter system.
-//! - This guarantees forward progress for all ready tasks.
+//!   MINIMUM_AGED_BURST_SCORE) in BORE. The RR picker waives positive-nice
+//!   deferrals for tasks that have waited past the same threshold.
 //!
 //! ### CPU accounting
 //! `cpu_runtime_ns` plus the open `cpu_charge_since: Option<u64>` interval
@@ -157,7 +140,7 @@ pub const BURST_INCREASE_FULL_QUANTUM: u32 = 32; // ~3% increase
 pub const BURST_REDUCTION_AGING: u32 = 20; // ~2% per aging tick
 
 pub const AGING_INTERVAL_TICKS: u64 = 10;
-pub const AGING_THRESHOLD_TICKS: u64 = 100; // Age after 100ms
+pub const AGING_THRESHOLD_TICKS: u64 = 100; // Age after one second at 100 Hz
 pub const MINIMUM_AGED_BURST_SCORE: u32 = 256; // Don't starve below HIGH
 pub const INTERACTIVE_DETECTION_THRESHOLD: u32 = 3; // Block < 3 ticks = interactive
 
@@ -170,7 +153,7 @@ pub const MAX_CREDIT: i32 = 6;
 pub const MAX_DEBT: i32 = -8; // asymmetric: easier to be demoted
 pub const SKIP_LIMIT: i32 = -3;
 pub const DECAY_RATE: i32 = 1;
-pub const STARVATION_BOOST: i32 = 2;
+const RR_PRIORITY_BYPASS_CAP: u8 = 4;
 
 #[derive(Debug, Clone, Copy)]
 pub enum BurstReason {
@@ -246,8 +229,7 @@ fn calculate_quantum_with_nice(burst_score: u32, nice: i8) -> u32 {
     QUANTUM_MIN + bonus_quantum
 }
 
-/// Returns the quantum (in ticks) a process should run for, honoring any
-/// promotion override set by the RoundRobin counter system. [FEAT-3]
+/// Return the dispatch budget in ticks for the active scheduler.
 pub(crate) fn quantum_ticks(process: &Process) -> u32 {
     if SCHEDULER_MODE == SchedulerMode::RoundRobin {
         return 1 + process.burst_score * 7 / BURST_SCORE_MAX;
@@ -257,23 +239,13 @@ pub(crate) fn quantum_ticks(process: &Process) -> u32 {
         .unwrap_or_else(|| calculate_quantum_with_nice(process.burst_score, process.nice))
 }
 
-/// Accumulate the nice-weighted counter for a candidate process. [FEAT-3]
-fn accumulate_counter(process: &mut Process) {
-    if process.nice == 0 {
-        return;
-    }
+fn nice_visit_charge(process: &Process) -> i32 {
     let factor: i32 = if process.burst_score > BURST_SCORE_LOW {
         2
     } else {
         1
     };
-    if process.nice < 0 {
-        let gain = ((-process.nice as i32) / 4 + 1) * factor;
-        process.counter = (process.counter + gain).min(MAX_CREDIT);
-    } else {
-        let loss = (process.nice as i32 / 4 + 1) * factor;
-        process.counter = (process.counter - loss).max(MAX_DEBT);
-    }
+    (i32::from(process.nice) / 4 + 1) * factor
 }
 
 /// Post-run housekeeping for the RoundRobin counter system. [FEAT-3]
@@ -375,6 +347,7 @@ pub struct CoreState {
     /// Current dispatch's elapsed 10 ms units (delivered IRQs only without TSC).
     pub current_ticks: u64,
     slice: quantum::Slice,
+    priority_bypass_streak: u8,
     /// Total timer IRQ ticks handled on this core.
     pub timer_ticks: u64,
     /// Lifetime context transitions, including task/idle; excludes same-task selection.
@@ -399,6 +372,7 @@ impl CoreState {
             current_task: None,
             current_ticks: 0,
             slice: quantum::Slice::new(),
+            priority_bypass_streak: 0,
             timer_ticks: 0,
             context_switches: 0,
             steal_count: 0,
@@ -1431,7 +1405,9 @@ impl Scheduler {
     }
 
     fn age_ready_tasks(&mut self) {
-        if !self.global_tick.is_multiple_of(AGING_INTERVAL_TICKS) {
+        if SCHEDULER_MODE == SchedulerMode::RoundRobin
+            || !self.global_tick.is_multiple_of(AGING_INTERVAL_TICKS)
+        {
             return;
         }
         for idx in 0..self.processes.len() {
@@ -1787,33 +1763,20 @@ impl Scheduler {
                 return Some(idx);
             }
 
-            // Starvation rescue BEFORE accumulate_counter.
-            let ticks_waiting = self
-                .global_tick
-                .saturating_sub(self.processes[idx].last_run_tick);
-            // Aging must guarantee admission, not just add credit that the
-            // same visit's nice debt can immediately cancel (nice +8..+10).
-            let starvation_rescue = ticks_waiting > AGING_THRESHOLD_TICKS;
-            if ticks_waiting > AGING_THRESHOLD_TICKS && !self.processes[idx].aging_boosted_this_pick
-            {
-                self.processes[idx].counter =
-                    (self.processes[idx].counter + STARVATION_BOOST).min(MAX_CREDIT);
-                self.processes[idx].aging_boosted_this_pick = true;
-                update_burst_score(&mut self.processes[idx], BurstReason::Aged);
-            }
-
-            accumulate_counter(&mut self.processes[idx]);
-
-            // Low priority skip.
-            if self.processes[idx].nice > 0
-                && self.processes[idx].counter <= SKIP_LIMIT
-                && !starvation_rescue
-            {
-                self.processes[idx].counter += DECAY_RATE;
-                self.processes[idx].aging_boosted_this_pick = false;
-                self.processes[idx].queued_on_core = cpu_id as u8;
-                CORE_STATES[cpu_id].lock().rr_queue.push_back(idx);
-                continue;
+            let process = &mut self.processes[idx];
+            if process.nice > 0 {
+                let charge = nice_visit_charge(process);
+                let skip_limit = SKIP_LIMIT + i32::from(process.nice) / 4;
+                let waited = self.global_tick.saturating_sub(process.last_run_tick);
+                process.counter = (process.counter - charge).max(MAX_DEBT);
+                if process.counter <= skip_limit && waited <= AGING_THRESHOLD_TICKS {
+                    // Repay this visit plus one point so each skip progresses
+                    // toward admission even at the highest supported nice.
+                    process.counter += charge + DECAY_RATE;
+                    process.queued_on_core = cpu_id as u8;
+                    CORE_STATES[cpu_id].lock().rr_queue.push_back(idx);
+                    continue;
+                }
             }
 
             self.processes[idx].aging_boosted_this_pick = false;
@@ -1846,6 +1809,9 @@ impl Scheduler {
     /// Search the local FIFO without changing peers' order or stealing.
     fn priority_preemption_candidate(&self, cpu_id: usize, current: usize) -> Option<usize> {
         let core = CORE_STATES[cpu_id].lock();
+        if core.priority_bypass_streak >= RR_PRIORITY_BYPASS_CAP {
+            return None;
+        }
         core.rr_queue.iter().copied().find(|&idx| {
             idx < self.processes.len()
                 && self.processes[idx].priority_wake_pending
@@ -1944,6 +1910,9 @@ impl Scheduler {
         // pick a task immediately.  There is nothing to save or re-queue.
         if self.core_current_task(cpu_id).is_none() {
             self.set_core_idle_context_rsp(cpu_id, saved_rsp);
+            if SCHEDULER_MODE == SchedulerMode::RoundRobin {
+                CORE_STATES[cpu_id].lock().priority_bypass_streak = 0;
+            }
             if let Some(next) = self.pick_next(cpu_id) {
                 #[cfg(feature = "scheduler_perf_diag")]
                 record_perf_dispatch(&self.processes[next], cpu_id);
@@ -2068,6 +2037,14 @@ impl Scheduler {
             self.remove_from_ready_queues(current);
         }
 
+        if SCHEDULER_MODE == SchedulerMode::RoundRobin {
+            let mut core = CORE_STATES[cpu_id].lock();
+            core.priority_bypass_streak = if priority_next.is_some() {
+                core.priority_bypass_streak + 1
+            } else {
+                0
+            };
+        }
         let next = if let Some(next) = priority_next {
             self.remove_from_ready_queues(next);
             Some(next)

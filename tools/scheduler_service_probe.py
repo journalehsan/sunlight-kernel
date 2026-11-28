@@ -30,11 +30,11 @@ methods = ['schedule_tick', 'priority_preemption_candidate', 'retain_priority_re
            'queue_process_to_core', 'enqueue_process_to_core', 'set_state',
            'pick_next_round_robin']
 helpers = ['quantum_ticks', 'calculate_quantum_with_nice', 'on_task_ran',
-           'update_burst_score', 'accumulate_counter']
+           'update_burst_score', 'nice_visit_charge']
 constants = '\n'.join(re.findall(
     r'(?:pub )?const (?:BURST_\w+|MINIMUM_AGED_BURST_SCORE|AGING_THRESHOLD_TICKS|'
     r'MAX_CREDIT|MAX_DEBT|PROMOTE_LIMIT|SKIP_LIMIT|DECAY_RATE|STARVATION_BOOST|'
-    r'QUANTUM_MIN|QUANTUM_MAX|SHORT_BURST_NS|SHORT_BURST_PENALTY):[^;]+;', source))
+    r'QUANTUM_MIN|QUANTUM_MAX|SHORT_BURST_NS|SHORT_BURST_PENALTY|RR_PRIORITY_BYPASS_CAP):[^;]+;', source))
 code = fixture.replace('// PRODUCTION_METHODS', '\n'.join(function(n) for n in methods))
 code += '\n' + constants + '\n' + '\n'.join(function(n) for n in helpers)
 code += '\n' + function('initial_embedded_nice', (root / 'kernel/src/process/spawn.rs').read_text())

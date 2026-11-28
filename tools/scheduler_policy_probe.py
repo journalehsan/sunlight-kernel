@@ -82,7 +82,7 @@ fn main() {
         }
         if LEGACY && nice >= 8 { assert_eq!(selected[0], 0); }
         else { assert!(selected[0] > 0); }
-        if !LEGACY { assert!(longest_wait <= AGING_THRESHOLD_TICKS + 2); }
+        if !LEGACY { assert!(longest_wait <= 16); }
         assert!(selected[1] > 0);
         if nice == 0 { assert_eq!(selected, [5000, 5000]); }
     }
@@ -115,9 +115,23 @@ for legacy in [True, False]:
     code += '\nconst MAX_CORES: usize = 2;\nstatic STACK_HANDOFFS: handoff::Handoffs<MAX_CORES> = handoff::Handoffs::new();\n'
     code += f'#[path = "{root / "kernel/src/sched/handoff.rs"}"] mod handoff;\n'
     code += '\nconst LEGACY: bool = ' + str(legacy).lower() + ';\n'
+    code += '\n#[derive(PartialEq)] enum SchedulerMode { RoundRobin, Bore }\n'
+    code += 'const SCHEDULER_MODE: SchedulerMode = if LEGACY { SchedulerMode::Bore } else { SchedulerMode::RoundRobin };\n'
+    if legacy:
+        code += 'const PROMOTE_LIMIT: i32 = 3;\nconst STARVATION_BOOST: i32 = 2;\n'
+        code += '''fn accumulate_counter(process: &mut Process) {
+            let factor = if process.burst_score > BURST_SCORE_LOW { 2 } else { 1 };
+            if process.nice < 0 {
+                process.counter = (process.counter + (-i32::from(process.nice) / 4 + 1)
+                    * factor).min(MAX_CREDIT);
+            } else if process.nice > 0 {
+                process.counter = (process.counter - (i32::from(process.nice) / 4 + 1)
+                    * factor).max(MAX_DEBT);
+            }
+        }\n'''
     code += '\n' + '\n'.join(function(n) for n in [
         'update_burst_score', 'calculate_quantum_with_nice', 'quantum_ticks',
-        'accumulate_counter', 'on_task_ran'])
+        'nice_visit_charge', 'on_task_ran'])
     with tempfile.TemporaryDirectory(prefix='scheduler-policy-') as directory:
         source = Path(directory) / 'probe.rs'
         binary = Path(directory) / 'probe'

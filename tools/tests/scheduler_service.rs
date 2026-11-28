@@ -20,6 +20,7 @@ struct Core {
     run_queue_low: VecDeque<usize>,
     current_task: Option<usize>,
     slice: quantum::Slice,
+    priority_bypass_streak: u8,
     current_ticks: u64,
     empty_pops: u64,
     stale_pops: u64,
@@ -33,6 +34,7 @@ impl Core {
             run_queue_low: VecDeque::new(),
             current_task: None,
             slice: quantum::Slice::new(),
+            priority_bypass_streak: 0,
             current_ticks: 0,
             empty_pops: 0,
             stale_pops: 0,
@@ -321,7 +323,7 @@ fn equal_peer_and_boot_dispatch_do_not_queue_priority_ipis() {
 #[test]
 fn unrelated_wakes_keep_turn_and_expiration_rotates_once() {
     let mut s = setup(3);
-    for _ in 0..17 {
+    for _ in 0..2 {
         assert_eq!(dispatch(&mut s, 10_000_000), 0);
         assert_eq!(s.core_current_task(0), Some(0));
         assert_eq!(queue(), [1, 2]);
@@ -329,8 +331,8 @@ fn unrelated_wakes_keep_turn_and_expiration_rotates_once() {
     }
     assert_eq!(dispatch(&mut s, 10_000_000), 2000);
     assert_eq!(queue(), [2, 0]);
-    assert_eq!(s.processes[0].burst_score, 336);
-    assert_eq!(runtime(&s, 0), 180_000_000);
+    assert_eq!(s.processes[0].burst_score, 484);
+    assert_eq!(runtime(&s, 0), 30_000_000);
     assert_eq!(s.schedule_tick(0, 2000), 0); // no rearming from rotation
     assert!(s.processes[0].slice_credit.is_none());
 }
@@ -345,11 +347,11 @@ fn priority_interrupt_resumes_fractional_budget_and_original_position() {
     s.processes[2].state = ProcessState::BlockedOnTimer;
     assert_eq!(dispatch(&mut s, 20_000_000), 1000);
     assert!(s.processes[0].slice_credit.is_none()); // taken, never copied
-    assert_eq!(dispatch(&mut s, 178_000_000), 0);
+    assert_eq!(dispatch(&mut s, 28_000_000), 0);
     assert_eq!(dispatch(&mut s, 500_000), 2000);
-    assert_eq!(runtime(&s, 0), 180_000_000);
+    assert_eq!(runtime(&s, 0), 30_000_000);
     assert_eq!(runtime(&s, 2), 20_000_000);
-    assert_eq!(s.processes[0].burst_score, 336); // full-turn feedback exactly once
+    assert_eq!(s.processes[0].burst_score, 484); // full-turn feedback exactly once
     assert_eq!(queue(), [0]);
 }
 
@@ -357,11 +359,11 @@ fn priority_interrupt_resumes_fractional_budget_and_original_position() {
 fn higher_priority_wake_wins_when_worker_slice_expires_same_tick() {
     let mut s = setup(3);
     s.processes[2].nice = -5;
-    // Queue order is [worker 1, timer service].  At the exact 180 ms
+    // Queue order is [worker 1, timer service].  At the exact 30 ms
     // expiration, the service must not lose its wake to ordinary FIFO.
-    assert_eq!(dispatch(&mut s, 180_000_000), 3000);
+    assert_eq!(dispatch(&mut s, 30_000_000), 3000);
     assert_eq!(s.core_current_task(0), Some(2));
-    assert_eq!(s.processes[0].burst_score, 336);
+    assert_eq!(s.processes[0].burst_score, 484);
 }
 
 #[test]
@@ -390,9 +392,9 @@ fn another_service_blocking_retains_request_for_already_ready_timer() {
     assert_eq!(runtime(&s, 0), 1_000_000);
     s.processes[3].state = ProcessState::BlockedOnIpc;
     assert_eq!(dispatch(&mut s, 10_000), 1000);
-    assert_eq!(dispatch(&mut s, 179_000_000), 2000);
-    assert_eq!(runtime(&s, 0), 180_000_000);
-    assert_eq!(s.processes[0].burst_score, 336);
+    assert_eq!(dispatch(&mut s, 29_000_000), 2000);
+    assert_eq!(runtime(&s, 0), 30_000_000);
+    assert_eq!(s.processes[0].burst_score, 484);
     assert!(s.processes[0].slice_credit.is_none());
 }
 
@@ -426,7 +428,7 @@ fn yield_sleep_wake_termination_discard_credit_and_reject_duplicate_enqueue() {
     s.account_and_apply_churn_penalty(); // actual syscall yield checkpoint
     s.processes[0].state = ProcessState::Ready;
     assert_eq!(dispatch(&mut s, 0), 2000);
-    assert_eq!(s.processes[0].burst_score, 352); // voluntary churn still applies
+    assert_eq!(s.processes[0].burst_score, 253); // 2 ms of execution feeds the EMA
     assert!(s.processes[0].slice_credit.is_none());
     assert_eq!(runtime(&s, 0), 2_000_000); // checkpoint + close do not double charge
     s.processes[1].state = ProcessState::BlockedOnTimer;
@@ -472,7 +474,7 @@ fn frequent_background_wakes_produce_equal_service_and_stable_bursts() {
     assert!(
         scores.iter().all(|&score| (1004..=1024).contains(&score)),
         "{scores:?}"
-    ); // aging remains active
+    );
 }
 
 #[test]
@@ -602,6 +604,7 @@ fn priority_candidates_must_be_eligible_and_burst_is_not_wake_priority() {
 fn residual_turn_bypasses_readmission_debt_and_retires_override_once() {
     let mut s = setup(2);
     s.stop_execution_clock(0, false);
+    s.processes[0].burst_score = 304;
     s.processes[0].nice = 10;
     s.processes[0].counter = MAX_DEBT;
     s.processes[0].quantum_override = Some(25);
@@ -613,11 +616,11 @@ fn residual_turn_bypasses_readmission_debt_and_retires_override_once() {
     assert_eq!(dispatch(&mut s, 10_000_000), 1000);
     assert_eq!(s.processes[0].counter, MAX_DEBT);
     assert_eq!(s.processes[0].quantum_override, Some(25));
-    assert_eq!(dispatch(&mut s, 248_000_000), 0);
+    assert_eq!(dispatch(&mut s, 28_000_000), 0);
     dispatch(&mut s, 1_000_000);
     assert_eq!(s.processes[0].quantum_override, None);
-    assert_eq!(s.processes[0].burst_score, 336);
-    assert_eq!(runtime(&s, 0), 250_000_000);
+    assert_eq!(s.processes[0].burst_score, 484);
+    assert_eq!(runtime(&s, 0), 30_000_000);
     assert!(s.processes[0].slice_credit.is_none());
 }
 
@@ -631,8 +634,34 @@ fn direct_io_block_keeps_voluntary_feedback_without_double_checkpoint() {
         }
         s.processes[0].state = ProcessState::BlockedOnIo;
         assert_eq!(dispatch(&mut s, 0), 2000);
-        assert_eq!(s.processes[0].burst_score, 352);
+        assert_eq!(s.processes[0].burst_score, 240);
         assert_eq!(runtime(&s, 0), 1_000_000);
         assert!(s.processes[0].slice_credit.is_none());
     }
+}
+
+#[test]
+fn four_wake_bypasses_require_a_fifo_dispatch() {
+    let mut s = setup(7);
+    for idx in 2..7 {
+        s.processes[idx].nice = 1 - idx as i8;
+    }
+    for idx in 2..6 {
+        assert_eq!(dispatch(&mut s, 1_000_000), (idx + 1) as u64 * 1000);
+    }
+    assert!(s.processes[6].priority_wake_pending);
+    assert_eq!(dispatch(&mut s, 1_000_000), 0);
+    assert_eq!(dispatch(&mut s, 29_000_000), 5000);
+    assert_eq!(CORE_STATES[0].lock().priority_bypass_streak, 0);
+    assert_eq!(dispatch(&mut s, 1_000_000), 7000);
+}
+
+#[test]
+fn sub_floor_remainder_retires_turn_and_samples_once() {
+    let mut s = setup(3);
+    s.processes[2].nice = -1;
+    assert_eq!(dispatch(&mut s, 29_000_001), 3000);
+    assert!(s.processes[0].slice_credit.is_none());
+    assert_eq!(s.processes[0].burst_score, 484);
+    assert_eq!(queue(), [1, 0]);
 }
