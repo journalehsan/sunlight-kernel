@@ -43,9 +43,13 @@ Four bypasses allow all three hops of this chain when the streak starts empty.
 
 ## Carry placement
 
-Use a separate `rr_carry_tail` build switch. On one CPU with N continuously
+Enable the opt-in Cargo feature `rr_carry_tail` to append carried tasks to
+the FIFO. The default retains front placement. On one CPU with N continuously
 runnable FIFO hogs already ahead, the tail task waits up to N maximum slices
 plus the wake task's remaining slice. That is nominally 80N + 80 ms before
 timer and dispatch overhead. With additional priority wakes, up to four
-bypass dispatches can intervene between FIFO admissions. The finite bound
-assumes a fixed runnable set and bounded execution per dispatch.
+bypass dispatches can intervene between FIFO admissions, giving a
+conservative budget bound of `5(N + 1) × S_max` including the initial wake
+task. Both bounds assume local eligibility and FIFO hogs that remain runnable.
+Timer delivery, pinned or ineligible contexts, and time spent outside
+preemptible execution can extend observed wall-clock wait.

@@ -2025,7 +2025,7 @@ impl Scheduler {
             self.processes[current].owning_core = u8::MAX;
             self.set_core_current_task(cpu_id, None);
             self.queue_process_to_core(current, cpu_id, false);
-            if self.processes[current].slice_credit.is_some() {
+            if !cfg!(feature = "rr_carry_tail") && self.processes[current].slice_credit.is_some() {
                 // Resume ahead of peers after the priority task relinquishes.
                 let mut core = CORE_STATES[cpu_id].lock();
                 core.rr_queue.retain(|&idx| idx != current);

@@ -905,6 +905,8 @@ pin_release_ordering_test = ["pin_release_test"]
 # R2D initial-pin/exit and delayed-dispatch/new-pin native fixtures. Reuses the
 # R2V ELF probe and handoff primitives; never enabled in an ordinary image.
 pin_release_r2d_test = ["pin_release_test"]
+# Append interrupted RR turns with saved credit to the ready FIFO.
+rr_carry_tail = []
 # Fixed-size per-CPU scheduler performance instrumentation; disabled by default.
 scheduler_perf_diag = []
 # Automatically launch the bounded C1.2A guest CPU contention workload.

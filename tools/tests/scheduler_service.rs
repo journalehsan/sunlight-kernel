@@ -665,3 +665,23 @@ fn sub_floor_remainder_retires_turn_and_samples_once() {
     assert_eq!(s.processes[0].burst_score, 484);
     assert_eq!(queue(), [1, 0]);
 }
+
+#[cfg(feature = "rr_carry_tail")]
+#[test]
+fn carried_task_waits_behind_fifo_hogs_and_keeps_its_budget() {
+    let mut s = setup(5);
+    s.processes[4].nice = -1;
+    assert_eq!(dispatch(&mut s, 1_000_000), 5000);
+    assert_eq!(queue(), [1, 2, 3, 0]);
+    assert!(s.processes[0].slice_credit.is_some());
+    s.processes[4].state = ProcessState::BlockedOnIpc;
+    assert_eq!(dispatch(&mut s, 1_000_000), 2000);
+    assert_eq!(dispatch(&mut s, 30_000_000), 3000);
+    assert_eq!(dispatch(&mut s, 30_000_000), 4000);
+    assert_eq!(dispatch(&mut s, 30_000_000), 1000);
+    assert_eq!(s.processes[0].burst_score, 304);
+    assert_eq!(dispatch(&mut s, 28_999_999), 0);
+    assert_eq!(dispatch(&mut s, 1), 2000);
+    assert_eq!(runtime(&s, 0), 30_000_000);
+    assert_eq!(s.processes[0].burst_score, 484);
+}

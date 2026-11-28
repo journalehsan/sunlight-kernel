@@ -48,3 +48,8 @@ with tempfile.TemporaryDirectory(prefix='scheduler-service-') as temporary:
     subprocess.run(['rustc', '--edition=2021', '--test', str(path / 'probe.rs'),
                     '-o', str(path / 'probe')], check=True)
     subprocess.run([str(path / 'probe'), '--test-threads=1'], check=True, timeout=60)
+    subprocess.run(['rustc', '--edition=2021', '--test', '--cfg', 'feature="rr_carry_tail"',
+                    str(path / 'probe.rs'), '-o', str(path / 'probe-carry-tail')], check=True)
+    subprocess.run([str(path / 'probe-carry-tail'), '--exact',
+                    'carried_task_waits_behind_fifo_hogs_and_keeps_its_budget'],
+                   check=True, timeout=60)
