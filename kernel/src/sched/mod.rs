@@ -3256,6 +3256,8 @@ impl Scheduler {
             pid,
             ipc_pending_before
         );
+        #[cfg(feature = "vfs_c2j1a_native_test")]
+        crate::vfs_n1j_test::fixture_reaped(pid, self.processes[idx].exit_code);
         #[cfg(feature = "scheduler_timer_trace")]
         crate::scheduler_timer_trace::checkpoint(self, 24, pid);
         // This diagnostic scans the entire 16 GiB owner table, including for

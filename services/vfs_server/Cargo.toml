@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-vfs-server"
-version = "0.2.9882-alpha.2"
+version = "0.2.9894-alpha.2"
+
 
 
 
@@ -714,6 +715,8 @@ vfs-c1e10-test = ["vfs-c1e7-test"]
 vfs-c1e11-test = ["vfs-c1e10-test"]
 vfs-c1e12-test = ["vfs-c1e11-test", "sunlight-libc/private-file-mmap"]
 vfs-c2i1-candidate = ["vfs-c1e12-test"]
+vfs-c2j1a-native-test = ["vfs-c2i1-candidate"]
+vfs-c2j1b-native-test = ["vfs-c2j1a-native-test"]
 
 [dev-dependencies]
 sunlight-fat = { path = "../../sunlight-fat", features = ["testutil"] }

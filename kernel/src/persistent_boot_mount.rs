@@ -165,6 +165,11 @@ pub(crate) fn reserve(
         let parent = crate::storage::register_virtio_disk(&disk).ok_or("registry full")?;
         crate::storage::discover_virtio_partitions(&mut disk, parent)
             .map_err(|_| "candidate partition discovery failed")?;
+        #[cfg(feature = "vfs_c2j1a_native_test")]
+        crate::serial_println!(
+            "[VFS-C2J1A-NATIVE] PCI {:02x}:{:02x}.{} parent={}",
+            candidate.0, candidate.1, candidate.2, parent
+        );
         registered.push((parent, disk, queue, bounce));
         Ok(())
     })();
@@ -186,6 +191,19 @@ pub(crate) fn reserve(
 }
 
 #[cfg(target_os = "none")]
+pub(crate) fn explicit_usb_source(parent: u64) -> Option<u64> {
+    // USB publication is explicit. Reject configured UUIDs here so the boot
+    // fstab pass cannot publish a reserved USB source.
+    let policy = POLICY.lock();
+    let policy = policy.as_ref()?;
+    let registry = crate::storage::DEVICES.lock();
+    if fences(Some(policy), &registry, parent) {
+        return None;
+    }
+    manual_source(&registry, parent)
+}
+
+#[cfg(target_os = "none")]
 pub(crate) fn permits_target(source: u64, path: &str) -> bool {
     let policy = POLICY.lock();
     let Some(policy) = policy.as_ref() else { return false };
@@ -197,6 +215,41 @@ pub(crate) fn permits_target(source: u64, path: &str) -> bool {
         Ok(None) => manual_source(&registry, physical.id) == Some(source),
         Err(_) => false,
     }
+}
+
+// /mnt is the single implicit target. A configured table claims the subtree,
+// and multiple reserved sources are ambiguous at this implicit target.
+#[cfg(any(test, all(target_os = "none", feature = "vfs_c2j1b_candidate")))]
+fn implicit_candidates(
+    registry: &DeviceRegistry,
+) -> impl Iterator<Item = (u64, u64)> + '_ {
+    devices(registry)
+        .filter(|row| row.parent == 0 && row.operations & sunlight_block::registry::USB == 0)
+        .filter_map(|row| Some((row.id, manual_source(registry, row.id)?)))
+}
+
+#[cfg(all(target_os = "none", feature = "vfs_c2j1b_candidate"))]
+pub(crate) fn automatic_mnt_source() -> Option<u64> {
+    if option_env!("SUNLIGHT_RUNTIME_STORAGE_TEST") == Some("1") {
+        return None;
+    }
+    if POLICY.lock().as_ref()?.entries.iter().any(Option::is_some) {
+        return None;
+    }
+    let candidates: alloc::vec::Vec<_> =
+        implicit_candidates(&crate::storage::DEVICES.lock()).collect();
+    unique_reserved_source(candidates, crate::vfs_n1j_test::reserves_storage_parent)
+}
+
+#[cfg(any(test, all(target_os = "none", feature = "vfs_c2j1b_candidate")))]
+fn unique_reserved_source(
+    candidates: impl IntoIterator<Item = (u64, u64)>,
+    mut reserved: impl FnMut(u64) -> bool,
+) -> Option<u64> {
+    let mut sources = candidates.into_iter()
+        .filter_map(|(parent, source)| reserved(parent).then_some(source));
+    let source = sources.next()?;
+    sources.next().is_none().then_some(source)
 }
 
 #[cfg(test)]
@@ -363,5 +416,26 @@ mod tests {
         let table = partition::discover(&mut MemDisk::new(&mut mbr)).unwrap();
         registry.register_partitions(parent, &table).unwrap();
         assert_eq!(manual_source(&registry, parent), None);
+
+        let usb = registry
+            .register_disk(4, WRITE | FLUSH | sunlight_block::registry::USB)
+            .unwrap();
+        registry.register_partitions(usb, &raw_table).unwrap();
+        assert_eq!(manual_source(&registry, usb), Some(usb));
+        assert_eq!(unique_reserved_source(implicit_candidates(&registry), |id| id == usb), None);
+
+        // The implicit producer sees only reserved physical parents. The
+        // boot row has valid FAT but has no reservation.
+        for (parent, source) in implicit_candidates(&registry).filter(|(id, _)| *id != boot) {
+            assert_eq!(
+                unique_reserved_source(implicit_candidates(&registry), |id| id == parent),
+                Some(source)
+            );
+        }
+        assert_eq!(
+            unique_reserved_source(implicit_candidates(&registry), |id| id != boot),
+            None
+        );
+        assert_eq!(unique_reserved_source(implicit_candidates(&registry), |_| false), None);
     }
 }

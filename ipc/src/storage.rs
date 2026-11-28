@@ -11,6 +11,9 @@ pub const INVENTORY: u64 = 4;
 pub const INVENTORY_MOUNTS: u64 = 5;
 pub const ABORT_PREPARATION: u64 = 6;
 pub const PUBLISH_PREPARATION: u64 = 7;
+/// Return the reserved source for the implicit /mnt producer, or zero.
+pub const AUTOMATIC_MNT_SOURCE: u64 = 8;
+pub const AUTOMATIC_MNT_TARGET: &str = "/mnt";
 /// First 64 bytes match ENUMERATE; GPT UUID at 64, type UUID at 80.
 pub const INVENTORY_RECORD_SIZE: usize = 96;
 pub const MAX_DEVICES: usize = 258;

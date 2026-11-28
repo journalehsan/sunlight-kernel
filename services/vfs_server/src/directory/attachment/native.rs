@@ -604,9 +604,17 @@ impl RetainedStorage {
         let lease = work.device().lease.clone();
         let withdrawal = (|| {
             work.synchronize()?;
+            #[cfg(feature = "vfs-c2j1a-native-test")]
+            fixture_lease_log("synchronized", lease.0);
             lease.control(0x106)?;
             owner.lock().finish_device_withdrawal(&work)?;
-            lease.control(0x107)
+            let released = lease.control(0x107);
+            #[cfg(feature = "vfs-c2j1a-native-test")]
+            if released.is_ok() {
+                assert_eq!(call(0x10d, 0, 0, lease.0), u64::MAX);
+                fixture_lease_log("stale lease rejected", lease.0);
+            }
+            released
         })();
         if withdrawal.is_err() {
             let _ = lease.control(0x108);
@@ -771,6 +779,15 @@ impl RetainedStorage {
             reply.result0 += 1;
             assert!(!api::reply(registration.epoch, &reply.encode().unwrap()));
             reply.result0 -= 1;
+            #[cfg(feature = "vfs-c2j1a-native-test")]
+            {
+                let lease = reply.result0;
+                assert_eq!(call(0x10a, request.request_id, 0, registration.epoch + 1), u64::MAX);
+                reply.result0 = if lease % 2 == 0 { lease - 1 } else { lease + 1 };
+                assert!(!api::reply(registration.epoch, &reply.encode().unwrap()));
+                reply.result0 = lease;
+                log(&alloc::format!("[VFS-C2J1A-NATIVE] substituted lease and stale epoch rejected lease={lease}"));
+            }
         }
         let encoded = reply.encode().unwrap();
         let accepted = api::reply(registration.epoch, &encoded);
@@ -824,6 +841,19 @@ fn prepare_retained(
         return Err(Error::Stale);
     }
     let lease = Arc::new(Lease(generation));
+    #[cfg(feature = "vfs-c2j1a-native-test")]
+    {
+        let start = call(0x10d, 0, 0, generation);
+        let blocks = call(0x10e, 0, 0, generation);
+        assert_eq!((start, blocks), (2048, 129024));
+        let mut sector = [0u8; 512];
+        for lba in [start - 1, start + blocks] {
+            let ptr = sector.as_mut_ptr() as u64;
+            assert_eq!(call(0x101, ptr, lba, generation), u64::MAX);
+            assert_eq!(call(0x102, ptr, lba, generation), u64::MAX);
+        }
+        log(&alloc::format!("[VFS-C2J1A-NATIVE] extent boundary reads and writes rejected lease={generation}"));
+    }
     let prepared = stage_reserved(reservation, lease.clone()).and_then(|mut ready| {
         if cfg!(feature = "vfs-c2i1-candidate") {
             drop(ready.reservation.lock(namespace)?);
@@ -1017,4 +1047,221 @@ pub fn qualify_native_fat(log: fn(&str)) {
         previous_generation = generation;
     }
     log("[VFS-N1O] PASS ring3 FAT lifecycle cycles=4");
+}
+
+#[cfg(feature = "vfs-c2j1a-native-test")]
+pub fn multi_virtio_caller(log: fn(&str)) -> ! {
+    use sunlight_ipc::{process_yield, storage as api, ProcessExit};
+    use sunlight_libc::{close, open, open_with_flags_mode, read, rename, stat, write, O_CREAT, O_EXCL, O_WRONLY};
+
+    while sunlight_ipc::nameserver_lookup("vfs").is_none() {
+        process_yield();
+    }
+    let paths: [&[u8]; 2] = [b"/mnt/parent-a\0", b"/mnt/parent-b\0"];
+    let keep: [&[u8]; 2] = [b"/mnt/parent-a/KEEP.TXT", b"/mnt/parent-b/KEEP.TXT"];
+    let files: [&[u8]; 2] = [b"/mnt/parent-a/A.TXT", b"/mnt/parent-b/B.TXT"];
+    let survivor: [&[u8]; 2] = [b"/mnt/parent-a/ALIVE.TXT", b"/mnt/parent-b/BLIVE.TXT"];
+    let payloads: [&[u8]; 2] = [b"physical-parent-A", b"physical-parent-B"];
+    let seeds: [&[u8]; 2] = [b"seed-parent-A", b"seed-parent-B"];
+    let mut parts = alloc::vec::Vec::new();
+    let word = |row: &[u8], offset| u64::from_le_bytes(row[offset..offset + 8].try_into().unwrap());
+    for index in 0.. {
+        let mut row = [0; api::INVENTORY_RECORD_SIZE];
+        let result = storage_call(api::INVENTORY, index, row.as_mut_ptr() as u64);
+        if result == 0 {
+            break;
+        }
+        assert_eq!(result, 1);
+        let parent = word(&row, 8);
+        if parent != 0 {
+            parts.push((parent, word(&row, 0)));
+        }
+    }
+    assert_eq!(parts.len(), 2);
+    assert_ne!(parts[0].0, parts[1].0);
+    log(&alloc::format!("[VFS-C2J1A-NATIVE] registry {parts:?}"));
+    let mount = |i: usize| {
+        api::mount_fat32(parts[i].1, paths[i].as_ptr() as u64, |op, value, pointer| {
+            let result = storage_call(op, value, pointer) as i64;
+            if result < 0 { Err(result) } else { Ok(result as u64) }
+        }).unwrap();
+    };
+    let read_inventory = |op| {
+        let mut mounts = [0; 2];
+        for index in 0.. {
+            let mut row = [0; api::MOUNT_RECORD_SIZE];
+            let result = storage_call(op, index, row.as_mut_ptr() as u64);
+            if result == 0 {
+                break;
+            }
+            assert_eq!(result, 1);
+            let id = word(&row, 0);
+            if id & api::SERVICE_MOUNT_BIT != 0 {
+                let i = parts.iter().position(|part| part.1 == word(&row, 8)).unwrap();
+                assert!(mounts[i] == 0 || mounts[i] == id);
+                mounts[i] = id;
+                assert!(row[32..].starts_with(paths[i]));
+            }
+        }
+        mounts
+    };
+    let inventory = || {
+        let mounts = read_inventory(api::LIST_MOUNTS);
+        assert_eq!(read_inventory(api::INVENTORY_MOUNTS), mounts);
+        log(&alloc::format!("[VFS-C2J1A-NATIVE] inventory {mounts:?}"));
+        mounts
+    };
+    let verify = |path: &[u8], expected: &[u8]| {
+        let fd = open(path).unwrap();
+        let mut bytes = [0; 64];
+        let count = read(fd, &mut bytes).unwrap();
+        assert_eq!(&bytes[..count], expected);
+        close(fd).unwrap();
+    };
+    let create = |path: &[u8], data: &[u8]| {
+        let fd = open_with_flags_mode(path, O_CREAT | O_EXCL | O_WRONLY, 0o600).unwrap();
+        if !data.is_empty() {
+            assert_eq!(write(fd, data).unwrap(), data.len());
+        }
+        close(fd).unwrap();
+    };
+    let observe = |phase| {
+        let request = alloc::format!("/tmp/c2j1a-phase-{phase}");
+        let ack = alloc::format!("/tmp/c2j1a-ack-{phase}");
+        create(request.as_bytes(), b"");
+        let deadline = sunlight_ipc::monotonic_millis() + 5000;
+        while stat(ack.as_bytes()).is_err() {
+            assert!(sunlight_ipc::monotonic_millis() < deadline, "Linux did not acknowledge phase {phase}");
+            process_yield();
+        }
+    };
+    #[cfg(feature = "vfs-c2j1b-native-test")]
+    {
+        let deadline = sunlight_ipc::monotonic_millis() + 20000;
+        while read_inventory(api::INVENTORY_MOUNTS).contains(&0) {
+            assert!(sunlight_ipc::monotonic_millis() < deadline, "automatic publication missing");
+            process_yield();
+        }
+        log("[VFS-C2J1B] two automatic publications observed");
+    }
+    for i in 0..2 {
+        assert!((storage_call(api::MOUNT_FAT32, parts[i].0, paths[i].as_ptr() as u64) as i64) < 0);
+        #[cfg(not(feature = "vfs-c2j1b-native-test"))]
+        mount(i);
+        #[cfg(feature = "vfs-c2j1b-native-test")]
+        assert!((storage_call(api::MOUNT_FAT32, parts[i].1, paths[i].as_ptr() as u64) as i64) < 0);
+        verify(keep[i], seeds[i]);
+        create(files[i], payloads[i]);
+        verify(files[i], payloads[i]);
+    }
+    let mut ids = inventory();
+    assert!(ids[0] != 0 && ids[1] != 0 && ids[0] != ids[1]);
+    assert_eq!(storage_call(api::UNMOUNT, api::service_mount_id((1 << 31) - 1, 2).unwrap(), 0), (-116i64) as u64);
+    for lease in [1, 2] {
+        assert_eq!(call(0x10d, 0, 0, lease), u64::MAX);
+    }
+    log("[VFS-C2J1A-NATIVE] foreign caller rejected for live leases 1 and 2");
+    for i in 0..2 {
+        assert!((storage_call(api::MOUNT_FAT32, parts[1 - i].1, paths[i].as_ptr() as u64) as i64) < 0);
+    }
+    if option_env!("SUNLIGHT_VFS_C2J2A_USB_UNPLUG") == Some("1") {
+        let held = open(files[0]).unwrap();
+        log("[VFS-C2J2A] USB disconnect fixture armed");
+        let deadline = sunlight_ipc::monotonic_millis() + 5000;
+        loop {
+            let mut usb_visible = false;
+            for index in 0.. {
+                let mut row = [0; api::INVENTORY_RECORD_SIZE];
+                let count = storage_call(api::INVENTORY, index, row.as_mut_ptr() as u64);
+                if count == 0 {
+                    break;
+                }
+                assert_eq!(count, 1);
+                usb_visible |= [parts[0].0, parts[0].1].contains(&word(&row, 0));
+            }
+            if !usb_visible {
+                break;
+            }
+            assert!(sunlight_ipc::monotonic_millis() < deadline);
+            // Exercise the authorized USB path while waiting for the host event.
+            // The fixture processes can keep the guest out of its idle loop.
+            if sunlight_libc::lseek(held, 0, 0).is_ok() {
+                let _ = read(held, &mut [0; 1]);
+            }
+            process_yield();
+        }
+        assert!(read(held, &mut [0; 1]).is_err());
+        close(held).unwrap();
+        for source in [parts[0].0, parts[0].1] {
+            assert!((storage_call(api::MOUNT_FAT32, source, paths[0].as_ptr() as u64) as i64) < 0);
+        }
+        verify(files[1], payloads[1]);
+        assert_eq!(storage_call(api::UNMOUNT, ids[1], 0), 0);
+        log("[VFS-C2J2A] removed parent and alias rejected, old descriptor failed, VirtIO survived");
+        ProcessExit::exit(0);
+    }
+    observe(0);
+    for i in 0..2 {
+        let other = 1 - i;
+        assert_eq!(storage_call(api::UNMOUNT, ids[i], 0), 0);
+        let observed = inventory();
+        assert_eq!(observed[i], 0);
+        assert_eq!(observed[other], ids[other]);
+        observe(i * 2 + 1);
+        verify(files[other], payloads[other]);
+        create(survivor[other], payloads[other]);
+        verify(survivor[other], payloads[other]);
+        mount(i);
+        verify(files[i], payloads[i]);
+        let observed = inventory();
+        assert!(observed[i] != 0 && observed[i] != ids[i]);
+        assert_eq!(observed[other], ids[other]);
+        ids = observed;
+        observe(i * 2 + 2);
+    }
+    for id in ids {
+        assert_eq!(storage_call(api::UNMOUNT, id, 0), 0);
+    }
+    assert_eq!(inventory(), [0, 0]);
+    observe(5);
+    for i in 0..2 {
+        mount(i);
+        verify(files[i], payloads[i]);
+        verify(survivor[i], payloads[i]);
+    }
+    let final_ids = inventory();
+    assert!(final_ids.iter().zip(ids).all(|(current, old)| *current != 0 && *current != old));
+    observe(6);
+    // Keep descriptions on both mounts until exact service image retirement.
+    let held = [open(files[0]).unwrap(), open(files[1]).unwrap()];
+    log("[VFS-C2J1A-NATIVE] bidirectional withdrawal and persistent readback passed; descriptions=2");
+    create(b"/tmp/c2j1a-retire-ready", b"");
+    // The request can lose its reply when the service observes the completed rename.
+    let _ = rename(b"/tmp/c2j1a-retire-ready", b"/tmp/c2j1a-retire");
+    let deadline = sunlight_ipc::monotonic_millis() + 5000;
+    while !sunlight_ipc::kill(3, 0) {
+        let _ = stat(b"/tmp/c2j1a-retire");
+        assert!(sunlight_ipc::monotonic_millis() < deadline);
+        process_yield();
+    }
+    let mut row = [0; api::MOUNT_RECORD_SIZE];
+    assert!((storage_call(api::INVENTORY_MOUNTS, 0, row.as_mut_ptr() as u64) as i64) < 0);
+    #[cfg(feature = "vfs-c2j1b-native-test")]
+    for i in 0..2 {
+        assert!((storage_call(api::MOUNT_FAT32, parts[i].1, paths[i].as_ptr() as u64) as i64) < 0);
+    }
+    for fd in held {
+        assert!(read(fd, &mut [0; 1]).is_err());
+        close(fd).unwrap();
+        assert!(read(fd, &mut [0; 1]).is_err());
+    }
+    log("[VFS-C2J1A-NATIVE] native retirement observed");
+    ProcessExit::exit(0)
+}
+
+
+#[cfg(feature = "vfs-c2j1a-native-test")]
+fn fixture_lease_log(event: &str, lease: u64) {
+    let message = alloc::format!("[VFS-C2J1A-NATIVE] {event} lease={lease}");
+    unsafe { sunlight_libc::sys::syscall2(99, message.as_ptr() as u64, message.len() as u64) };
 }

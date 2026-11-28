@@ -144,6 +144,33 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                                     }
                                 }
                                 crate::serial_println!("[USB-MSC] registered USB-backed disk id={} lun=0 blocks={} sector=512",id,disk.block_count());
+                                #[cfg(feature = "vfs_c2i1_candidate")]
+                                if option_env!("SUNLIGHT_VFS_C2J2A_USB_PCI").is_some_and(|allowed| {
+                                    allowed == alloc::format!("{bus:02x}:{slot:02x}.{function}")
+                                }) {
+                                    let mut marker = [0; 512];
+                                    let magic = b"VFS-C2J2A-DISPOSABLE-ONLY!";
+                                    let eligible = disk.read_block(0, &mut marker).is_ok()
+                                        && marker[400..].starts_with(magic);
+                                    if let Some(source) = eligible.then(|| {
+                                        crate::persistent_boot_mount::explicit_usb_source(id)
+                                    }).flatten() {
+                                        if disk.flush().is_ok() {
+                                            let incarnation = disk.geometry().unwrap().identity.incarnation;
+                                            crate::serial_println!(
+                                                "[VFS-C2J2A] PCI {:02x}:{:02x}.{} lun=0 parent={} source={} incarnation={:?} dma={:#x} bytes={} transport_bytes={}",
+                                                bus, slot, function, id, source, incarnation,
+                                                physical.as_u64(), crate::usb_xhci::DMA_PAGES * 4096, core::mem::size_of_val(&disk)
+                                            );
+                                            crate::vfs_n1j_test::install_usb(disk, physical, source);
+                                            return;
+                                        }
+                                    }
+                                    // An explicitly designated controller has no legacy fallback.
+                                    crate::storage::DEVICES.lock().remove_disk(id);
+                                    crate::serial_println!("[VFS-C2J2A] USB reservation refused parent={}", id);
+                                    return;
+                                }
                                 *DISK.lock() = Some(disk);
                                 DEVICE_ID.store(id, Ordering::Release);
                             }

@@ -11,7 +11,7 @@ use sunlight_virtio::ResetState;
 use sunlight_virtio::VirtioBlk;
 
 pub(crate) struct Probe {
-    pub(crate) device: VirtioBlk,
+    pub(crate) device: Option<VirtioBlk>,
     pub(crate) authority: DeviceLease,
     pub(crate) previous: Option<RequestId>,
     pub(crate) data: usize,
@@ -25,24 +25,26 @@ impl Probe {
     }
 
     pub(crate) fn confirm(&mut self, receipt: IoOutcome, operation: WireOp, lba: u64) {
-        if receipt.legacy().is_err() || self.device.has_uncertain_io() {
+        let device = self.device.as_ref().unwrap();
+        if receipt.legacy().is_err() || device.has_uncertain_io() {
             self.fence_transport();
             panic!("VFS: transport did not confirm settlement; medium remains fenced");
         }
-        verify(&self.device, &mut self.previous, receipt, operation, lba);
+        verify(device, &mut self.previous, receipt, operation, lba);
     }
 
     pub(crate) fn execute(&mut self, ticket: Operation) -> Block {
         let (lba, payload) = self.authority.command(&ticket).unwrap();
         let mut bytes = [0; 512];
+        let device = self.device.as_mut().unwrap();
         let (receipt, operation) = if let Some(payload) = payload {
-            let id = unsafe { self.device.start_write(lba, &payload) }.unwrap();
-            assert_eq!(self.device.outstanding(), Some(id));
-            assert_eq!(self.device.mapping_users(), Some(1));
-            assert_eq!(self.device.drain(0), DrainOutcome::Bounded { pending: 1 });
+            let id = unsafe { device.start_write(lba, &payload) }.unwrap();
+            assert_eq!(device.outstanding(), Some(id));
+            assert_eq!(device.mapping_users(), Some(1));
+            assert_eq!(device.drain(0), DrainOutcome::Bounded { pending: 1 });
             let snapshot = self.authority.snapshot();
             assert_eq!((snapshot.outstanding, snapshot.retained_data), (1, 1));
-            let Some(receipt) = (0..1_000_000).find_map(|_| unsafe { self.device.poll_write(id) })
+            let Some(receipt) = (0..1_000_000).find_map(|_| unsafe { device.poll_write(id) })
             else {
                 self.fence_transport();
                 panic!("write did not settle; DMA remains pinned");
@@ -52,7 +54,7 @@ impl Probe {
             (receipt, WireOp::Write)
         } else {
             (
-                unsafe { self.device.read_typed(lba, &mut bytes) },
+                unsafe { device.read_typed(lba, &mut bytes) },
                 WireOp::Read,
             )
         };
@@ -72,10 +74,11 @@ impl Probe {
     pub(crate) fn barrier(&mut self, transition: &Transition) {
         let ticket = self.authority.start_flush(transition).unwrap();
         assert!(self.authority.snapshot().flush_pending);
-        assert_eq!(self.device.drain(1), DrainOutcome::Complete);
-        assert_eq!(self.device.outstanding(), None);
+        let device = self.device.as_mut().unwrap();
+        assert_eq!(device.drain(1), DrainOutcome::Complete);
+        assert_eq!(device.outstanding(), None);
         let through_generation = self.previous.unwrap().generation;
-        let receipt = unsafe { self.device.flush_typed() };
+        let receipt = unsafe { device.flush_typed() };
         self.confirm(receipt, WireOp::Flush, 0);
         assert_eq!(
             receipt.durability,
@@ -119,7 +122,7 @@ pub(crate) fn initialize(mut device: VirtioBlk) -> Probe {
         || (cfg!(feature = "vfs_c2i1_candidate") && marker[400..].starts_with(marker_prefix)));
 
     Probe {
-        device,
+        device: Some(device),
         authority: DeviceLease::new(),
         previous,
         data: 0,
@@ -273,10 +276,10 @@ pub fn run(device: VirtioBlk) {
     assert!(writer_registry.retire(writer_registration));
     assert!(reader_registry.retire(reader_registration));
     probe.authority.remove_media(&media).unwrap();
-    assert!(!probe.device.has_uncertain_io());
-    let mut reset = unsafe { probe.device.begin_terminal_reset() };
+    assert!(!probe.device.as_mut().unwrap().has_uncertain_io());
+    let mut reset = unsafe { probe.device.as_mut().unwrap().begin_terminal_reset() };
     while reset.state == ResetState::Waiting {
-        reset = unsafe { probe.device.poll_terminal_reset() };
+        reset = unsafe { probe.device.as_mut().unwrap().poll_terminal_reset() };
     }
     assert_eq!(reset.state, ResetState::VerifiedRetained);
     assert_eq!(reset.outstanding, None);
@@ -285,7 +288,7 @@ pub fn run(device: VirtioBlk) {
         probe.previous.unwrap().queue_incarnation
     );
     assert_eq!(reset.device, probe.previous.unwrap().device);
-    assert_eq!(probe.device.mapping_users(), Some(0));
+    assert_eq!(probe.device.as_mut().unwrap().mapping_users(), Some(0));
     assert_eq!((probe.data, probe.barriers), (128, 192));
     crate::serial_println!("[VFS-N1I] PASS cycles=64 data=128 barriers=192 pending=0 mapping_users=0 reset=VerifiedRetained");
 }

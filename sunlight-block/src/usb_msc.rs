@@ -274,6 +274,15 @@ impl<T: Transport> Disk<T> {
         disk.blocks = last as u64 + 1;
         Ok(disk)
     }
+
+    pub fn transport(&self) -> &T {
+        &self.bot.transport
+    }
+
+    pub fn into_transport(self) -> T {
+        self.bot.transport
+    }
+
     fn scsi(&mut self, cdb: &[u8], input: bool, data: &mut [u8]) -> Result<(), Error> {
         match self.bot.command(cdb, input, data) {
             Err(Error::Failed) => {

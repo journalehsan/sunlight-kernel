@@ -465,6 +465,20 @@ impl DeviceLease {
         Ok(())
     }
 
+    /// Return the buffer after terminal transport shutdown. Media effects may
+    /// still be unknown, so the authority must already be fenced.
+    #[cfg(any(test, target_os = "none"))]
+    #[allow(dead_code)]
+    pub fn settle_lost_data(&self, operation: &Operation) -> Result<(), Error> {
+        let mut state = self.state.lock();
+        state.check_ticket(&operation.0)?;
+        if !matches!(state.phase, Phase::Fenced(_)) {
+            return Err(Error::Busy);
+        }
+        state.transport.pending.remove(&operation.0.key.id).ok_or(Error::Stale)?;
+        Ok(())
+    }
+
     #[cfg(test)]
     fn begin_transfer(&self, lease: &Lease, next: Registration) -> Result<Transition, Error> {
         if next == lease.owner {

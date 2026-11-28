@@ -221,6 +221,9 @@ pub extern "C" fn _start() -> ! {
     if linux_fixture_call(sunlight_ipc::NATIVE_SYSCALL_TAG | 33, 0, 0, 0)
         == sunlight_ipc::storage::FIXTURE_LINUX_PID as i64
     {
+        #[cfg(feature = "vfs-c2j1a-native-test")]
+        multi_virtio_linux();
+        #[cfg(not(feature = "vfs-c2j1a-native-test"))]
         linux_mount_fixture();
     }
     init_tmpfs_pages();
@@ -229,10 +232,13 @@ pub extern "C" fn _start() -> ! {
         || (cfg!(feature = "vfs-c1e2-test")
             && sunlight_ipc::getpid() == sunlight_ipc::storage::FIXTURE_RETIRING_PID)
     {
-        #[cfg(feature = "vfs-c1e7-test")]
+        #[cfg(feature = "vfs-c2j1a-native-test")]
+        sunlight_vfs_server::directory::attachment::multi_virtio_caller(debug_log);
+        #[cfg(all(feature = "vfs-c1e7-test", not(feature = "vfs-c2j1a-native-test")))]
         if sunlight_ipc::getpid() == sunlight_ipc::storage::FIXTURE_CALLER_PID {
             native_mutation_fixture();
         }
+        #[cfg(not(feature = "vfs-c2j1a-native-test"))]
         sunlight_vfs_server::directory::attachment::storage_caller(debug_log);
     }
     debug_log("[VFS]  VFS server started");
@@ -281,6 +287,12 @@ pub extern "C" fn _start() -> ! {
     for path in ["/mnt", "/mnt/volume", "/mnt/bad", "/mnt/other", "/mnt/exit"] {
         if matches!(vfs.stat(path), Err(FsError::NotFound)) {
             vfs.mkdir(path, 0, 0, 0o755).expect("storage fixture target");
+        }
+    }
+    #[cfg(feature = "vfs-c2j1a-native-test")]
+    for path in ["/mnt", "/mnt/parent-a", "/mnt/parent-b"] {
+        if matches!(vfs.stat(path), Err(FsError::NotFound)) {
+            vfs.mkdir(path, 0, 0, 0o755).expect("multi-VirtIO fixture target");
         }
     }
     #[cfg(feature = "vfs-c1e7-test")]
@@ -363,6 +375,15 @@ pub extern "C" fn _start() -> ! {
         drain_retention(&mut state);
         drain_stats(&mut state);
         drain_files(&mut state);
+        #[cfg(feature = "vfs-c2j1a-native-test")]
+        if state.vfs.lock().stat("/tmp/c2j1a-retire").is_ok() {
+            let handles = state.vfs.lock().open_handle_count();
+            assert!(handles >= 2);
+            debug_log(&alloc::format!(
+                "[VFS-C2J1A-NATIVE] service exiting with two committed attachments total_backend_handles={handles}"
+            ));
+            sunlight_ipc::ProcessExit::exit(0);
+        }
         #[cfg(feature = "vfs-c1e2-test")]
         let Some(msg) = sunlight_ipc::ipc_try_recv(ep) else {
             sunlight_ipc::process_yield();
@@ -2468,4 +2489,79 @@ fn init_tmpfs_pages() {
     unsafe {
         sunlight_mm::install_allocator(&PROVIDER);
     }
+}
+
+#[cfg(feature = "vfs-c2j1a-native-test")]
+fn multi_virtio_linux() -> ! {
+    let log = |message: &str| {
+        linux_fixture_call(sunlight_ipc::NATIVE_SYSCALL_TAG | 99,
+            message.as_ptr() as u64, message.len() as u64, 0);
+    };
+    let now = || {
+        let mut time = [0u64; 2];
+        assert_eq!(linux_fixture_call(228, 1, time.as_mut_ptr() as u64, 0), 0);
+        time[0] * 1000 + time[1] / 1_000_000
+    };
+    for (phase, live) in [
+        [true, true], [false, true], [true, true], [true, false], [true, true],
+        [false, false], [true, true],
+    ]
+        .into_iter().enumerate()
+    {
+        let request = alloc::format!("/tmp/c2j1a-phase-{phase}\0");
+        let deadline = now() + 15000;
+        loop {
+            let fd = linux_fixture_call(2, request.as_ptr() as u64, 0, 0);
+            if fd >= 0 {
+                assert_eq!(linux_fixture_call(3, fd as u64, 0, 0), 0);
+                break;
+            }
+            assert!(now() < deadline);
+            linux_fixture_call(24, 0, 0, 0);
+        }
+        let fd = linux_fixture_call(2, b"/proc/self/mountinfo\0".as_ptr() as u64, 0, 0);
+        assert!(fd >= 0);
+        let mut bytes = [0; 4096];
+        let count = linux_fixture_call(0, fd as u64, bytes.as_mut_ptr() as u64, bytes.len() as u64);
+        assert!((1..4096).contains(&count));
+        assert_eq!(linux_fixture_call(3, fd as u64, 0, 0), 0);
+        let info = core::str::from_utf8(&bytes[..count as usize]).unwrap();
+        for (i, name) in ["parent-a", "parent-b"].into_iter().enumerate() {
+            let mount = alloc::format!(" /mnt/{name} ");
+            let mut rows = info.lines().filter(|row| row.contains(&mount));
+            let row = rows.next();
+            assert_eq!(row.is_some(), live[i]);
+            assert!(rows.next().is_none());
+            let path = alloc::format!("/mnt/{name}/KEEP.TXT\0");
+            let mut capacity = [0u64; 15];
+            let status = linux_fixture_call(137, path.as_ptr() as u64, capacity.as_mut_ptr() as u64, 0);
+            if let Some(row) = row {
+                assert_eq!(status, 0);
+                assert_eq!(capacity[..3], [0x4d44, 512, 127006]);
+                assert_eq!(capacity[3], capacity[4]);
+                assert_eq!(capacity[9], 512);
+                assert!(row.contains(" rw - vfat helios-block:"));
+                log(&alloc::format!("[VFS-C2J1A-NATIVE] linux phase={phase} {row} statfs={:?}", &capacity[..5]));
+            } else {
+                assert_eq!(status, -2);
+                log(&alloc::format!("[VFS-C2J1A-NATIVE] linux phase={phase} absent={name} statfs=-2"));
+            }
+        }
+        let ack = alloc::format!("/tmp/c2j1a-ack-{phase}\0");
+        let fd = linux_fixture_call(2, ack.as_ptr() as u64, 0xc1, 0o600);
+        assert!(fd >= 0);
+        assert_eq!(linux_fixture_call(3, fd as u64, 0, 0), 0);
+    }
+    let deadline = now() + 5000;
+    loop {
+        if linux_fixture_call(2, b"/proc/self/mountinfo\0".as_ptr() as u64, 0, 0) == -5 {
+            assert_eq!(linux_fixture_call(137, b"/\0".as_ptr() as u64, 0, 0), -5);
+            break;
+        }
+        assert!(now() < deadline);
+        linux_fixture_call(24, 0, 0, 0);
+    }
+    log("[VFS-C2J1A-NATIVE] Linux retirement observed");
+    linux_fixture_call(60, 0, 0, 0);
+    loop { core::hint::spin_loop(); }
 }

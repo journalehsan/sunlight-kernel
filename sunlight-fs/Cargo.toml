@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-fs"
-version = "0.2.9882-alpha.2"
+version = "0.2.9894-alpha.2"
+
 
 
 
@@ -683,6 +684,7 @@ edition = "2021"
 
 [features]
 vfs-c2c-fixture = []
+vfs-c2j1b-fixture = []
 attachment-transactions = []
 boot-resources = ["dep:lz4_flex"]
 helios-git = []

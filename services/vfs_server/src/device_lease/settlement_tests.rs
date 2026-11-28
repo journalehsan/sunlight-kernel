@@ -34,12 +34,14 @@ fn settlement_tests_removed_media_retains_authenticated_buffer() {
             },
         )
         .unwrap();
+    assert_eq!(device.settle_lost_data(&op), Err(Error::Busy));
     device.remove_media(&media).unwrap();
     device.abandon(&op).unwrap();
     assert_eq!(device.snapshot().outstanding, 0);
     assert_eq!(device.snapshot().retained_data, 1);
     assert_eq!(device.register_media(geometry), Err(Error::Fenced));
-    device.complete(&op, Outcome::Failed).unwrap();
+    device.settle_lost_data(&op).unwrap();
+    assert_eq!(device.settle_lost_data(&op), Err(Error::Stale));
     assert_eq!(device.snapshot().retained_data, 0);
     assert_eq!(
         device.snapshot().status,
@@ -104,6 +106,52 @@ fn settlement_tests_loss_keeps_fence_after_late_ack() {
         Status::Fenced(Fence::TransportLost)
     );
     assert_eq!(device.acquire(owner(2)), Err(Error::Fenced));
+}
+
+#[test]
+fn settlement_tests_removed_media_keeps_flush_until_terminal_reset() {
+    let device = DeviceLease::new();
+    let session = device.bind_registration(owner(1)).unwrap();
+    let media = device
+        .register_media(Geometry {
+            blocks: 1,
+            block_bytes: 512,
+        })
+        .unwrap();
+    let lease = device
+        .acquire_authenticated(
+            &media,
+            &session,
+            Extent {
+                offset: 0,
+                length: 512,
+            },
+            Rights {
+                read: true,
+                write: true,
+                flush: true,
+            },
+        )
+        .unwrap();
+    let release = device.begin_release(&lease).unwrap();
+    let flush = device.start_flush(&release).unwrap();
+
+    device.remove_media(&media).unwrap();
+    assert_eq!(device.finish(&release), Err(Error::Fenced));
+    assert!(device.snapshot().flush_pending);
+    device
+        .complete_flush(&flush, Outcome::Ambiguous { applied: false })
+        .unwrap();
+    assert!(!device.snapshot().flush_pending);
+    assert_eq!(
+        device.snapshot().status,
+        Status::Fenced(Fence::MediaRemoved)
+    );
+    assert_eq!(device.finish(&release), Err(Error::Fenced));
+    assert_eq!(
+        device.complete_flush(&flush, Outcome::Success),
+        Err(Error::Stale)
+    );
 }
 
 #[test]

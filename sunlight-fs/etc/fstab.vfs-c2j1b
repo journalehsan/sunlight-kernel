@@ -1,0 +1,4 @@
+/dev/sda1 /boot bootfs defaults
+/dev/ram0 / tmpfs defaults
+PARTUUID=6b2415af-29be-4cc1-82f1-1429296fb031 /mnt/parent-a fat32 rw
+PARTUUID=6b2415af-29be-4cc1-82f1-1429296fb032 /mnt/parent-b fat32 rw

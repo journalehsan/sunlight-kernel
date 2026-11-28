@@ -2,12 +2,43 @@
 """Run the isolated probe using a freshly created disk and a separate boot ISO."""
 import argparse
 import hashlib
+import json
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
+
+
+def usb_unplug(path, evidence, replace):
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(5)
+        connection.connect(str(path))
+        with connection.makefile("rwb") as qmp:
+            transcript = [json.loads(qmp.readline())]
+            commands = [
+                {"execute": "qmp_capabilities"},
+                {"execute": "device_del", "arguments": {"id": "c2j2a-usb"}},
+            ]
+            if replace:
+                commands.append({"execute": "device_add", "arguments": {
+                    "driver": "usb-storage", "id": "c2j2a-replacement", "bus": "storage.0",
+                    "port": "1", "drive": "replacement", "removable": True,
+                }})
+            for command in commands:
+                transcript.append(command)
+                qmp.write(json.dumps(command).encode() + b"\n")
+                qmp.flush()
+                while True:
+                    reply = json.loads(qmp.readline())
+                    transcript.append(reply)
+                    if "event" in reply:
+                        continue
+                    assert "return" in reply, reply
+                    break
+            evidence.write_text(json.dumps(transcript, indent=2) + "\n")
 
 
 def main():
@@ -33,11 +64,34 @@ def main():
     parser.add_argument("--c1e11", action="store_true", help="verify persistent ordinary FAT writes")
     parser.add_argument("--c1e12", action="store_true", help="verify ordinary private mappings on committed FAT")
     parser.add_argument("--c2b", action="store_true", help="require early reservation of a separate PCI disk")
+    parser.add_argument("--c2j1a-native", action="store_true",
+                        help="qualify two disposable PCI parents using the isolated C2B fixture")
+    parser.add_argument("--c2j2a-usb", action="store_true",
+                        help="qualify explicit USB and VirtIO publication with the two-parent fixture")
+    parser.add_argument("--c2j2a-usb-unplug", action="store_true",
+                        help="disconnect the candidate USB device while its service lease is live")
+    parser.add_argument("--c2j2a-usb-replace", action="store_true",
+                        help="connect a second disposable USB image after disconnect")
+    parser.add_argument("--c2j1b-native", action="store_true",
+                        help="qualify automatic fstab publication on two GPT parents")
+    parser.add_argument("--c2j1b-implicit", choices=("gpt", "mbr", "raw", "invalid-mbr"),
+                        help="qualify the unconfigured /mnt producer on one disposable parent")
     parser.add_argument("--fsinfo", choices=("populated", "unknown"), default="unknown",
                         help="initial FSInfo hints for the native FAT32 probe")
     parser.add_argument("--check-n1o-artifacts", type=pathlib.Path,
                         help="verify a previously closed native FAT32 probe directory")
     args = parser.parse_args()
+    if args.c2j1b_implicit and (not args.kernel or args.c2j1b_native or args.c2j1a_native):
+        parser.error("--c2j1b-implicit requires its isolated --kernel")
+    args.c2j2a_usb_unplug |= args.c2j2a_usb_replace
+    args.c2j2a_usb |= args.c2j2a_usb_unplug
+    if args.c2j2a_usb and (args.c2j1b_native or args.c2j1b_implicit):
+        parser.error("--c2j2a-usb requires explicit publication")
+    args.c2j1a_native |= args.c2j1b_native or args.c2j2a_usb
+    if args.c2j1a_native and (any(vars(args)[mode] for mode in (
+            "n1i", "n1j", "n1m", "n1o", "c1c", "c1d", "c2b", "check_n1o_artifacts",
+            *(f"c1e{i}" for i in (1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12)), "c1e6b")) or not args.kernel):
+        parser.error("--c2j1a-native requires its isolated --kernel and no other probe mode")
     args.c1e12 = args.c1e12 or args.c2b
     args.c1e11 = args.c1e11 or args.c1e12
     args.c1e10 = args.c1e10 or args.c1e11
@@ -58,6 +112,8 @@ def main():
     if args.check_n1o_artifacts:
         check_n1o(args.check_n1o_artifacts, args.fsinfo, args.c1c, args.c1d)
         return
+    if args.c2j1a_native or args.c2j1b_implicit:
+        args.c1c = args.n1o = True
     attestation = (
         b"\n[VFS-N1M] PASS cycles=64 data=129 barriers=129 image_retired=1 pending=0 mapping_users=0 reset=VerifiedRetained"
         if args.n1m else
@@ -69,6 +125,10 @@ def main():
     )
     if args.n1o:
         attestation = b"\n[VFS-N1O] PASS ring3 FAT lifecycle cycles=4"
+    if args.c2j1a_native:
+        attestation = b"[VFS-C2J1A-NATIVE] native retirement observed"
+    if args.c2j1b_implicit:
+        attestation = b"[FSTAB] boot apply complete"
     if args.c1e1:
         attestation = b"\n[VFS-C1E1] PASS StorageCtl completed two unpublished preparations"
     if args.c1e2:
@@ -86,11 +146,18 @@ def main():
     if args.n1o:
         offset = 2048 * 512
         prefix = fat_prefix(args.c1c)
+        usb_prefix = prefix
+        if args.c2j2a_usb:
+            marker = b"VFS-C2J2A-DISPOSABLE-ONLY!"
+            usb_prefix = prefix[:400] + marker + prefix[400 + len(marker):]
         volume = work / "initial.fat"
         keep = work / "KEEP.TXT"
-        keep.write_bytes(b"untouched")
+        keep.write_bytes(b"seed-parent-A" if args.c2j1a_native else b"untouched")
         subprocess.run(["mkfs.fat", "-F", "32", "-s", "1", "-C", str(volume),
                         str((131072 - 2048) // 2)], check=True)
+        if args.c2j1a_native:
+            from vfs_native_multi_virtio import make_second_disk
+            make_second_disk(work, volume, prefix, args.fsinfo)
         subprocess.run(["mcopy", "-i", str(volume), str(keep), "::KEEP.TXT"], check=True)
         with volume.open("r+b") as fat:
             boot = fat.read(512)
@@ -106,11 +173,18 @@ def main():
                 fat.seek(sector * 512 + 488)
                 fat.write(hints)
         with disk.open("wb") as image, volume.open("rb") as fat:
-            image.write(prefix)
+            image.write(usb_prefix)
             shutil.copyfileobj(fat, image)
     else:
         expected[:len(marker)] = marker
         disk.write_bytes(expected)
+    if args.c2j1b_implicit:
+        from vfs_native_multi_virtio import configure_implicit
+        implicit_digest = configure_implicit(args.c2j1b_implicit, disk, volume)
+    automatic = None
+    if args.c2j1b_native:
+        from vfs_native_multi_virtio import configure_gpt
+        automatic = configure_gpt(work)
     with (work / "iso.log").open("wb") as log:
         subprocess.run(
             ["xorriso", "-indev", str(target / "sunlightos.iso"), "-outdev", str(iso),
@@ -123,7 +197,7 @@ def main():
         )
     device = "virtio-blk-pci,drive=n1h,disable-modern=on"
     boot_args = []
-    if args.c2b:
+    if args.c2b or args.c2j1a_native or args.c2j1b_implicit:
         boot_disk = work / "boot.raw"
         subprocess.run(["mkfs.fat", "-F", "32", "-C", str(boot_disk), "65536"], check=True)
         with boot_disk.open("rb") as image:
@@ -131,21 +205,57 @@ def main():
         boot_args = ["-drive", f"file={boot_disk},format=raw,if=none,id=bootfat,readonly=on",
                      "-device", "virtio-blk-pci,drive=bootfat,disable-modern=on,addr=0x0a"]
         device += ",addr=0x0b"
+    extra_args = []
+    if args.c2j1a_native:
+        extra_args = ["-drive", f"file={work / 'parent-b.raw'},format=raw,if=none,id=parentb,cache=writeback",
+                      "-device", "virtio-blk-pci,drive=parentb,disable-modern=on,addr=0x0c"]
+    if args.c2j2a_usb:
+        device = "usb-storage,id=c2j2a-usb,bus=storage.0,port=1,drive=n1h,removable=on"
+        boot_args += ["-device", "qemu-xhci,id=storage,addr=0x0b,p2=1,p3=0"]
+    if args.c2j2a_usb_replace:
+        replacement = work / "replacement.raw"
+        shutil.copyfile(disk, replacement)
+        with replacement.open("rb") as image:
+            replacement_digest = hashlib.file_digest(image, "sha256").digest()
+        extra_args += ["-drive", f"file={replacement},format=raw,if=none,id=replacement"]
+    if args.c2j2a_usb_unplug:
+        # Relative socket paths keep the QMP address within Unix socket limits.
+        qmp = work.resolve().relative_to(pathlib.Path.cwd()) / "qmp.sock"
+        extra_args += ["-qmp", f"unix:{qmp},server=on,wait=off"]
     with (work / "qemu.log").open("wb") as log, subprocess.Popen(
         ["qemu-system-x86_64", "-m", "2048M" if args.c1c else "1024M", "-smp", "1", "-cpu", "max",
          "-display", "none", "-monitor", "none", "-no-reboot", "-nic", "none",
          "-boot", "d", "-cdrom", str(iso), "-serial", f"file:{serial}",
          *boot_args,
          "-drive", f"file={disk},format=raw,if=none,id=n1h,cache=writeback",
-         "-device", device],
+         "-device", device, *extra_args],
         stdout=log, stderr=subprocess.STDOUT,
     ) as guest:
         try:
-            deadline = time.monotonic() + 60
-            while time.monotonic() < deadline and guest.poll() is None:
+            deadline = time.monotonic() + (180 if args.c2b or args.c2j1a_native or args.c2j1b_implicit else 60)
+            unplugged = False
+            while time.monotonic() < deadline and (args.c2j1a_native or guest.poll() is None):
                 if serial.exists():
                     output = serial.read_bytes()
-                    if (attestation in output
+                    if args.c2j2a_usb_unplug:
+                        if not unplugged and b"[VFS-C2J2A] USB disconnect fixture armed" in output:
+                            usb_unplug(qmp, work / "unplug-qmp.json", args.c2j2a_usb_replace)
+                            unplugged = True
+                        if unplugged and re.search(
+                            rb"\[VFS-C2J2A\] invalidated parent=1 reset_confirmed=true retained_dma=0 "
+                            rb"retained_data=0 flush_pending=false status=Fenced\(MediaRemoved\)", output
+                        ) and b"old descriptor failed, VirtIO survived" in output:
+                            break
+                    if (not args.c2j2a_usb_unplug and attestation in output
+                        and (not args.c2j1a_native or (
+                            guest.poll() == 0
+                            and b"[ACPI] Shutdown:" in output
+                            and output.count(b"[VFS-C1E2] exact service image retired") == (1 if args.c2j2a_usb else 2)
+                            and (not args.c2j2a_usb or b"[VFS-C2J2A] retired" in output)
+                            and b"[VFS-C2J1A-NATIVE] Linux retirement observed" in output
+                            and all(f"[SCHED] process_reaped pid={pid} ".encode() in output
+                                    for pid in (3, 39000, 39002))
+                        ))
                         and (not args.c1e2 or b"[VFS-C1E2] exact service image retired" in output)
                         and (not args.c1e6 or (
                             b"[VFS-C1E6] ordinary Linux mountinfo and statfs fail closed after service loss" in output
@@ -157,7 +267,9 @@ def main():
                         break
                     if b"KERNEL PANIC" in output or b"[VFS-N1O] ring3 panic" in output:
                         raise RuntimeError(f"guest panicked: {serial}")
-                time.sleep(0.1)
+                if args.c2j1a_native and guest.poll() is not None:
+                    raise RuntimeError(f"guest exited without complete qualification: {serial}")
+                time.sleep(0.01 if args.c2j2a_usb_unplug else 0.1)
             else:
                 raise RuntimeError(f"guest did not attest settlement: {serial}")
         finally:
@@ -168,6 +280,23 @@ def main():
                 except subprocess.TimeoutExpired:
                     guest.kill()
                     guest.wait()
+    if args.c2j2a_usb_unplug:
+        with (work / "boot.raw").open("rb") as image:
+            assert hashlib.file_digest(image, "sha256").digest() == boot_digest
+        if args.c2j2a_usb_replace:
+            with replacement.open("rb") as image:
+                assert hashlib.file_digest(image, "sha256").digest() == replacement_digest
+            assert serial.read_bytes().count(b"[VFS-C2J2A] PCI ") == 1
+        print("PASS: USB removal fenced the active lease and released reset-confirmed DMA")
+        return
+    if args.c2j1b_implicit:
+        from vfs_native_multi_virtio import verify_implicit
+        verify_implicit(work, args.c2j1b_implicit, disk, implicit_digest, boot_digest)
+        return
+    if args.c2j1a_native:
+        from vfs_native_multi_virtio import verify
+        verify(work, prefix, boot_digest, automatic, usb_prefix if args.c2j2a_usb else None)
+        return
     if args.c1e1 or args.c1e2:
         output = serial.read_bytes()
         if args.c2b:

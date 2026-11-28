@@ -6041,6 +6041,12 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
             |_, completion| (-(completion.errno as i64)) as u64,
         );
     }
+    if frame.rdi == api::AUTOMATIC_MNT_SOURCE {
+        #[cfg(feature = "vfs_c2j1b_candidate")]
+        return crate::persistent_boot_mount::automatic_mnt_source().unwrap_or(0);
+        #[cfg(not(feature = "vfs_c2j1b_candidate"))]
+        return 0;
+    }
     let target = if frame.rdi == api::MOUNT_FAT32 {
         match read_user_cstr(frame.rdx, api::TARGET_MAX) {
             Ok(bytes) => match alloc::string::String::from_utf8(bytes) {

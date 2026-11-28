@@ -66,7 +66,10 @@ pub(crate) fn virtio_partition(parent: u64, start: u64, blocks: u64) -> Option<D
     DEVICES.lock().find_extent(parent, start, blocks).filter(|info| info.parent == parent)
 }
 
-#[cfg(all(feature = "vfs_c2b_test", not(feature = "vfs_c2i1_candidate")))]
+#[cfg(all(
+    feature = "vfs_c2b_test",
+    any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")
+))]
 pub(crate) fn verify_early_reservation(mut try_mount: impl FnMut(u64) -> Result<(), FsError>) {
     use core::sync::atomic::Ordering;
     use sunlight_block::registry::MAX_DEVICES;

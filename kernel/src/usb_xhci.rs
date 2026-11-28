@@ -37,6 +37,7 @@ const STS_CNR: u32 = 1 << 11;
 const PORT_CCS: u32 = 1 << 0;
 const PORT_PED: u32 = 1 << 1;
 const PORT_PR: u32 = 1 << 4;
+const PORT_CONNECT_CHANGE: u32 = 1 << 17;
 const PORT_POWER: u32 = 1 << 9;
 const PORT_SPEED_SHIFT: u32 = 10;
 const PORT_WRITE_PRESERVE: u32 = PORT_POWER | (3 << 14) | (7 << 25);
@@ -128,8 +129,9 @@ pub struct Controller {
     event_cycle: bool,
 }
 
-// SAFETY: all access after boot is serialized by usb_storage::DISK.
-// MMIO belongs exclusively to this controller; DMA frames are never freed.
+// SAFETY: the legacy disk mutex or the exclusive lease binding serializes
+// access after boot. MMIO belongs exclusively to this controller. DMA frames
+// remain pinned until terminal reset is confirmed and the controller is dropped.
 unsafe impl Send for Controller {}
 
 impl Controller {
@@ -706,6 +708,17 @@ impl Controller {
         unsafe { write_volatile(self.operational.add(offset).cast::<u64>(), value) }
     }
 
+    pub(crate) fn media_present(&self) -> bool {
+        !self.dead && self.read_op32(PORTSC_BASE + (self.port as usize - 1) * PORT_STRIDE)
+            & (PORT_CCS | PORT_PED | PORT_CONNECT_CHANGE) == PORT_CCS | PORT_PED
+    }
+
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    pub(crate) fn terminal_reset(&mut self) -> bool {
+        self.dead = true;
+        self.reset_controller().is_ok()
+    }
+
     fn wait_op_bits(&self, offset: usize, mask: u32, set: bool) -> Result<(), Error> {
         let deadline = Deadline::new();
         while !deadline.expired() {
@@ -745,10 +758,7 @@ impl Transport for Controller {
         if data.len() > DATA_CAPACITY || data.is_empty() {
             return Err(Error::Unsupported);
         }
-        if self.read_op32(PORTSC_BASE + (self.port as usize - 1) * PORT_STRIDE)
-            & (PORT_CCS | PORT_PED)
-            != PORT_CCS | PORT_PED
-        {
+        if !self.media_present() {
             self.dead = true;
             return Err(Error::Offline);
         }

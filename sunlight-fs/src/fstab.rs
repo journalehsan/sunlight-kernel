@@ -1,9 +1,11 @@
 //! The single boot mount configuration, shared by the legacy VFS and storagectl.
 pub const MAX_FSTAB_ENTRIES: usize = 8;
-#[cfg(not(feature = "vfs-c2c-fixture"))]
+#[cfg(not(any(feature = "vfs-c2c-fixture", feature = "vfs-c2j1b-fixture")))]
 pub const FSTAB_TEXT: &str = include_str!("../etc/fstab");
-#[cfg(feature = "vfs-c2c-fixture")]
+#[cfg(all(feature = "vfs-c2c-fixture", not(feature = "vfs-c2j1b-fixture")))]
 pub const FSTAB_TEXT: &str = include_str!("../etc/fstab.vfs-c2c");
+#[cfg(feature = "vfs-c2j1b-fixture")]
+pub const FSTAB_TEXT: &str = include_str!("../etc/fstab.vfs-c2j1b");
 pub const MAX_FSTAB_BYTES: usize = 4096;
 
 pub fn parse_boot_fstab(

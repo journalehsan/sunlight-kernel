@@ -133,6 +133,20 @@ impl DeviceRegistry {
         Some(())
     }
 
+    /// Invalidate a physical incarnation and every alias as one registry operation.
+    pub fn remove_disk(&mut self, id: u64) -> bool {
+        if !self.get(id).is_some_and(|entry| entry.parent == 0) {
+            return false;
+        }
+        for (entry, reads) in self.entries.iter_mut().zip(&mut self.reads) {
+            if entry.is_some_and(|row| row.id == id || row.parent == id) {
+                *entry = None;
+                *reads = ReadTotals::ZERO;
+            }
+        }
+        true
+    }
+
     pub fn get(&self, id: u64) -> Option<DeviceInfo> {
         self.entries.iter().flatten().find(|e| e.id == id).copied()
     }
@@ -270,8 +284,7 @@ mod tests {
         let first = registry.register_disk(128, READ | WRITE).unwrap();
         assert!(registry.get(0).is_none());
         assert!(registry.get(999).is_none());
-        // Simulate a future replacement without adding hot-removal support.
-        registry.entries[0] = None;
+        assert!(registry.remove_disk(first));
         let replacement = registry.register_disk(256, READ).unwrap();
         assert_ne!(first, replacement);
         assert!(registry.get(first).is_none());
@@ -302,6 +315,16 @@ mod tests {
         assert_eq!(second.parent, usb);
         assert_eq!(first.operations & USB, 0);
         assert_eq!(second.operations & USB, USB);
+        assert!(!registry.remove_disk(second.id));
+        assert!(registry.remove_disk(usb));
+        assert_eq!(registry.resolve_extent(second.id), None);
+        assert_eq!(registry.get(usb), None);
+        assert_eq!(registry.find_extent(virtio, 10, 20), Some(first));
+        let replacement = registry.register_disk(100, READ | WRITE | FLUSH | USB).unwrap();
+        registry.register_partitions(replacement, &table).unwrap();
+        assert!(replacement > second.id);
+        assert_eq!(registry.resolve_extent(second.id), None);
+        assert_eq!(registry.find_extent(replacement, 10, 20).unwrap().parent, replacement);
     }
 
     #[test]

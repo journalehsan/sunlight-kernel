@@ -5,6 +5,8 @@ use crate::{
     vfs_n1i_test::{initialize, sector, Probe},
 };
 use alloc::vec::Vec;
+#[cfg(feature = "vfs_c2i1_candidate")]
+use alloc::boxed::Box;
 use spin::Mutex;
 use sunlight_block::{contract::Operation as WireOp, quiesce::DrainOutcome};
 use sunlight_ipc::vfs_rpc::{lifecycle::Caller, registration::Registration};
@@ -43,7 +45,12 @@ struct StorageReservation {
     ready: bool,
 }
 
+#[cfg(feature = "vfs_c2i1_candidate")]
+type UsbDisk = sunlight_block::usb_msc::Disk<crate::usb_xhci::Controller>;
+
 struct Qualification {
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    usb: Option<Box<UsbDisk>>,
     probe: Probe,
     media: Media,
     #[cfg(feature = "vfs_c1c_test")]
@@ -142,7 +149,9 @@ pub(crate) fn install(
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     assert!(slots.is_empty());
     slots.push(Qualification {
-            probe,
+            #[cfg(feature = "vfs_c2i1_candidate")]
+        usb: None,
+        probe,
             media,
             #[cfg(feature = "vfs_c1c_test")]
             physical,
@@ -154,11 +163,48 @@ pub(crate) fn install(
             done: false,
         });
     #[cfg(feature = "vfs_c2i1_candidate")]
+    let virtio_count = slots.iter().filter(|test| !test.is_usb()).count();
+    #[cfg(feature = "vfs_c2i1_candidate")]
     crate::serial_println!(
         "[VFS-C2J1A] retained parent={} queue={:#x} bounce={:#x} bytes={} bindings={} aggregate_bytes={}",
         physical.id, queue.as_u64(), bounce.as_u64(), (QUEUE_PAGES + 1) * 4096,
-        slots.len(), slots.len() * (QUEUE_PAGES + 1) * 4096
+        virtio_count, virtio_count * (QUEUE_PAGES + 1) * 4096
     );
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+pub(crate) fn install_usb(disk: UsbDisk, dma: PhysAddr, source: u64) {
+    let (physical, source) = crate::storage::DEVICES.lock().resolve_extent(source).unwrap();
+    let authority = DeviceLease::new();
+    let media = authority.register_media(Geometry { blocks: physical.blocks, block_bytes: 512 }).unwrap();
+    TEST.lock().push(Qualification {
+        usb: Some(Box::new(disk)),
+        probe: Probe { device: None, authority, previous: None, data: 0, barriers: 0 },
+        media,
+        physical,
+        source,
+        binding: None,
+        queue: dma,
+        bounce: dma + 0x4000u64,
+        done: false,
+    });
+}
+
+impl Qualification {
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    fn is_usb(&self) -> bool {
+        self.physical.operations & sunlight_block::registry::USB != 0
+    }
+
+    #[cfg(feature = "vfs_c1e2_test")]
+    fn transport_idle(&self) -> bool {
+        #[cfg(feature = "vfs_c2i1_candidate")]
+        if self.is_usb() {
+            return self.usb.as_ref().is_some_and(|disk| disk.transport().media_present()) && !self.done;
+        }
+        let disk = self.probe.device.as_ref().unwrap();
+        disk.outstanding().is_none() && disk.mapping_users() == Some(0)
+    }
 }
 
 pub(crate) fn bind(registration: Registration) {
@@ -203,6 +249,10 @@ pub(crate) fn acquire_storage(
 ) -> Result<u64, Error> {
     let mut slot = TEST.lock();
     let test = slot.iter_mut().find(|test| !test.done && test.source.id == source).ok_or(Error::Stale)?;
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if test.is_usb() && !test.transport_idle() {
+        return Err(Error::NoMedia);
+    }
     let binding = test.binding.as_mut()
         .filter(|binding| binding.registration == registration && binding.retirement.is_none())
         .ok_or(Error::Unauthorized)?;
@@ -234,6 +284,11 @@ pub(crate) fn acquire_storage(
         ready: false,
     });
     binding.active = Some(lease);
+    #[cfg(any(feature = "vfs_c2j1a_native_test", feature = "vfs_c2j1b_candidate"))]
+    crate::serial_println!(
+        "[VFS-C2J1A-NATIVE] acquired parent={} source={} start={} blocks={} lease={} epoch={}",
+        test.physical.id, source, test.source.start, test.source.blocks, generation, registration.epoch
+    );
     Ok(generation)
 }
 
@@ -249,6 +304,8 @@ pub(crate) fn storage_reply(
 ) -> bool {
     let mut slot = TEST.lock();
     let Some(test) = slot.iter_mut().find(|test| transaction(test, registration, caller, request)) else { return errno != 0 };
+    #[cfg(feature = "vfs_c1e2_test")]
+    let transport_idle = test.transport_idle();
     let Some(binding) = test.binding.as_mut()
         .filter(|binding| binding.registration == registration && binding.retirement.is_none())
     else { return false };
@@ -258,8 +315,7 @@ pub(crate) fn storage_reply(
     let snapshot = test.probe.authority.snapshot();
     let ownership_valid = if retained {
         #[cfg(feature = "vfs_c1e2_test")]
-        if !reservation.ready || test.probe.device.mapping_users() != Some(0)
-            || test.probe.device.outstanding().is_some()
+        if !reservation.ready || !transport_idle
         {
             return false;
         }
@@ -313,6 +369,7 @@ pub(crate) fn validate_storage_publication(
 ) -> bool {
     let mut slot = TEST.lock();
     let Some(test) = slot.iter_mut().find(|test| !test.done && transaction(test, registration, caller, cookie)) else { return false };
+    let transport_idle = test.transport_idle();
     let Some(binding) = test.binding.as_mut().filter(|binding| {
         binding.registration == registration && binding.retirement.is_none()
     }) else { return false };
@@ -325,8 +382,7 @@ pub(crate) fn validate_storage_publication(
         && binding.active.as_ref().is_some_and(|lease| lease.owner() == registration)
         && snapshot.status == Status::Active && snapshot.outstanding == 0
         && snapshot.retained_data == 0 && !snapshot.flush_pending
-        && test.probe.device.mapping_users() == Some(0)
-        && test.probe.device.outstanding().is_none()
+        && transport_idle
         && crate::storage::DEVICES.lock().resolve_extent(entry.source)
             == Some((test.physical, test.source));
     if let Some(generation) = commit_generation {
@@ -337,6 +393,11 @@ pub(crate) fn validate_storage_publication(
         #[cfg(feature = "vfs_c2i1_candidate")]
         {
             binding.committed_generation = Some(generation);
+            #[cfg(any(feature = "vfs_c2j1a_native_test", feature = "vfs_c2j1b_candidate"))]
+            crate::serial_println!(
+                "[VFS-C2J1A-NATIVE] committed parent={} lease={}",
+                test.physical.id, generation
+            );
         }
     }
     valid
@@ -430,9 +491,9 @@ pub(crate) fn run_registered(caller: Caller) {
         .write_authenticated(&binding.session, &lease, range, bytes)
         .unwrap();
     let (lba, payload) = probe.authority.command(&write).unwrap();
-    let id = unsafe { probe.device.start_write(lba, &payload.unwrap()) }.unwrap();
-    assert_eq!(probe.device.outstanding(), Some(id));
-    assert_eq!(probe.device.mapping_users(), Some(1));
+    let id = unsafe { probe.device.as_mut().unwrap().start_write(lba, &payload.unwrap()) }.unwrap();
+    assert_eq!(probe.device.as_mut().unwrap().outstanding(), Some(id));
+    assert_eq!(probe.device.as_mut().unwrap().mapping_users(), Some(1));
     binding.pending = Some((lease, write, id));
 }
 
@@ -455,6 +516,18 @@ pub(crate) fn native_block(
                     || matches_generation(binding, generation))
         }))
         .ok_or(Error::Unauthorized)?;
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if test.is_usb() && test.usb.as_ref().is_some_and(|disk| !disk.transport().media_present()) {
+        let parent = test.physical.id;
+        let index = slot.iter().position(|test| test.physical.id == parent).ok_or(Error::Stale)?;
+        run_usb_work(slot, index, UsbWork::Remove, bytes)?;
+        return Err(Error::NoMedia);
+    }
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if test.is_usb() && matches!(op, 0x101..=0x103 | 0x106) {
+        let parent = test.physical.id;
+        return usb_block(slot, parent, op, lba, bytes);
+    }
     let binding = test.binding.as_mut().ok_or(Error::Unauthorized)?;
     let owner = binding.registration.owner;
     if owner.pid != caller.pid
@@ -526,7 +599,7 @@ pub(crate) fn native_block(
     match op {
         0x101..=0x102 | 0x105 => {
             #[cfg(feature = "vfs_c1c_test")]
-            let window = test.source.start..test.source.start + test.source.blocks;
+            let window = test.source.start..test.source.start.checked_add(test.source.blocks).ok_or(Error::Stale)?;
             #[cfg(not(feature = "vfs_c1c_test"))]
             let window = if cfg!(feature = "vfs-n1o-test") {
                 2048..BLOCKS
@@ -549,7 +622,7 @@ pub(crate) fn native_block(
                         .write_authenticated(&binding.session, lease, range, *bytes)?;
                 if op == 0x105 {
                     let (lba, payload) = probe.authority.command(&ticket)?;
-                    let id = unsafe { probe.device.start_write(lba, &payload.unwrap()) }
+                    let id = unsafe { probe.device.as_mut().unwrap().start_write(lba, &payload.unwrap()) }
                         .unwrap_or_else(|_| {
                             probe.fence_transport();
                             panic!("VFS-N1M: submission failed; medium remains fenced");
@@ -582,8 +655,8 @@ pub(crate) fn native_block(
                 ),
                 (0, 0, false)
             );
-            assert_eq!(probe.device.outstanding(), None);
-            assert_eq!(probe.device.mapping_users(), Some(0));
+            assert_eq!(probe.device.as_mut().unwrap().outstanding(), None);
+            assert_eq!(probe.device.as_mut().unwrap().mapping_users(), Some(0));
             binding.settled = Some(release);
             crate::serial_println!(
                 "[VFS-N1O] settled lease={} pending=0 mapping_users=0 queue={:#x} bounce={:#x} retained_bytes={}",
@@ -599,8 +672,10 @@ pub(crate) fn native_block(
                 (snapshot.status, snapshot.outstanding, snapshot.retained_data, snapshot.flush_pending),
                 (Status::Vacant, 0, 0, false)
             );
-            assert_eq!(probe.device.outstanding(), None);
-            assert_eq!(probe.device.mapping_users(), Some(0));
+            if let Some(disk) = probe.device.as_ref() {
+                assert_eq!(disk.outstanding(), None);
+                assert_eq!(disk.mapping_users(), Some(0));
+            }
             binding.settled = None;
             binding.active = None;
             #[cfg(feature = "vfs_c2i1_candidate")]
@@ -663,6 +738,15 @@ fn withdraw_parent(test: &mut Qualification, registration: Registration) {
             let _ = authority.transport_lost(&lease);
         } else {
             binding.retirement = Some(authority.retire(&lease).unwrap());
+        #[cfg(feature = "vfs_c2j1a_native_test")]
+        {
+            assert!(binding.storage.is_none());
+            assert_eq!(binding.committed_generation, binding.wire_generation);
+            crate::serial_println!(
+                "[VFS-C2J1A-NATIVE] retiring parent={} lease={} reservations=0 attachments=1",
+                test.physical.id, binding.wire_generation.unwrap()
+            );
+        }
         }
         return;
     }
@@ -698,13 +782,53 @@ pub(crate) fn image_retired(image: RecipientIdentity) {
 }
 
 pub(crate) fn settle_retired() {
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    settle_usb_retired();
     let mut slot = TEST.lock();
     for test in slot.iter_mut() {
         settle_parent(test);
     }
+    #[cfg(feature = "vfs_c2j1a_native_test")]
+    if FIXTURE_REAPED.load(core::sync::atomic::Ordering::Acquire) == 0b111
+        && slot.len() == 2
+        && slot.iter().all(|test| {
+            let snapshot = test.probe.authority.snapshot();
+            test.binding.is_none() && snapshot.status == Status::Vacant
+                && snapshot.outstanding == 0 && snapshot.retained_data == 0
+                && !snapshot.flush_pending && test.transport_idle()
+        })
+    {
+        drop(slot);
+        #[cfg(debug_assertions)]
+        {
+            let (rows, refs) = crate::process::fd_table::FdTable::service_description_counts();
+            crate::serial_println!("[VFS-C2J1A-NATIVE] shutdown global service_description_rows={rows} refs={refs}");
+        }
+        crate::serial_println!("[VFS-C2J1A-NATIVE] shutdown fenced_parents=2 active_leases=0");
+        crate::arch::x86_64::acpi::shutdown();
+    }
+}
+
+#[cfg(feature = "vfs_c2j1a_native_test")]
+static FIXTURE_REAPED: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+#[cfg(feature = "vfs_c2j1a_native_test")]
+pub(crate) fn fixture_reaped(pid: usize, status: i32) {
+    use sunlight_ipc::storage::{FIXTURE_CALLER_PID, FIXTURE_LINUX_PID};
+    if status == 0 {
+        let bit = match pid as u64 {
+            3 => 0b001,
+            FIXTURE_CALLER_PID => 0b010,
+            FIXTURE_LINUX_PID => 0b100,
+            _ => return,
+        };
+        FIXTURE_REAPED.fetch_or(bit, core::sync::atomic::Ordering::Release);
+    }
 }
 
 fn settle_parent(test: &mut Qualification) {
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    if test.is_usb() { return; }
     if !test
         .binding
         .as_ref()
@@ -721,14 +845,19 @@ fn settle_parent(test: &mut Qualification) {
             let snapshot = test.probe.authority.snapshot();
             assert_eq!(snapshot.status, Status::Vacant);
             assert_eq!((snapshot.outstanding, snapshot.retained_data, snapshot.flush_pending), (0, 0, false));
-            assert_eq!(test.probe.device.outstanding(), None);
-            assert_eq!(test.probe.device.mapping_users(), Some(0));
+            assert_eq!(test.probe.device.as_mut().unwrap().outstanding(), None);
+            assert_eq!(test.probe.device.as_mut().unwrap().mapping_users(), Some(0));
             crate::serial_println!(
                 "[VFS-C1E2] exact service image retired lease=vacant pending=0 mapping_users=0 queue={:#x} bounce={:#x} retained_bytes={}",
                 test.queue.as_u64(), test.bounce.as_u64(), (QUEUE_PAGES + 1) * 4096
             );
         }
         test.binding = None;
+        #[cfg(feature = "vfs_c2j1a_native_test")]
+        crate::serial_println!(
+            "[VFS-C2J1A-NATIVE] retired parent={} preparations=0 leases=0 attachments=0 commands=0 mapping_users=0 retained_data=0 flush_pending=0",
+            test.physical.id
+        );
         return;
     }
     let (_, write, id) = binding.pending.as_ref().unwrap();
@@ -738,7 +867,7 @@ fn settle_parent(test: &mut Qualification) {
         probe.authority.start_flush(retirement).unwrap_err(),
         Error::Busy
     );
-    let receipt = (0..1_000_000).find_map(|_| unsafe { probe.device.poll_write(*id) });
+    let receipt = (0..1_000_000).find_map(|_| unsafe { probe.device.as_mut().unwrap().poll_write(*id) });
     let Some(receipt) = receipt else {
         probe.fence_transport();
         panic!("N1J: write did not settle; the medium and DMA remain fenced");
@@ -750,7 +879,7 @@ fn settle_parent(test: &mut Qualification) {
         probe.authority.complete_live(write, None),
         Err(Error::Stale)
     );
-    assert_eq!(probe.device.drain(1), DrainOutcome::Complete);
+    assert_eq!(probe.device.as_mut().unwrap().drain(1), DrainOutcome::Complete);
     probe.barrier(retirement);
     let snapshot = probe.authority.snapshot();
     assert_eq!(snapshot.status, Status::Vacant);
@@ -763,10 +892,10 @@ fn settle_parent(test: &mut Qualification) {
         (0, 0, false)
     );
     probe.authority.remove_media(&test.media).unwrap();
-    assert!(!probe.device.has_uncertain_io());
-    let mut reset = unsafe { probe.device.begin_terminal_reset() };
+    assert!(!probe.device.as_mut().unwrap().has_uncertain_io());
+    let mut reset = unsafe { probe.device.as_mut().unwrap().begin_terminal_reset() };
     while reset.state == ResetState::Waiting {
-        reset = unsafe { probe.device.poll_terminal_reset() };
+        reset = unsafe { probe.device.as_mut().unwrap().poll_terminal_reset() };
     }
     let last = probe.previous.unwrap();
     assert_eq!(reset.state, ResetState::VerifiedRetained);
@@ -774,7 +903,7 @@ fn settle_parent(test: &mut Qualification) {
         (reset.device, reset.queue_incarnation, reset.outstanding),
         (last.device, last.queue_incarnation, None)
     );
-    assert_eq!(probe.device.mapping_users(), Some(0));
+    assert_eq!(probe.device.as_mut().unwrap().mapping_users(), Some(0));
     assert_eq!((probe.data, probe.barriers), (128, 129));
     test.done = true;
     test.binding = None;
@@ -788,4 +917,178 @@ fn settle_parent(test: &mut Qualification) {
     crate::serial_println!("[VFS-N1J] PASS cycles=64 data=129 barriers=129 image_retired=1 pending=0 mapping_users=0 reset=VerifiedRetained");
     #[cfg(feature = "vfs-n1m-test")]
     crate::serial_println!("[VFS-N1M] PASS cycles=64 data=129 barriers=129 image_retired=1 pending=0 mapping_users=0 reset=VerifiedRetained");
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+enum UsbWork {
+    Data(Operation, u64, Option<Block>),
+    Flush(Flush, Option<Transition>),
+    Remove,
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+fn usb_block(
+    mut slots: spin::MutexGuard<'_, Vec<Qualification>>,
+    parent: u64,
+    op: u64,
+    lba: u64,
+    bytes: &mut Block,
+) -> Result<u64, Error> {
+    let index = slots.iter().position(|test| test.physical.id == parent).ok_or(Error::Stale)?;
+    let test = &mut slots[index];
+    let binding = test.binding.as_ref().ok_or(Error::Unauthorized)?;
+    let lease = binding.active.as_ref().ok_or(Error::Stale)?;
+    if binding.retirement.is_some() || binding.settled.is_some() || test.usb.is_none() {
+        return Err(Error::Busy);
+    }
+    if crate::storage::DEVICES.lock().resolve_extent(test.source.id) != Some((test.physical, test.source)) {
+        return Err(Error::Stale);
+    }
+    let authority = &test.probe.authority;
+    let work = if !test.usb.as_ref().unwrap().transport().media_present() {
+        UsbWork::Remove
+    } else if op == 0x103 || op == 0x106 {
+        let transition = if op == 0x103 {
+            authority.request_flush(&binding.session, lease)?
+        } else {
+            authority.begin_release(lease)?
+        };
+        let ticket = authority.start_flush(&transition)?;
+        UsbWork::Flush(ticket, (op == 0x106).then_some(transition))
+    } else {
+        let end = test.source.start.checked_add(test.source.blocks).ok_or(Error::OutOfRange)?;
+        if !(test.source.start..end).contains(&lba) {
+            return Err(Error::OutOfRange);
+        }
+        let range = Extent { offset: lba.checked_mul(512).ok_or(Error::OutOfRange)?, length: 512 };
+        let ticket = if op == 0x101 {
+            authority.read_authenticated(&binding.session, lease, range)?
+        } else {
+            authority.write_authenticated(&binding.session, lease, range, *bytes)?
+        };
+        let (absolute, payload) = authority.command(&ticket)?;
+        UsbWork::Data(ticket, absolute, payload)
+    };
+    run_usb_work(slots, index, work, bytes)?;
+    Ok(0)
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+fn run_usb_work(
+    mut slots: spin::MutexGuard<'_, Vec<Qualification>>,
+    index: usize,
+    work: UsbWork,
+    bytes: &mut Block,
+) -> Result<(), Error> {
+    use sunlight_block::BlockDevice;
+
+    // Taking the transport excludes other submitters while leaving admission,
+    // cancellation and retirement accessible. Only xHCI's bounce area is DMA
+    // visible. The caller's copied block stays on the synchronous kernel stack.
+    let mut disk = slots[index].usb.take().ok_or(Error::Busy)?;
+    drop(slots);
+    let result = match &work {
+        UsbWork::Data(_, lba, Some(payload)) => disk.write_block(*lba, payload),
+        UsbWork::Data(_, lba, None) => disk.read_block(*lba, bytes),
+        UsbWork::Flush(..) => disk.flush(),
+        UsbWork::Remove => Err(sunlight_block::BlockError::Unavailable),
+    };
+    let mut slots = TEST.lock();
+    let test = &mut slots[index];
+    let authority = &test.probe.authority;
+    if result.is_ok() && disk.transport().media_present() {
+        test.usb = Some(disk);
+        match work {
+            UsbWork::Data(ticket, _, payload) => {
+                authority.complete_live(&ticket, payload.is_none().then_some(*bytes))?;
+                let binding = test.binding.as_ref().ok_or(Error::Stale)?;
+                if binding.retirement.is_some()
+                    || binding.storage.as_ref().is_some_and(|entry| entry.cancelled)
+                {
+                    return Err(Error::Stale);
+                }
+            }
+            UsbWork::Flush(ticket, release) => {
+                authority.complete_flush(&ticket, Outcome::Success)?;
+                if let Some(release) = release {
+                    let binding = test.binding.as_mut().ok_or(Error::Stale)?;
+                    if binding.retirement.is_none() {
+                        binding.settled = Some(release);
+                        crate::serial_println!("[VFS-C2J2A] settled parent={} lease={} pending=0 mapping_users=0 retained_dma={}",
+                            test.physical.id, binding.wire_generation.unwrap(), crate::usb_xhci::DMA_PAGES * 4096);
+                    }
+                }
+            }
+            UsbWork::Remove => unreachable!(),
+        }
+        return Ok(());
+    }
+
+    // Invalidate before attempting reset. Reset settles DMA ownership only. It
+    // cannot confirm a write's media effect or a cache synchronization.
+    let parent = test.physical.id;
+    let dma = test.queue;
+    authority.remove_media(&test.media)?;
+    if let UsbWork::Data(ticket, ..) = &work {
+        authority.abandon(ticket)?;
+    }
+    test.done = true;
+    crate::storage::DEVICES.lock().remove_disk(parent);
+    drop(slots);
+    let reset_confirmed = (*disk).into_transport().terminal_reset();
+    if reset_confirmed {
+        let mut pmm = crate::PMM.lock();
+        for page in 0..crate::usb_xhci::DMA_PAGES {
+            pmm.free_frame(dma + (page * 4096) as u64);
+        }
+        drop(pmm);
+        let slots = TEST.lock();
+        let authority = &slots[index].probe.authority;
+        match work {
+            UsbWork::Data(ticket, ..) => authority.settle_lost_data(&ticket)?,
+            UsbWork::Flush(ticket, _) => authority.complete_flush(&ticket, Outcome::Ambiguous { applied: false })?,
+            UsbWork::Remove => {}
+        }
+    }
+    let retained = if reset_confirmed { 0 } else { crate::usb_xhci::DMA_PAGES * 4096 };
+    let snapshot = TEST.lock()[index].probe.authority.snapshot();
+    crate::serial_println!(
+        "[VFS-C2J2A] invalidated parent={} reset_confirmed={} retained_dma={} retained_data={} flush_pending={} status={:?} result={:?}",
+        parent, reset_confirmed, retained, snapshot.retained_data, snapshot.flush_pending, snapshot.status, result
+    );
+    Err(Error::Fenced)
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+fn settle_usb_retired() {
+    let mut slots = TEST.lock();
+    let Some((index, test)) = slots.iter_mut().enumerate().find(|(_, test)| {
+        test.usb.as_ref().is_some_and(|disk| !disk.transport().media_present()
+            || test.binding.as_ref().is_some_and(|binding| binding.image_retired))
+    }) else {
+        return;
+    };
+    let work = if !test.usb.as_ref().unwrap().transport().media_present() {
+        UsbWork::Remove
+    } else {
+        let Some(retirement) = test.binding.as_ref().and_then(|binding| binding.retirement.as_ref()) else {
+            return;
+        };
+        let Ok(ticket) = test.probe.authority.start_flush(retirement) else {
+            if test.probe.authority.snapshot().status == Status::Vacant {
+                test.binding = None;
+            }
+            return;
+        };
+        UsbWork::Flush(ticket, None)
+    };
+    if run_usb_work(slots, index, work, &mut [0; 512]).is_ok() {
+        let mut slots = TEST.lock();
+        let test = &mut slots[index];
+        if test.probe.authority.snapshot().status == Status::Vacant {
+            test.binding = None;
+            crate::serial_println!("[VFS-C2J2A] retired parent={} pending=0 mapping_users=0 retained_dma={}",
+                test.physical.id, crate::usb_xhci::DMA_PAGES * 4096);
+        }
+    }
 }

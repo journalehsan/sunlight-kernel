@@ -3667,21 +3667,57 @@ VFS-C2J is **PARTIAL**. The reserved non-boot VirtIO path supports a
 unique manual raw, MBR or GPT source and supplies authenticated extent
 geometry to the existing FAT attachment transaction. The runtime
 constructor remains for unreserved VirtIO and USB. Both gates still
-report 71 references and four findings. Continue by integrating registered
-USB transport settlement and per-parent VirtIO lease ownership, then
-migrate automatic runtime publication before retiring the kernel
+report 71 references and four findings. Per-parent VirtIO lease
+ownership is qualified below. Registered USB settlement and automatic
+runtime publication remain prerequisites to retiring the kernel
 constructor. See the [C2J report](vfs-runtime-fat-backend-retirement.md)
 and [results](vfs-runtime-fat-backend-retirement-results.json).
 
-VFS-C2J1A is **PARTIAL**. The opt-in candidate now binds the existing
-authenticated lease and transport lifecycle independently to each eligible
-registered VirtIO parent. Explicit StorageCtl preparation and publication
-remain the entry points. Hosted N1D tests cover two concurrent attachments
-and independent withdrawal and persistence. Two-disk guest dispatch,
-closed-image verification and DMA accounting remain unqualified.
-See the [C2J1A report](vfs-independent-virtio-parent-bindings.md) and
-[results](vfs-independent-virtio-parent-bindings-results.json).
-C2J1B still owns automatic startup publication.
+VFS-C2J1A implemented independent authenticated leases and retained
+transport bindings for eligible registered VirtIO parents. The
+[original hosted qualification](vfs-independent-virtio-parent-bindings.md)
+and [results](vfs-independent-virtio-parent-bindings-results.json)
+recorded the physical guest gap.
+
+VFS-C2J1A-Native is **PASS** for two physical VirtIO parents in the isolated
+single-vCPU, 2 GiB C2B fixture. Explicit StorageCtl transactions commit
+two FAT mounts concurrently. Independent withdrawal in both directions
+preserves the surviving mount ID and lease, and Linux confirms withdrawal
+before reattachment. Both parents recover exact persistent payloads, settle
+independently on authenticated service retirement, and pass read-only
+closed-image verification. Retained DMA is 20,480 bytes per parent and
+40,960 bytes in aggregate. The boot image is unchanged. Both ownership
+gates remain **FAIL** with the four historical findings. See the
+[native qualification](vfs-native-multi-virtio-qualification.md) and
+[results](vfs-native-multi-virtio-qualification-results.json).
+
+VFS-C2J1B is **PASS** for isolated native automatic publication and
+**PARTIAL** pending guarded ordinary boot. It connects VirtIO reservations
+to init's existing `storagectl fstab` pass. Configured GPT entries use exact
+source and target matching, with one ownership transaction per physical parent. A single
+unconfigured reserved GPT, MBR or raw FAT source uses the implicit `/mnt`
+target when the configured table does not claim it. Commit acknowledgement
+precedes the mount success diagnostic. Both GPT mounts passed inventory,
+Linux mountinfo and statfs, withdrawal, persistent readback and closed-image
+checks with each FSInfo variant. The two bindings retain 40,960 bytes of DMA.
+Boot FAT and USB still require migration. See the
+[automatic publication report](vfs-automatic-virtio-service-publication.md)
+and [results](vfs-automatic-virtio-service-publication-results.json).
+
+VFS-C2J2A is **PARTIAL** overall. An explicitly designated disposable USB
+LUN can use the existing per-parent lease authority, authenticated block
+syscalls and StorageCtl/N1D transactions. The mixed USB and VirtIO fixture
+passed explicit publication, ordinary reads and writes, synchronization,
+withdrawal, reattachment and independent closed-image FAT verification.
+Live QMP disconnect and replacement invalidated the old parent and alias.
+Confirmed reset returned USB DMA, the old descriptor rejected I/O, and the
+replacement image stayed unchanged. The lease stays fenced when a write
+or flush lacks confirmation. Boot discovery remains the entry point for
+a fresh USB media incarnation. Automatic USB publication is
+deferred to C2J2B. The ordinary guard still blocks boot, and legacy USB,
+unreserved VirtIO and persistent boot FAT constructor paths remain.
+See the [USB ownership report](vfs-authenticated-usb-storage-ownership.md)
+and [results](vfs-authenticated-usb-storage-ownership-results.json).
 
 The remaining cutover must qualify the protected and shared-worker paths in guarded native
 boot, install authoritative root and cwd admission for remaining ordinary

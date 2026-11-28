@@ -1,0 +1,612 @@
+{
+  "milestone": "VFS-C2J2A",
+  "status": "PARTIAL",
+  "primary_authenticated_usb_ownership": "PASS",
+  "production_defaults": "unchanged",
+  "candidate": {
+    "selection": "SUNLIGHT_VFS_C2J2A_USB_PCI=00:0b.0",
+    "marker_lba": 0,
+    "marker_byte": 400,
+    "automatic_usb_publication": "deferred to C2J2B"
+  },
+  "native_usb": {
+    "unknown_fsinfo": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/native-final-unknown.log",
+      "serial": "target/vfs-n1o-qemu-bz09uet_/serial.log",
+      "qemu": "target/vfs-n1o-qemu-bz09uet_/qemu.log",
+      "verification": "target/vfs-n1o-qemu-bz09uet_/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 1,
+            "source": 2,
+            "queue": "0x10bf000",
+            "bounce": "0x10c3000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ],
+            "backend": "USB BOT",
+            "lun": 0,
+            "transport_incarnation": "1",
+            "transport_object_bytes": 224
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10ca000",
+            "bounce": "0x10ce000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ],
+            "backend": "VirtIO"
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "83ef17c52c7ef351f9c2e847be49dbbc14a17a40e3d853232672cc09f7c780e5",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "a18e261fe052a9fb10190400fddd2997fbac1973e57a1416f47079b35654a011",
+            "initial_fat_sha256": "07264f71176282953b3d902bef979f68e585e72eb45e7d551bed7e1f5090566b",
+            "closed_fat_sha256": "601e8afc818fa648f9cf1c573894d5067c543f486410c23c3a48c2057c6ac8db",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "763f44e4bc50c38204b70945cf66aab3ddbd17e5af24295aa894f11190f2ff57",
+            "initial_fat_sha256": "447fe44f78a54ee3186f4169a34fd516c042382711a3ef18ddc832a45a476f99",
+            "closed_fat_sha256": "c8a6acf11bf84cb333089c6891c047b24f52a5a955bb3ef56db21c686f466fae",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      }
+    },
+    "populated_fsinfo": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/native-final-populated.log",
+      "serial": "target/vfs-n1o-qemu-pkibpxly/serial.log",
+      "qemu": "target/vfs-n1o-qemu-pkibpxly/qemu.log",
+      "verification": "target/vfs-n1o-qemu-pkibpxly/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 1,
+            "source": 2,
+            "queue": "0x10bf000",
+            "bounce": "0x10c3000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ],
+            "backend": "USB BOT",
+            "lun": 0,
+            "transport_incarnation": "1",
+            "transport_object_bytes": 224
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10ca000",
+            "bounce": "0x10ce000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ],
+            "backend": "VirtIO"
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "ef9649ff4854066eeed47d7fcd2ecfde891e291cd315d1ede58e1b19f1800560",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "a4c3c5db05024f6a4ea9765c5cfb11dcf6fac70a9435513defdd4ef2e9444b56",
+            "initial_fat_sha256": "29ae681de71849193c3a8cf28a28e09ef9e5c0c30953e2a954db3d1b29458b38",
+            "closed_fat_sha256": "a7c5cfff772f6d04a4fde0bd8619be052ba9dd67dfcb78cdce9b14fce2e69734",
+            "changed_fat_sectors": [
+              1,
+              7,
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "7ec449c463e49c71d6e490640e7458eaac23efd25f16364898333ac134b9dfc9",
+            "initial_fat_sha256": "4b303b9e131f5e28b1b170b0a7b14f12695b022b4ffe014023e48965bb8f1932",
+            "closed_fat_sha256": "f52d936361db26fa97883203fb0d7525b75f0324eb1c5df881b84791ae440c4f",
+            "changed_fat_sectors": [
+              1,
+              7,
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      }
+    },
+    "mixed_parent_identity": {
+      "usb_port": 1,
+      "slot": 1,
+      "usb_interface": 0,
+      "lun": 0,
+      "usb_alias_extent": {
+        "start": 2048,
+        "blocks": 129024
+      },
+      "service_epoch": 1
+    },
+    "disconnect": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/unplug-final.log",
+      "serial": "target/vfs-n1o-qemu-017wdx_0/serial.log",
+      "qemu": "target/vfs-n1o-qemu-017wdx_0/qemu.log",
+      "qmp": "target/vfs-n1o-qemu-017wdx_0/unplug-qmp.json",
+      "reset_confirmed": true,
+      "retained_dma_bytes": 0,
+      "retained_data": 0,
+      "flush_pending": false,
+      "fence": "MediaRemoved",
+      "old_descriptor_io": "rejected",
+      "virtio_lease": "unaffected"
+    },
+    "replacement_fenced_in_same_boot": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/replace-final.log",
+      "serial": "target/vfs-n1o-qemu-yjm0064z/serial.log",
+      "qemu": "target/vfs-n1o-qemu-yjm0064z/qemu.log",
+      "qmp": "target/vfs-n1o-qemu-yjm0064z/unplug-qmp.json",
+      "reset_confirmed": true,
+      "retained_dma_bytes": 0,
+      "retained_data": 0,
+      "flush_pending": false,
+      "fence": "MediaRemoved",
+      "old_descriptor_io": "rejected",
+      "virtio_lease": "unaffected",
+      "replacement_unchanged_sha256": "3c63e88200af01d104594763a60cfd38081ad7c5d3b4eb82a8e4acfd2579cd48"
+    },
+    "raw_and_gpt_publication": {
+      "status": "NOT_RUN",
+      "reason": "native USB fixture uses an MBR alias"
+    },
+    "same_boot_replacement_readmission": {
+      "status": "NOT_RUN",
+      "reason": "driver discovery occurs at boot"
+    },
+    "forced_data_or_flush_timeout_and_unconfirmed_xhci_reset": {
+      "status": "NOT_RUN",
+      "reason": "fixture provides real QMP disconnect and device add, with no xHCI timeout/reset fault injector"
+    }
+  },
+  "hosted": {
+    "block_virtio_fat_filesystem_and_ipc": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/storage-libs.log",
+      "tests": 420
+    },
+    "usb_msc": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/storage-libs.log",
+      "tests": 13,
+      "subset": true
+    },
+    "service_and_lease_settlement": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/service-host.log",
+      "tests": 98
+    },
+    "registration": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/registration.log",
+      "tests": 121
+    },
+    "candidate_routing": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/kernel-candidate.log",
+      "tests": 3
+    },
+    "parallel_descriptors": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/descriptor-parallel.log",
+      "tests": 21,
+      "test_threads": 8
+    }
+  },
+  "native_regressions": {
+    "c2j1b_automatic_virtio": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/replay-c2j1b-native.log",
+      "serial": "target/vfs-n1o-qemu-ati1ifcm/serial.log",
+      "qemu": "target/vfs-n1o-qemu-ati1ifcm/qemu.log",
+      "verification": "target/vfs-n1o-qemu-ati1ifcm/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 2,
+            "source": 3,
+            "queue": "0x10c2000",
+            "bounce": "0x10c6000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10c7000",
+            "bounce": "0x10cb000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ]
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "9b39b12d077475d3bb8f4b530d57cf384089ecd2a60bdd9974d53f1698c8d7e1",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "631cf322cf593b24617bb6443e5965cf7e7127ffc57e13effad5bc414f80a7c6",
+            "initial_fat_sha256": "ebb5dde0ca479ac66de83eec6082cce27bd5a4672d8dc537312142377b20e98a",
+            "closed_fat_sha256": "8c3276832c1a4d91896a3902ea891b7b96f03e0279caa3762fc5d1355c9f66d9",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "0e769c7c2db5c179155b289062c610a1c94c138e1cbf89e5bcd1db43a9010172",
+            "initial_fat_sha256": "938ba6096377ce9e8abc30f6f3074b57e236ed92183f58f694e578a3a94318ef",
+            "closed_fat_sha256": "8afbae5c8810d20729b7e8c06b821dd0c13db802b5658ea97f6c31990ad1286c",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      }
+    },
+    "c2j1a_physical_multi_virtio": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/replay-c2j1a-native.log",
+      "serial": "target/vfs-n1o-qemu-mqs7_23v/serial.log",
+      "qemu": "target/vfs-n1o-qemu-mqs7_23v/qemu.log",
+      "verification": "target/vfs-n1o-qemu-mqs7_23v/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 2,
+            "source": 3,
+            "queue": "0x10c2000",
+            "bounce": "0x10c6000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10c7000",
+            "bounce": "0x10cb000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ]
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "f3bf99ada5cddcfb905ea080a2fe568d930d167e3c07cc9e025210008cb55cb8",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "39aa83f8335397f2cd76347eddbb47652adcff1c31e494ea9d83ea9272121be2",
+            "initial_fat_sha256": "dd12c1d1b787cf135d1e37917e84136221bdd077f8bc71411a4ac52054953a06",
+            "closed_fat_sha256": "468216e13eda828ab68ed83e2a451c42fc5481535bdc2ef4dd07407e043d9a27",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "fee4c8abac7430ce8de33a015be8ab661e79dd5b8a5f8eb693c310e511fa8e4f",
+            "initial_fat_sha256": "47067dd6696e90725d3f0c867895ff9a5ec588d2d5f2c9440311c9ff99e03570",
+            "closed_fat_sha256": "26d149329f890100cfbe3be3e430a8c73a0574bc84ecb1cd3e79119ac75f9c0c",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      }
+    },
+    "c2b_withdrawal_acknowledgement_and_c1e10_c1e12": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/replay-c2b-retry.log",
+      "serial": "target/vfs-n1o-qemu-s7jr99pv/serial.log",
+      "qemu": "target/vfs-n1o-qemu-s7jr99pv/qemu.log"
+    }
+  },
+  "kernel_release_builds": {
+    "production": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/release-production.log"
+    },
+    "candidate": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/release-candidate.log"
+    },
+    "compressed": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2a/release-compressed.log"
+    }
+  },
+  "ownership": {
+    "final_removal": {
+      "status": "FAIL",
+      "before_exit": 1,
+      "after_exit": 1,
+      "before": "target/vfs-c2j2a/before-check.log",
+      "after": "target/vfs-c2j2a/after-check.log"
+    },
+    "no_growth": {
+      "status": "FAIL",
+      "before_exit": 1,
+      "after_exit": 1,
+      "before": "target/vfs-c2j2a/before-no-growth.log",
+      "after": "target/vfs-c2j2a/after-no-growth.log"
+    },
+    "before_references": 71,
+    "after_references": 71,
+    "new_references": 0,
+    "removed_references": 0,
+    "identical_gate_output": true,
+    "historical_findings": {
+      "storage::mount": "legacy USB, unreserved VirtIO manual/fstab, early fencing probe",
+      "linux_procfs::mountinfo_snapshot": "legacy Linux topology",
+      "sys_linux_statfs": "legacy Linux capacity",
+      "process::mmap::sys_mmap": "legacy readable descriptions"
+    },
+    "candidate_caller_retired": "legacy_storage_ctl to storage::mount for the explicitly reserved USB parent",
+    "constructor_source_sites_removed": 0,
+    "persistent_boot_fat": "kernel bootstrap FAT share plus persistent /boot, /state and legacy /mnt routing"
+  },
+  "ordinary_guarded_boot": {
+    "status": "BLOCKED",
+    "reason": "unchanged ownership gate failures"
+  },
+  "historical_c2c_checksum": {
+    "status": "BLOCKED",
+    "reason": "original manifest unavailable"
+  },
+  "prior_attempts": [
+    {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2a/check.log",
+      "reason": "initial candidate check omitted the required embedded service ELF"
+    },
+    {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2a/native-first-unknown.log",
+      "serial": "target/vfs-n1o-qemu-w95xjuly/serial.log",
+      "qemu": "target/vfs-n1o-qemu-w95xjuly/qemu.log",
+      "reason": "default xHCI exposed SuperSpeed, outside the existing USB2 controller profile"
+    },
+    {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2a/native-second-unknown.log",
+      "serial": "target/vfs-n1o-qemu-bmjvjmdq/serial.log",
+      "qemu": "target/vfs-n1o-qemu-bmjvjmdq/qemu.log",
+      "reason": "guest passed and the initial offline verifier expected a VirtIO-only PCI log",
+      "offline_retry": "target/vfs-c2j2a/native-second-offline.log"
+    },
+    {
+      "status": "PARTIAL",
+      "log": "target/vfs-c2j2a/native-final-unplug.log",
+      "serial": "target/vfs-n1o-qemu-ofsv0ail/serial.log",
+      "qemu": "target/vfs-n1o-qemu-ofsv0ail/qemu.log",
+      "reason": "terminal reset passed and the success-path Linux observer encountered the expected removed-media error"
+    },
+    {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2a/unplug-verified.log",
+      "serial": "target/vfs-n1o-qemu-b0cmn14d/serial.log",
+      "qemu": "target/vfs-n1o-qemu-b0cmn14d/qemu.log",
+      "reason": "registry-only polling kept the guest out of idle and issued no block request"
+    },
+    {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2a/replacement-verified.log",
+      "serial": "target/vfs-n1o-qemu-muwepc1f/serial.log",
+      "qemu": "target/vfs-n1o-qemu-muwepc1f/qemu.log",
+      "reason": "same polling defect as the first dedicated unplug guest"
+    },
+    {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2a/replay-c2b.log",
+      "serial": "target/vfs-n1o-qemu-9halikly/serial.log",
+      "qemu": "target/vfs-n1o-qemu-9halikly/qemu.log",
+      "reason": "first 60-second replay ended before the guest emitted serial output"
+    }
+  ]
+}

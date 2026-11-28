@@ -371,6 +371,43 @@ fn authenticated_fat_attachment_compensates_probe_and_publication_failures() {
 }
 
 #[test]
+fn compensated_publication_preserves_an_unrelated_committed_mount() {
+    const OTHER: &str = "/mnt/other";
+    let namespace = namespace();
+    let shared = namespace.shared();
+    shared.lock().mkdir(OTHER, 0, 0, 0o755).unwrap();
+    let (first, first_media, first_session) = device(true);
+    let mut attached = namespace
+        .publish_device_attachment(
+            namespace
+                .stage_device_attachment(TARGET, first.clone(), &first_session, &first_media)
+                .unwrap(),
+        )
+        .unwrap();
+    let lease = first.snapshot().lease.unwrap().generation();
+
+    let (second, second_media, second_session) = device(true);
+    let staged = namespace
+        .stage_device_attachment(OTHER, second.clone(), &second_session, &second_media)
+        .unwrap();
+    let conflict = namespace
+        .publish_attachment(namespace.stage_attachment(OTHER, Tmpfs::new(&[])).unwrap())
+        .unwrap();
+    assert!(matches!(
+        namespace.publish_device_attachment(staged),
+        Err(Error::Stale)
+    ));
+    vacant(&second);
+    assert_eq!(first.snapshot().lease.unwrap().generation(), lease);
+    let observed = namespace.caller_view("/", "/", ROOT).unwrap();
+    assert_eq!(observed.capacity("/mnt/volume/KEEP.TXT").unwrap().id, attached.id());
+
+    namespace.withdraw_attachment(conflict).unwrap();
+    namespace.withdraw_device_attachment(&mut attached).unwrap();
+    vacant(&first);
+}
+
+#[test]
 fn authenticated_fat_attachment_fences_unsettled_withdrawal() {
     let namespace = namespace();
     let (device, media, session) = device(true);

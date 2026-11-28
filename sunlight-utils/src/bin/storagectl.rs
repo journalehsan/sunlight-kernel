@@ -72,6 +72,24 @@ fn diagnostic(args: fmt::Arguments<'_>) {
     }
 }
 
+// Reapplication is idempotent only for the exact source and target.
+fn apply_mount(device: u64, target: &str) -> Result<(), i64> {
+    let mut row = [0; api::MOUNT_RECORD_SIZE];
+    for index in 0.. {
+        if control(api::LIST_MOUNTS, index, row.as_mut_ptr() as u64)? == 0 {
+            break;
+        }
+        let len = word(&row, 3) as usize;
+        if len >= api::TARGET_MAX {
+            return Err(-5);
+        }
+        if word(&row, 1) == device && &row[32..32 + len] == target.as_bytes() {
+            return Ok(());
+        }
+    }
+    mount(device, target.as_bytes())
+}
+
 fn apply_fstab() -> Result<(), i64> {
     use sunlight_utils::fstab;
     // Native reads reach KERNEL_VFS; reject oversized input instead of parsing a prefix.
@@ -141,26 +159,7 @@ fn apply_fstab() -> Result<(), i64> {
                 continue;
             }
         };
-        // Reapplying the same configuration is idempotent, but a different source/target fails.
-        let mut mounts = [0; api::MOUNT_RECORD_SIZE];
-        let mut already = false;
-        for index in 0..8 {
-            if control(api::LIST_MOUNTS, index, mounts.as_mut_ptr() as u64)? == 0 {
-                break;
-            }
-            let len = word(&mounts, 3) as usize;
-            if len >= api::TARGET_MAX {
-                return Err(-5);
-            }
-            if word(&mounts, 1) == device && &mounts[32..32 + len] == entry.mountpoint.as_bytes() {
-                already = true;
-            }
-        }
-        let result = if already {
-            Ok(())
-        } else {
-            mount(device, entry.mountpoint.as_bytes())
-        };
+        let result = apply_mount(device, entry.mountpoint);
         match result {
             Ok(()) => diagnostic(format_args!(
                 "[FSTAB] mounted {} {} runtime={}",
@@ -173,6 +172,16 @@ fn apply_fstab() -> Result<(), i64> {
                 ));
                 failed = true;
             }
+        }
+    }
+    let source = control(api::AUTOMATIC_MNT_SOURCE, 0, 0)?;
+    if source != 0 {
+        let target = api::AUTOMATIC_MNT_TARGET;
+        match apply_mount(source, target) {
+            Ok(()) => diagnostic(format_args!("[FSTAB] automatic VirtIO mounted runtime={source} {target}")),
+            Err(error) => diagnostic(format_args!(
+                "[FSTAB] optional automatic VirtIO failed runtime={source} {target} errno={error}"
+            )),
         }
     }
     if failed {

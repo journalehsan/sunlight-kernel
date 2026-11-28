@@ -995,7 +995,7 @@ pub extern "C" fn _start() -> ! {
     #[cfg(feature = "vfs_c1e2_test")]
     process::fd_table::FdTable::qualify_retirement();
 
-    #[cfg(all(feature = "vfs_c1e1_test", not(feature = "vfs_c2i1_candidate")))]
+    #[cfg(all(feature = "vfs_c1e1_test", any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")))]
     for fixture_pid in ::sunlight_ipc::storage::FIXTURE_CALLER_PID
         ..=if cfg!(feature = "vfs_c1e2_test") {
             ::sunlight_ipc::storage::FIXTURE_LINUX_PID
@@ -1003,6 +1003,10 @@ pub extern "C" fn _start() -> ! {
             ::sunlight_ipc::storage::FIXTURE_CALLER_PID
         }
     {
+        #[cfg(feature = "vfs_c2j1a_native_test")]
+        if fixture_pid == ::sunlight_ipc::storage::FIXTURE_RETIRING_PID {
+            continue;
+        }
         let mut pmm = PMM.lock();
         let mut caller = unsafe {
             Process::new(
@@ -2528,7 +2532,8 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
     persistent_boot_mount::reserve(
         info,
         hhdm_offset,
-        table.partitions().iter().any(|partition| partition.fat_candidate),
+        !cfg!(feature = "vfs_c2j1a_native_test")
+            && table.partitions().iter().any(|partition| partition.fat_candidate),
     );
     if option_env!("SUNLIGHT_BTOP16_TRACE") == Some("1") {
         for index in 0..sunlight_block::registry::MAX_DEVICES {
@@ -2768,8 +2773,14 @@ fn init_kernel_vfs(seed: &'static [sunlight_fs::RamEntry]) {
         }
     }
 
-    #[cfg(all(feature = "vfs_c2b_test", not(feature = "vfs_c2i1_candidate")))]
-    storage::verify_early_reservation(|id| storage::mount(&mut vfs, id, "/mnt/volume"));
+    #[cfg(all(
+        feature = "vfs_c2b_test",
+        any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")
+    ))]
+    storage::verify_early_reservation(|id| {
+        let target = if cfg!(feature = "vfs_c2j1a_native_test") { "/var" } else { "/mnt/volume" };
+        storage::mount(&mut vfs, id, target)
+    });
     *KERNEL_VFS.lock() = Some(vfs);
     serial_println!("[VFS] kernel mount OK");
     if option_env!("SUNLIGHT_STORAGE_TEST") == Some("1") {
