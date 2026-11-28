@@ -31,6 +31,7 @@ struct Reservation<D: BlockDevice> {
     owner: Weak<Mutex<Vfs<D>>>,
     base: u64,
     target: String,
+    protected_boot: bool,
     target_identity: ObjectMetadata,
 }
 
@@ -68,10 +69,14 @@ impl<D: BlockDevice> DirectoryNamespace<D> {
     }
 
     fn reserve_attachment(&self, target: &str) -> Result<Reservation<D>, Error> {
+        self.reserve_device_attachment(target, false)
+    }
+
+    fn reserve_device_attachment(&self, target: &str, protected_boot: bool) -> Result<Reservation<D>, Error> {
         let owner = self.attachment_owner()?;
         let (base, target_identity) = {
             let mut fs = owner.lock();
-            let identity = fs.validate_tmpfs_attachment(target)?;
+            let identity = fs.validate_device_attachment(target, protected_boot)?;
             (fs.topology_revision(), identity)
         };
         let mut path = String::new();
@@ -82,6 +87,7 @@ impl<D: BlockDevice> DirectoryNamespace<D> {
             owner: Arc::downgrade(owner),
             base,
             target: path,
+            protected_boot,
             target_identity,
         })
     }
@@ -126,7 +132,7 @@ impl<D: BlockDevice> Reservation<D> {
         }
         let mut fs = owner.lock();
         check_revision(&fs, self.base)?;
-        if fs.validate_tmpfs_attachment(&self.target)? != self.target_identity {
+        if fs.validate_device_attachment(&self.target, self.protected_boot)? != self.target_identity {
             return Err(Error::Stale);
         }
         Ok(fs)

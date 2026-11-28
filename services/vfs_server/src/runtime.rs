@@ -681,6 +681,30 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                     Err(_) => reply(5, 0, 0, &[]),
                 }
             }
+            #[cfg(feature = "vfs-c2e-candidate")]
+            api::READ_DIRECTORY => {
+                let Some(receipt) = Receipt::from_parts(
+                    authenticated,
+                    Scope {
+                        caller: request.caller,
+                        namespace_id: request.namespace_id,
+                        namespace_generation: request.namespace_generation,
+                    },
+                    request.receipt_id,
+                    request.receipt_generation,
+                ) else {
+                    return reply(22, 0, 0, &[]);
+                };
+                let path = core::str::from_utf8(request.payload).ok()?;
+                let entry = self.file_entry_mut(authenticated).ok()?;
+                match entry.policy.read_directory(
+                    authenticated, receipt, path, Credential { uid: request.uid, gid: request.gid },
+                    request.arg0 as usize, request.arg1 as usize,
+                ) {
+                    Ok(rows) => reply(0, (rows.len() / api::DIRECTORY_ENTRY_BYTES) as u64, 0, &rows),
+                    Err(error) => failed(&error),
+                }
+            }
             api::OPEN => {
                 if !cfg!(feature = "vfs-c2e-candidate")
                     && (request.token != 0 || request.arg0 & (api::OPEN_DIRECTORY | api::OPEN_EXECUTABLE | api::OPEN_PRIVATE) != 0)

@@ -1229,6 +1229,12 @@ impl<D: BlockDevice> Vfs<D> {
         })
     }
 
+    /// True for a path resolved into the protected boot filesystem mounted at /boot.
+    pub fn is_protected_boot_path(&self, path: &str) -> bool {
+        self.resolve_mount(path).ok().and_then(|(index, _)| self.mounts[index].as_ref())
+            .is_some_and(|mount| mount.protected && mount.path == "/boot")
+    }
+
     /// Resolve a previously authorized mount incarnation without another
     /// pathname lookup. An unpublished or poisoned count is unavailable.
     pub fn fat_capacity(&self, mount_id: u64) -> Result<(u32, u32, u32), FsError> {
@@ -1254,15 +1260,19 @@ impl<D: BlockDevice> Vfs<D> {
     /// A narrow runtime namespace keeps root, boot, state and service state
     /// policy outside the authority conveyed by an ordinary mount request.
     pub fn validate_runtime_target(&mut self, path: &str, source: u64) -> Result<(), FsError> {
-        self.validate_attachment_target(path, Some(source))
+        self.validate_attachment_target(path, Some(source), false)
     }
 
-    fn validate_attachment_target(&mut self, path: &str, source: Option<u64>) -> Result<(), FsError> {
+    fn validate_attachment_target(&mut self, path: &str, source: Option<u64>, protected_boot: bool) -> Result<(), FsError> {
         path::validate_absolute(path)?;
         if path.len() >= 128 || path.contains("//") {
             return Err(FsError::InvalidPath);
         }
-        if path != "/mnt" && !path.starts_with("/mnt/") {
+        if if protected_boot {
+            !matches!(path, "/boot" | "/state" | "/mnt")
+        } else {
+            path != "/mnt" && !path.starts_with("/mnt/")
+        } {
             return Err(FsError::OperationNotPermitted);
         }
         if source == Some(0) {

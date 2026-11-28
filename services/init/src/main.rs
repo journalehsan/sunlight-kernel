@@ -110,6 +110,18 @@ fn drain_nameserver(ep: EndpointId, registry: &mut Registry, budget: usize, time
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
+    #[cfg(feature = "vfs-protected-boot-io")]
+    {
+        struct Serial;
+        impl core::fmt::Write for Serial {
+            fn write_str(&mut self, text: &str) -> core::fmt::Result {
+                debug_log(text);
+                Ok(())
+            }
+        }
+        use core::fmt::Write;
+        let _ = writeln!(Serial, "[BOOT-IO] init failure {}", _info);
+    }
     loop {}
 }
 
@@ -310,6 +322,20 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
         run_zram_lifecycle();
         #[cfg(feature = "zram-pressure-test")]
         run_zram_pressure(ep, &mut registry);
+        #[cfg(feature = "vfs-protected-boot")]
+        let boot = sunlight_ipc::storage::mount_fat32(0, 0, |op, value, pointer| {
+            let result = unsafe { sunlight_libc::sys::syscall3(
+                sunlight_ipc::storage::PROTECTED_BOOT_HANDOFF_SYSCALL, op, value, pointer,
+            ) } as i64;
+            match result {
+                error if error < 0 => Err(error),
+                result => Ok(result as u64),
+            }
+        });
+        #[cfg(feature = "vfs-protected-boot")]
+        if boot.is_err() {
+            debug_log("[VFS-C2J3A] protected FAT publication failed");
+        }
         match sunlight_libc::spawn(b"/bin/storagectl", &[b"storagectl", b"fstab"], None)
             .and_then(sunlight_libc::waitpid)
         {
@@ -317,6 +343,11 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
             _ => {
                 debug_log("[FSTAB] REQUIRED FAILURE: boot degraded; inspect storagectl diagnostics")
             }
+        }
+
+        #[cfg(feature = "vfs-protected-boot-io")]
+        if boot.is_ok() {
+            qualify_protected_boot_io();
         }
 
         for path in INIT_SERVICES.iter() {
@@ -1253,4 +1284,70 @@ fn wait_zram_reap(pid: u64) {
             _ => panic!("reap checkpoint rejected"),
         }
     }
+}
+
+#[cfg(feature = "vfs-protected-boot-io")]
+fn qualify_protected_boot_io() -> ! {
+    use sunlight_ipc::storage as api;
+    use sunlight_libc::{spawn, waitpid};
+
+    fn child(path: &[u8], args: &[&[u8]], expected: u64) {
+        let pid = spawn(path, args, None).expect("protected boot fixture spawn");
+        assert_eq!(waitpid(pid).map(u64::from), Ok(expected));
+    }
+
+    fn mount(target: &[u8]) -> Option<(u64, u64, u64)> {
+        let mut record = [0; api::MOUNT_RECORD_SIZE];
+        for index in 0..32 {
+            let result = unsafe {
+                sunlight_libc::sys::syscall3(
+                    sunlight_ipc::SunlightSyscall::StorageCtl as u64,
+                    api::INVENTORY_MOUNTS,
+                    index,
+                    record.as_mut_ptr() as u64,
+                )
+            };
+            match result {
+                0 => return None,
+                1 => {}
+                _ => panic!("protected boot fixture inventory index={index} returned {}", result as i64),
+            }
+            let word = |offset| u64::from_le_bytes(record[offset..offset + 8].try_into().unwrap());
+            let length = word(24) as usize;
+            if &record[32..32 + length] == target {
+                return Some((word(0), word(8), word(16)));
+            }
+        }
+        panic!("protected boot fixture inventory did not end");
+    }
+
+    let probe = |phase| child(b"/bin/cat", &[b"cat", b"--protected-boot-io", phase], 37);
+    let boot = mount(b"/boot").expect("protected mount");
+    assert_eq!((boot.1, boot.2), (1, 1));
+    assert_ne!(boot.0 & api::SERVICE_MOUNT_BIT, 0);
+    probe(b"denial");
+    child(b"/bin/storagectl", &[b"storagectl", b"mount", b"2", b"/mnt"], 0);
+    let other = mount(b"/mnt").expect("independent mount");
+    assert_eq!((other.1, other.2), (2, 0));
+    assert_ne!(other.0 & api::SERVICE_MOUNT_BIT, 0);
+    assert_ne!(boot.0, other.0);
+    probe(b"coexist");
+    assert_eq!(mount(b"/boot"), Some(boot));
+
+    let mut decimal = [0; 20];
+    let mut index = decimal.len();
+    let mut id = other.0;
+    while id != 0 {
+        index -= 1;
+        decimal[index] = b'0' + (id % 10) as u8;
+        id /= 10;
+    }
+    child(b"/bin/storagectl", &[b"storagectl", b"unmount", &decimal[index..]], 0);
+    assert_eq!(mount(b"/boot"), Some(boot));
+    probe(b"withdrawn");
+    probe(b"helios");
+    debug_log("[BOOT-IO] Helios stat openat read seek close PASS");
+    assert_eq!(unsafe { sunlight_libc::sys::syscall2(0xf1d0, 0, 2) }, 1);
+    debug_log("[BOOT-IO] all consumer acknowledgements complete");
+    sunlight_libc::power::shutdown();
 }

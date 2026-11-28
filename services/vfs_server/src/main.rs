@@ -281,6 +281,10 @@ pub extern "C" fn _start() -> ! {
     #[cfg(not(feature = "boot-resources"))]
     let seed = sunlight_fs::INITRAMFS;
     let boot_mountpoint = mount_from_fstab(&mut vfs, &mut boot, seed);
+    #[cfg(feature = "vfs-c2i1-candidate")]
+    if matches!(vfs.stat("/boot"), Err(FsError::NotFound)) {
+        vfs.mkdir("/boot", 0, 0, 0o755).expect("protected FAT mountpoint");
+    }
     #[cfg(feature = "vfs-c2e-candidate")]
     vfs.mount_service_downloads().expect("C2E Downloads mount");
     #[cfg(all(feature = "vfs-c1e2-test", not(feature = "vfs-c2i1-candidate")))]

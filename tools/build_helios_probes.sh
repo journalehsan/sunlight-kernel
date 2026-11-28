@@ -14,6 +14,7 @@ build_asm() {
 }
 
 build_asm linux-probe-all
+build_asm linux-protected-boot-io
 build_asm linux-probe-runtime
 build_asm linux-thread-probe
 build_asm linux-fionbio-pipe-probe

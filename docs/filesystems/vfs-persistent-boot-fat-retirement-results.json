@@ -1,0 +1,44 @@
+{
+  "milestone": "VFS-C2J3",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2j3",
+  "bootstrap": {
+    "read_only_adapter_and_publication_guard": "PASS",
+    "evidence": "Source and build verification only. The outstanding and uncertain I/O rejection branch has no guest fault-injection evidence.",
+    "native_transition": "NOT_RUN",
+    "precise_boot_image_comparison": "NOT_RUN",
+    "boot_service_loss_and_stale_handles": "NOT_RUN",
+    "boot_transfer_rejection_and_resource_settlement": "NOT_RUN",
+    "retired_persistent_constructors": []
+  },
+  "historical_regressions": {
+    "original_build_failures": {
+      "status": "FAIL",
+      "logs": ["target/vfs-c2j2c/c1e10-kernel.log", "target/vfs-c2j2c/c1e11-kernel.log", "target/vfs-c2j2c/c1e12-kernel.log"],
+      "reason": "Unused boot PCI bindings under deny(warnings)."
+    },
+    "c1e10": {"build": "PASS", "guest": "PASS", "log": "c1e10-guest.log"},
+    "c1e11": {"build": "PASS", "guest": "PASS", "log": "c1e11-guest.log"},
+    "c1e12": {"build": "PASS", "guest": "PASS", "log": "c1e12-guest.log"},
+    "descriptor_parallel": {"status": "PASS", "passed": 21, "log": "descriptor.log"},
+    "storage_transport_filesystem_host": {"status": "PASS", "passed": 245, "log": "host.log"},
+    "other_native_candidate_regressions": "NOT_RUN"
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "c2j2c_remaining": {
+    "initially_unreserved_raw": "NOT_RUN",
+    "unauthorized_first_reservation": "NOT_RUN",
+    "injected_native_publication_failure": "NOT_RUN"
+  },
+  "ownership": {
+    "final_removal": {"before": "FAIL", "after": "FAIL", "references_before": 71, "references_after": 71, "logs": ["before-check.log", "after-check.log"]},
+    "no_growth": {"before": "FAIL", "after": "FAIL", "logs": ["before-no-growth.log", "after-no-growth.log"]},
+    "findings": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"],
+    "ordinary_guarded_boot": "BLOCKED",
+    "historical_c2c_checksum": "BLOCKED"
+  }
+}

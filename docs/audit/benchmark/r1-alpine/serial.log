@@ -1,0 +1,482 @@
+[    0.000000] Linux version 6.18.60-0-virt (buildozer@build-3-24-x86_64) (cc (Alpine 15.2.0) 15.2.0, GNU ld (GNU Binutils) 2.45.1) #1-Alpine SMP PREEMPT_DYNAMIC 2026-11-01 07:26:31
+[    0.000000] Command line: modules=loop,squashfs,sd-mod,usb-storage,virtio_pci,virtio_blk console=ttyS0,115200
+[    0.000000] x86/CPU: Model not found in latest microcode list
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+[    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000003ffdbfff] usable
+[    0.000000] BIOS-e820: [mem 0x000000003ffdc000-0x000000003fffffff] reserved
+[    0.000000] BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+[    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff] reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] SMBIOS 2.8 present.
+[    0.000000] DMI: QEMU Standard PC (i440FX + PIIX, 1996), BIOS Arch Linux 1.17.0-2-2 04/01/2014
+[    0.000000] DMI: Memory slots populated: 1/1
+[    0.000000] Hypervisor detected: KVM
+[    0.000000] last_pfn = 0x3ffdc max_arch_pfn = 0x400000000
+[    0.000000] kvm-clock: Using msrs 4b564d01 and 4b564d00
+[    0.000000] kvm-clock: using sched offset of 353883601 cycles
+[    0.000002] clocksource: kvm-clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+[    0.000004] tsc: Detected 2496.000 MHz processor
+[    0.000240] last_pfn = 0x3ffdc max_arch_pfn = 0x400000000
+[    0.000262] MTRR map: 4 entries (3 fixed + 1 variable; max 19), built from 8 variable MTRRs
+[    0.000263] x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+[    0.003070] found SMP MP-table at [mem 0x000f66b0-0x000f66bf]
+[    0.003160] RAMDISK: [mem 0x3f66c000-0x3ffcffff]
+[    0.003161] ACPI: Early table checksum verification disabled
+[    0.003163] ACPI: RSDP 0x00000000000F64E0 000014 (v00 BOCHS )
+[    0.003166] ACPI: RSDT 0x000000003FFE2390 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.003170] ACPI: FACP 0x000000003FFE223C 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.003173] ACPI: DSDT 0x000000003FFE0040 0021FC (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.003174] ACPI: FACS 0x000000003FFE0000 000040
+[    0.003176] ACPI: APIC 0x000000003FFE22B0 000080 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.003177] ACPI: HPET 0x000000003FFE2330 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.003178] ACPI: WAET 0x000000003FFE2368 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.003180] ACPI: Reserving FACP table memory at [mem 0x3ffe223c-0x3ffe22af]
+[    0.003180] ACPI: Reserving DSDT table memory at [mem 0x3ffe0040-0x3ffe223b]
+[    0.003181] ACPI: Reserving FACS table memory at [mem 0x3ffe0000-0x3ffe003f]
+[    0.003181] ACPI: Reserving APIC table memory at [mem 0x3ffe22b0-0x3ffe232f]
+[    0.003182] ACPI: Reserving HPET table memory at [mem 0x3ffe2330-0x3ffe2367]
+[    0.003182] ACPI: Reserving WAET table memory at [mem 0x3ffe2368-0x3ffe238f]
+[    0.003365] No NUMA configuration found
+[    0.003366] Faking a node at [mem 0x0000000000000000-0x000000003ffdbfff]
+[    0.003368] NODE_DATA(0) allocated [mem 0x3ffd7d40-0x3ffdbfff]
+[    0.003379] Zone ranges:
+[    0.003380]   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+[    0.003381]   DMA32    [mem 0x0000000001000000-0x000000003ffdbfff]
+[    0.003382]   Normal   empty
+[    0.003382] Movable zone start for each node
+[    0.003383] Early memory node ranges
+[    0.003383]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.003384]   node   0: [mem 0x0000000000100000-0x000000003ffdbfff]
+[    0.003385] Initmem setup node 0 [mem 0x0000000000001000-0x000000003ffdbfff]
+[    0.003532] On node 0, zone DMA: 1 pages in unavailable ranges
+[    0.003546] On node 0, zone DMA: 97 pages in unavailable ranges
+[    0.004977] On node 0, zone DMA32: 36 pages in unavailable ranges
+[    0.005243] ACPI: PM-Timer IO Port: 0x608
+[    0.005251] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.005276] IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+[    0.005278] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.005279] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.005279] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.005280] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.005280] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.005282] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.005284] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.005287] CPU topo: Max. logical packages:   1
+[    0.005288] CPU topo: Max. logical dies:       1
+[    0.005288] CPU topo: Max. dies per package:   1
+[    0.005289] CPU topo: Max. threads per core:   1
+[    0.005290] CPU topo: Num. cores per package:     2
+[    0.005290] CPU topo: Num. threads per package:   2
+[    0.005290] CPU topo: Allowing 2 present CPUs plus 0 hotplug CPUs
+[    0.005302] kvm-guest: APIC: eoi() replaced with kvm_guest_apic_eoi_write()
+[    0.005312] [mem 0x40000000-0xfeffbfff] available for PCI devices
+[    0.005313] Booting paravirtualized kernel on KVM
+[    0.005313] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns
+[    0.008560] setup_percpu: NR_CPUS:256 nr_cpumask_bits:2 nr_cpu_ids:2 nr_node_ids:1
+[    0.008791] percpu: Embedded 55 pages/cpu s186200 r8192 d30888 u1048576
+[    0.008811] kvm-guest: PV spinlocks disabled, no host support
+[    0.008812] Kernel command line: modules=loop,squashfs,sd-mod,usb-storage,virtio_pci,virtio_blk console=ttyS0,115200
+[    0.008830] Unknown kernel command line parameters "modules=loop,squashfs,sd-mod,usb-storage,virtio_pci,virtio_blk", will be passed to user space.
+[    0.008833] printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+[    0.008999] Dentry cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.009014] Inode-cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.009048] Fallback order for Node 0: 0 
+[    0.009050] Built 1 zonelists, mobility grouping on.  Total pages: 262010
+[    0.009051] Policy zone: DMA32
+[    0.009325] mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+[    0.013538] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=2, Nodes=1
+[    0.013585] Kernel/User page tables isolation: enabled
+[    0.014336] Dynamic Preempt: none
+[    0.014543] rcu: Preemptible hierarchical RCU implementation.
+[    0.014544] rcu: 	RCU restricting CPUs from NR_CPUS=256 to nr_cpu_ids=2.
+[    0.014545] 	Trampoline variant of Tasks RCU enabled.
+[    0.014545] 	Tracing variant of Tasks RCU enabled.
+[    0.014546] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.014547] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=2
+[    0.014551] RCU Tasks: Setting shift to 1 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=2.
+[    0.014553] RCU Tasks Trace: Setting shift to 1 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=2.
+[    0.017712] NR_IRQS: 16640, nr_irqs: 440, preallocated irqs: 16
+[    0.017888] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.017893] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.018156] kfence: initialized - using 2097152 bytes for 255 objects at 0x(____ptrval____)-0x(____ptrval____)
+[    0.025300] Console: colour VGA+ 80x25
+[    0.025323] printk: legacy console [ttyS0] enabled
+[    0.077934] ACPI: Core revision 20250807
+[    0.078362] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.079117] APIC: Switch to symmetric I/O mode setup
+[    0.079581] x2apic enabled
+[    0.079954] APIC: Switched APIC routing to: physical x2apic
+[    0.081110] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.081731] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x23fa772cf26, max_idle_ns: 440795269835 ns
+[    0.082763] Calibrating delay loop (skipped) preset value.. 4992.00 BogoMIPS (lpj=2496000)
+[    0.083836] Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+[    0.084762] Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+[    0.085208] mitigations: Enabled attack vectors: user_kernel, user_user, guest_host, guest_guest, SMT mitigations: auto
+[    0.085764] Speculative Store Bypass: Vulnerable
+[    0.086153] Spectre V2 : Mitigation: Retpolines
+[    0.086762] ITS: Mitigation: Aligned branch/return thunks
+[    0.087215] MDS: Vulnerable: Clear CPU buffers attempted, no microcode
+[    0.087763] Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+[    0.088762] Spectre V2 : Spectre v2 / SpectreRSB: Filling RSB on context switch and VMEXIT
+[    0.089761] active return thunk: its_return_thunk
+[    0.090174] x86/fpu: x87 FPU will use FXSAVE
+[    0.103745] Freeing SMP alternatives memory: 40K
+[    0.103764] pid_max: default: 32768 minimum: 301
+[    0.104342] LSM: initializing lsm=lockdown,capability,landlock,yama
+[    0.104923] landlock: Up and running.
+[    0.105760] Yama: becoming mindful.
+[    0.106169] Mount-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.106761] Mountpoint-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.210452] smpboot: CPU0: Intel QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+[    0.211064] Performance Events: unsupported Netburst CPU model 107 no PMU driver, software events only.
+[    0.211780] signal: max sigframe size: 1440
+[    0.212098] rcu: Hierarchical SRCU implementation.
+[    0.212760] rcu: 	Max phase no-delay instances is 400.
+[    0.213197] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.216912] NMI watchdog: Perf NMI watchdog permanently disabled
+[    0.217818] smp: Bringing up secondary CPUs ...
+[    0.218310] smpboot: x86: Booting SMP configuration:
+[    0.218676] .... node  #0, CPUs:      #1
+[    0.220784] smp: Brought up 1 node, 2 CPUs
+[    0.221418] smpboot: Total of 2 processors activated (9984.00 BogoMIPS)
+[    0.221962] Memory: 976376K/1048040K available (14719K kernel code, 2033K rwdata, 9936K rodata, 3008K init, 1144K bss, 67912K reserved, 0K cma-reserved)
+[    0.223816] devtmpfs: initialized
+[    0.224030] x86/mm: Memory block size: 128MB
+[    0.224826] posixtimers hash table entries: 1024 (order: 2, 16384 bytes, linear)
+[    0.225338] futex hash table entries: 512 (32768 bytes on 1 NUMA nodes, total 32 KiB, linear).
+[    0.226922] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.227421] audit: initializing netlink subsys (disabled)
+[    0.227839] audit: type=2000 audit(1795882532.494:1): state=initialized audit_enabled=0 res=1
+[    0.227843] thermal_sys: Registered thermal governor 'step_wise'
+[    0.228773] cpuidle: using governor ladder
+[    0.229763] cpuidle: using governor menu
+[    0.230179] acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+[    0.230924] PCI: Using configuration type 1 for base access
+[    0.231439] kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[    0.234822] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.235531] HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.237788] ACPI: Added _OSI(Module Device)
+[    0.238209] ACPI: Added _OSI(Processor Device)
+[    0.238600] ACPI: Added _OSI(Processor Aggregator Device)
+[    0.239268] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.240864] ACPI: Interpreter enabled
+[    0.241771] ACPI: PM: (supports S0 S3 S5)
+[    0.242762] ACPI: Using IOAPIC for interrupt routing
+[    0.243779] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.244763] PCI: Using E820 reservations for host bridge windows
+[    0.245835] ACPI: Enabled 2 GPEs in block 00 to 0F
+[    0.247718] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    0.247772] acpi PNP0A03:00: _OSC: OS supports [ASPM ClockPM Segments MSI HPX-Type3]
+[    0.248760] acpi PNP0A03:00: _OSC: not requesting OS control; OS requires [ExtendedConfig ASPM ClockPM MSI]
+[    0.249772] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+[    0.251018] acpiphp: Slot [3] registered
+[    0.251407] acpiphp: Slot [4] registered
+[    0.251783] acpiphp: Slot [5] registered
+[    0.252138] acpiphp: Slot [6] registered
+[    0.252768] acpiphp: Slot [7] registered
+[    0.253153] acpiphp: Slot [8] registered
+[    0.253508] acpiphp: Slot [9] registered
+[    0.253768] acpiphp: Slot [10] registered
+[    0.254157] acpiphp: Slot [11] registered
+[    0.254498] acpiphp: Slot [12] registered
+[    0.254770] acpiphp: Slot [13] registered
+[    0.255143] acpiphp: Slot [14] registered
+[    0.255504] acpiphp: Slot [15] registered
+[    0.255769] acpiphp: Slot [16] registered
+[    0.256124] acpiphp: Slot [17] registered
+[    0.256767] acpiphp: Slot [18] registered
+[    0.257122] acpiphp: Slot [19] registered
+[    0.257507] acpiphp: Slot [20] registered
+[    0.257768] acpiphp: Slot [21] registered
+[    0.258140] acpiphp: Slot [22] registered
+[    0.258496] acpiphp: Slot [23] registered
+[    0.258779] acpiphp: Slot [24] registered
+[    0.259159] acpiphp: Slot [25] registered
+[    0.259517] acpiphp: Slot [26] registered
+[    0.259767] acpiphp: Slot [27] registered
+[    0.260109] acpiphp: Slot [28] registered
+[    0.260767] acpiphp: Slot [29] registered
+[    0.261132] acpiphp: Slot [30] registered
+[    0.261493] acpiphp: Slot [31] registered
+[    0.261767] PCI host bridge to bus 0000:00
+[    0.262132] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    0.262760] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    0.263394] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    0.263761] pci_bus 0000:00: root bus resource [mem 0x40000000-0xfebfffff window]
+[    0.264761] pci_bus 0000:00: root bus resource [mem 0x100000000-0x17fffffff window]
+[    0.265460] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.265802] pci 0000:00:00.0: [8086:1237] type 00 class 0x060000 conventional PCI endpoint
+[    0.267095] pci 0000:00:01.0: [8086:7000] type 00 class 0x060100 conventional PCI endpoint
+[    0.268068] pci 0000:00:01.1: [8086:7010] type 00 class 0x010180 conventional PCI endpoint
+[    0.269328] pci 0000:00:01.1: BAR 4 [io  0xc0a0-0xc0af]
+[    0.269784] pci 0000:00:01.1: BAR 0 [io  0x01f0-0x01f7]: legacy IDE quirk
+[    0.270379] pci 0000:00:01.1: BAR 1 [io  0x03f6]: legacy IDE quirk
+[    0.270760] pci 0000:00:01.1: BAR 2 [io  0x0170-0x0177]: legacy IDE quirk
+[    0.271329] pci 0000:00:01.1: BAR 3 [io  0x0376]: legacy IDE quirk
+[    0.271878] pci 0000:00:01.3: [8086:7113] type 00 class 0x068000 conventional PCI endpoint
+[    0.273011] pci 0000:00:01.3: quirk: [io  0x0600-0x063f] claimed by PIIX4 ACPI
+[    0.273765] pci 0000:00:01.3: quirk: [io  0x0700-0x070f] claimed by PIIX4 SMB
+[    0.274536] pci 0000:00:02.0: [1234:1111] type 00 class 0x030000 conventional PCI endpoint
+[    0.276789] pci 0000:00:02.0: BAR 0 [mem 0xfd000000-0xfdffffff pref]
+[    0.277778] pci 0000:00:02.0: BAR 2 [mem 0xfebf4000-0xfebf4fff]
+[    0.278781] pci 0000:00:02.0: ROM [mem 0xfebe0000-0xfebeffff pref]
+[    0.279814] pci 0000:00:02.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+[    0.280922] pci 0000:00:03.0: [1af4:1005] type 00 class 0x00ff00 conventional PCI endpoint
+[    0.283194] pci 0000:00:03.0: BAR 0 [io  0xc080-0xc09f]
+[    0.283767] pci 0000:00:03.0: BAR 1 [mem 0xfebf5000-0xfebf5fff]
+[    0.285480] pci 0000:00:04.0: [1b36:000d] type 00 class 0x0c0330 conventional PCI endpoint
+[    0.287762] pci 0000:00:04.0: BAR 0 [mem 0xfebf0000-0xfebf3fff 64bit]
+[    0.290051] pci 0000:00:05.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+[    0.292768] pci 0000:00:05.0: BAR 0 [io  0xc000-0xc07f]
+[    0.293301] pci 0000:00:05.0: BAR 1 [mem 0xfebf6000-0xfebf6fff]
+[    0.295450] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    0.295818] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    0.296893] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    0.297910] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    0.298846] ACPI: PCI: Interrupt link LNKS configured for IRQ 9
+[    0.300102] iommu: Default domain type: Translated
+[    0.300763] iommu: DMA domain TLB invalidation policy: lazy mode
+[    0.301850] SCSI subsystem initialized
+[    0.302181] pps_core: LinuxPPS API ver. 1 registered
+[    0.302763] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.305774] PTP clock support registered
+[    0.306929] PCI: Using ACPI for IRQ routing
+[    0.307787] hpet: 3 channels of 0 reserved for per-cpu timers
+[    0.308467] clocksource: Switched to clocksource kvm-clock
+[    0.308910] VFS: Disk quotas dquot_6.6.0
+[    0.309264] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.310096] pnp: PnP ACPI init
+[    0.310481] ACPI: IRQ 4 override to edge(!), high(!)
+[    0.311048] pnp: PnP ACPI: found 5 devices
+[    0.317092] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    0.318152] NET: Registered PF_INET protocol family
+[    0.318633] IP idents hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.326671] tcp_listen_portaddr_hash hash table entries: 512 (order: 1, 8192 bytes, linear)
+[    0.327442] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.328142] TCP established hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.328839] TCP bind hash table entries: 8192 (order: 6, 262144 bytes, linear)
+[    0.329505] TCP: Hash tables configured (established 8192 bind 8192)
+[    0.330161] MPTCP token hash table entries: 1024 (order: 3, 24576 bytes, linear)
+[    0.330907] UDP hash table entries: 512 (order: 3, 32768 bytes, linear)
+[    0.331507] UDP-Lite hash table entries: 512 (order: 3, 32768 bytes, linear)
+[    0.332293] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.332811] NET: Registered PF_XDP protocol family
+[    0.333246] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    0.333799] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    0.334309] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    0.334913] pci_bus 0000:00: resource 7 [mem 0x40000000-0xfebfffff window]
+[    0.335526] pci_bus 0000:00: resource 8 [mem 0x100000000-0x17fffffff window]
+[    0.336139] pci 0000:00:01.0: PIIX3: Enabling Passive Release
+[    0.336639] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+[    0.337544] ACPI: \_SB_.LNKD: Enabled at IRQ 11
+[    0.338837] PCI: CLS 0 bytes, default 64
+[    0.339678] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x23fa772cf26, max_idle_ns: 440795269835 ns
+[    0.339706] Unpacking initramfs...
+[    0.340725] Initialise system trusted keyrings
+[    0.341641] workingset: timestamp_bits=40 max_order=18 bucket_order=0
+[    0.343022] Key type asymmetric registered
+[    0.343384] Asymmetric key parser 'x509' registered
+[    0.343871] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 247)
+[    0.344755] io scheduler mq-deadline registered
+[    0.346093] io scheduler kyber registered
+[    0.347270] io scheduler bfq registered
+[    0.350047] ERST DBG: ERST support is disabled.
+[    0.351883] ACPI: \_SB_.LNKC: Enabled at IRQ 10
+[    0.353227] virtio-pci 0000:00:03.0: virtio_pci: leaving for legacy driver
+[    0.355988] ACPI: \_SB_.LNKA: Enabled at IRQ 10
+[    0.356417] virtio-pci 0000:00:05.0: virtio_pci: leaving for legacy driver
+[    0.360339] Serial: 8250/16550 driver, 4 ports, IRQ sharing enabled
+[    0.362268] 00:04: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.365746] VMware PVSCSI driver - version 1.0.7.0-k
+[    0.368025] scsi host0: ata_piix
+[    0.369413] scsi host1: ata_piix
+[    0.370389] ata1: PATA max MWDMA2 cmd 0x1f0 ctl 0x3f6 bmdma 0xc0a0 irq 14 lpm-pol 0
+[    0.371957] ata2: PATA max MWDMA2 cmd 0x170 ctl 0x376 bmdma 0xc0a8 irq 15 lpm-pol 0
+[    0.372766] hv_vmbus: registering driver hv_netvsc
+[    0.373828] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    0.375452] serio: i8042 KBD port at 0x60,0x64 irq 1
+[    0.376168] serio: i8042 AUX port at 0x60,0x64 irq 12
+[    0.376908] hv_vmbus: registering driver hyperv_keyboard
+[    0.378013] rtc_cmos PNP0B00:00: RTC can wake from S4
+[    0.379556] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
+[    0.382359] rtc_cmos PNP0B00:00: registered as rtc0
+[    0.383889] rtc_cmos PNP0B00:00: setting system clock to 2026-11-28T16:15:31 UTC (1795882531)
+[    0.386348] rtc_cmos PNP0B00:00: alarms up to one day, y3k, 242 bytes nvram, hpet irqs
+[    0.388544] intel_pstate: CPU model not supported
+[    0.390609] gre: GRE over IPv4 demultiplexer driver
+[    0.392103] NET: Registered PF_INET6 protocol family
+[    0.393812] Segment Routing with IPv6
+[    0.394912] In-situ OAM (IOAM) with IPv6
+[    0.396517] Key type dns_resolver registered
+[    0.397839] IPI shorthand broadcast: enabled
+[    0.400142] sched_clock: Marking stable (338005467, 61866457)->(420462739, -20590815)
+[    0.401731] registered taskstats version 1
+[    0.402971] Loading compiled-in X.509 certificates
+[    0.439276] Freeing initrd memory: 9616K
+[    0.443887] Loaded X.509 cert 'alpinelinux.org: Alpine Linux kernel key: d76a695f66ad9cd28f5c22a8508f36e91f521f7a'
+[    0.448347] Demotion targets for Node 0: null
+[    0.449710] Key type .fscrypt registered
+[    0.450814] Key type fscrypt-provisioning registered
+[    0.544291] ata2: found unknown device (class 0)
+[    0.546111] ata2.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+[    0.548373] scsi 1:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+[    0.559994] Freeing unused kernel image (initmem) memory: 3008K
+[    0.561975] Write protecting the kernel read-only data: 26624k
+[    0.564079] Freeing unused kernel image (text/rodata gap) memory: 1664K
+[    0.564621] Freeing unused kernel image (rodata/data gap) memory: 304K
+[    0.565018] rodata_test: all tests were successful
+[    0.565318] Run /init as init process
+[    0.571024] Alpine Init 3.14.1-r0
+Alpine Init 3.14.1-r0
+[    0.571625] Loading boot drivers...
+ * Loading boot drivers: [    0.575548] loop: module loaded
+[    0.578819] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.586810] ACPI: bus type USB registered
+[    0.587100] usbcore: registered new interface driver usbfs
+[    0.587438] usbcore: registered new interface driver hub
+[    0.587803] usbcore: registered new device driver usb
+[    0.589390] usbcore: registered new interface driver usb-storage
+[    0.590759] virtio_blk virtio1: 2/0/0 default/read/poll queues
+[    0.591545] virtio_blk virtio1: [vda] 131072 512-byte logical blocks (67.1 MB/64.0 MiB)
+[    0.597744]  vda:
+[    0.598295] Loading boot drivers: ok.
+ok.
+[    0.600171] Mounting boot media...
+ * Mounting boot media: [    0.616755] xhci_hcd 0000:00:04.0: xHCI Host Controller
+[    0.617216] xhci_hcd 0000:00:04.0: new USB bus registered, assigned bus number 1
+[    0.617842] xhci_hcd 0000:00:04.0: hcc params 0x00087001 hci version 0x100 quirks 0x0000000000000010
+[    0.618717] xhci_hcd 0000:00:04.0: xHCI Host Controller
+[    0.619012] xhci_hcd 0000:00:04.0: new USB bus registered, assigned bus number 2
+[    0.619450] xhci_hcd 0000:00:04.0: Host supports USB 3.0 SuperSpeed
+[    0.619931] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.18
+[    0.620417] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.620874] usb usb1: Product: xHCI Host Controller
+[    0.621179] usb usb1: Manufacturer: Linux 6.18.60-0-virt xhci-hcd
+[    0.621712] usb usb1: SerialNumber: 0000:00:04.0
+[    0.622199] hub 1-0:1.0: USB hub found
+[    0.622454] hub 1-0:1.0: 4 ports detected
+[    0.623023] usb usb2: We don't know the algorithms for LPM for this host, disabling LPM.
+[    0.623572] usb usb2: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 6.18
+[    0.624104] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.624553] usb usb2: Product: xHCI Host Controller
+[    0.624842] usb usb2: Manufacturer: Linux 6.18.60-0-virt xhci-hcd
+[    0.625228] usb usb2: SerialNumber: 0000:00:04.0
+[    0.625589] hub 2-0:1.0: USB hub found
+[    0.625827] hub 2-0:1.0: 4 ports detected
+[    0.629849] sr 1:0:0:0: [sr0] scsi3-mmc drive: 4x/4x cd/rw xa/form2 tray
+[    0.660260] cdrom: Uniform CD-ROM driver Revision: 3.20
+[    0.685573] random: crng init done
+[    0.743990] FAT-fs (vda): utf8 is not a recommended IO charset for FAT filesystems, filesystem will be case sensitive!
+[    0.751537] block sr0: the capability attribute has been deprecated.
+[    0.863948] usb 1-1: new high-speed USB device number 2 using xhci_hcd
+[    0.988774] usb 1-1: New USB device found, idVendor=0627, idProduct=0001, bcdDevice= 0.00
+[    0.990307] usb 1-1: New USB device strings: Mfr=1, Product=2, SerialNumber=9
+[    0.991625] usb 1-1: Product: QEMU USB Mouse
+[    0.992254] usb 1-1: Manufacturer: QEMU
+[    0.992815] usb 1-1: SerialNumber: 89126-0000:00:04.0-1
+[    0.998589] hid: raw HID events driver (C) Jiri Kosina
+[    1.000095] usbcore: registered new interface driver usbhid
+[    1.000427] usbhid: USB HID core driver
+[    1.001284] usbcore: registered new interface driver usbmouse
+[    1.002359] input: QEMU QEMU USB Mouse as /devices/pci0000:00/0000:00:04.0/usb1/1-1/1-1:1.0/0003:0627:0001.0001/input/input3
+[    1.003151] hid-generic 0003:0627:0001.0001: input,hidraw0: USB HID v0.01 Mouse [QEMU QEMU USB Mouse] on usb-0000:00:04.0-1/input0
+[    1.256999] Mounting boot media: ok.
+ok.
+[    1.292268] Installing packages to root filesystem...
+ * Installing packages to root filesystem: ( 1/28) Installing alpine-baselayout-data (3.7.2-r1)
+7  0%                                             8[0K( 2/28) Installing musl (1.2.6-r3)
+7  0%                                             8[0K7  1%                                             8[0K7  3% #                                           8[0K7  5% ##                                          8[0K7  7% ###                                         8[0K( 3/28) Installing busybox (1.37.0-r31)
+7  7% ###                                         8[0K7  8% ###                                         8[0K7 10% ####                                        8[0K7 13% #####                                       8[0K7 15% ######                                      8[0K7 16% #######                                     8[0K  Executing busybox-1.37.0-r31.post-install
+7 16% #######                                     8[0K( 4/28) Installing busybox-binsh (1.37.0-r31)
+7 16% #######                                     8[0K7 17% #######                                     8[0K( 5/28) Installing alpine-baselayout (3.7.2-r1)
+7 17% #######                                     8[0K7 18% ########                                    8[0K  Executing alpine-baselayout-3.7.2-r1.pre-install
+7 18% ########                                    8[0K7 19% ########                                    8[0K  Executing alpine-baselayout-3.7.2-r1.post-install
+7 19% ########                                    8[0K( 6/28) Installing bridge (1.5-r5)
+7 19% ########                                    8[0K7 20% ########                                    8[0K( 7/28) Installing ifupdown-ng (0.13.0-r0)
+7 20% ########                                    8[0K7 21% #########                                   8[0K7 22% #########                                   8[0K( 8/28) Installing openrc-user (0.63.2-r0)
+7 22% #########                                   8[0K7 23% ##########                                  8[0K( 9/28) Installing libcap2 (2.78-r0)
+7 23% ##########                                  8[0K7 24% ##########                                  8[0K(10/28) Installing openrc (0.63.2-r0)
+7 24% ##########                                  8[0K7 25% ###########                                 8[0K7 27% ############                                8[0K7 29% ############                                8[0K  Executing openrc-0.63.2-r0.post-install
+7 29% ############                                8[0K(11/28) Installing alpine-conf (3.22.0-r0)
+7 29% ############                                8[0K7 30% #############                               8[0K7 31% #############                               8[0K(12/28) Installing alpine-keys (2.6-r0)
+7 31% #############                               8[0K7 32% ##############                              8[0K(13/28) Installing alpine-release (3.24.4-r0)
+7 32% ##############                              8[0K7 33% ##############                              8[0K(14/28) Installing libcrypto3 (3.5.9-r0)
+7 33% ##############                              8[0K7 34% ###############                             8[0K7 36% ################                            8[0K7 38% #################                           8[0K7 41% ##################                          8[0K7 43% ##################                          8[0K7 45% ###################                         8[0K7 47% ####################                        8[0K7 49% #####################                       8[0K7 51% ######################                      8[0K7 53% #######################                     8[0K7 55% ########################                    8[0K7 57% #########################                   8[0K7 59% ##########################                  8[0K7 61% ###########################                 8[0K7 63% ############################                8[0K7 66% #############################               8[0K(15/28) Installing libssl3 (3.5.9-r0)
+7 66% #############################               8[0K7 67% #############################               8[0K7 69% ##############################              8[0K7 71% ###############################             8[0K7 73% ################################            8[0K(16/28) Installing ssl_client (1.37.0-r31)
+7 73% ################################            8[0K7 74% ################################            8[0K(17/28) Installing zlib (1.3.2-r1)
+7 74% ################################            8[0K7 75% #################################           8[0K7 76% #################################           8[0K(18/28) Installing libapk (3.0.9-r0)
+7 76% #################################           8[0K7 77% ##################################          8[0K7 79% ##################################          8[0K7 79% ###################################         8[0K(19/28) Installing ca-certificates-bundle (20261020-r0)
+7 79% ###################################         8[0K7 80% ###################################         8[0K7 82% ####################################        8[0K(20/28) Installing apk-tools (3.0.9-r0)
+7 82% ####################################        8[0K7 83% ####################################        8[0K7 84% #####################################       8[0K(21/28) Installing mdev-conf (4.10-r0)
+7 84% #####################################       8[0K7 85% #####################################       8[0K(22/28) Installing busybox-mdev-openrc (1.37.0-r31)
+7 85% #####################################       8[0K7 86% ######################################      8[0K(23/28) Installing busybox-openrc (1.37.0-r31)
+7 86% ######################################      8[0K7 87% ######################################      8[0K(24/28) Installing busybox-suid (1.37.0-r31)
+7 87% ######################################      8[0K7 88% ######################################      8[0K7 88% #######################################     8[0K(25/28) Installing scanelf (1.3.9-r1)
+7 88% #######################################     8[0K7 89% #######################################     8[0K7 90% #######################################     8[0K(26/28) Installing musl-utils (1.2.6-r3)
+7 90% #######################################     8[0K7 91% ########################################    8[0K(27/28) Installing alpine-base (3.24.4-r0)
+7 91% ########################################    8[0K7 92% ########################################    8[0K(28/28) Installing openssl (3.5.9-r0)
+7 92% ########################################    8[0K7 93% #########################################   8[0K7 95% ##########################################  8[0K7 97% ##########################################  8[0K7 98% ########################################### 8[0K7100% ############################################8[0KExecuting busybox-1.37.0-r31.trigger
+OK: 10.5 MiB in 28 packages
+[    1.436752] Installing packages to root filesystem: ok.
+ok.
+
+
+   OpenRC 0.63.2 is starting up Linux 6.18.60-0-virt (x86_64)
+
+ * /proc is already mounted
+ * Mounting /run ... [ ok ]
+ * /run/openrc: creating directory
+ * /run/lock: creating directory
+ * /run/lock: correcting owner
+ * Caching service dependencies ... [ ok ]
+ * Remounting devtmpfs on /dev ... [ ok ]
+ * Mounting /dev/mqueue ... [ ok ]
+ * Mounting modloop  ... * Verifying modloop
+ [ ok ]
+ * Mounting security filesystem ... [ ok ]
+ * Mounting debug filesystem ... [ ok ]
+ * Mounting trace filesystem ... [ ok ]
+ * Mounting persistent storage (pstore) filesystem ... [ ok ]
+ * Mounting bpf filesystem ... [ ok ]
+ * Starting busybox mdev ... [ ok ]
+ * Scanning hardware for mdev ... [ ok ]
+ * Loading hardware drivers ... [ ok ]
+ * Loading modules ... [ ok ]
+ * Setting system clock using the hardware clock [UTC] ... [ ok ]
+ * Checking local filesystems  ... [ ok ]
+ * Remounting filesystems ... [ ok ]
+ * Mounting local filesystems ... [ ok ]
+ * Configuring kernel parameters ... [ ok ]
+ * Creating user login records ... [ ok ]
+ * Cleaning /tmp directory ... [ ok ]
+ * Setting hostname to localhost from /etc/hostname ... [ ok ]
+ * Starting busybox syslog ... [ ok ]
+ * Starting firstboot ... [ ok ]
+
+Welcome to Alpine Linux 3.24
+Kernel 6.18.60-0-virt on x86_64 (/dev/ttyS0)
+
+localhost login: root
+Welcome to Alpine!
+
+The Alpine Wiki contains a large amount of how-to guides and general
+information about administrating Alpine systems.
+See <https://wiki.alpinelinux.org/>.
+
+You can setup the system with the command: setup-alpine
+
+You may change this message by editing /etc/motd.
+
+localhost:~# [6nmkdir -p /mnt/bench; modprobe vfat; mount -t vfat /dev/vda /mnt/ben
+ch && mount | busybox grep '/mnt/bench' && /mnt/bench/users/0/bench /mnt/bench/u
+sers/0/fixture fat32 2 5 1500000000 4000000 50000 5000 /mnt/bench/users/0/report
+; rc=$?; sync; echo BENCH_EXIT=$rc
+/dev/vda on /mnt/bench type vfat (rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=utf8,shortname=mixed,errors=remount-ro)
+COMPATBENCH_JSON {"architecture":"x86_64","binary_sha256":"07a68cb9e04b2700232568ffaf2cfecd3cf698624c2f9790437828930d2d0579","filesystem":"fat32","fixture":"/mnt/bench/users/0/fixture","observed_clock_step_ns":27,"sample_count":5,"schema":1,"warmups":2,"workloads":{"cpu":{"iqr_ns_op":0.007417934666666737,"median_ns_op":0.9090545926666667,"ops_per_batch":1500000000,"samples_ns":[1349248014,1376204448,1370041034,1363581889,1358914132],"status":"ok"},"filesystem":{"iqr_ns_op":273.8214600000001,"median_ns_op":2862.20274,"ops_per_batch":50000,"samples_ns":[162730110,150405012,143110137,136713939,131660510],"status":"ok"},"ipc":{"iqr_ns_op":157.33979999999974,"median_ns_op":10377.3586,"ops_per_batch":5000,"samples_ns":[52468929,51511558,51886793,51682230,56035837],"status":"ok"},"syscall":{"iqr_ns_op":103.97075474999997,"median_ns_op":339.80009625,"ops_per_batch":4000000,"samples_ns":[1276230767,1276303294,1359200385,1692186313,2052627499],"status":"ok"}}}
+COMPATBENCH_DONE
+BENCH_EXIT=0
+local

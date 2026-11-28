@@ -310,6 +310,25 @@ impl<D: BlockDevice> Vfs<D> {
         self.open(resolved.as_str())
     }
 
+    /// Enumerate through retained anchors under the same borrow as permission checks.
+    pub fn read_dir_beneath(
+        &mut self,
+        root: FileHandle,
+        cwd: FileHandle,
+        path: &str,
+        caller: Credential,
+        callback: &mut impl FnMut(&VfsDirEntry) -> bool,
+    ) -> Result<(), FsError> {
+        let (resolved, metadata) = self.resolve_beneath(root, cwd, path, caller)?;
+        if metadata.stat.file_type != FileType::Directory {
+            return Err(FsError::NotDir);
+        }
+        if !check_permission(&metadata.stat, &caller, PermCheck::Read) {
+            return Err(FsError::PermissionDenied);
+        }
+        self.read_dir(resolved.as_str(), callback)
+    }
+
     /// Open an existing regular file under retained anchors. Search, access
     /// checks and handle acquisition share this exclusive borrow. The returned
     /// handle owns the inode independently of subsequent unlink or rename.
@@ -373,7 +392,7 @@ impl<D: BlockDevice> Vfs<D> {
                 {
                     return Err(FsError::PermissionDenied);
                 }
-                if options.truncate {
+                if options.truncate || (options.write && self.is_protected_boot_path(resolved.as_str())) {
                     authorize(self, resolved.as_str())?;
                 }
                 self.open(resolved.as_str())?

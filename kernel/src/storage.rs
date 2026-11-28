@@ -80,7 +80,9 @@ pub(crate) fn verify_early_reservation(mut try_mount: impl FnMut(u64) -> Result<
     let mut fenced = 0;
     for row in (0..MAX_DEVICES).filter_map(|index| DEVICES.lock().enumerate(index)) {
         let parent = if row.parent == 0 { row.id } else { row.parent };
-        if crate::vfs_n1j_test::reserves_storage_parent(parent) {
+        if crate::vfs_n1j_test::reserves_storage_parent(parent)
+            || (cfg!(feature = "vfs_c2j2c_on_demand") && parent != boot)
+        {
             assert!(matches!(try_mount(row.id), Err(FsError::Busy)));
             fenced += 1;
         }
@@ -174,6 +176,21 @@ impl Drop for ReadBusy {
     }
 }
 
+#[cfg(feature = "vfs_c2j2b_candidate")]
+pub(crate) fn service_mount_extent(source: u64) -> Result<(DeviceInfo, DeviceInfo), FsError> {
+    use sunlight_block::registry::{FLUSH, READ};
+
+    let (parent, extent) = DEVICES.lock().resolve_extent(source).ok_or(FsError::NotFound)?;
+    if parent.id == crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
+        return Err(FsError::Busy);
+    }
+    let required = FAT32 | READ | WRITE | FLUSH;
+    if extent.operations & required != required {
+        return Err(FsError::Unsupported);
+    }
+    Ok((parent, extent))
+}
+
 pub fn mount(vfs: &mut Vfs<crate::KernelDisk>, device: u64, target: &str) -> Result<(), FsError> {
     let info = DEVICES.lock().get(device).ok_or(FsError::NotFound)?;
     let parent = if info.parent == 0 {
@@ -181,8 +198,16 @@ pub fn mount(vfs: &mut Vfs<crate::KernelDisk>, device: u64, target: &str) -> Res
     } else {
         info.parent
     };
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if parent == crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
+        return Err(FsError::Busy);
+    }
     #[cfg(feature = "vfs_c1e2_test")]
     if crate::vfs_n1j_test::reserves_storage_parent(parent) {
+        return Err(FsError::Busy);
+    }
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    if parent != crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
         return Err(FsError::Busy);
     }
     #[cfg(feature = "vfs_c2i1_candidate")]

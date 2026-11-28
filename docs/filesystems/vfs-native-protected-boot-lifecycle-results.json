@@ -1,0 +1,52 @@
+{
+  "milestone": "VFS-C2J3A-Native",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2j3a-native",
+  "historical_timeout": {
+    "status": "FAIL",
+    "serial": "target/vfs-c2j3a/protected-serial.log",
+    "qemu": "target/vfs-c2j3a/protected-qemu.log",
+    "observation": "Guest reached login; no guest poweroff request recorded."
+  },
+  "fresh_candidate": {
+    "release_build": {"status": "PASS", "log": "build.log", "elf_digest": "candidate.sha256"},
+    "sandbox_socket_attempt": {"status": "BLOCKED", "log": "smoke/qemu.log"},
+    "registration_and_commit": {"status": "PASS", "log": "smoke-qmp/serial.log", "target": "/boot", "parent": 1, "source": 1, "start": 0, "blocks": 131072, "lease": 1, "epoch": 1},
+    "commit_before_fstab_completion": "PASS",
+    "precommit_consumer_rejection": "NOT_RUN",
+    "persistent_kernel_boot_constructor_excluded": {"status": "PASS", "basis": "source configuration"},
+    "retained_transport_bytes_at_handoff": 20480,
+    "guest_acpi_poweroff": {"status": "PASS", "log": "smoke-qmp/serial.log", "runner": "smoke-qmp.log"},
+    "closed_boot_image_fsck_byte_and_payload_comparison": {"status": "PASS", "log": "smoke-qmp/boot-fsck.log"},
+    "closed_nonboot_image_fsck_byte_and_payload_comparison": {"status": "PASS", "log": "smoke-qmp/other-fsck.log"},
+    "ordinary_enumeration_lookup_stat_read_seek_close_and_description_identity": "NOT_RUN",
+    "authoritative_inventory_linux_mountinfo_and_statfs": "NOT_RUN",
+    "state_and_partition_placement": "NOT_RUN",
+    "native_unauthorized_reservation_extent_target_and_stale_identity": "NOT_RUN",
+    "native_write_authorization_and_withdrawal_denial": "NOT_RUN",
+    "authorized_write_and_closed_image_delta": "NOT_RUN",
+    "native_prepare_publication_and_stale_receipt_compensation": "NOT_RUN",
+    "native_service_withdrawal_and_uncertain_bootstrap_settlement": "NOT_RUN",
+    "shutdown_description_bootstrap_lease_request_mapping_sync_and_dma_accounting": "NOT_RUN",
+    "independent_nonboot_runtime_operation": "NOT_RUN"
+  },
+  "regressions": {
+    "block_fat_ipc_fs_and_service": {"status": "PASS", "tests": 485, "log": "host.log"},
+    "virtio": {"status": "PASS", "tests": 33, "log": "virtio.log"},
+    "registration_host": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "descriptor_parallel": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor-parallel.log"},
+    "fresh_full_c1e10_c1e12_matrices": "NOT_RUN",
+    "preserved_elf_c1e10_c1e12": {"status": "PASS", "scope": "historical only", "directory": "target/vfs-c2j3a"},
+    "production_and_compressed_builds_this_turn": "NOT_RUN",
+    "c2j3_c2j2c_c2j2b_c2j2a_c2j1b_c2j1a_native_c2j1_fresh_full_matrices": "NOT_RUN",
+    "c2j2c_initially_unreserved_raw": "NOT_RUN",
+    "c2j2c_unauthorized_first_reservation": "NOT_RUN",
+    "c2j2c_injected_native_publication_failure": "NOT_RUN"
+  },
+  "ownership": {
+    "final_removal": {"status": "FAIL", "references": 71, "log": "ownership-final.log"},
+    "no_growth": {"status": "FAIL", "findings": 4, "log": "ownership-no-growth.log"},
+    "ordinary_guarded_boot": "BLOCKED",
+    "historical_c2c_checksum": "BLOCKED"
+  }
+}

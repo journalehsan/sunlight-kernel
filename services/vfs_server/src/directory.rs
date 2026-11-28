@@ -294,6 +294,42 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
         Ok(fs.stat_beneath(self.root, anchor, path, caller)?.stat)
     }
 
+    #[cfg(feature = "vfs-c2e-candidate")]
+    pub(crate) fn read_directory(
+        &self, path: &str, caller: sunlight_fs::Credential, offset: usize, count: usize,
+    ) -> Result<alloc::vec::Vec<u8>, FsError> {
+        use sunlight_ipc::vfs_rpc::file_transport::DIRECTORY_ENTRY_BYTES;
+        let Backend::Mounted(fs) = &self.filesystem else {
+            return Err(FsError::Unsupported);
+        };
+        let mut fs = fs.lock();
+        if self.downloads_cwd {
+            fs.check_downloads_beneath(self.root, self.directory, path, caller)?;
+        }
+        let mut rows = alloc::vec::Vec::new();
+        rows.try_reserve_exact(count * DIRECTORY_ENTRY_BYTES).map_err(|_| FsError::NoMemory)?;
+        let mut skip = offset;
+        fs.read_dir_beneath(self.root, self.directory, path, caller, &mut |entry| {
+            if skip != 0 {
+                skip -= 1;
+                return true;
+            }
+            if rows.len() == count * DIRECTORY_ENTRY_BYTES {
+                return false;
+            }
+            let mut row = [0; DIRECTORY_ENTRY_BYTES];
+            let name = entry.name_bytes();
+            let length = name.len().min(64);
+            row[..length].copy_from_slice(&name[..length]);
+            row[64] = length as u8;
+            row[65] = match entry.file_type { FileType::File => 1, FileType::Directory => 2 };
+            row[72..].copy_from_slice(&(entry.size as u64).to_le_bytes());
+            rows.extend_from_slice(&row);
+            true
+        })?;
+        Ok(rows)
+    }
+
     pub(crate) fn open_file(
         &self,
         path: &str,
@@ -359,7 +395,14 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                         }
                         Ok(())
                     },
-                    |fs, path| authorize_write(fs, path, caller, sunlight_fs::FsOperation::Create, storage_admin),
+                    |fs, path| {
+                        use sunlight_fs::FsOperation;
+                        if fs.is_protected_boot_path(path) {
+                            return authorize_write(fs, path, caller, FsOperation::Write, false)
+                                .map_err(|_| FsError::PermissionDenied);
+                        }
+                        authorize_write(fs, path, caller, FsOperation::Create, storage_admin)
+                    },
                 )?;
                 let snapshot = if executable {
                     let result = (|| {

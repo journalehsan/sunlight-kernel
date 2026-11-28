@@ -49,6 +49,12 @@ struct StorageReservation {
 type UsbDisk = sunlight_block::usb_msc::Disk<crate::usb_xhci::Controller>;
 
 struct Qualification {
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    protected_target: Option<&'static str>,
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    automatic: bool,
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    reserved: bool,
     #[cfg(feature = "vfs_c2i1_candidate")]
     usb: Option<Box<UsbDisk>>,
     probe: Probe,
@@ -65,9 +71,57 @@ struct Qualification {
 
 static TEST: Mutex<Vec<Qualification>> = Mutex::new(Vec::new());
 
+#[cfg(feature = "vfs_c2j3a_native_io_test")]
+static BOOT_IO_CLOSE_ACKS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(feature = "vfs_c2j3a_native_io_test")]
+pub(crate) fn record_boot_io_close_ack() {
+    BOOT_IO_CLOSE_ACKS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(feature = "vfs_c2j3a_native_io_test")]
+pub(crate) fn check_pre_poweroff() -> bool {
+    let tests = TEST.lock();
+    let closed = BOOT_IO_CLOSE_ACKS.load(core::sync::atomic::Ordering::Relaxed);
+    crate::serial_println!("[BOOT-IO] pre-poweroff acknowledged service closes={}", closed);
+    // One initial boot read, four coexistence descriptions, two post-withdrawal
+    // boot reads, and one Helios read.
+    let mut ready = tests.len() == 2 && closed == 8;
+    for test in tests.iter() {
+        let snapshot = test.probe.authority.snapshot();
+        let disk = test.probe.device.as_ref().expect("isolated VirtIO parent");
+        let binding = test.binding.as_ref().expect("registered qualification parent");
+        crate::serial_println!(
+            "[BOOT-IO] pre-poweroff parent={} status={:?} lease={:?} committed={:?} outstanding={} transport_outstanding={} mapping_users={:?} flush_pending={} retained_data={} settling={} retained_dma={}",
+            test.physical.id, snapshot.status, snapshot.lease.as_ref().map(Lease::generation),
+            binding.committed_generation, snapshot.outstanding, disk.outstanding().is_some(),
+            disk.mapping_users(), snapshot.flush_pending, snapshot.retained_data,
+            binding.settled.is_some() || binding.retirement.is_some(),
+            (QUEUE_PAGES + 1) * 4096,
+        );
+        let expected = match test.physical.id {
+            1 => snapshot.status == Status::Active && binding.committed_generation.is_some(),
+            2 => snapshot.status == Status::Vacant && binding.committed_generation.is_none(),
+            _ => false,
+        };
+        ready &= expected && binding.retirement.is_none() && binding.settled.is_none()
+            && snapshot.outstanding == 0 && snapshot.retained_data == 0 && !snapshot.flush_pending
+            && test.transport_idle();
+    }
+    ready
+}
+
 #[cfg(feature = "vfs_c2i1_candidate")]
 pub(crate) fn has_storage_parent() -> bool {
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    return TEST.lock().iter().any(|test| test.automatic);
+    #[cfg(not(feature = "vfs_c2j2b_candidate"))]
     !TEST.lock().is_empty()
+}
+
+#[cfg(feature = "vfs_c2j2b_candidate")]
+pub(crate) fn automatic_storage_parent(parent: u64) -> bool {
+    TEST.lock().iter().any(|test| test.physical.id == parent && test.automatic && !test.done)
 }
 
 #[cfg(feature = "vfs_c2i1_candidate")]
@@ -99,7 +153,10 @@ fn matches_generation(binding: &Binding, generation: u64) -> bool {
 
 #[cfg(feature = "vfs_c1e2_test")]
 pub(crate) fn reserves_storage_parent(parent: u64) -> bool {
-    TEST.lock().iter().any(|test| test.physical.id == parent)
+    // Installed ownership authority fences legacy construction even before an
+    // exclusive on-demand reservation settles. Automatic publication uses the
+    // separate automatic flag; reserved tracks exclusive lease ownership.
+    TEST.lock().iter().any(|test| test.physical.id == parent && !test.done)
 }
 
 #[cfg(not(feature = "vfs_c1c_test"))]
@@ -124,6 +181,36 @@ pub(crate) fn install(
     queue: PhysAddr,
     bounce: PhysAddr,
     #[cfg(feature = "vfs_c1c_test")] source: u64,
+    #[cfg(feature = "vfs_c2j2b_candidate")] automatic: bool,
+) {
+    install_inner(device, queue, bounce,
+        #[cfg(feature = "vfs_c1c_test")] source,
+        #[cfg(feature = "vfs_c2j2b_candidate")] automatic,
+        None,
+    );
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn install_protected_boot(
+    device: VirtioBlk, queue: PhysAddr, bounce: PhysAddr, source: u64, target: &'static str,
+) {
+    install_inner(device, queue, bounce, source, false, Some(target));
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn protected_boot() -> Option<(u64, &'static str)> {
+    TEST.lock().iter().find_map(|test| {
+        (!test.done).then_some((test.source.id, test.protected_target?))
+    })
+}
+
+fn install_inner(
+    mut device: VirtioBlk,
+    queue: PhysAddr,
+    bounce: PhysAddr,
+    #[cfg(feature = "vfs_c1c_test")] source: u64,
+    #[cfg(feature = "vfs_c2j2b_candidate")] automatic: bool,
+    _protected_target: Option<&'static str>,
 ) {
     assert!(crate::MP_REQ
         .response()
@@ -132,7 +219,24 @@ pub(crate) fn install(
     let (physical, source) = crate::storage::DEVICES.lock().resolve_extent(source).unwrap();
     #[cfg(feature = "vfs_c1c_test")]
     assert_eq!(physical.blocks, device.block_count());
-    let probe = initialize(device);
+    let probe = if _protected_target.is_some() {
+        if device.outstanding().is_some() || device.has_uncertain_io()
+            || device.mapping_users() != Some(0) || !device.supports_write()
+            || !device.supports_flush() || device.geometry().logical_block != 512
+        {
+            return;
+        }
+        let mut sector = [0; 512];
+        let receipt = unsafe { device.read_typed(0, &mut sector) };
+        if receipt.legacy().is_err() || device.has_uncertain_io() {
+            return;
+        }
+        let mut previous = None;
+        crate::vfs_n1h_test::verify(&device, &mut previous, receipt, WireOp::Read, 0);
+        Probe { device: Some(device), authority: DeviceLease::new(), previous, data: 0, barriers: 0 }
+    } else {
+        initialize(device)
+    };
     let media = probe
         .authority
         .register_media(Geometry {
@@ -149,19 +253,25 @@ pub(crate) fn install(
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     assert!(slots.is_empty());
     slots.push(Qualification {
-            #[cfg(feature = "vfs_c2i1_candidate")]
+        #[cfg(feature = "vfs_c2j3a_candidate")]
+        protected_target: _protected_target,
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        automatic,
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        reserved: automatic || _protected_target.is_some(),
+        #[cfg(feature = "vfs_c2i1_candidate")]
         usb: None,
         probe,
-            media,
-            #[cfg(feature = "vfs_c1c_test")]
-            physical,
-            #[cfg(feature = "vfs_c1c_test")]
-            source,
-            binding: None,
-            queue,
-            bounce,
-            done: false,
-        });
+        media,
+        #[cfg(feature = "vfs_c1c_test")]
+        physical,
+        #[cfg(feature = "vfs_c1c_test")]
+        source,
+        binding: None,
+        queue,
+        bounce,
+        done: false,
+    });
     #[cfg(feature = "vfs_c2i1_candidate")]
     let virtio_count = slots.iter().filter(|test| !test.is_usb()).count();
     #[cfg(feature = "vfs_c2i1_candidate")]
@@ -173,11 +283,17 @@ pub(crate) fn install(
 }
 
 #[cfg(feature = "vfs_c2i1_candidate")]
-pub(crate) fn install_usb(disk: UsbDisk, dma: PhysAddr, source: u64) {
+pub(crate) fn install_usb(disk: UsbDisk, dma: PhysAddr, source: u64, #[cfg(feature = "vfs_c2j2b_candidate")] automatic: bool) {
     let (physical, source) = crate::storage::DEVICES.lock().resolve_extent(source).unwrap();
     let authority = DeviceLease::new();
     let media = authority.register_media(Geometry { blocks: physical.blocks, block_bytes: 512 }).unwrap();
     TEST.lock().push(Qualification {
+        #[cfg(feature = "vfs_c2j3a_candidate")]
+        protected_target: None,
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        automatic,
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        reserved: automatic,
         usb: Some(Box::new(disk)),
         probe: Probe { device: None, authority, previous: None, data: 0, barriers: 0 },
         media,
@@ -246,8 +362,29 @@ pub(crate) fn acquire_storage(
     caller: Caller,
     request: u64,
     source: u64,
+    #[cfg(feature = "vfs_c2j3a_candidate")] protected_path: Option<&str>,
 ) -> Result<u64, Error> {
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    let boot = protected_path.is_some();
+    #[cfg(all(feature = "vfs_c2j2b_candidate", not(feature = "vfs_c2j3a_candidate")))]
+    let boot = false;
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    let (physical, extent) = if boot {
+        crate::storage::DEVICES.lock().resolve_extent(source).ok_or(Error::Stale)?
+    } else {
+        crate::storage::service_mount_extent(source).map_err(|_| Error::Unauthorized)?
+    };
     let mut slot = TEST.lock();
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    let test = slot.iter_mut().find(|test| !test.done && test.physical == physical).ok_or(Error::Stale)?;
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if test.protected_target != protected_path
+        || (boot && (test.source != extent || !test.transport_idle()
+            || test.probe.device.as_ref().is_none_or(VirtioBlk::has_uncertain_io)))
+    {
+        return Err(Error::Unauthorized);
+    }
+    #[cfg(not(feature = "vfs_c2j2b_candidate"))]
     let test = slot.iter_mut().find(|test| !test.done && test.source.id == source).ok_or(Error::Stale)?;
     #[cfg(feature = "vfs_c2i1_candidate")]
     if test.is_usb() && !test.transport_idle() {
@@ -259,6 +396,11 @@ pub(crate) fn acquire_storage(
     if binding.active.is_some() || binding.settled.is_some() || binding.storage.is_some() {
         return Err(Error::Busy);
     }
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    if crate::storage::DEVICES.lock().resolve_extent(source) != Some((physical, extent)) {
+        return Err(Error::Stale);
+    }
+    #[cfg(not(feature = "vfs_c2j2b_candidate"))]
     if test.source.id != source
         || crate::storage::DEVICES.lock().resolve_extent(source) != Some((test.physical, test.source))
     {
@@ -272,6 +414,14 @@ pub(crate) fn acquire_storage(
         Extent { offset: 0, length: test.physical.blocks.checked_mul(512).ok_or(Error::Unauthorized)? },
         READ_WRITE,
     )?;
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    {
+        if !test.reserved {
+            crate::serial_println!("[VFS-C2J2C] on-demand parent={} source={} lease={}", physical.id, source, generation);
+        }
+        test.reserved = true;
+        test.source = extent;
+    }
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     let generation = lease.generation();
     #[cfg(feature = "vfs_c2i1_candidate")]

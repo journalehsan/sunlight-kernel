@@ -679,6 +679,41 @@ fn main() {
         }
     }
 
+    if env::var_os("CARGO_FEATURE_VFS_C2J3A_CANDIDATE").is_some() {
+        println!("cargo:rerun-if-changed=../services/init");
+        let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+        let native_io = env::var_os("CARGO_FEATURE_VFS_C2J3A_NATIVE_IO_TEST").is_some();
+        if native_io {
+            println!("cargo:rerun-if-changed=../sunlight-utils/src/bin/cat.rs");
+            println!("cargo:rerun-if-changed=../sunlight-utils/src/protected_boot_io.rs");
+            build_package(
+                workspace_root,
+                &scratch_target_dir.join("vfs-protected-boot"),
+                &out,
+                EmbeddedBinary {
+                    package: "sunlight-utils",
+                    output: "cat",
+                    rustflags: service_rustflags,
+                    args: &["--release", "--bin", "cat", "--features", "vfs-protected-boot-io"],
+                },
+            );
+        }
+        build_package(
+            workspace_root,
+            &scratch_target_dir.join("vfs-protected-boot"),
+            &out,
+            EmbeddedBinary {
+                package: "sunlight-init",
+                output: "sunlight-init",
+                rustflags: service_rustflags,
+                args: &["--release", "--features", if native_io {
+                    "vfs-protected-boot-io"
+                } else {
+                    "vfs-protected-boot"
+                }],
+            },
+        );
+    }
     let binaries = [
         EmbeddedBinary {
             package: "sunlight-init",

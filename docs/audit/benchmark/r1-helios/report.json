@@ -1,0 +1,62 @@
+{
+  "architecture": "x86_64",
+  "binary_sha256": "07a68cb9e04b2700232568ffaf2cfecd3cf698624c2f9790437828930d2d0579",
+  "filesystem": "fat32",
+  "fixture": "/state/users/0/fixture",
+  "observed_clock_step_ns": 10000000,
+  "sample_count": 5,
+  "schema": 1,
+  "warmups": 2,
+  "workloads": {
+    "cpu": {
+      "iqr_ns_op": 0.17333333333333334,
+      "median_ns_op": 1.5,
+      "ops_per_batch": 1500000000,
+      "samples_ns": [
+        2380000000,
+        2050000000,
+        2250000000,
+        1900000000,
+        2310000000
+      ],
+      "status": "ok"
+    },
+    "filesystem": {
+      "iqr_ns_op": 800.0,
+      "median_ns_op": 55800.0,
+      "ops_per_batch": 50000,
+      "samples_ns": [
+        2750000000,
+        2790000000,
+        2610000000,
+        2790000000,
+        2920000000
+      ],
+      "status": "ok"
+    },
+    "ipc": {
+      "error": {
+        "errno": 38,
+        "message": "Function not implemented (os error 38)",
+        "operation": "fork"
+      },
+      "ops_per_batch": 5000,
+      "samples_ns": [],
+      "status": "unsupported"
+    },
+    "syscall": {
+      "iqr_ns_op": 312.5,
+      "median_ns_op": 11712.5,
+      "ops_per_batch": 4000000,
+      "samples_ns": [
+        45950000000,
+        46850000000,
+        41980000000,
+        48450000000,
+        47200000000
+      ],
+      "status": "ok"
+    }
+  },
+  "guest": "helios"
+}

@@ -123,8 +123,12 @@ impl<D: BlockDevice> Vfs<D> {
     }
 
     pub fn validate_tmpfs_attachment(&mut self, target: &str) -> Result<ObjectMetadata, FsError> {
+        self.validate_device_attachment(target, false)
+    }
+
+    pub fn validate_device_attachment(&mut self, target: &str, protected_boot: bool) -> Result<ObjectMetadata, FsError> {
         self.next_topology_revision()?;
-        self.validate_attachment_target(target, None)?;
+        self.validate_attachment_target(target, None, protected_boot)?;
         let parent = parent_path(target)?;
         let name = target.rsplit('/').next().ok_or(FsError::InvalidPath)?;
         let mut listed = false;
@@ -188,6 +192,7 @@ impl<D: BlockDevice> Vfs<D> {
     ) -> Result<u64, FsError> {
         let slot = self.install_mount(target, source, protected, || {
             let mut backend = take_backend();
+            backend.user_storage = protected && target == "/state";
             backend.stable_objects = true;
             FsNode::Fat(backend)
         })?;

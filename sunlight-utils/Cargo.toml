@@ -799,6 +799,7 @@ test = false
 zram-lifecycle-test = []
 zram-pressure-test = []
 storage-test = []
+vfs-protected-boot-io = []
 vfs-l1c-r3-test = []
 
 [[bin]]

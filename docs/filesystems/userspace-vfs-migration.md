@@ -3733,6 +3733,51 @@ persistent boot FAT and the four historical ownership findings remain open.
 See the [automatic USB report](vfs-automatic-usb-service-publication.md)
 and [results](vfs-automatic-usb-service-publication-results.json).
 
+VFS-C2J2C routes authorized manual and fstab mounts of eligible registered
+non-boot USB and VirtIO parents through the existing authenticated lease and
+publication transaction. The initially-unreserved mixed MBR manual and GPT
+fstab native fixtures pass. Overall acceptance remains **PARTIAL**:
+persistent boot FAT and the four unchanged ownership findings remain, and
+ordinary guarded boot is **BLOCKED**. See the
+[routing report](vfs-remaining-runtime-mount-routing.md) and
+[results](vfs-remaining-runtime-mount-routing-results.json).
+
+VFS-C2J3 makes the temporary FAT reader read-only and withholds its share and
+selected partition when bootstrap transport I/O is unsettled. The protected
+boot parent still needs a boot-specific authenticated attachment with
+commit-before-admission, and the persistent kernel FAT owner remains.
+See the [boot FAT report](vfs-persistent-boot-fat-retirement.md) and
+[results](vfs-persistent-boot-fat-retirement-results.json).
+
+VFS-C2J3A adds the opt-in protected boot handoff. An isolated first-VirtIO
+superfloppy boot committed the protected `/boot` attachment before fstab
+completion, with the persistent kernel boot FAT constructor excluded from
+the candidate. Guarded boot and full native lifecycle qualification remain
+open. See the [handoff report](vfs-protected-boot-fat-handoff.md) and
+[results](vfs-protected-boot-fat-handoff-results.json).
+
+VFS-C2J3A-Native is **PARTIAL**. A fresh candidate repeated the protected
+publication, then powered off through the guest login screen. Both disposable
+FAT images passed closed-image integrity and byte comparison. That run left
+ordinary boot file I/O, native authorization and compensation, exact service
+loss and shutdown settlement, alternate placement, and independent non-boot
+I/O open.
+See the [lifecycle report](vfs-native-protected-boot-lifecycle.md) and
+[results](vfs-native-protected-boot-lifecycle-results.json). Both ownership
+gates still fail; global retirement remains outside this milestone.
+
+VFS-C2J3A-Native-IO is **PASS** for the isolated raw `/boot` candidate.
+Native enumeration, stat, open, complete read, seek and close passed through
+the authenticated service. Helios pathname and file I/O passed through the
+same attachment. The protected writable open was denied and the closed boot
+image was byte-identical. Independent non-boot write, readback and withdrawal
+passed while boot retained its identity. Init required all child and service
+close acknowledgements before ACPI S5. Both closed images passed FAT checks.
+Publication failure compensation, service loss and shutdown-time ownership
+settlement remain **NOT_RUN**. Guarded boot and the historical C2C checksum
+remain **BLOCKED**. [Native I/O report](vfs-native-protected-boot-io.md) ·
+[Results](vfs-native-protected-boot-io-results.json)
+
 The remaining cutover must qualify the protected and shared-worker paths in guarded native
 boot, install authoritative root and cwd admission for remaining ordinary
 callers, publish the remaining exclusive persistent mounts and runtime

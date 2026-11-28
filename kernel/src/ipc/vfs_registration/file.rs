@@ -32,7 +32,7 @@ pub(super) struct Publication {
     private: bool,
     buffer: alloc::vec::Vec<u8>,
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
-    observation: Option<(Receipt, alloc::vec::Vec<u8>, u64)>,
+    observation: Option<(Receipt, alloc::vec::Vec<u8>, [u64; 2])>,
     dispatched: bool,
 }
 
@@ -50,7 +50,7 @@ pub(crate) enum FileOperation<'a> {
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     MutateNamespace { op: u64, flags: u64, anchor: u64, paths: &'a str, storage_admin: bool },
     #[cfg(feature = "vfs_c1e1_test")]
-    PrepareStorage { source: u64, path: &'a str },
+    PrepareStorage { source: u64, path: &'a str, protected_boot: bool },
     #[cfg(feature = "vfs_c1e2_test")]
     AbortStorage { token: u64 },
     #[cfg(feature = "vfs_c1e2_test")]
@@ -82,6 +82,8 @@ pub(crate) enum FileOperation<'a> {
         whence: u64,
         offset: i64,
     },
+    #[cfg(feature = "vfs_c2e_candidate")]
+    ReadDirectory { path: &'a str, offset: usize, count: usize },
     #[cfg(feature = "vfs_c2e_candidate")]
     StatAt { token: u64, path: &'a str },
     Stat {
@@ -128,6 +130,8 @@ impl FileOperation<'_> {
             Self::Pread { token, .. } => token,
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::StatAt { token, .. } => token,
+            #[cfg(feature = "vfs_c2e_candidate")]
+            Self::ReadDirectory { .. } => 0,
             Self::Read { token, .. }
             | Self::Write { token, .. }
             | Self::Seek { token, .. }
@@ -167,6 +171,8 @@ impl FileOperation<'_> {
             Self::Stat { .. } => api::STAT,
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::StatAt { .. } => api::STAT_AT,
+            #[cfg(feature = "vfs_c2e_candidate")]
+            Self::ReadDirectory { .. } => api::READ_DIRECTORY,
             Self::Truncate { .. } => api::TRUNCATE,
             Self::Close { .. } => api::CLOSE,
             Self::Dup { .. } => api::DUP,
@@ -412,8 +418,8 @@ impl Runtime {
                         receipt.request_id(), receipt.generation())))
             }
             #[cfg(feature = "vfs_c1e1_test")]
-            FileOperation::PrepareStorage { source, path } => {
-                (api::PREPARE_STORAGE, *source, 0, 0, path.as_bytes(), None)
+            FileOperation::PrepareStorage { source, path, protected_boot } => {
+                (api::PREPARE_STORAGE, *source, 0, u64::from(*protected_boot), path.as_bytes(), None)
             }
             #[cfg(feature = "vfs_c1e2_test")]
             FileOperation::AbortStorage { token } => (api::ABORT_STORAGE, *token, 0, 0, &[][..], None),
@@ -463,6 +469,13 @@ impl Runtime {
                 offset,
             } => (api::SEEK, *token, *whence, *offset as u64, &[][..], None),
             #[cfg(feature = "vfs_c2e_candidate")]
+            FileOperation::ReadDirectory { path, offset, count } => {
+                let receipt = receipt.ok_or(Error::NotReady)?;
+                (api::READ_DIRECTORY, 0, *offset as u64, *count as u64, path.as_bytes(),
+                    Some((receipt.scope().namespace_id, receipt.scope().namespace_generation,
+                        receipt.request_id(), receipt.generation())))
+            }
+            #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::StatAt { token, path } => {
                 let receipt = receipt.ok_or(Error::NotReady)?;
                 (api::STAT_AT, *token, 0, 0, path.as_bytes(),
@@ -487,7 +500,7 @@ impl Runtime {
             #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::PublishPrivate { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c2e_candidate")]
-            FileOperation::StatAt { .. } => (identity.uid, identity.gid),
+            FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c1e2_test")]
             FileOperation::InventoryStorage { .. } => (identity.uid, identity.gid),
             _ => (0, 0),
@@ -527,7 +540,8 @@ impl Runtime {
             let mut path = alloc::vec::Vec::new();
             path.try_reserve_exact(payload.len()).map_err(|_| Error::Capacity)?;
             path.extend_from_slice(payload);
-            Some((receipt.ok_or(Error::NotReady)?, path, arg0))
+            let page_count = if op == api::READ_DIRECTORY { arg1 } else { 0 };
+            Some((receipt.ok_or(Error::NotReady)?, path, [arg0, page_count]))
         } else {
             None
         };
@@ -697,7 +711,7 @@ impl Runtime {
         for slot in 0..self.file_publications.len() {
             let invalid = self.file_publications[slot].as_ref().is_some_and(|publication| {
                 !publication.replied && (
-                    ((api::namespace_mutation(publication.op) || publication.op == api::STAT_AT)
+                    ((api::namespace_mutation(publication.op) || matches!(publication.op, api::STAT_AT | api::READ_DIRECTORY))
                         && !self.namespace_mutation_live(publication, sched))
                     || (publication.private && publication.op != api::CLOSE
                         && !private_caller_live(publication.identity, sched))
@@ -765,7 +779,7 @@ impl Runtime {
             })
             .ok_or(Error::Identity)?;
         #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
-        if (api::namespace_mutation(reply.op) || reply.op == api::STAT_AT)
+        if (api::namespace_mutation(reply.op) || matches!(reply.op, api::STAT_AT | api::READ_DIRECTORY))
             && !self.namespace_mutation_live(self.file_publications[slot].as_ref().unwrap(), sched)
         {
             self.revalidate_storage_files(sched);
@@ -795,7 +809,7 @@ impl Runtime {
         #[cfg(feature = "vfs_c1e1_test")]
         if reply.op == api::PREPARE_STORAGE {
             let publication = self.file_publications[slot].as_ref().unwrap();
-            if !storage_caller_live(sched, reply.caller)
+            if !storage_caller_live(sched, reply.caller, reply.op)
                 || self.registry.active() != Some(registration)
                 || !crate::vfs_n1j_test::storage_reply(
                     registration, reply.caller, reply.request_id, publication.token,
@@ -808,7 +822,7 @@ impl Runtime {
         #[cfg(feature = "vfs_c1e2_test")]
         if reply.op == api::PUBLISH_STORAGE {
             let publication = self.file_publications[slot].as_ref().unwrap();
-            if !storage_caller_live(sched, reply.caller)
+            if !storage_caller_live(sched, reply.caller, reply.op)
                 || self.registry.active() != Some(registration)
                 || (matches!(reply.errno, 0 | 95) && !crate::vfs_n1j_test::validate_storage_publication(
                     registration, reply.caller, publication.token,
@@ -855,6 +869,14 @@ impl Runtime {
         let kernel_origin = self.file_publications[slot]
             .as_ref()
             .is_some_and(|publication| matches!(publication.op, api::TRANSFER | api::CLOSE));
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        if reply.op == api::CLOSE {
+            if reply.errno == 0 {
+                crate::vfs_n1j_test::record_boot_io_close_ack();
+            }
+            crate::serial_println!("[BOOT-IO] service close acknowledged pid={} epoch={} errno={}",
+                reply.caller.pid, registration.epoch, reply.errno);
+        }
         if kernel_origin {
             // No caller owns this terminal result; the reply itself discharges
             // the transfer/close obligation and releases the publication slot.
@@ -1182,7 +1204,7 @@ pub(crate) fn file_call(
         return Err(Error::Identity);
     }
     #[cfg(feature = "vfs_c1e1_test")]
-    if storage && op != api::INVENTORY_STORAGE && !storage_caller_live(sched, caller) {
+    if storage && op != api::INVENTORY_STORAGE && !storage_caller_live(sched, caller, op) {
         return Err(Error::Identity);
     }
     {
@@ -1206,10 +1228,14 @@ pub(crate) fn file_call(
             }
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             if let Some((path, flags)) = match &operation {
-                FileOperation::ObserveMount { path } => Some((path.unwrap_or(""), 0)),
-                FileOperation::MutateNamespace { paths, flags, .. } => Some((*paths, *flags)),
+                FileOperation::ObserveMount { path } => Some((path.unwrap_or(""), [0, 0])),
+                FileOperation::MutateNamespace { paths, flags, .. } => Some((*paths, [*flags, 0])),
                 #[cfg(feature = "vfs_c2e_candidate")]
-                FileOperation::StatAt { path, .. } => Some((*path, 0)),
+                FileOperation::ReadDirectory { path, offset, count } => {
+                    Some((*path, [*offset as u64, *count as u64]))
+                }
+                #[cfg(feature = "vfs_c2e_candidate")]
+                FileOperation::StatAt { path, .. } => Some((*path, [0, 0])),
                 _ => None,
             } {
                 let valid = publication.observation.as_ref().is_some_and(|(receipt, original, original_flags)| {
@@ -1286,7 +1312,7 @@ pub(crate) fn file_call(
             Some(runtime.caller_receipt(identity).ok_or(Error::NotReady)?)
         }
         #[cfg(feature = "vfs_c2e_candidate")]
-        FileOperation::StatAt { .. } => {
+        FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } => {
             Some(runtime.caller_receipt(identity).ok_or(Error::NotReady)?)
         }
         FileOperation::Open { .. } => {
@@ -1313,11 +1339,20 @@ impl Publication {
 }
 
 #[cfg(feature = "vfs_c1e1_test")]
-fn storage_caller_live(sched: &Scheduler, caller: Caller) -> bool {
+fn storage_caller_live(sched: &Scheduler, caller: Caller, op: u64) -> bool {
     sched.processes.iter().any(|process| {
         !process.is_exiting() && process_identity(process) == caller
-            && sunlight_ipc::storage::authorized(process.uid, process.service_lookup_restrictions)
+            && (sunlight_ipc::storage::authorized(process.uid, process.service_lookup_restrictions)
+                || bootstrap_storage_op(sched, process, op))
     })
+}
+
+#[cfg(feature = "vfs_c1e1_test")]
+fn bootstrap_storage_op(sched: &Scheduler, process: &crate::process::Process, op: u64) -> bool {
+    cfg!(feature = "vfs_c2j3a_candidate")
+        && matches!(op, api::PREPARE_STORAGE | api::PUBLISH_STORAGE | api::ABORT_STORAGE)
+        && process.uid == 0
+        && sched.supervision.is_bootstrap(Scheduler::supervision_identity(process))
 }
 
 #[cfg(feature = "vfs_c1e2_test")]
@@ -1328,7 +1363,8 @@ fn storage_view_live(sched: &Scheduler, identity: AdmissionIdentity, op: u64) ->
             && !sched.processes[sched.shared_process_index(index)].vfs_root_rebased
             && process.uid == identity.uid && process.gid == identity.gid
             && (!api::mount_mutation(op)
-                || sunlight_ipc::storage::authorized(process.uid, process.service_lookup_restrictions))
+                || sunlight_ipc::storage::authorized(process.uid, process.service_lookup_restrictions)
+                || bootstrap_storage_op(sched, process, op))
     })
 }
 
@@ -1351,10 +1387,24 @@ pub(crate) fn acquire_storage(
     let publication = runtime.file_publications.iter().flatten().find(|p| {
         p.id == request && p.op == api::PREPARE_STORAGE && !p.replied
             && p.identity.registration == registration
-            && storage_caller_live(sched, p.identity.caller)
+            && storage_caller_live(sched, p.identity.caller, p.op)
     })?;
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    let protected_path = {
+        let frame = api::Request::decode(&publication.buffer).ok()?;
+        if frame.arg1 == sunlight_ipc::storage::PROTECTED_BOOT_ATTACHMENT {
+            let process = sched.processes.iter().find(|p| process_identity(p) == publication.identity.caller)?;
+            if !bootstrap_storage_op(sched, process, api::PREPARE_STORAGE) {
+                return None;
+            }
+            Some(core::str::from_utf8(frame.payload).ok()?)
+        } else {
+            None
+        }
+    };
     crate::vfs_n1j_test::acquire_storage(
         registration, publication.identity.caller, request, publication.token,
+        #[cfg(feature = "vfs_c2j3a_candidate")] protected_path,
     ).ok()
 }
 

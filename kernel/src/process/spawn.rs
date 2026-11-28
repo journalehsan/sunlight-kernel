@@ -2216,6 +2216,8 @@ pub fn embedded_bytes_for_path(path: &str) -> Result<&'static [u8], SpawnError> 
         "/bin/yazi" | "/usr/bin/yazi" => Ok(crate::YAZI_ELF_BYTES),
         #[cfg(feature = "key_inject")]
         "/bin/yazi-baseline" | "/usr/bin/yazi-baseline" => Ok(crate::YAZI_BASELINE_ELF_BYTES),
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        "/bin/helios-boot-io" => Ok(include_bytes!("../../../target/helios-probes/linux-protected-boot-io")),
         "/bin/helios-probe" | "/usr/bin/helios-probe" => Ok(crate::HELIOS_PROBE_ELF_BYTES),
         #[cfg(feature = "sunjs_probe")]
         "/bin/sunjs" => Ok(crate::SUNJS_ELF_BYTES),

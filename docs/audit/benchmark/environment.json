@@ -1,0 +1,21 @@
+{
+  "qemu": "QEMU emulator version 11.1.3",
+  "host": [
+    "Linux",
+    "ehsan-21ahs1qm00",
+    "7.2.4-1-cachyos",
+    "#1 SMP PREEMPT_DYNAMIC Sun, 13 Sep 2026 08:32:58 +0000",
+    "x86_64"
+  ],
+  "machine": "pc",
+  "cpu": "qemu64",
+  "vcpus": 2,
+  "ram": "1024M",
+  "accelerator": "kvm",
+  "timing_options": [],
+  "alpine_url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.4-x86_64.iso",
+  "alpine_version": "3.24.4",
+  "alpine_iso_sha256": "157d353f8e54252cad2d9812a0d56bb7fa2231fc154a110e1d180d7480ef8b4f",
+  "sunlight_iso_sha256": "1b1de728680207e2472403d3b11e4a861a923b55187d574be79c4d18e4eaa71d",
+  "binary_sha256": "07a68cb9e04b2700232568ffaf2cfecd3cf698624c2f9790437828930d2d0579"
+}

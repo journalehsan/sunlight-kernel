@@ -1,0 +1,54 @@
+{
+  "milestone": "VFS-C2J3A",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2j3a",
+  "protected_boot": {
+    "isolated_committed_publication": {
+      "status": "PASS", "log": "protected-serial.log", "target": "/boot",
+      "parent": 1, "source": 1, "start": 0, "blocks": 131072, "epoch": 1, "lease": 1
+    },
+    "candidate_constructor_retirement": "PASS",
+    "commit_before_fstab_and_ordinary_launch": "PASS",
+    "retained_queue_pages": 4,
+    "retained_bounce_pages": 1,
+    "reclaimed_dma_pages": 0,
+    "closed_image_after_host_timeout": {"status": "PASS", "log": "boot-after-check.log"},
+    "post_guest_poweroff_image_comparison": "NOT_RUN",
+    "ordinary_file_read": "NOT_RUN",
+    "authorized_write": "NOT_RUN",
+    "state_and_partition_native": "NOT_RUN",
+    "native_unauthorized_caller_extent_and_target_rejection": "NOT_RUN",
+    "native_unsettled_transport_rejection": "NOT_RUN",
+    "native_failed_preparation_and_commit_compensation": "NOT_RUN",
+    "native_service_loss_and_exact_resource_accounting": "NOT_RUN",
+    "native_non_boot_storage_coexistence": "NOT_RUN"
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "candidate": {"status": "PASS", "log": "release-candidate-retry.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"},
+    "initial_candidate_attempt": {"status": "FAIL", "log": "release-candidate.log"}
+  },
+  "regressions": {
+    "host_libraries": {"status": "PASS", "log": "host.log"},
+    "focused_wire_and_protected_mount": {"status": "PASS", "log": "focused.log"},
+    "descriptor_parallel": {"status": "PASS", "passed": 21, "log": "descriptor.log"},
+    "historical_guest_elf_reruns": {
+      "c1e10": {"status": "PASS", "log": "c1e10-guest.log"},
+      "c1e11": {"status": "PASS", "log": "c1e11-guest.log"},
+      "c1e12": {"status": "PASS", "log": "c1e12-guest.log"}
+    },
+    "fresh_c1e10_c1e12_guest_builds": "NOT_RUN"
+  },
+  "ownership": {
+    "final_removal": {"before": "FAIL", "after": "FAIL", "references": 71, "logs": ["before-check.log", "after-check.log"]},
+    "no_growth": {"before": "FAIL", "after": "FAIL", "findings": 4, "logs": ["before-no-growth.log", "after-no-growth.log"]},
+    "ordinary_guarded_boot": "BLOCKED",
+    "historical_c2c_checksum": "BLOCKED"
+  },
+  "c2j2c_remaining": {
+    "initially_unreserved_raw": "NOT_RUN",
+    "unauthorized_first_reservation": "NOT_RUN",
+    "injected_native_publication_failure": "NOT_RUN"
+  }
+}

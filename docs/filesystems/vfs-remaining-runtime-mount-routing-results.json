@@ -1,0 +1,45 @@
+{
+  "milestone": "VFS-C2J2C",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2j2c",
+  "native": {
+    "manual_mbr_usb_and_virtio": {"status": "PASS", "log": "manual.log", "artifacts": "target/vfs-n1o-qemu-s7o1v099"},
+    "fstab_gpt_usb_and_virtio": {"status": "PASS", "log": "fstab.log", "artifacts": "target/vfs-n1o-qemu-_vlm8j0o"},
+    "automatic_mixed_gpt": {"status": "PASS", "log": "mixed.log"},
+    "automatic_usb_raw": {"status": "PASS", "log": "implicit-raw.log"},
+    "automatic_usb_ambiguity": {"status": "PASS", "log": "implicit-ambiguous.log"},
+    "automatic_boot_precedence": {"status": "PASS", "log": "implicit-boot-precedence.log"},
+    "usb_removal_and_replacement": {"status": "PASS", "reclaimed_dma_pages": 5, "log": "removal-escalated.log", "artifacts": "target/vfs-n1o-qemu-nlfflwm_"},
+    "malformed_usb_preparation": {"status": "PASS", "log": "malformed-a.log"},
+    "malformed_virtio_preparation": {"status": "PASS", "log": "malformed-b.log"},
+    "initially_unreserved_raw": {"status": "NOT_RUN"},
+    "unauthorized_first_reservation": {"status": "NOT_RUN", "note": "Existing native foreign lease rejection and hosted authorization passed; no first-mount guest attempt by an unprivileged caller."},
+    "injected_native_publication_failure": {"status": "NOT_RUN", "note": "Hosted publication compensation passed."},
+    "dedicated_c1e10_c1e11_c1e12": {"status": "BLOCKED", "guest_status": "NOT_RUN", "reason": "Standalone debug kernel fixtures reject unused boot PCI bindings under deny(warnings).", "logs": ["c1e10-kernel.log", "c1e11-kernel.log", "c1e12-kernel.log"]}
+  },
+  "host": {
+    "storage_transport_filesystem_ipc": {"status": "PASS", "passed": 420, "log": "storage-libs.log"},
+    "service": {"status": "PASS", "passed": 98, "log": "service-host.log"},
+    "registration_and_lifecycle": {"status": "PASS", "passed": 121, "log": "registration.log"},
+    "automatic_selection": {"status": "PASS", "passed": 3, "log": "kernel-candidate.log"},
+    "descriptor_parallel": {"status": "PASS", "passed": 21, "log": "descriptor-parallel.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "ownership": {
+    "final_removal": {"before": "FAIL", "after": "FAIL", "logs": ["before-check.log", "after-check.log"]},
+    "no_growth": {"before": "FAIL", "after": "FAIL", "logs": ["before-no-growth.log", "after-no-growth.log"]},
+    "inventory": {"before": 71, "after": 71, "logs": ["before-inventory.log", "after-inventory.log"]},
+    "findings": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"],
+    "ordinary_guarded_boot": "BLOCKED",
+    "historical_c2c_checksum": "BLOCKED"
+  },
+  "retained_attempts": {
+    "usb_removal_qmp_socket": {"status": "BLOCKED", "log": "removal.log", "reason": "Sandbox denied the local QMP socket; the approved rerun passed."},
+    "host_persistent_wrong_target": {"status": "FAIL", "log": "host-persistent.log"},
+    "descriptor_wrong_harness": {"status": "NOT_RUN", "log": "descriptor.log", "note": "The filter selected zero tests; the dedicated harness passed all 21."}
+  }
+}

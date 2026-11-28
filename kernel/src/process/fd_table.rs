@@ -752,7 +752,8 @@ impl FdTable {
         (pool.iter().flatten().count(), pool.iter().flatten().map(|row| row.refs).sum())
     }
 
-    #[cfg(all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_c1e12_test")))]
+    #[cfg(any(feature = "vfs_c2j3a_native_io_test",
+        all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_c1e12_test"))))]
     pub(crate) fn service_description_counts() -> (usize, usize) {
         let pool = SERVICE_DESCRIPTIONS.lock();
         (pool.iter().flatten().count(), pool.iter().flatten().map(|row| row.refs).sum())

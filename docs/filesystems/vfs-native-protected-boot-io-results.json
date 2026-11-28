@@ -1,0 +1,262 @@
+{
+  "milestone": "VFS-C2J3A-Native-IO",
+  "status": "PASS",
+  "evidence_root": "target/vfs-native-protected-boot-io",
+  "historical_native_lifecycle": "PARTIAL",
+  "native_boot_io": {
+    "status": "PASS",
+    "assertions": [
+      "enumerate",
+      "resolve",
+      "stat",
+      "open",
+      "fstat",
+      "read_complete",
+      "eof",
+      "seek",
+      "read_range",
+      "close",
+      "service_owned",
+      "no_persistent_kernel_boot_attachment"
+    ],
+    "path": "/boot/PROBE/DATA.TXT",
+    "payload_bytes": 46,
+    "seek_offset": 2,
+    "range_bytes": 4,
+    "serial": "run-8/serial.log",
+    "persistent_kernel_boot_attachments": 0
+  },
+  "write_authorization": {
+    "unauthorized_writable_open": "PASS",
+    "errno": "EACCES",
+    "path": "/boot/PROBE/WRITE.TXT",
+    "authorized_boot_write": {
+      "status": "NOT_RUN",
+      "reason": "Existing protected /boot policy denies ordinary modification, including for UID 0."
+    }
+  },
+  "final_run": {
+    "status": "PASS",
+    "runner": "run-8.log",
+    "serial": "run-8/serial.log",
+    "qemu": "run-8/qemu.log",
+    "guest_acpi_s5": "PASS",
+    "qemu_exit": 0
+  },
+  "helios": {
+    "status": "PASS",
+    "pid": 12,
+    "assertions": [
+      "newfstatat",
+      "openat",
+      "read_complete",
+      "seek",
+      "read_range",
+      "close",
+      "service_owned"
+    ]
+  },
+  "mounts": {
+    "boot": {
+      "target": "/boot",
+      "parent": 1,
+      "source": 1,
+      "start": 0,
+      "blocks": 131072,
+      "epoch": 1,
+      "committed_wire_lease": 1,
+      "identity_preserved": "PASS",
+      "readable_after_nonboot_withdrawal": "PASS"
+    },
+    "non_boot": {
+      "status": "PASS",
+      "target": "/mnt",
+      "parent": 2,
+      "source": 2,
+      "start": 0,
+      "blocks": 131072,
+      "epoch": 1,
+      "committed_wire_lease": 2,
+      "written_path": "/mnt/OTHER.TXT",
+      "payload_bytes": 16,
+      "write_and_readback": "PASS",
+      "isolated": "PASS",
+      "withdrawal_and_release": "PASS"
+    }
+  },
+  "pre_poweroff": {
+    "status": "PASS",
+    "service_descriptions": 0,
+    "service_references": 0,
+    "acknowledged_service_closes": 8,
+    "boot": {
+      "status": "ACTIVE",
+      "authority_lease_generation": 3,
+      "committed_wire_lease": 1,
+      "outstanding_block_requests": 0,
+      "transport_request_outstanding": false,
+      "mapping_users": 0,
+      "flush_pending": false,
+      "retained_command_data": 0,
+      "settlement_pending": false,
+      "retained_dma_bytes": 20480
+    },
+    "non_boot": {
+      "status": "VACANT",
+      "authority_lease_generation": null,
+      "committed_wire_lease": null,
+      "outstanding_block_requests": 0,
+      "transport_request_outstanding": false,
+      "mapping_users": 0,
+      "flush_pending": false,
+      "retained_command_data": 0,
+      "settlement_pending": false,
+      "retained_dma_bytes": 20480
+    }
+  },
+  "closed_images": {
+    "boot": {
+      "status": "PASS",
+      "fsck_fat_n": "PASS",
+      "exact_payloads": "PASS",
+      "log": "run-8/boot-fsck.log",
+      "before_sha256": "96f58ae1218bbcd18a354260d649fe7468538e03b415e8c924122dbb850aa68b",
+      "after_sha256": "96f58ae1218bbcd18a354260d649fe7468538e03b415e8c924122dbb850aa68b",
+      "byte_identical": true
+    },
+    "non_boot": {
+      "status": "PASS",
+      "fsck_fat_n": "PASS",
+      "exact_payloads": "PASS",
+      "log": "run-8/other-fsck.log",
+      "before_sha256": "eaf463dc998967305453b34f079ec1a2a7c3a0d57c761a534eabaa3c3ab4c9af",
+      "after_sha256": "aba4433ebffb5865fb4b3d2322c69d3a0775c19383e601331cea2788254c09f3",
+      "exact_delta": "Only the 16-byte OTHER.TXT payload replacement"
+    }
+  },
+  "regressions": {
+    "focused_host": {
+      "status": "PASS",
+      "tests": 486,
+      "log": "host-final.log"
+    },
+    "candidate_service_host": {
+      "status": "PASS",
+      "tests": 100,
+      "log": "candidate-host.log"
+    },
+    "virtio": {
+      "status": "PASS",
+      "tests": 33,
+      "log": "virtio.log"
+    },
+    "registration": {
+      "status": "PASS",
+      "tests": 121,
+      "log": "registration-final.log"
+    },
+    "descriptor_parallel": {
+      "status": "PASS",
+      "tests": 21,
+      "threads": 8,
+      "log": "descriptor-final.log"
+    }
+  },
+  "release_builds": {
+    "production": {
+      "status": "PASS",
+      "log": "release-production.log"
+    },
+    "candidate": {
+      "status": "PASS",
+      "log": "release-candidate.log"
+    },
+    "candidate_compressed_resources": {
+      "status": "PASS",
+      "log": "release-compressed.log"
+    },
+    "native_io_fixture": {
+      "status": "PASS",
+      "log": "build-8.log",
+      "digest_file": "candidate-8.sha256",
+      "sha256": "f43cca3936ef8f5c9cbb39dc74bafea9eb337201feeedd22d28ab3e1e54de1b3"
+    }
+  },
+  "ownership": {
+    "final_removal": {
+      "status": "FAIL",
+      "references": 71,
+      "kernel_global_namespace": 51,
+      "filesystem_backend_construction": 15,
+      "filesystem_namespace_construction": 5,
+      "log": "ownership-final-confirmed.log"
+    },
+    "no_growth": {
+      "status": "FAIL",
+      "findings": [
+        "storage::mount",
+        "linux_procfs::mountinfo_snapshot",
+        "sys_linux_statfs",
+        "process::mmap::sys_mmap"
+      ],
+      "log": "ownership-no-growth-confirmed.log"
+    },
+    "ordinary_guarded_boot": "BLOCKED",
+    "historical_c2c_checksum": {
+      "status": "BLOCKED",
+      "reason": "Original checksum manifest unavailable."
+    }
+  },
+  "not_run": {
+    "publication_failure_compensation": "NOT_RUN",
+    "service_loss": "NOT_RUN",
+    "shutdown_time_ownership_settlement": "NOT_RUN",
+    "alternate_protected_locations": "NOT_RUN",
+    "linux_getdents_for_service_directory": "NOT_RUN"
+  },
+  "retained_attempts": [
+    {
+      "status": "FAIL",
+      "serial": "run-1/serial.log",
+      "runner": "run-1.log",
+      "reason": "Legacy ReadDir at the first native consumer assertion."
+    },
+    {
+      "status": "NOT_RUN",
+      "build": "build-2.log",
+      "reason": "Build interrupted before guest launch."
+    },
+    {
+      "status": "NOT_RUN",
+      "build": "build-3.log",
+      "reason": "Build interrupted before guest launch."
+    },
+    {
+      "status": "FAIL",
+      "serial": "run-4/serial.log",
+      "runner": "run-4.log",
+      "reason": "Native I/O passed. The Helios exec probe exited at its first newfstatat check."
+    },
+    {
+      "status": "FAIL",
+      "serial": "run-5/serial.log",
+      "runner": "run-5.log",
+      "reason": "Native and independent I/O and non-boot release passed. The broad post-withdrawal inventory scan failed."
+    },
+    {
+      "status": "FAIL",
+      "serial": "run-6/serial.log",
+      "runner": "run-6.log",
+      "reason": "All file syscalls and guest ACPI passed. Six of eight service close acknowledgements arrived before shutdown.",
+      "independent_closed_image_verification": "PASS",
+      "boot_fsck": "run-6/boot-fsck.log",
+      "non_boot_fsck": "run-6/other-fsck.log"
+    },
+    {
+      "status": "FAIL",
+      "serial": "run-7/serial.log",
+      "runner": "run-7.log",
+      "reason": "All eight service close acknowledgements arrived. The supplemental Helios synchronization request missed the probe errno expectation."
+    }
+  ]
+}

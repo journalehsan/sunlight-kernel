@@ -145,7 +145,7 @@ def verify_malformed_pair(work, bad, malformed_digest, boot_digest):
     print(f"PASS: malformed parent {bad.upper()} compensated, parent {healthy.upper()} committed")
 
 
-def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
+def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None, on_demand=False):
     output = (work / "serial.log").read_text(errors="replace")
     devices = re.findall(
         r"\[VFS-C2J1A\] retained parent=(\d+) queue=(\S+) bounce=(\S+) bytes=(\d+) bindings=(\d+) aggregate_bytes=(\d+)",
@@ -153,7 +153,7 @@ def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
     )
     if usb_prefix is not None:
         usb, = re.findall(
-            r"\[VFS-C2J2A\] PCI 00:0b.0 lun=0 parent=(\d+) source=(\d+) incarnation=(\S+) dma=(\S+) bytes=(\d+)(?: transport_bytes=(\d+))?",
+            r"\[VFS-C2J2[AC]\].*PCI 00:0b.0 lun=0 parent=(\d+) source=(\d+) incarnation=(\S+) dma=(\S+) bytes=(\d+)(?: transport_bytes=(\d+))?",
             output,
         )
         parent, usb_source, incarnation, dma, size, transport_size = usb
@@ -172,6 +172,24 @@ def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
     assert output.count("[FAT]  FAT32 detected") == 1
     assert "[VFS] FAT volume mounted at /boot" in output
     assert f"[VFS-C2B] legacy mount fenced rows=4 boot_parent={3 if usb_prefix is not None else 1}" in output
+    if on_demand:
+        installed = re.findall(
+            r"\[VFS-C2J2C\] (?:installed unreserved parent=(\d+) source=(\d+)|USB installed unreserved.*parent=(\d+) source=(\d+))",
+            output,
+        )
+        assert len(installed) >= 2, installed
+        ondemand = re.findall(
+            r"\[VFS-C2J2C\] on-demand parent=(\d+) source=(\d+) lease=(\d+)",
+            output,
+        )
+        assert len(ondemand) >= 2, ondemand
+        for parent, source, lease in ondemand[:2]:
+            marker = f"[VFS-C2J2C] on-demand parent={parent} source={source} lease={lease}"
+            acquired = (
+                f"acquired parent={parent} source={source} start=2048 blocks=129024 lease={lease}"
+            )
+            assert output.index(marker) < output.index(acquired)
+        assert "[VFS-C2I1] reserved parent=" not in output
     if automatic:
         observed = output.index("[VFS-C2J1B] two automatic publications observed")
         for label, suffix, parent, lease in (("a", "1", int(devices[0][0]), 1), ("b", "2", int(devices[1][0]), 2)):
@@ -333,7 +351,11 @@ def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
             "changed_fat_sectors": sorted(changed),
         }
     (work / "qualification.json").write_text(json.dumps(results, indent=2) + "\n")
-    if usb_prefix is None:
+    if on_demand and usb_prefix is None:
+        print("PASS: initially-unreserved VirtIO parents, on-demand ownership and closed-image checks")
+    elif on_demand:
+        print("PASS: initially-unreserved USB and VirtIO parents, on-demand ownership and closed-image checks")
+    elif usb_prefix is None:
         print("PASS: two physical VirtIO parents, independent withdrawal and closed-image checks")
     else:
         print("PASS: independent USB and VirtIO parents, withdrawal and closed-image checks")

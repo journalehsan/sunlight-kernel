@@ -1202,6 +1202,36 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         #[cfg(all(debug_assertions, feature = "fastlane_measurement_test"))]
         167 => sys_measurement_stamp(frame),
         168 => sys_storage_ctl(frame),
+        #[cfg(feature = "vfs_c2j3a_candidate")]
+        ::sunlight_ipc::storage::PROTECTED_BOOT_HANDOFF_SYSCALL => sys_protected_boot_handoff(frame),
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        0xf1d0 if !linux_compat && frame.rsi == 2 => {
+            let bootstrap = crate::sched::with_scheduler(|sched| {
+                sched.supervision.is_bootstrap(crate::sched::Scheduler::supervision_identity(
+                    sched.current_process(),
+                ))
+            });
+            if !bootstrap {
+                return ERR_EACCES;
+            }
+            let (descriptions, refs) = crate::process::fd_table::FdTable::service_description_counts();
+            crate::serial_println!("[BOOT-IO] pre-poweroff service_descriptions={} refs={}", descriptions, refs);
+            let storage_ready = crate::vfs_n1j_test::check_pre_poweroff();
+            u64::from(descriptions == 0 && refs == 0 && storage_ready)
+        }
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        0xf1d0 if !linux_compat => {
+            let sched = crate::sched::SCHEDULER.lock();
+            let process = sched.current_shared_process();
+            let entry = process.fd_table.get(frame.rdi as i32);
+            let service = entry.is_some_and(|entry| entry.handle.is_service());
+            let legacy = entry.is_some_and(|entry| entry.handle.is_vfs());
+            crate::serial_println!(
+                "[BOOT-IO] descriptor pid={} fd={} present={} service={} legacy={}",
+                process.pid, frame.rdi, entry.is_some(), service, legacy,
+            );
+            u64::from(match frame.rsi { 0 => entry.is_none(), 1 => service && !legacy, _ => false })
+        }
         87 => sys_get_entropy(),
         88 => sys_clock_gettime(frame),
         89 => crate::entropy::is_ready() as u64,
@@ -6058,9 +6088,29 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
     } else {
         None
     };
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    let service_mount = if target.is_some() {
+        let device = crate::storage::DEVICES.lock().get(frame.rsi);
+        let Some(info) = device else { return (-2i64) as u64 };
+        let parent = if info.parent == 0 { info.id } else { info.parent };
+        if parent != crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
+            if let Err(error) = crate::storage::service_mount_extent(frame.rsi) {
+                return crate::storage::error(error);
+            }
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
     #[cfg(feature = "vfs_c1e1_test")]
     if let Some(path) = target.as_deref().filter(|_| {
-        #[cfg(feature = "vfs_c1e2_test")]
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        {
+            service_mount
+        }
+        #[cfg(all(feature = "vfs_c1e2_test", not(feature = "vfs_c2j2b_candidate")))]
         {
             let device = crate::storage::DEVICES.lock().get(frame.rsi);
             device.is_some_and(|info| {
@@ -6078,7 +6128,7 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
         }
         return service_file(
             frame,
-            crate::ipc::FileOperation::PrepareStorage { source, path },
+            crate::ipc::FileOperation::PrepareStorage { source, path, protected_boot: false },
             None,
             None,
             |_, completion| {
@@ -6091,6 +6141,42 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
         );
     }
     legacy_storage_ctl(frame, target.as_deref(), frame.rsi)
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+fn sys_protected_boot_handoff(frame: &mut SyscallFrame) -> u64 {
+    use ::sunlight_ipc::storage as api;
+    use crate::ipc::FileOperation;
+    if !crate::sched::with_scheduler(|sched| {
+        let process = sched.current_process();
+        process.uid == 0 && sched.supervision.is_bootstrap(
+            crate::sched::Scheduler::supervision_identity(process),
+        )
+    }) {
+        return (-1i64) as u64;
+    }
+    if !crate::persistent_boot_mount::protected_boot_required() {
+        return 0;
+    }
+    let operation = match frame.rdi {
+        api::MOUNT_FAT32 if frame.rsi == 0 => {
+            let Some((source, path)) = crate::vfs_n1j_test::protected_boot() else {
+                return (-5i64) as u64;
+            };
+            FileOperation::PrepareStorage { source, path, protected_boot: true }
+        }
+        api::PUBLISH_PREPARATION if frame.rsi != 0 => FileOperation::PublishStorage { token: frame.rsi },
+        api::ABORT_PREPARATION if frame.rsi != 0 => FileOperation::AbortStorage { token: frame.rsi },
+        _ => return (-22i64) as u64,
+    };
+    let prepare = frame.rdi == api::MOUNT_FAT32;
+    service_file(frame, operation, None, None, |_, reply| {
+        if prepare && reply.errno == 0 {
+            reply.result1
+        } else {
+            (-(reply.errno as i64)) as u64
+        }
+    })
 }
 
 fn legacy_storage_ctl(frame: &mut SyscallFrame, target: Option<&str>, index: u64) -> u64 {
@@ -7385,7 +7471,14 @@ fn install_service_fd(
         CapRights::new(rights),
         flags,
     ) {
-        Ok(fd) => Ok(fd as u64),
+        Ok(fd) => {
+            #[cfg(feature = "vfs_c2j3a_native_io_test")]
+            crate::serial_println!(
+                "[BOOT-IO] installed service description pid={} linux={} fd={} epoch={}",
+                sched.current_pid(), sched.current_process().is_linux_compat(), fd, epoch,
+            );
+            Ok(fd as u64)
+        }
         Err(_) => Err(24),
     }
 }
@@ -12171,6 +12264,24 @@ fn sys_readdir(frame: &mut SyscallFrame, offset: usize) -> u64 {
         return u64::MAX;
     }
 
+    #[cfg(feature = "vfs_c2e_candidate")]
+    if file_open_routed() || (downloads_cwd() && !path.starts_with('/')) {
+        use ::sunlight_ipc::vfs_rpc::file_transport as api;
+        let count = max_entries.min(api::IO_BYTES / RECORD);
+        return service_file(
+            frame, crate::ipc::FileOperation::ReadDirectory { path, offset, count },
+            None, None, |frame, reply| {
+                if reply.errno != 0 {
+                    return service_errno_raw(reply.errno, false);
+                }
+                if reply.result0 > count as u64 {
+                    return ERR_EIO;
+                }
+                copy_to_user(frame.rsi, &reply.payload).map_or_else(|error| error, |_| reply.result0)
+            },
+        );
+    }
+
     let (uid, gid, _) = current_fs_actor();
     let mut skipped = 0usize;
     let mut records = alloc::vec::Vec::<[u8; RECORD]>::new();
@@ -16544,7 +16655,6 @@ fn map_usb_mouse_pages(
 fn sys_powerctl(command: u64) -> u64 {
     match command {
         0 => {
-            // Shutdown
             crate::serial_println!("[SYSCALL] shutdown requested");
             crate::arch::x86_64::acpi::shutdown();
         }

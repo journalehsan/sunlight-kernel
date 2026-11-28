@@ -82,6 +82,10 @@ def main():
                         help="connect a second disposable USB image after disconnect")
     parser.add_argument("--c2j1b-native", action="store_true",
                         help="qualify automatic fstab publication on two GPT parents")
+    parser.add_argument("--c2j2c", action="store_true",
+                        help="qualify initially-unreserved on-demand ownership reservation")
+    parser.add_argument("--c2j2c-usb", action="store_true",
+                        help="mixed initially-unreserved USB and VirtIO for C2J2C")
     parser.add_argument("--c2j1b-implicit", choices=("gpt", "mbr", "raw", "invalid-mbr"),
                         help="qualify the unconfigured /mnt producer on one disposable parent")
     parser.add_argument("--fsinfo", choices=("populated", "unknown"), default="unknown",
@@ -106,7 +110,15 @@ def main():
         parser.error("automatic USB removal requires the configured native fixture")
     if not args.c2j2b_usb and args.c2j2a_usb and (args.c2j1b_native or args.c2j1b_implicit):
         parser.error("--c2j2a-usb requires explicit publication")
-    args.c2j1a_native |= args.c2j1b_native or args.c2j2a_usb
+    args.c2j2c |= args.c2j2c_usb
+    if args.c2j2c and not args.kernel:
+        parser.error("--c2j2c requires its isolated --kernel")
+    if args.c2j2c and args.c2j1b_implicit:
+        parser.error("--c2j2c cannot combine with the implicit automatic producer")
+    if args.c2j2c_usb:
+        # Boot-discovered USB ownership; do not require the C2J2A disposable marker.
+        args.c2j2b_usb = True
+    args.c2j1a_native |= args.c2j1b_native or args.c2j2a_usb or args.c2j2c
     usb = args.c2j2a_usb or args.c2j2b_usb
     if args.c2j1a_native and (any(vars(args)[mode] for mode in (
             "n1i", "n1j", "n1m", "n1o", "c1c", "c1d", "c2b", "check_n1o_artifacts",
@@ -365,7 +377,14 @@ def main():
         return
     if args.c2j1a_native:
         from vfs_native_multi_virtio import verify
-        verify(work, prefix, boot_digest, automatic, usb_prefix if usb else None)
+        verify(
+            work,
+            prefix,
+            boot_digest,
+            automatic,
+            usb_prefix if usb else None,
+            on_demand=args.c2j2c,
+        )
         return
     if args.c1e1 or args.c1e2:
         output = serial.read_bytes()

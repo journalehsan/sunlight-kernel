@@ -1,0 +1,2 @@
+qemu-system-x86_64: -chardev socket,id=console,path=/tmp/compatbench-uakxcj0t/alpine,server=on,wait=on,logfile=/home/ehsantor/Projects/sunlightos-kernel/target/compatbench-50k-r2/r1-alpine/serial.log: info: QEMU waiting for connection on: disconnected:unix:/tmp/compatbench-uakxcj0t/alpine,server=on
+qemu-system-x86_64: terminating on signal 15 from pid 752138 (python3)

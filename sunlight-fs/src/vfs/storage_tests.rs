@@ -65,6 +65,24 @@ fn mount(vfs: &mut Vfs<Cache>, disk: &Disk) {
 }
 
 #[test]
+fn protected_fat_publication_preserves_access_and_rejects_withdrawal() {
+    let (mut vfs, disk) = fixture();
+    assert!(vfs.validate_device_attachment("/mnt", true).is_ok());
+    assert_eq!(
+        vfs.validate_device_attachment("/mnt/other", true),
+        Err(FsError::OperationNotPermitted),
+    );
+    let backend = FatFs::new_attachment(Fat32::mount(Cache::new(disk)).unwrap());
+    let id = vfs.publish_retained_device("/mnt", 42, true, || backend).unwrap();
+    let row = vfs.mount_info(1).unwrap();
+    assert_eq!((row.id, row.source, row.protected), (id, 42, true));
+    let file = vfs.open("/mnt/HELLO.TXT").unwrap();
+    assert!(vfs.read(file, 0, &mut [0; 32]).unwrap() > 0);
+    vfs.close(file).unwrap();
+    assert_eq!(vfs.unmount(id), Err(FsError::OperationNotPermitted));
+}
+
+#[test]
 fn attached_fat_keeps_renamed_roots_and_descendants() {
     let (mut vfs, disk) = fixture();
     let backend = || FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());

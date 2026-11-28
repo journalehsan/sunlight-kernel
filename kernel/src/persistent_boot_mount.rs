@@ -131,9 +131,11 @@ pub(crate) fn reserve(
         return;
     };
     let has_entries = policy.entries.iter().any(Option::is_some);
-    if !has_entries && boot_may_mount_mnt {
+    let boot_precedence = !has_entries && boot_may_mount_mnt;
+    if boot_precedence {
         #[cfg(feature = "vfs_c2j2b_candidate")]
         BOOT_MNT_PRECEDENCE.store(true, core::sync::atomic::Ordering::Release);
+        #[cfg(not(feature = "vfs_c2j2b_candidate"))]
         return;
     }
     let Some(addresses) = option_env!("SUNLIGHT_VFS_C2B_PCI") else {
@@ -189,6 +191,32 @@ pub(crate) fn reserve(
             .or_else(|| (!has_entries || !fences(Some(policy), &registry, parent))
                 .then(|| manual_source(&registry, parent)).flatten());
         drop(registry);
+        let source = source.filter(|_| !boot_precedence);
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        {
+            // C2J2C installs eligible parents without automatic reservation so
+            // explicit StorageCtl and fstab mounts establish on-demand ownership.
+            let automatic = source.is_some() && !cfg!(feature = "vfs_c2j2c_on_demand");
+            crate::vfs_n1j_test::install(
+                disk,
+                queue,
+                bounce,
+                source.unwrap_or(parent),
+                automatic,
+            );
+            if automatic {
+                if let Some(source) = source {
+                    crate::serial_println!("[VFS-C2I1] reserved parent={} source={}", parent, source);
+                }
+            } else if cfg!(feature = "vfs_c2j2c_on_demand") {
+                crate::serial_println!(
+                    "[VFS-C2J2C] installed unreserved parent={} source={}",
+                    parent,
+                    source.unwrap_or(parent)
+                );
+            }
+        }
+        #[cfg(not(feature = "vfs_c2j2b_candidate"))]
         if let Some(source) = source {
             crate::vfs_n1j_test::install(disk, queue, bounce, source);
             crate::serial_println!("[VFS-C2I1] reserved parent={} source={}", parent, source);
@@ -232,11 +260,16 @@ pub(crate) fn permits_target(source: u64, path: &str) -> bool {
     let policy = POLICY.lock();
     let Some(policy) = policy.as_ref() else { return false };
     let registry = crate::storage::DEVICES.lock();
-    let Some((physical, row)) = registry.resolve_extent(source) else { return false };
-    match select(policy, &registry, physical.id) {
+    let Some((_physical, row)) = registry.resolve_extent(source) else { return false };
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    return policy.entries.iter().flatten()
+        .filter(|entry| entry.uuid == row.uuid)
+        .all(|entry| entry.target == path);
+    #[cfg(not(feature = "vfs_c2j2b_candidate"))]
+    match select(policy, &registry, _physical.id) {
         Ok(Some(selected)) => selected == source && policy.entries.iter().flatten()
             .any(|entry| entry.uuid == row.uuid && entry.target == path),
-        Ok(None) => manual_source(&registry, physical.id) == Some(source),
+        Ok(None) => manual_source(&registry, _physical.id) == Some(source),
         Err(_) => false,
     }
 }
@@ -268,6 +301,9 @@ pub(crate) fn automatic_mnt_source() -> Option<u64> {
     }
     let candidates: alloc::vec::Vec<_> =
         implicit_candidates(&crate::storage::DEVICES.lock()).collect();
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    return unique_reserved_source(candidates, crate::vfs_n1j_test::automatic_storage_parent);
+    #[cfg(not(feature = "vfs_c2j2b_candidate"))]
     unique_reserved_source(candidates, crate::vfs_n1j_test::reserves_storage_parent)
 }
 
@@ -291,6 +327,14 @@ fn needs_mount(policy: &Policy, registry: &DeviceRegistry) -> bool {
 
 #[cfg(target_os = "none")]
 pub(crate) fn ready() -> bool {
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if REQUIRED_BOOT.load(core::sync::atomic::Ordering::Acquire)
+        && !crate::vfs_n1j_test::protected_boot().is_some_and(|(source, _)| {
+            crate::vfs_n1j_test::committed_storage_live(source)
+        })
+    {
+        return false;
+    }
     let policy = POLICY.lock();
     let Some(policy) = policy.as_ref() else { return false };
     let registry = crate::storage::DEVICES.lock();
@@ -303,6 +347,20 @@ pub(crate) fn ready() -> bool {
     }).collect::<alloc::vec::Vec<_>>();
     drop(registry);
     sources.into_iter().all(|id| id.is_some_and(crate::vfs_n1j_test::committed_storage_live))
+}
+
+#[cfg(target_os = "none")]
+#[cfg(feature = "vfs_c2j3a_candidate")]
+static REQUIRED_BOOT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+#[cfg(all(target_os = "none", feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn require_protected_boot() {
+    REQUIRED_BOOT.store(true, core::sync::atomic::Ordering::Release);
+}
+
+#[cfg(all(target_os = "none", feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn protected_boot_required() -> bool {
+    REQUIRED_BOOT.load(core::sync::atomic::Ordering::Acquire)
 }
 
 #[cfg(test)]

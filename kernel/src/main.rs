@@ -92,6 +92,7 @@ mod boot_resources;
 #[cfg(not(all(
     any(
         all(debug_assertions, feature = "vfs_l1c_1_test"),
+        feature = "vfs_c2j3a_candidate",
         feature = "zram_lifecycle_test"
     ),
     not(feature = "native_c_guest")
@@ -101,6 +102,7 @@ static INIT_ELF_BYTES: &[u8] =
 #[cfg(all(
     any(
         all(debug_assertions, feature = "vfs_l1c_1_test"),
+        feature = "vfs_c2j3a_candidate",
         feature = "zram_lifecycle_test"
     ),
     not(feature = "native_c_guest")
@@ -158,6 +160,9 @@ static STORAGECTL_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/storagectl");
 static SUNLIGHT_ECHO_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/echo");
+#[cfg(feature = "vfs_c2j3a_native_io_test")]
+static SUNLIGHT_CAT_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/cat"));
+#[cfg(not(feature = "vfs_c2j3a_native_io_test"))]
 static SUNLIGHT_CAT_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/cat");
 static SUNLIGHT_PWD_ELF_BYTES: &[u8] =
@@ -2312,17 +2317,23 @@ impl sunlight_block::BlockDevice for VirtioBootDisk<'_> {
 
     fn write_block(
         &mut self,
-        lba: u64,
-        buf: &[u8; sunlight_block::BLOCK_SIZE],
+        _lba: u64,
+        _buf: &[u8; sunlight_block::BLOCK_SIZE],
     ) -> Result<(), sunlight_block::BlockError> {
-        unsafe { self.blk.write_typed(lba, buf) }.legacy()
+        Err(sunlight_block::BlockError::Unsupported)
     }
 
     fn flush(&mut self) -> Result<(), sunlight_block::BlockError> {
-        unsafe { self.blk.flush_typed() }.legacy()
+        Err(sunlight_block::BlockError::Unsupported)
     }
 
-    fn geometry(&self) -> Result<sunlight_block::contract::Geometry, sunlight_block::BlockError> { Ok(self.blk.geometry()) }
+    fn geometry(&self) -> Result<sunlight_block::contract::Geometry, sunlight_block::BlockError> {
+        use sunlight_block::contract::Knowledge;
+        let mut geometry = self.blk.geometry();
+        geometry.read_only = Knowledge::Known(true);
+        geometry.flush = Knowledge::Known(false);
+        Ok(geometry)
+    }
 
     fn block_count(&self) -> u64 {
         self.blk.block_count()
@@ -2438,7 +2449,7 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
     let share_phys = PMM.lock().alloc_frame().expect("fat share alloc");
     let share_virt = hhdm_offset.as_u64() + share_phys.as_u64();
     unsafe { (share_virt as *mut u8).write_bytes(0, 4096) };
-    let Some(info @ (bus, slot, function, _)) = (unsafe { sunlight_virtio::find_virtio_blk() }) else {
+    let Some(info) = (unsafe { sunlight_virtio::find_virtio_blk() }) else {
         serial_println!("[BLK]  No virtio-blk found — /boot will be unavailable");
         assert!(
             !cfg!(feature = "vfs_c2b_test") || cfg!(feature = "vfs_c2i1_candidate"),
@@ -2486,6 +2497,7 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         device
     };
 
+    let (bus, slot, function, _) = info;
     // Retain even an unformatted disk or rejected table for runtime enumeration.
     let device_id = match storage::register_virtio_disk(&blk) {
         Some(id) => id,
@@ -2593,7 +2605,6 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         selected.start,
         selected.blocks
     );
-    *BLOCK_PARTITION.lock() = Some(selected);
     let volume_kind = if !superfloppy {
         BLOCK_VOLUME_PARTITION
     } else if option_env!("SUNLIGHT_TRUST_LEGACY_STATE") == Some("1")
@@ -2604,6 +2615,18 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         BLOCK_VOLUME_BOOT
     };
     BLOCK_VOLUME_KIND.store(volume_kind, core::sync::atomic::Ordering::Release);
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    let protected_target = (option_env!("SUNLIGHT_RUNTIME_STORAGE_TEST") != Some("1")
+        && !persistent_boot_mount::fences_parent(device_id))
+        .then_some(match volume_kind {
+            BLOCK_VOLUME_STATE => "/state",
+            BLOCK_VOLUME_PARTITION => "/mnt",
+            _ => "/boot",
+        });
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if protected_target.is_some() {
+        persistent_boot_mount::require_protected_boot();
+    }
     hardware_inventory::update_pci(
         bus,
         slot,
@@ -2671,15 +2694,29 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         }
     }
 
+    drop(fat);
+    if blk.outstanding().is_some() || blk.has_uncertain_io() {
+        *share = sunlight_fat::FatSharePage::zeroed();
+        serial_println!("[FAT]  bootstrap I/O unsettled; withholding FAT publication");
+        return share_phys;
+    }
+    *BLOCK_PARTITION.lock() = Some(selected);
     share.count = count;
     // Partitioned volumes belong only to the authoritative kernel VFS.
     if superfloppy {
         share.magic = sunlight_fat::SHARE_MAGIC;
     }
 
-    // Release the borrow on `blk`, then keep the device alive for post-boot
-    // reads through the kernel VFS.
-    drop(fat);
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if let Some(target) = protected_target {
+        let extent = storage::DEVICES.lock().find_extent(device_id, selected.start, selected.blocks);
+        let disk = registered_disk.0.take().expect("settled boot disk");
+        drop(registered_disk);
+        if let Some(extent) = extent {
+            vfs_n1j_test::install_protected_boot(disk, _queue_phys, _req_phys, extent.id, target);
+        }
+        return share_phys;
+    }
     drop(registered_disk);
 
     share_phys
@@ -2710,13 +2747,15 @@ fn init_kernel_vfs(seed: &'static [sunlight_fs::RamEntry]) {
         return;
     }
 
+    #[cfg(not(feature = "vfs_c2j3a_candidate"))]
     let partition = *BLOCK_PARTITION.lock();
-    #[cfg(feature = "vfs_c2i1_candidate")]
+    #[cfg(all(feature = "vfs_c2i1_candidate", not(feature = "vfs_c2j3a_candidate")))]
     let partition = partition.filter(|_| {
         let parent = VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire);
         !vfs_n1j_test::reserves_storage_parent(parent)
             && !persistent_boot_mount::fences_parent(parent)
     });
+    #[cfg(not(feature = "vfs_c2j3a_candidate"))]
     if let Some(partition) = partition.filter(|partition| {
         VIRTIO_BLK.lock().0.is_some()
             && option_env!("SUNLIGHT_RUNTIME_STORAGE_TEST") != Some("1")
@@ -2781,9 +2820,16 @@ fn init_kernel_vfs(seed: &'static [sunlight_fs::RamEntry]) {
         let target = if cfg!(feature = "vfs_c2j1a_native_test") { "/var" } else { "/mnt/volume" };
         storage::mount(&mut vfs, id, target)
     });
+    #[cfg(feature = "vfs_c2j3a_native_io_test")]
+    {
+        let count = (0..).map_while(|index| vfs.mount_info(index))
+            .filter(|mount| mount.path == "/boot").count();
+        assert_eq!(count, 0);
+        serial_println!("[BOOT-IO] persistent kernel boot attachments={}", count);
+    }
     *KERNEL_VFS.lock() = Some(vfs);
     serial_println!("[VFS] kernel mount OK");
-    if option_env!("SUNLIGHT_STORAGE_TEST") == Some("1") {
+    if !cfg!(feature = "vfs_c2j3a_candidate") && option_env!("SUNLIGHT_STORAGE_TEST") == Some("1") {
         storage_partition_test::run();
     }
 }

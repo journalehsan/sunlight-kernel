@@ -705,7 +705,7 @@ impl RetainedStorage {
                                 return Err(Error::Stale);
                             }
                             let mut fs = reservation.lock(namespace)?;
-                            Ok(fs.publish_retained_device(&reservation.target, source, false,
+                            Ok(fs.publish_retained_device(&reservation.target, source, reservation.protected_boot,
                                 || backend.take().unwrap())?)
                         })();
                         match installed {
@@ -835,14 +835,15 @@ fn prepare_retained(
     log: fn(&str),
 ) -> Result<Ready, Error> {
     let target = core::str::from_utf8(request.payload).map_err(|_| Error::Stale)?;
-    let reservation = namespace.reserve_attachment(target)?;
+    let protected_boot = request.arg1 == sunlight_ipc::storage::PROTECTED_BOOT_ATTACHMENT;
+    let reservation = namespace.reserve_device_attachment(target, protected_boot)?;
     let generation = call(0x10a, request.request_id, 0, request.registration.epoch);
     if generation == u64::MAX {
         return Err(Error::Stale);
     }
     let lease = Arc::new(Lease(generation));
     #[cfg(feature = "vfs-c2j1a-native-test")]
-    {
+    if !protected_boot {
         let start = call(0x10d, 0, 0, generation);
         let blocks = call(0x10e, 0, 0, generation);
         assert_eq!((start, blocks), (2048, 129024));
@@ -856,6 +857,11 @@ fn prepare_retained(
     }
     let prepared = stage_reserved(reservation, lease.clone()).and_then(|mut ready| {
         if cfg!(feature = "vfs-c2i1-candidate") {
+            if protected_boot && target == "/state"
+                && matches!(ready.backend.stat("/users"), Err(FsError::NotFound))
+            {
+                ready.backend.mkdir("/users", 0, 0, 0o755)?;
+            }
             drop(ready.reservation.lock(namespace)?);
             ready.lease.control(0x109)?;
             return Ok(ready);

@@ -148,14 +148,30 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                                 {
                                     if let Some(source) = crate::persistent_boot_mount::automatic_usb_source(id) {
                                         if disk.flush().is_ok() {
-                                            install_service_disk(disk, physical, source, (bus, slot, function), id);
+                                            let automatic = !cfg!(feature = "vfs_c2j2c_on_demand");
+                                            install_service_disk(
+                                                disk,
+                                                physical,
+                                                source,
+                                                (bus, slot, function),
+                                                id,
+                                                automatic,
+                                            );
                                         } else {
                                             // Preserve the discovered aliases for PARTUUID ambiguity and readiness.
                                             crate::serial_println!("[VFS-C2J2B] USB flush refused parent={}", id);
                                         }
-                                    } else if DEVICE_ID.load(Ordering::Acquire) == 0 {
-                                        *DISK.lock() = Some(disk);
-                                        DEVICE_ID.store(id, Ordering::Release);
+                                    } else if disk.flush().is_ok() {
+                                        // Eligible transport without a unique automatic source remains
+                                        // available for authorized on-demand extent selection.
+                                        install_service_disk(
+                                            disk,
+                                            physical,
+                                            id,
+                                            (bus, slot, function),
+                                            id,
+                                            false,
+                                        );
                                     }
                                     count += 1;
                                     continue;
@@ -234,13 +250,29 @@ fn install_service_disk(
     source: u64,
     pci: (u8, u8, u8),
     parent: u64,
+    #[cfg(feature = "vfs_c2j2b_candidate")] automatic: bool,
 ) {
     let (bus, slot, function) = pci;
     let incarnation = disk.geometry().unwrap().identity.incarnation;
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    if automatic {
+        crate::serial_println!(
+            "[VFS-C2J2A] PCI {:02x}:{:02x}.{} lun=0 parent={} source={} incarnation={:?} dma={:#x} bytes={} transport_bytes={}",
+            bus, slot, function, parent, source, incarnation,
+            dma.as_u64(), crate::usb_xhci::DMA_PAGES * 4096, core::mem::size_of_val(&disk)
+        );
+    } else {
+        crate::serial_println!(
+            "[VFS-C2J2C] USB installed unreserved PCI {:02x}:{:02x}.{} lun=0 parent={} source={} incarnation={:?} dma={:#x} bytes={} transport_bytes={}",
+            bus, slot, function, parent, source, incarnation,
+            dma.as_u64(), crate::usb_xhci::DMA_PAGES * 4096, core::mem::size_of_val(&disk)
+        );
+    }
+    #[cfg(not(feature = "vfs_c2j2b_candidate"))]
     crate::serial_println!(
         "[VFS-C2J2A] PCI {:02x}:{:02x}.{} lun=0 parent={} source={} incarnation={:?} dma={:#x} bytes={} transport_bytes={}",
         bus, slot, function, parent, source, incarnation,
         dma.as_u64(), crate::usb_xhci::DMA_PAGES * 4096, core::mem::size_of_val(&disk)
     );
-    crate::vfs_n1j_test::install_usb(disk, dma, source);
+    crate::vfs_n1j_test::install_usb(disk, dma, source, #[cfg(feature = "vfs_c2j2b_candidate")] automatic);
 }

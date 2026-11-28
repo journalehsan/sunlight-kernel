@@ -37,6 +37,8 @@ pub const RENAME: u64 = 21;
 pub const STAT_AT: u64 = 22;
 /// Publish the exact staging description named by the caller's token.
 pub const PUBLISH_PRIVATE: u64 = 23;
+pub const READ_DIRECTORY: u64 = 24;
+pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub const PRIVATE_DIRECTORY: &str = "/etc/sunlight";
 pub const PRIVATE_MODE: u16 = 0o600;
@@ -59,7 +61,7 @@ pub fn namespace_mutation(op: u64) -> bool {
 }
 
 pub fn retained_path(op: u64) -> bool {
-    mount_observation(op) || namespace_mutation(op) || op == STAT_AT
+    mount_observation(op) || namespace_mutation(op) || matches!(op, STAT_AT | READ_DIRECTORY)
 }
 
 pub fn mount_observation(op: u64) -> bool {
@@ -254,7 +256,9 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         }
         PREPARE_STORAGE => {
             let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
-            if request.token == 0 || request.arg0 != 0 || request.arg1 != 0
+            if request.token == 0 || request.arg0 != 0
+                || (request.arg1 != 0 && (request.arg1 != crate::storage::PROTECTED_BOOT_ATTACHMENT
+                    || !matches!(path, "/boot" | "/state" | "/mnt")))
                 || path.len() != request.length || path.len() >= crate::storage::TARGET_MAX
                 || !path.starts_with('/') || path.as_bytes().contains(&0)
                 || request.namespace_id != 0 || request.namespace_generation != 0
@@ -277,6 +281,17 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
             if !valid || (request.token != 0 && path.split('\0').any(|part| part.starts_with('/'))) || request.arg1 > (if request.op == RENAME { 1 | RENAME_DISTINCT_DIRS } else { 1 })
                 || request.namespace_id == 0 || request.namespace_generation == 0
                 || request.receipt_id == 0 || request.receipt_generation == 0
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
+        READ_DIRECTORY => {
+            let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
+            if request.token != 0 || request.arg1 == 0
+                || request.arg1 > (IO_BYTES / DIRECTORY_ENTRY_BYTES) as u64
+                || request.namespace_id == 0 || request.namespace_generation == 0
+                || request.receipt_id == 0 || request.receipt_generation == 0
+                || path.is_empty() || path.len() > super::MAX_PATH_BYTES || path.as_bytes().contains(&0)
             {
                 return Err(ProtocolError::Encoding);
             }
@@ -580,6 +595,17 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
         return Ok(());
     }
     match reply.op {
+        READ_DIRECTORY => {
+            if reply.result1 != 0 || reply.length % DIRECTORY_ENTRY_BYTES != 0
+                || reply.result0 != (reply.length / DIRECTORY_ENTRY_BYTES) as u64
+                || reply.payload.chunks_exact(DIRECTORY_ENTRY_BYTES).any(|row| {
+                    !(1..=64).contains(&row[64]) || !matches!(row[65], 1 | 2)
+                        || row[66..72].iter().any(|byte| *byte != 0)
+                })
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
         MOUNTINFO if reply.result0 != 0 && reply.result1 == 0
             && reply.length != 0 && core::str::from_utf8(reply.payload).is_ok() => {}
         STATFS if reply.result0 != 0 && reply.length == 12
@@ -777,6 +803,21 @@ mod tests {
     }
 
     #[test]
+    fn directory_read_requires_a_retained_receipt_and_bounded_page() {
+        let mut request = open_request();
+        request.op = READ_DIRECTORY;
+        request.arg0 = 7;
+        request.arg1 = 2;
+        let bytes = request.encode().unwrap();
+        assert_eq!(Request::decode(&bytes).unwrap(), request);
+        request.arg1 = (IO_BYTES / DIRECTORY_ENTRY_BYTES + 1) as u64;
+        assert!(request.encode().is_err());
+        request.arg1 = 1;
+        request.receipt_id = 0;
+        assert!(request.encode().is_err());
+    }
+
+    #[test]
     fn namespace_rename_requires_two_paths_and_a_retained_receipt() {
         let mut request = open_request();
         request.op = RENAME;
@@ -813,6 +854,23 @@ mod tests {
         assert_eq!(Request::decode(&request.encode().unwrap()), Ok(request));
         assert!(Request { token: 0, ..request }.encode().is_err());
         assert!(Request { payload: b"mnt/", ..request }.encode().is_err());
+        for target in [b"/boot".as_slice(), b"/state", b"/mnt"] {
+            let protected = Request {
+                arg1: crate::storage::PROTECTED_BOOT_ATTACHMENT,
+                payload: target,
+                length: target.len(),
+                ..request
+            };
+            assert_eq!(Request::decode(&protected.encode().unwrap()), Ok(protected));
+            assert!(Request { token: 0, ..protected }.encode().is_err());
+            assert!(Request { arg1: 2, ..protected }.encode().is_err());
+        }
+        assert!(Request {
+            arg1: crate::storage::PROTECTED_BOOT_ATTACHMENT,
+            payload: b"/mnt/other",
+            length: b"/mnt/other".len(),
+            ..request
+        }.encode().is_err());
         let reply = Reply {
             registration: request.registration,
             caller: request.caller,

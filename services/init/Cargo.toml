@@ -696,6 +696,8 @@ sunlight-libc = { path = "../../sunlight-libc" }
 sunlight-ipc = { path = "../../ipc" }
 
 [features]
+vfs-protected-boot = []
+vfs-protected-boot-io = ["vfs-protected-boot"]
 zram-lifecycle-test = []
 zram-fault-test = ["zram-lifecycle-test"]
 zram-pressure-test = ["zram-lifecycle-test"]
