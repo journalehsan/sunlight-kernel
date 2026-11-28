@@ -692,6 +692,14 @@ pub static INITRAMFS: &[RamEntry] = &[
     RamEntry::file("/Applications/VoiceRecorder.sunapp/Manifest.toml", 0, 0, mode::FILE_644, include_bytes!("../../VoiceRecorder.sunapp/Manifest.toml")),
     RamEntry::file("/Applications/VoiceRecorder.sunapp/Resources/icon.svg", 0, 0, mode::FILE_644, include_bytes!("../../docs/icons/SunlightOS/devices/16/audio-input-microphone.svg")),
     RamEntry::dir("/tmp", 0, 0, mode::DIR_1777),
+    #[cfg(feature = "compatbench")]
+    RamEntry::file(
+        "/bin/compatbench",
+        0,
+        0,
+        mode::FILE_755,
+        include_bytes!(env!("SUNLIGHT_COMPATBENCH_ELF")),
+    ),
     #[cfg(feature = "helios-git")]
     RamEntry::file(
         "/bin/git", 0, 0, mode::FILE_755,
