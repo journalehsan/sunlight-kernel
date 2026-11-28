@@ -1038,10 +1038,24 @@ fn run_usb_work(
     let reset_confirmed = (*disk).into_transport().terminal_reset();
     if reset_confirmed {
         let mut pmm = crate::PMM.lock();
+        #[cfg(feature = "vfs_c2j2b_native_test")]
+        let before = pmm.free_page_count();
         for page in 0..crate::usb_xhci::DMA_PAGES {
-            pmm.free_frame(dma + (page * 4096) as u64);
+            let frame = dma + (page * 4096) as u64;
+            #[cfg(feature = "vfs_c2j2b_native_test")]
+            assert!(pmm.owner_of(frame).is_some());
+            pmm.free_frame(frame);
+            #[cfg(feature = "vfs_c2j2b_native_test")]
+            assert!(pmm.owner_of(frame).is_none());
         }
+        #[cfg(feature = "vfs_c2j2b_native_test")]
+        let reclaimed = pmm.free_page_count() - before;
         drop(pmm);
+        #[cfg(feature = "vfs_c2j2b_native_test")]
+        {
+            assert_eq!(reclaimed, crate::usb_xhci::DMA_PAGES);
+            crate::serial_println!("[VFS-C2J2B] USB parent={} PMM reclaimed_pages={}", parent, reclaimed);
+        }
         let slots = TEST.lock();
         let authority = &slots[index].probe.authority;
         match work {

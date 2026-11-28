@@ -1,4 +1,4 @@
-//! Boot discovery for a dedicated xHCI storage controller. No auto-mount or trust.
+//! Boot discovery for a dedicated xHCI storage controller. Service ownership is opt-in.
 use crate::{memory::vmm::VirtualMemoryManager, usb_xhci::Controller};
 use core::sync::atomic::{AtomicU64, Ordering};
 use sunlight_block::{usb_msc::Disk, BlockDevice};
@@ -144,7 +144,23 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                                     }
                                 }
                                 crate::serial_println!("[USB-MSC] registered USB-backed disk id={} lun=0 blocks={} sector=512",id,disk.block_count());
-                                #[cfg(feature = "vfs_c2i1_candidate")]
+                                #[cfg(feature = "vfs_c2j2b_candidate")]
+                                {
+                                    if let Some(source) = crate::persistent_boot_mount::automatic_usb_source(id) {
+                                        if disk.flush().is_ok() {
+                                            install_service_disk(disk, physical, source, (bus, slot, function), id);
+                                        } else {
+                                            // Preserve the discovered aliases for PARTUUID ambiguity and readiness.
+                                            crate::serial_println!("[VFS-C2J2B] USB flush refused parent={}", id);
+                                        }
+                                    } else if DEVICE_ID.load(Ordering::Acquire) == 0 {
+                                        *DISK.lock() = Some(disk);
+                                        DEVICE_ID.store(id, Ordering::Release);
+                                    }
+                                    count += 1;
+                                    continue;
+                                }
+                                #[cfg(all(feature = "vfs_c2i1_candidate", not(feature = "vfs_c2j2b_candidate")))]
                                 if option_env!("SUNLIGHT_VFS_C2J2A_USB_PCI").is_some_and(|allowed| {
                                     allowed == alloc::format!("{bus:02x}:{slot:02x}.{function}")
                                 }) {
@@ -156,13 +172,7 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                                         crate::persistent_boot_mount::explicit_usb_source(id)
                                     }).flatten() {
                                         if disk.flush().is_ok() {
-                                            let incarnation = disk.geometry().unwrap().identity.incarnation;
-                                            crate::serial_println!(
-                                                "[VFS-C2J2A] PCI {:02x}:{:02x}.{} lun=0 parent={} source={} incarnation={:?} dma={:#x} bytes={} transport_bytes={}",
-                                                bus, slot, function, id, source, incarnation,
-                                                physical.as_u64(), crate::usb_xhci::DMA_PAGES * 4096, core::mem::size_of_val(&disk)
-                                            );
-                                            crate::vfs_n1j_test::install_usb(disk, physical, source);
+                                            install_service_disk(disk, physical, source, (bus, slot, function), id);
                                             return;
                                         }
                                     }
@@ -171,8 +181,11 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                                     crate::serial_println!("[VFS-C2J2A] USB reservation refused parent={}", id);
                                     return;
                                 }
-                                *DISK.lock() = Some(disk);
-                                DEVICE_ID.store(id, Ordering::Release);
+                                #[cfg(not(feature = "vfs_c2j2b_candidate"))]
+                                {
+                                    *DISK.lock() = Some(disk);
+                                    DEVICE_ID.store(id, Ordering::Release);
+                                }
                             }
                             Err(e) => {
                                 crate::serial_println!(
@@ -181,7 +194,10 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                                 );
                             }
                         }
+                        #[cfg(not(feature = "vfs_c2j2b_candidate"))]
                         return;
+                        #[cfg(feature = "vfs_c2j2b_candidate")]
+                        { count += 1; }
                     }
                     Err(e) => {
                         crate::serial_println!("[USB-MSC] controller profile rejected: {:?}", e);
@@ -209,4 +225,22 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
             }
         }
     }
+}
+
+#[cfg(feature = "vfs_c2i1_candidate")]
+fn install_service_disk(
+    disk: Disk<Controller>,
+    dma: x86_64::PhysAddr,
+    source: u64,
+    pci: (u8, u8, u8),
+    parent: u64,
+) {
+    let (bus, slot, function) = pci;
+    let incarnation = disk.geometry().unwrap().identity.incarnation;
+    crate::serial_println!(
+        "[VFS-C2J2A] PCI {:02x}:{:02x}.{} lun=0 parent={} source={} incarnation={:?} dma={:#x} bytes={} transport_bytes={}",
+        bus, slot, function, parent, source, incarnation,
+        dma.as_u64(), crate::usb_xhci::DMA_PAGES * 4096, core::mem::size_of_val(&disk)
+    );
+    crate::vfs_n1j_test::install_usb(disk, dma, source);
 }

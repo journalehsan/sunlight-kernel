@@ -3719,6 +3719,20 @@ unreserved VirtIO and persistent boot FAT constructor paths remain.
 See the [USB ownership report](vfs-authenticated-usb-storage-ownership.md)
 and [results](vfs-authenticated-usb-storage-ownership-results.json).
 
+VFS-C2J2B is **PARTIAL** overall while ordinary guarded boot remains
+**BLOCKED**. The opt-in USB candidate registers eligible boot-discovered
+parents with the existing per-parent authority and uses init's existing
+fstab pass for configured GPT and implicit GPT, MBR and raw FAT
+publication. The configured legacy USB producer is retired for those
+reserved parents. The implicit target rejects competing reservations.
+Mixed USB and VirtIO native qualification exercises independent leases,
+Linux withdrawal acknowledgement, persistent contents and separate
+closed-image verification. Confirmed USB reset returns its five DMA pages
+without retiring the unrelated VirtIO binding. Runtime hotplug admission,
+persistent boot FAT and the four historical ownership findings remain open.
+See the [automatic USB report](vfs-automatic-usb-service-publication.md)
+and [results](vfs-automatic-usb-service-publication-results.json).
+
 The remaining cutover must qualify the protected and shared-worker paths in guarded native
 boot, install authoritative root and cwd admission for remaining ordinary
 callers, publish the remaining exclusive persistent mounts and runtime

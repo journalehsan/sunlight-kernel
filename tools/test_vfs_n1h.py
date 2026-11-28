@@ -66,6 +66,14 @@ def main():
     parser.add_argument("--c2b", action="store_true", help="require early reservation of a separate PCI disk")
     parser.add_argument("--c2j1a-native", action="store_true",
                         help="qualify two disposable PCI parents using the isolated C2B fixture")
+    parser.add_argument("--c2j2b-boot-precedence", action="store_true",
+                        help="give the read-only boot disk a partition with existing /mnt precedence")
+    parser.add_argument("--c2j2b-ambiguous", action="store_true",
+                        help="attach two independently discovered USB MBR candidates for /mnt")
+    parser.add_argument("--c2j2b-invalid-parent", choices=("a", "b"),
+                        help="invalidate one configured FAT BPB in the automatic USB/VirtIO pair")
+    parser.add_argument("--c2j2b-usb", action="store_true",
+                        help="attach USB as source A in an automatic isolated fixture")
     parser.add_argument("--c2j2a-usb", action="store_true",
                         help="qualify explicit USB and VirtIO publication with the two-parent fixture")
     parser.add_argument("--c2j2a-usb-unplug", action="store_true",
@@ -85,9 +93,21 @@ def main():
         parser.error("--c2j1b-implicit requires its isolated --kernel")
     args.c2j2a_usb_unplug |= args.c2j2a_usb_replace
     args.c2j2a_usb |= args.c2j2a_usb_unplug
-    if args.c2j2a_usb and (args.c2j1b_native or args.c2j1b_implicit):
+    if args.c2j2b_usb and not (args.c2j1b_native or args.c2j1b_implicit):
+        parser.error("--c2j2b-usb requires a native or implicit automatic fixture")
+    if (args.c2j2b_ambiguous or args.c2j2b_boot_precedence) and not (
+        args.c2j2b_usb and args.c2j1b_implicit == "mbr"
+        and not (args.c2j2b_ambiguous and args.c2j2b_boot_precedence)
+    ):
+        parser.error("select one ambiguity or boot precedence test with the USB implicit MBR fixture")
+    if args.c2j2b_invalid_parent and not (args.c2j2b_usb and args.c2j1b_native and not args.c2j2a_usb_unplug):
+        parser.error("--c2j2b-invalid-parent requires a configured mixed fixture without removal")
+    if args.c2j2b_usb and args.c2j2a_usb_unplug and not args.c2j1b_native:
+        parser.error("automatic USB removal requires the configured native fixture")
+    if not args.c2j2b_usb and args.c2j2a_usb and (args.c2j1b_native or args.c2j1b_implicit):
         parser.error("--c2j2a-usb requires explicit publication")
     args.c2j1a_native |= args.c2j1b_native or args.c2j2a_usb
+    usb = args.c2j2a_usb or args.c2j2b_usb
     if args.c2j1a_native and (any(vars(args)[mode] for mode in (
             "n1i", "n1j", "n1m", "n1o", "c1c", "c1d", "c2b", "check_n1o_artifacts",
             *(f"c1e{i}" for i in (1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12)), "c1e6b")) or not args.kernel):
@@ -147,7 +167,7 @@ def main():
         offset = 2048 * 512
         prefix = fat_prefix(args.c1c)
         usb_prefix = prefix
-        if args.c2j2a_usb:
+        if args.c2j2a_usb and not args.c2j2b_usb:
             marker = b"VFS-C2J2A-DISPOSABLE-ONLY!"
             usb_prefix = prefix[:400] + marker + prefix[400 + len(marker):]
         volume = work / "initial.fat"
@@ -185,6 +205,13 @@ def main():
     if args.c2j1b_native:
         from vfs_native_multi_virtio import configure_gpt
         automatic = configure_gpt(work)
+        if args.c2j2b_invalid_parent:
+            malformed = disk if args.c2j2b_invalid_parent == "a" else work / "parent-b.raw"
+            with malformed.open("r+b") as image:
+                image.seek(2048 * 512 + 11)
+                image.write(b"\0\0")
+                image.seek(0)
+                malformed_digest = hashlib.file_digest(image, "sha256").digest()
     with (work / "iso.log").open("wb") as log:
         subprocess.run(
             ["xorriso", "-indev", str(target / "sunlightos.iso"), "-outdev", str(iso),
@@ -199,7 +226,10 @@ def main():
     boot_args = []
     if args.c2b or args.c2j1a_native or args.c2j1b_implicit:
         boot_disk = work / "boot.raw"
-        subprocess.run(["mkfs.fat", "-F", "32", "-C", str(boot_disk), "65536"], check=True)
+        if args.c2j2b_boot_precedence:
+            shutil.copyfile(disk, boot_disk)
+        else:
+            subprocess.run(["mkfs.fat", "-F", "32", "-C", str(boot_disk), "65536"], check=True)
         with boot_disk.open("rb") as image:
             boot_digest = hashlib.file_digest(image, "sha256").digest()
         boot_args = ["-drive", f"file={boot_disk},format=raw,if=none,id=bootfat,readonly=on",
@@ -209,9 +239,15 @@ def main():
     if args.c2j1a_native:
         extra_args = ["-drive", f"file={work / 'parent-b.raw'},format=raw,if=none,id=parentb,cache=writeback",
                       "-device", "virtio-blk-pci,drive=parentb,disable-modern=on,addr=0x0c"]
-    if args.c2j2a_usb:
+    if usb:
         device = "usb-storage,id=c2j2a-usb,bus=storage.0,port=1,drive=n1h,removable=on"
         boot_args += ["-device", "qemu-xhci,id=storage,addr=0x0b,p2=1,p3=0"]
+    if args.c2j2b_ambiguous:
+        second = work / "second-usb.raw"
+        shutil.copyfile(disk, second)
+        extra_args += ["-drive", f"file={second},format=raw,if=none,id=secondusb",
+                       "-device", "qemu-xhci,id=storage2,addr=0x0c,p2=1,p3=0",
+                       "-device", "usb-storage,bus=storage2.0,port=1,drive=secondusb"]
     if args.c2j2a_usb_replace:
         replacement = work / "replacement.raw"
         shutil.copyfile(disk, replacement)
@@ -237,6 +273,8 @@ def main():
             while time.monotonic() < deadline and (args.c2j1a_native or guest.poll() is None):
                 if serial.exists():
                     output = serial.read_bytes()
+                    if args.c2j2b_invalid_parent and b"[FSTAB] REQUIRED FAILURE: boot degraded" in output:
+                        break
                     if args.c2j2a_usb_unplug:
                         if not unplugged and b"[VFS-C2J2A] USB disconnect fixture armed" in output:
                             usb_unplug(qmp, work / "unplug-qmp.json", args.c2j2a_usb_replace)
@@ -250,8 +288,8 @@ def main():
                         and (not args.c2j1a_native or (
                             guest.poll() == 0
                             and b"[ACPI] Shutdown:" in output
-                            and output.count(b"[VFS-C1E2] exact service image retired") == (1 if args.c2j2a_usb else 2)
-                            and (not args.c2j2a_usb or b"[VFS-C2J2A] retired" in output)
+                            and output.count(b"[VFS-C1E2] exact service image retired") == (1 if usb else 2)
+                            and (not usb or b"[VFS-C2J2A] retired" in output)
                             and b"[VFS-C2J1A-NATIVE] Linux retirement observed" in output
                             and all(f"[SCHED] process_reaped pid={pid} ".encode() in output
                                     for pid in (3, 39000, 39002))
@@ -280,7 +318,15 @@ def main():
                 except subprocess.TimeoutExpired:
                     guest.kill()
                     guest.wait()
+    if args.c2j2b_invalid_parent:
+        from vfs_native_multi_virtio import verify_malformed_pair
+        verify_malformed_pair(work, args.c2j2b_invalid_parent, malformed_digest, boot_digest)
+        return
     if args.c2j2a_usb_unplug:
+        if args.c2j2b_usb:
+            output = serial.read_bytes()
+            assert b"[VFS-C2J1B] two automatic publications observed" in output
+            assert b"[VFS-C2J2B] USB parent=1 PMM reclaimed_pages=5" in output
         with (work / "boot.raw").open("rb") as image:
             assert hashlib.file_digest(image, "sha256").digest() == boot_digest
         if args.c2j2a_usb_replace:
@@ -289,13 +335,37 @@ def main():
             assert serial.read_bytes().count(b"[VFS-C2J2A] PCI ") == 1
         print("PASS: USB removal fenced the active lease and released reset-confirmed DMA")
         return
+    if args.c2j2b_boot_precedence:
+        output = serial.read_bytes()
+        assert b"PCI 00:0b.0 lun=0 parent=1 source=2" in output
+        assert b"committed parent=" not in output
+        assert b"[VFS] FAT volume mounted at /mnt" in output
+        assert b"[FSTAB] boot apply complete" in output
+        for path in (disk, work / "boot.raw"):
+            with path.open("rb") as image:
+                assert hashlib.file_digest(image, "sha256").digest() == implicit_digest
+        print("PASS: the first VirtIO partition retains /mnt precedence over eligible USB")
+        return
+    if args.c2j2b_ambiguous:
+        output = serial.read_bytes()
+        assert b"PCI 00:0b.0 lun=0 parent=1 source=2" in output
+        assert b"PCI 00:0c.0 lun=0 parent=3 source=4" in output
+        assert b"committed parent=" not in output
+        assert b"[VFS] FAT volume mounted at /mnt" not in output
+        assert b"[FSTAB] boot apply complete" in output
+        for path, expected in ((disk, implicit_digest), (second, implicit_digest),
+                               (work / "boot.raw", boot_digest)):
+            with path.open("rb") as image:
+                assert hashlib.file_digest(image, "sha256").digest() == expected
+        print("PASS: two USB reservations suppress ambiguous implicit /mnt publication")
+        return
     if args.c2j1b_implicit:
         from vfs_native_multi_virtio import verify_implicit
-        verify_implicit(work, args.c2j1b_implicit, disk, implicit_digest, boot_digest)
+        verify_implicit(work, args.c2j1b_implicit, disk, implicit_digest, boot_digest, usb=usb)
         return
     if args.c2j1a_native:
         from vfs_native_multi_virtio import verify
-        verify(work, prefix, boot_digest, automatic, usb_prefix if args.c2j2a_usb else None)
+        verify(work, prefix, boot_digest, automatic, usb_prefix if usb else None)
         return
     if args.c1e1 or args.c1e2:
         output = serial.read_bytes()

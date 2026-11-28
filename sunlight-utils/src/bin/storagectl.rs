@@ -131,12 +131,14 @@ fn apply_fstab() -> Result<(), i64> {
     })?;
     let mut devices = [(0, [0; 16]); api::MAX_DEVICES];
     let mut count = 0;
+    let mut usb = [false; api::MAX_DEVICES];
     let mut record = [0; api::INVENTORY_RECORD_SIZE];
     for index in 0..api::MAX_DEVICES {
         if !sunlight_utils::storage_inventory::query(api::INVENTORY, index as u64, &mut record)? {
             break;
         }
         devices[count] = (word(&record, 0), record[64..80].try_into().unwrap());
+        usb[count] = word(&record, 4) & 16 != 0;
         count += 1;
     }
     let mut failed = false;
@@ -177,10 +179,15 @@ fn apply_fstab() -> Result<(), i64> {
     let source = control(api::AUTOMATIC_MNT_SOURCE, 0, 0)?;
     if source != 0 {
         let target = api::AUTOMATIC_MNT_TARGET;
+        let transport = if devices[..count].iter().zip(usb).any(|((id, _), usb)| *id == source && usb) {
+            "USB"
+        } else {
+            "VirtIO"
+        };
         match apply_mount(source, target) {
-            Ok(()) => diagnostic(format_args!("[FSTAB] automatic VirtIO mounted runtime={source} {target}")),
+            Ok(()) => diagnostic(format_args!("[FSTAB] automatic {transport} mounted runtime={source} {target}")),
             Err(error) => diagnostic(format_args!(
-                "[FSTAB] optional automatic VirtIO failed runtime={source} {target} errno={error}"
+                "[FSTAB] optional automatic {transport} failed runtime={source} {target} errno={error}"
             )),
         }
     }

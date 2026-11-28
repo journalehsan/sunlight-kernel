@@ -67,6 +67,10 @@ pub(crate) fn fences_parent(parent: u64) -> bool {
 
 #[cfg(target_os = "none")]
 pub(crate) fn claims_mnt() -> bool {
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    if BOOT_MNT_PRECEDENCE.load(core::sync::atomic::Ordering::Acquire) {
+        return false;
+    }
     POLICY.lock().as_ref().is_none_or(|policy| {
         crate::vfs_n1j_test::has_storage_parent() || policy.entries.iter().any(Option::is_some)
     })
@@ -128,6 +132,8 @@ pub(crate) fn reserve(
     };
     let has_entries = policy.entries.iter().any(Option::is_some);
     if !has_entries && boot_may_mount_mnt {
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        BOOT_MNT_PRECEDENCE.store(true, core::sync::atomic::Ordering::Release);
         return;
     }
     let Some(addresses) = option_env!("SUNLIGHT_VFS_C2B_PCI") else {
@@ -190,7 +196,25 @@ pub(crate) fn reserve(
     }
 }
 
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", feature = "vfs_c2j2b_candidate"))]
+static BOOT_MNT_PRECEDENCE: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
+
+#[cfg(all(target_os = "none", feature = "vfs_c2j2b_candidate"))]
+pub(crate) fn automatic_usb_source(parent: u64) -> Option<u64> {
+    let policy = POLICY.lock();
+    let policy = policy.as_ref()?;
+    let registry = crate::storage::DEVICES.lock();
+    select_usb(policy, &registry, parent)
+}
+
+#[cfg(any(test, all(target_os = "none", feature = "vfs_c2j2b_candidate")))]
+fn select_usb(policy: &Policy, registry: &DeviceRegistry, parent: u64) -> Option<u64> {
+    select(policy, registry, parent).ok()?
+        .or_else(|| manual_source(registry, parent))
+}
+
+#[cfg(all(target_os = "none", not(feature = "vfs_c2j2b_candidate")))]
 pub(crate) fn explicit_usb_source(parent: u64) -> Option<u64> {
     // USB publication is explicit. Reject configured UUIDs here so the boot
     // fstab pass cannot publish a reserved USB source.
@@ -224,12 +248,18 @@ fn implicit_candidates(
     registry: &DeviceRegistry,
 ) -> impl Iterator<Item = (u64, u64)> + '_ {
     devices(registry)
-        .filter(|row| row.parent == 0 && row.operations & sunlight_block::registry::USB == 0)
+        .filter(|row| row.parent == 0
+            && (cfg!(feature = "vfs_c2j2b_candidate")
+                || row.operations & sunlight_block::registry::USB == 0))
         .filter_map(|row| Some((row.id, manual_source(registry, row.id)?)))
 }
 
 #[cfg(all(target_os = "none", feature = "vfs_c2j1b_candidate"))]
 pub(crate) fn automatic_mnt_source() -> Option<u64> {
+    #[cfg(feature = "vfs_c2j2b_candidate")]
+    if BOOT_MNT_PRECEDENCE.load(core::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
     if option_env!("SUNLIGHT_RUNTIME_STORAGE_TEST") == Some("1") {
         return None;
     }
@@ -338,6 +368,7 @@ mod tests {
         registry.register_partitions(transport, &table).unwrap();
         assert!(needs_mount(&policy, &registry));
         let source = select(&policy, &registry, transport).unwrap().unwrap();
+        assert_eq!(select_usb(&policy, &registry, transport), Some(source));
         let (parent, extent) = registry.resolve_extent(source).unwrap();
         assert_eq!((parent.id, extent.start, extent.blocks), (transport, 10, 20));
         assert!(fences(Some(&policy), &registry, parent.id));
@@ -346,6 +377,7 @@ mod tests {
         assert_eq!(select(&policy, &registry, boot), Ok(None));
         registry.register_partitions(boot, &table).unwrap();
         assert!(select(&policy, &registry, transport).is_err());
+        assert_eq!(select_usb(&policy, &registry, transport), None);
         assert!(fences(Some(&policy), &registry, boot));
         assert!(fences(None, &registry, boot));
     }
@@ -422,7 +454,12 @@ mod tests {
             .unwrap();
         registry.register_partitions(usb, &raw_table).unwrap();
         assert_eq!(manual_source(&registry, usb), Some(usb));
-        assert_eq!(unique_reserved_source(implicit_candidates(&registry), |id| id == usb), None);
+        assert_eq!(
+            unique_reserved_source(implicit_candidates(&registry), |id| id == usb),
+            cfg!(feature = "vfs_c2j2b_candidate").then_some(usb)
+        );
+        assert_eq!(unique_reserved_source(implicit_candidates(&registry), |id| id == usb || id == transport),
+            if cfg!(feature = "vfs_c2j2b_candidate") { None } else { Some(transport) });
 
         // The implicit producer sees only reserved physical parents. The
         // boot row has valid FAT but has no reservation.

@@ -84,7 +84,7 @@ def configure_implicit(layout, disk, volume):
         return hashlib.file_digest(image, "sha256").digest()
 
 
-def verify_implicit(work, layout, disk, digest, boot_digest):
+def verify_implicit(work, layout, disk, digest, boot_digest, *, usb=False):
     output = (work / "serial.log").read_text(errors="replace")
     assert "[VFS] FAT volume mounted at /boot" in output
     assert "[VFS] FAT volume mounted at /mnt" not in output
@@ -92,21 +92,57 @@ def verify_implicit(work, layout, disk, digest, boot_digest):
     for path, expected in ((disk, digest), (work / "boot.raw", boot_digest)):
         with path.open("rb") as image:
             assert hashlib.file_digest(image, "sha256").digest() == expected
+    transport = "USB" if usb else "VirtIO"
+    parent = 1 if usb else 2
     if layout == "invalid-mbr":
-        assert "[FSTAB] optional automatic VirtIO failed runtime=3 /mnt" in output
-        assert "acquired parent=2 source=3" in output
-        assert "settled lease=1 pending=0 mapping_users=0" in output
+        assert f"[FSTAB] optional automatic {transport} failed runtime={parent + 1} /mnt" in output
+        assert f"acquired parent={parent} source={parent + 1}" in output
+        settled = f"settled parent={parent} lease=1" if usb else "settled lease=1"
+        assert f"{settled} pending=0 mapping_users=0" in output
         assert "released lease=1" in output
         assert "committed parent=" not in output
     else:
-        parent = 2
-        source, start = (2, 0) if layout == "raw" else (3, 2048)
-        mounted = output.index(f"[FSTAB] automatic VirtIO mounted runtime={source} /mnt")
+        source, start = (parent, 0) if layout == "raw" else (parent + 1, 2048)
+        mounted = output.index(f"[FSTAB] automatic {transport} mounted runtime={source} /mnt")
         acquired = output.index(f"acquired parent={parent} source={source} start={start} blocks=129024")
         committed = output.index(f"committed parent={parent}")
         assert acquired < committed < mounted
+        if usb:
+            check_closed_seed(work, disk, start, b"untouched")
     assert "[FSTAB] boot apply complete" in output
-    print(f"PASS: implicit VirtIO /mnt producer ({layout})")
+    print(f"PASS: implicit {transport} /mnt producer ({layout})")
+
+
+def check_closed_seed(work, path, start, expected):
+    with path.open("rb") as image:
+        image.seek(start * 512)
+        closed = work / "verified-closed.fat"
+        closed.write_bytes(image.read(129024 * 512))
+    with (work / "verified-fsck.log").open("wb") as log:
+        subprocess.run(["fsck.fat", "-n", str(closed)], stdout=log, stderr=subprocess.STDOUT, check=True)
+    assert subprocess.check_output(["mtype", "-i", str(closed), "::KEEP.TXT"]) == expected
+
+
+def verify_malformed_pair(work, bad, malformed_digest, boot_digest):
+    output = (work / "serial.log").read_text(errors="replace")
+    healthy = "b" if bad == "a" else "a"
+    parents = {"a": 1, "b": 4}
+    assert f"acquired parent={parents[bad]} " in output
+    assert f"committed parent={parents[bad]} " not in output
+    assert "[FSTAB] REQUIRED FAILURE PARTUUID=" in output
+    assert f"/mnt/parent-{bad} errno=" in output
+    lease = 1 if bad == "a" else 2
+    assert f"released lease={lease}" in output
+    assert f"committed parent={parents[healthy]} " in output
+    assert re.search(rf"\[FSTAB\] mounted PARTUUID=\S+ /mnt/parent-{healthy} runtime=", output)
+    assert "[TTY]  TTY server started" in output
+    assert "[FSTAB] REQUIRED FAILURE: boot degraded" in output
+    paths = {"a": work / "disposable.raw", "b": work / "parent-b.raw"}
+    for path, expected in ((paths[bad], malformed_digest), (work / "boot.raw", boot_digest)):
+        with path.open("rb") as image:
+            assert hashlib.file_digest(image, "sha256").digest() == expected
+    check_closed_seed(work, paths[healthy], 2048, f"seed-parent-{healthy.upper()}".encode())
+    print(f"PASS: malformed parent {bad.upper()} compensated, parent {healthy.upper()} committed")
 
 
 def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
@@ -125,7 +161,7 @@ def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
         devices.insert(0, (parent, dma, hex(int(dma, 16) + 0x4000), size, "1", size))
         total_retained = int(size) + int(virtio[3])
         assert int(virtio[3]) == int(virtio[5])
-        assert "[VFS-C2J1B] two automatic publications observed" not in output
+        assert ("[VFS-C2J1B] two automatic publications observed" in output) == bool(automatic)
     else:
         assert [int(entry[4]) for entry in devices] == [1, 2]
         total_retained = int(devices[-1][5])
@@ -138,7 +174,7 @@ def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
     assert f"[VFS-C2B] legacy mount fenced rows=4 boot_parent={3 if usb_prefix is not None else 1}" in output
     if automatic:
         observed = output.index("[VFS-C2J1B] two automatic publications observed")
-        for label, suffix, parent, lease in (("a", "1", 2, 1), ("b", "2", 4, 2)):
+        for label, suffix, parent, lease in (("a", "1", int(devices[0][0]), 1), ("b", "2", int(devices[1][0]), 2)):
             mounted = f"[FSTAB] mounted PARTUUID=6b2415af-29be-4cc1-82f1-1429296fb03{suffix} /mnt/parent-{label}"
             commit = output.index(f"committed parent={parent} lease={lease}\n")
             assert commit < output.index(mounted)
@@ -246,7 +282,7 @@ def verify(work, prefix, boot_digest, automatic=None, usb_prefix=None):
                                 ("B", "parent-b.raw", "parent-b-initial.fat")):
         disk = work / raw
         expected_prefix, expected_suffix = automatic[label] if automatic else (prefix, b"")
-        if usb_prefix is not None and label == "A":
+        if usb_prefix is not None and label == "A" and not automatic:
             expected_prefix = usb_prefix
         with disk.open("rb") as image:
             assert image.read(len(expected_prefix)) == expected_prefix

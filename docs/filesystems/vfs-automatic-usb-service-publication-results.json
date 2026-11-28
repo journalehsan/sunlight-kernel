@@ -1,0 +1,794 @@
+{
+  "milestone": "VFS-C2J2B",
+  "status": "PARTIAL",
+  "primary_automatic_usb_publication": "PASS",
+  "production_defaults": "unchanged",
+  "fixture": {
+    "vcpus": 1,
+    "memory_mib": 2048,
+    "selection": "boot-discovered eligible LUNs",
+    "initial_mounts": "init storagectl fstab",
+    "read_only_boot_disk": true
+  },
+  "native": {
+    "implicit-mbr": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/implicit-mbr.log",
+      "serial": "target/vfs-n1o-qemu-clgt3ll7/serial.log",
+      "qemu": "target/vfs-n1o-qemu-clgt3ll7/qemu.log",
+      "closed_image_fsck": "target/vfs-n1o-qemu-clgt3ll7/verified-fsck.log"
+    },
+    "implicit-gpt": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/implicit-gpt.log",
+      "serial": "target/vfs-n1o-qemu-dw4kilud/serial.log",
+      "qemu": "target/vfs-n1o-qemu-dw4kilud/qemu.log",
+      "closed_image_fsck": "target/vfs-n1o-qemu-dw4kilud/verified-fsck.log"
+    },
+    "implicit-raw": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/implicit-raw.log",
+      "serial": "target/vfs-n1o-qemu-4ol2kapz/serial.log",
+      "qemu": "target/vfs-n1o-qemu-4ol2kapz/qemu.log",
+      "closed_image_fsck": "target/vfs-n1o-qemu-4ol2kapz/verified-fsck.log"
+    },
+    "implicit-invalid-mbr": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/implicit-invalid-mbr.log",
+      "serial": "target/vfs-n1o-qemu-h8dyt24l/serial.log",
+      "qemu": "target/vfs-n1o-qemu-h8dyt24l/qemu.log"
+    },
+    "ambiguous": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/ambiguous.log",
+      "serial": "target/vfs-n1o-qemu-89n2nuza/serial.log",
+      "qemu": "target/vfs-n1o-qemu-89n2nuza/qemu.log"
+    },
+    "boot-precedence": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/boot-precedence.log",
+      "serial": "target/vfs-n1o-qemu-ocjt_imm/serial.log",
+      "qemu": "target/vfs-n1o-qemu-ocjt_imm/qemu.log"
+    },
+    "mixed-unknown": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/mixed-unknown.log",
+      "serial": "target/vfs-n1o-qemu-8018d8jp/serial.log",
+      "qemu": "target/vfs-n1o-qemu-8018d8jp/qemu.log",
+      "verification": "target/vfs-n1o-qemu-8018d8jp/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 1,
+            "source": 2,
+            "queue": "0x10bf000",
+            "bounce": "0x10c3000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ],
+            "backend": "USB BOT",
+            "lun": 0,
+            "transport_incarnation": "1",
+            "transport_object_bytes": 224
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10ca000",
+            "bounce": "0x10ce000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ],
+            "backend": "VirtIO"
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "b84224eefa8b99bf370cf7f7db4ec81e2f4c6752dd3d052dcdf516c8005e063c",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "af379d894ebb2b84a4daca710506cb36d8d734bdfd6b1596af06f49d04c968da",
+            "initial_fat_sha256": "af339dae6245015844648047619ce52cf41058de51138503d62f36ce574519d7",
+            "closed_fat_sha256": "2d91940d42f684469f0f4d87f6cf81305c0f1853991ed52c5ce042fcbb2efae9",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "f87355145084d5678d8b92232e543b491eb7fcc85f41f0006823f4577f6ab3be",
+            "initial_fat_sha256": "f0c0a4394ac9eeca4987c4e4c90dc2588faee6446db3bce31171def559f4dfda",
+            "closed_fat_sha256": "24ef3b021693ba7d39312d10440ce84f391168211c7cd032bb3847dc664a9fec",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      },
+      "closed_image_fsck": [
+        "target/vfs-n1o-qemu-8018d8jp/parent-a-closed-fsck.log",
+        "target/vfs-n1o-qemu-8018d8jp/parent-b-closed-fsck.log"
+      ]
+    },
+    "mixed-populated": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/mixed-populated.log",
+      "serial": "target/vfs-n1o-qemu-1pjd3zz0/serial.log",
+      "qemu": "target/vfs-n1o-qemu-1pjd3zz0/qemu.log",
+      "verification": "target/vfs-n1o-qemu-1pjd3zz0/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 1,
+            "source": 2,
+            "queue": "0x10bf000",
+            "bounce": "0x10c3000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ],
+            "backend": "USB BOT",
+            "lun": 0,
+            "transport_incarnation": "1",
+            "transport_object_bytes": 224
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10ca000",
+            "bounce": "0x10ce000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ],
+            "backend": "VirtIO"
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "94ba258805b2cba7e12f88b8a9007d27666905bb60caea075a0f1cb55c13199e",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "770b7d139c53fe3142cf5115e9c14203b37932cac0ee0a138519a558137f4296",
+            "initial_fat_sha256": "9b9e3db007d11c0f4c9647cab1961e1ace53dd28cdbaea23bed6967e4c9fddbf",
+            "closed_fat_sha256": "e5f0f15032b1503721cdef10464f72fdca213b472427e5c2ec6d943a6d300646",
+            "changed_fat_sectors": [
+              1,
+              7,
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "304bb437e74151a8e436545fbe319c62455dbf2c0196b1e0b4aa65342a746d71",
+            "initial_fat_sha256": "2964f5e11f46cc318ead558330248a5609e5e7324c137e67dc99455575da610e",
+            "closed_fat_sha256": "736d7fa7063af08e118b74ea561e4735351975d02cbc9eaaaf7824ffc44abfea",
+            "changed_fat_sectors": [
+              1,
+              7,
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      },
+      "closed_image_fsck": [
+        "target/vfs-n1o-qemu-1pjd3zz0/parent-a-closed-fsck.log",
+        "target/vfs-n1o-qemu-1pjd3zz0/parent-b-closed-fsck.log"
+      ]
+    },
+    "final-mixed": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/final-mixed.log",
+      "serial": "target/vfs-n1o-qemu-79snmj2_/serial.log",
+      "qemu": "target/vfs-n1o-qemu-79snmj2_/qemu.log",
+      "verification": "target/vfs-n1o-qemu-79snmj2_/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 1,
+            "source": 2,
+            "queue": "0x10bf000",
+            "bounce": "0x10c3000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ],
+            "backend": "USB BOT",
+            "lun": 0,
+            "transport_incarnation": "1",
+            "transport_object_bytes": 224
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10ca000",
+            "bounce": "0x10ce000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ],
+            "backend": "VirtIO"
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "5ab711434e1769396781b5f633296514f1746325031b3a1076b626c3545902c1",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "0a5bc0bf979f5b58d91484c68371e1cae1c7c457ae2b5d3e615942faad55e7fe",
+            "initial_fat_sha256": "f108bdb58cadd0e38a4b365b6a2a1159d49429ffb01f12138af0c2d8018877d5",
+            "closed_fat_sha256": "2d52b0aaa78e65ecf0154cfde25fa5de84859bb37c6e53c022d529530ef76fa6",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "00d46bbcee93c5c338b05a5b6b71fdd76ca79f4ce1643e631bb9dc01dfcf96fa",
+            "initial_fat_sha256": "3902843f92ba3858a3bb22667eba062134b1d85b73f7c14b4832b03478d86375",
+            "closed_fat_sha256": "875cda5bb39ddbd6695986830df5af6d24431c2333aa95b126865f05756932a8",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      },
+      "closed_image_fsck": [
+        "target/vfs-n1o-qemu-79snmj2_/parent-a-closed-fsck.log",
+        "target/vfs-n1o-qemu-79snmj2_/parent-b-closed-fsck.log"
+      ]
+    },
+    "malformed-a": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/malformed-a.log",
+      "serial": "target/vfs-n1o-qemu-36u3i8p0/serial.log",
+      "qemu": "target/vfs-n1o-qemu-36u3i8p0/qemu.log"
+    },
+    "malformed-b": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/malformed-b.log",
+      "serial": "target/vfs-n1o-qemu-21r2dal6/serial.log",
+      "qemu": "target/vfs-n1o-qemu-21r2dal6/qemu.log"
+    },
+    "unplug": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/unplug.log",
+      "serial": "target/vfs-n1o-qemu-_567ozmd/serial.log",
+      "qemu": "target/vfs-n1o-qemu-_567ozmd/qemu.log",
+      "qmp": "target/vfs-n1o-qemu-_567ozmd/unplug-qmp.json",
+      "measurements": {
+        "usb_parent": 1,
+        "usb_dma_base": "0x10bf000",
+        "usb_dma_initial_bytes": 20480,
+        "usb_dma_retained_bytes_after_reset": 0,
+        "usb_pmm_pages_reclaimed": 5,
+        "usb_reset_confirmed": true,
+        "usb_retained_data": 0,
+        "usb_flush_pending": false,
+        "virtio_parent": 4,
+        "virtio_queue": "0x10ca000",
+        "virtio_bounce": "0x10ce000",
+        "virtio_dma_bytes": 20480,
+        "virtio_survived": true,
+        "replacement_digest_unchanged": null
+      }
+    },
+    "replace": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/replace.log",
+      "serial": "target/vfs-n1o-qemu-bgkuus9z/serial.log",
+      "qemu": "target/vfs-n1o-qemu-bgkuus9z/qemu.log",
+      "qmp": "target/vfs-n1o-qemu-bgkuus9z/unplug-qmp.json",
+      "measurements": {
+        "usb_parent": 1,
+        "usb_dma_base": "0x10bf000",
+        "usb_dma_initial_bytes": 20480,
+        "usb_dma_retained_bytes_after_reset": 0,
+        "usb_pmm_pages_reclaimed": 5,
+        "usb_reset_confirmed": true,
+        "usb_retained_data": 0,
+        "usb_flush_pending": false,
+        "virtio_parent": 4,
+        "virtio_queue": "0x10ca000",
+        "virtio_bounce": "0x10ce000",
+        "virtio_dma_bytes": 20480,
+        "virtio_survived": true,
+        "replacement_digest_unchanged": true
+      }
+    },
+    "virtio-replay": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/virtio-replay.log",
+      "serial": "target/vfs-n1o-qemu-opr0i102/serial.log",
+      "qemu": "target/vfs-n1o-qemu-opr0i102/qemu.log",
+      "verification": "target/vfs-n1o-qemu-opr0i102/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 2,
+            "source": 3,
+            "queue": "0x10c2000",
+            "bounce": "0x10c6000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10c7000",
+            "bounce": "0x10cb000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ]
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "2a81035781858594000d076901e4188d51580f5fd00091f35009ee2cee33e656",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "6179aec8c656636c72d8427d6e3aaef3fad7aa3d0be0e510cc6db61c559a7d39",
+            "initial_fat_sha256": "68217e4ccabf79e708723ec7bae713a930c0597d98956bbbc49208a378e79cae",
+            "closed_fat_sha256": "ff1a90950fa1deb839b2008329107055b2b983302d0098c44e956a4ae3856741",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "1357f58bf78117986ab3e964be15c3207421999b8875a02f9990629bc47b5085",
+            "initial_fat_sha256": "23d63d053c633d31a9347beb1a2d003914c86712d490b1b7d5c60a82d50fe20b",
+            "closed_fat_sha256": "c3a9ff49f23392807297253acc9239b02cba3914479860a53898c42fdb6ac6cf",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      },
+      "closed_image_fsck": [
+        "target/vfs-n1o-qemu-opr0i102/parent-a-closed-fsck.log",
+        "target/vfs-n1o-qemu-opr0i102/parent-b-closed-fsck.log"
+      ]
+    },
+    "explicit-replay": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/explicit-replay.log",
+      "serial": "target/vfs-n1o-qemu-ub03j25w/serial.log",
+      "qemu": "target/vfs-n1o-qemu-ub03j25w/qemu.log",
+      "verification": "target/vfs-n1o-qemu-ub03j25w/qualification.json",
+      "measurements": {
+        "transport": [
+          {
+            "pci": "00:0b.0",
+            "parent": 1,
+            "source": 2,
+            "queue": "0x10bf000",
+            "bounce": "0x10c3000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              1,
+              3,
+              5
+            ],
+            "backend": "USB BOT",
+            "lun": 0,
+            "transport_incarnation": "1",
+            "transport_object_bytes": 224
+          },
+          {
+            "pci": "00:0c.0",
+            "parent": 4,
+            "source": 5,
+            "queue": "0x10ca000",
+            "bounce": "0x10ce000",
+            "retained_dma_bytes": 20480,
+            "leases": [
+              2,
+              4,
+              6
+            ],
+            "backend": "VirtIO"
+          }
+        ],
+        "retained_dma_bytes": 40960,
+        "mount_ids": [
+          [
+            "9223372041149743106",
+            "9223372041149743107"
+          ],
+          [
+            "0",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743107"
+          ],
+          [
+            "9223372041149743114",
+            "0"
+          ],
+          [
+            "9223372041149743114",
+            "9223372041149743115"
+          ],
+          [
+            "0",
+            "0"
+          ],
+          [
+            "9223372041149743122",
+            "9223372041149743123"
+          ]
+        ],
+        "boot_sha256": "40bd8b81c4f1c19468f6a4591f9f5868cae58c54e899f0162b9d9050d7d68f98",
+        "images": {
+          "A": {
+            "raw": "disposable.raw",
+            "raw_sha256": "2cfadc57c3e1af2e1c60865b9ed40159a5242a621cb8c5095cc95c15c99e5ee7",
+            "initial_fat_sha256": "ee57584f0ae901130654f0dec50ee88f7b36b34ec4645f04b37688e9be4c0156",
+            "closed_fat_sha256": "2a3f924e97534c9fea437e5d77b28e046c6cbe2e249b968297acf41b8319b847",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          },
+          "B": {
+            "raw": "parent-b.raw",
+            "raw_sha256": "afc19841ef930f3fc9867c4a7723f4aff961f0c5685a72da8fba394e306f1060",
+            "initial_fat_sha256": "2464b899ef6f89d2855ea99cdf8bcbc0f5a98c59529cf6d68f7535bc6e095042",
+            "closed_fat_sha256": "1a9e70be0104a5fafa9f952bb77e3387ab2bcdefa374993624da375971b61559",
+            "changed_fat_sectors": [
+              32,
+              1025,
+              2018,
+              2020,
+              2021
+            ]
+          }
+        }
+      },
+      "closed_image_fsck": [
+        "target/vfs-n1o-qemu-ub03j25w/parent-a-closed-fsck.log",
+        "target/vfs-n1o-qemu-ub03j25w/parent-b-closed-fsck.log"
+      ]
+    }
+  },
+  "mixed_exact_payloads": {
+    "A": {
+      "KEEP.TXT": "seed-parent-A",
+      "A.TXT": "physical-parent-A",
+      "ALIVE.TXT": "physical-parent-A"
+    },
+    "B": {
+      "KEEP.TXT": "seed-parent-B",
+      "B.TXT": "physical-parent-B",
+      "BLIVE.TXT": "physical-parent-B"
+    }
+  },
+  "focused_tests": {
+    "block_virtio_fat_fs_ipc": {
+      "status": "PASS",
+      "passed": 420,
+      "log": "target/vfs-c2j2b/storage-libs.log"
+    },
+    "service": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/service-host.log",
+      "passed": 98
+    },
+    "registration": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/registration.log",
+      "passed": 121
+    },
+    "automatic_selection": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/kernel-candidate.log",
+      "passed": 3
+    },
+    "parallel_descriptors": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/descriptor-parallel.log",
+      "passed": 21
+    }
+  },
+  "kernel_release_builds": {
+    "production": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/final-release-production.log"
+    },
+    "candidate": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/final-release-candidate.log"
+    },
+    "compressed": {
+      "status": "PASS",
+      "log": "target/vfs-c2j2b/final-release-compressed.log"
+    }
+  },
+  "ownership_gates": {
+    "final_removal": {
+      "before": "FAIL",
+      "after": "FAIL",
+      "before_log": "target/vfs-c2j2b/before-final.log",
+      "after_log": "target/vfs-c2j2b/after-final.log"
+    },
+    "no_growth": {
+      "before": "FAIL",
+      "after": "FAIL",
+      "before_log": "target/vfs-c2j2b/before-growth.log",
+      "after_log": "target/vfs-c2j2b/after-growth.log"
+    },
+    "inventory_before": 71,
+    "inventory_after": 71,
+    "new_inventory_references": 0,
+    "removed_inventory_references": 0,
+    "historical_findings": {
+      "storage::mount": "legacy unreserved USB and VirtIO dispatch and fencing probe",
+      "linux_procfs::mountinfo_snapshot": "legacy topology",
+      "sys_linux_statfs": "legacy capacity",
+      "process::mmap::sys_mmap": "legacy readable descriptions"
+    },
+    "retired_candidate_producer": "configured GPT USB via init storagectl fstab -> legacy_storage_ctl",
+    "persistent_boot_fat": "kernel owned"
+  },
+  "ordinary_guarded_boot": {
+    "status": "BLOCKED",
+    "log": "target/vfs-c2j2b/ordinary-gate.log"
+  },
+  "historical_c2c_checksum": {
+    "status": "BLOCKED",
+    "reason": "original manifest unavailable"
+  },
+  "forced_inflight_xhci_timeout": {
+    "status": "NOT_RUN"
+  },
+  "xhci_reset_failure": {
+    "status": "NOT_RUN"
+  },
+  "runtime_usb_discovery_and_admission": {
+    "status": "NOT_RUN",
+    "reason": "outside scope"
+  },
+  "native_second_parent_publication_abort_injection": {
+    "status": "NOT_RUN"
+  },
+  "preserved_failed_attempts": {
+    "first-implicit-gpt": {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2b/first-implicit-gpt.log",
+      "serial": "target/vfs-n1o-qemu-hvflu29i/serial.log",
+      "qemu": "target/vfs-n1o-qemu-hvflu29i/qemu.log"
+    },
+    "first-implicit-mbr": {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2b/first-implicit-mbr.log",
+      "serial": "target/vfs-n1o-qemu-vkawan8k/serial.log",
+      "qemu": "target/vfs-n1o-qemu-vkawan8k/qemu.log"
+    },
+    "first-implicit-raw": {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2b/first-implicit-raw.log",
+      "serial": "target/vfs-n1o-qemu-v6oo6j7v/serial.log",
+      "qemu": "target/vfs-n1o-qemu-v6oo6j7v/qemu.log"
+    },
+    "first-implicit-invalid-mbr": {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2b/first-implicit-invalid-mbr.log",
+      "serial": "target/vfs-n1o-qemu-1b3_vi53/serial.log",
+      "qemu": "target/vfs-n1o-qemu-1b3_vi53/qemu.log"
+    },
+    "first-malformed-a": {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2b/first-malformed-a.log",
+      "serial": "target/vfs-n1o-qemu-64ezz0nl/serial.log",
+      "qemu": "target/vfs-n1o-qemu-64ezz0nl/qemu.log"
+    },
+    "first-malformed-b": {
+      "status": "FAIL",
+      "log": "target/vfs-c2j2b/first-malformed-b.log",
+      "serial": "target/vfs-n1o-qemu-c6nuod7k/serial.log",
+      "qemu": "target/vfs-n1o-qemu-c6nuod7k/qemu.log"
+    }
+  },
+  "preserved_build_failure": {
+    "status": "FAIL",
+    "reason": "first explicit replay referenced a missing service ELF",
+    "log": "target/vfs-c2j2b/first-explicit-replay-build.log"
+  },
+  "dedicated_historical_c1e10_c1e12_guest_matrices": {
+    "status": "NOT_RUN",
+    "reason": "the mixed fixture exercised their shared transaction and settlement paths"
+  },
+  "historical_results": [
+    "vfs-authenticated-usb-storage-ownership-results.json",
+    "vfs-automatic-virtio-service-publication-results.json",
+    "vfs-native-multi-virtio-qualification-results.json",
+    "vfs-runtime-fat-backend-retirement-results.json"
+  ]
+}
