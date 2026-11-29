@@ -58,7 +58,13 @@ impl Acquisition {
         let mut sched = sched::SCHEDULER.lock();
         let process = sched.current_process();
         let shared = sched.current_shared_process();
-        let route = executable::route(path, &shared.cwd, shared.vfs_downloads_cwd);
+        let route = if cfg!(feature = "vfs_c2j3a_candidate")
+            && (process.vfs_file_routed || shared.vfs_file_routed)
+        {
+            Some(alloc::borrow::Cow::Borrowed(path))
+        } else {
+            executable::route(path, &shared.cwd, shared.vfs_downloads_cwd)
+        };
         let mut pending = PENDING.lock();
         let replay = pending
             .as_ref()

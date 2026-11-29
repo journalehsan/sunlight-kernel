@@ -1216,6 +1216,43 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
             u64::from(crate::vfs_n1j_test::shutdown_inventory("fault fixture", true))
         }
         #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        0xf1d0 if !linux_compat && frame.rsi == 6 => {
+            let mut sched = sched::SCHEDULER.lock();
+            let caller = sched.current_process_mut();
+            if caller.ppid != 1 || caller.name_str() != "cat" || !caller.vfs_file_routed {
+                return ERR_EACCES;
+            }
+            caller.tty_tab = Some(0);
+            caller.tty_generation = 0;
+            1
+        }
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        0xf1d0 if !linux_compat && frame.rsi == 7 => {
+            let sched = sched::SCHEDULER.lock();
+            let table = &sched.current_shared_process().fd_table;
+            u64::from(table.get(0).is_some_and(|entry| entry.handle.is_pipe())
+                && table.get(1).is_some_and(|entry| entry.handle.is_service())
+                && table.get(2).is_some_and(|entry| entry.handle.is_tty_stdout()))
+        }
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        0xf1d0 if !linux_compat && frame.rsi == 5 => {
+            let (rows, refs) = crate::process::fd_table::FdTable::service_description_counts();
+            crate::serial_println!("[VFS-C2K1] stdio reference census rows={} refs={}", rows, refs);
+            u64::from((rows, refs) == (0, 0))
+        }
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        0xf1d0 if !linux_compat && frame.rsi == 4 => {
+            let sched = sched::SCHEDULER.lock();
+            let caller = sched.current_process();
+            if caller.ppid != 1 || caller.name_str() != "cat" || !caller.vfs_file_routed {
+                return ERR_EACCES;
+            }
+            u64::from(ordinary::REJECT_STDIO_PUBLICATION.compare_exchange(
+                0, caller.pid, core::sync::atomic::Ordering::Relaxed,
+                core::sync::atomic::Ordering::Relaxed,
+            ).is_ok())
+        }
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
         0xf1d0 if !linux_compat && frame.rsi == 2 => {
             let bootstrap = crate::sched::with_scheduler(|sched| {
                 sched.supervision.is_bootstrap(crate::sched::Scheduler::supervision_identity(
@@ -4441,6 +4478,10 @@ fn executable_bytes(
     ),
 ) -> Result<alloc::borrow::Cow<'static, [u8]>, ExecutableSourceError> {
     use alloc::borrow::Cow;
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if let Ok(bytes) = crate::process::spawn::embedded_bytes_for_path(path) {
+        return Ok(Cow::Borrowed(bytes));
+    }
     #[cfg(feature = "vfs_c2e_candidate")]
     if let Some(result) = source.step(path) {
         return match result {
@@ -4449,42 +4490,11 @@ fn executable_bytes(
             Err(()) => Err(ExecutableSourceError::Service(u64::MAX)),
         };
     }
+    #[cfg(not(feature = "vfs_c2j3a_candidate"))]
     if let Ok(bytes) = crate::process::spawn::embedded_bytes_for_path(path) {
         return Ok(Cow::Borrowed(bytes));
     }
-    vfs_read_file(path).map(Cow::Owned).ok_or(ExecutableSourceError::LegacyNotFound)
-}
-
-/// Read a whole file out of the kernel VFS into a heap buffer.
-/// Returns None when the VFS is absent, the path does not resolve, or the
-/// path is not a regular file.
-fn vfs_read_file(path: &str) -> Option<alloc::vec::Vec<u8>> {
-    use sunlight_fs::vfs::FileType;
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let vfs = guard.as_mut()?;
-
-    let stat = vfs.stat(path).ok()?;
-    if stat.file_type != FileType::File {
-        return None;
-    }
-
-    let handle = vfs.open(path).ok()?;
-    let mut buf = alloc::vec![0u8; stat.size];
-    let mut filled = 0usize;
-    while filled < buf.len() {
-        match vfs.read(handle, filled, &mut buf[filled..]) {
-            Ok(0) => break,
-            Ok(n) => filled += n,
-            Err(_) => {
-                let _ = vfs.close(handle);
-                return None;
-            }
-        }
-    }
-    let _ = vfs.close(handle);
-    buf.truncate(filled);
-    Some(buf)
+    Err(ExecutableSourceError::LegacyNotFound)
 }
 
 /// Syscall: Spawn (39) — posix_spawn-style process creation.
@@ -4509,7 +4519,9 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
                     else { unreachable!("native launch continuation") };
                 let child = &mut sched.processes[slot];
                 child.account_membership = membership;
-                wire_spawn_streams(child, streams.map(|stream| stream.map(|(_, entry)| entry)));
+                wire_spawn_streams(child, streams.map(|stream| {
+                    stream.map(|(_, entry)| entry).filter(|entry| !entry.handle.is_service())
+                }));
                 let pid = child.pid;
                 #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_relocation_fixture"))]
                 sched.trace_wait_lifecycle(slot, "published", None);
@@ -4728,7 +4740,7 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
         if fd == u64::MAX {
             None
         } else {
-            parent.fd_table.get(fd as i32).copied()
+            i32::try_from(fd).ok().and_then(|fd| parent.fd_table.get(fd)).copied()
         }
     });
     if stdio_fds
@@ -4930,7 +4942,7 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
         child.vfs_file_routed = parent.vfs_file_routed;
         #[cfg(all(debug_assertions, feature = "vfs_c1a_test"))]
         select_c1a_file_probe(path_str, parent, &mut child);
-        #[cfg(feature = "vfs_c2d_candidate")]
+        #[cfg(all(feature = "vfs_c2d_candidate", not(feature = "vfs_c2j3a_candidate")))]
         if argv_bytes.first().is_some_and(|argv0| {
             crate::ipc::vfs_registration::spawn::tmpfs_utility(path_str, argv0)
         }) {
@@ -4938,17 +4950,12 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
             child.vfs_file_routed = true;
         }
         let streams = core::array::from_fn(|fd| stdio_entries[fd].map(|entry| (stdio_fds[fd] as i32, entry)));
-        #[cfg(feature = "vfs_c2d_candidate")]
-        if child.vfs_file_routed && streams.iter().flatten().any(|(_, entry)| entry.handle.is_vfs()) {
+        #[cfg(any(feature = "vfs_c2d_candidate", feature = "vfs_c2j3a_candidate"))]
+        if (cfg!(feature = "vfs_c2j3a_candidate") || child.vfs_file_routed)
+            && streams.iter().flatten().any(|(_, entry)| entry.handle.is_vfs())
+        {
             unsafe { crate::process::spawn::rollback_initial_image(&mut child, &mut pmm, hhdm) };
             return ERR_EBADF;
-        }
-        // The current service owner contract cannot transfer an open token
-        // into another caller. Legacy pipes and other local streams keep
-        // their ordinary installation at the publication boundary.
-        if streams.iter().flatten().any(|(_, entry)| entry.handle.is_service()) {
-            unsafe { crate::process::spawn::rollback_initial_image(&mut child, &mut pmm, hhdm) };
-            return u64::MAX;
         }
         trace.child_created_ns = now_ns();
         let path = match alloc::string::String::from_utf8(path_bytes) {
@@ -4958,6 +4965,8 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
         let result = ordinary::stage(
             child, ordinary::Launch::Native {
                 cpu: current_cpu, membership: inherited_membership, streams, trace, path,
+                service_tokens: [0; 3],
+                service_streams_derived: false,
                 #[cfg(feature = "vfs_c2i1_candidate")]
                 bootstrap_fstab: fstab_invocation,
             },
@@ -5047,26 +5056,19 @@ fn wire_spawn_streams(
     // `a | b`) still overrides fd1 below.
     if let Some(tab) = child.tty_tab {
         use crate::process::fd_table::{CapRights, FileHandle};
-        let _ = child.fd_table.install_at(
-            0,
-            FileHandle::tty_stdin(tab),
-            CapRights::new(CapRights::READ | CapRights::FSTAT),
-            0,
-        );
-        let _ = child.fd_table.install_at(
-            1,
-            FileHandle::tty_stdout(tab),
-            CapRights::new(CapRights::WRITE | CapRights::FSTAT),
-            1,
-        );
-        // Wire stderr to the same TTY ring as stdout so eprintln!/write!(stderr)
-        // output appears in the shell rather than falling through to serial only.
-        let _ = child.fd_table.install_at(
-            2,
-            FileHandle::tty_stdout(tab),
-            CapRights::new(CapRights::WRITE | CapRights::FSTAT),
-            2,
-        );
+        for fd in 0..3 {
+            if child.fd_table.get(fd).is_some_and(|entry| entry.handle.is_service()) {
+                continue;
+            }
+            let (handle, access) = if fd == 0 {
+                (FileHandle::tty_stdin(tab), CapRights::READ)
+            } else {
+                (FileHandle::tty_stdout(tab), CapRights::WRITE)
+            };
+            let _ = child.fd_table.install_at(
+                fd, handle, CapRights::new(access | CapRights::FSTAT), fd as u32,
+            );
+        }
     }
 
     for (fd, entry) in stdio_entries.into_iter().enumerate() {
@@ -6030,6 +6032,27 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
     if !api::read_only(frame.rdi) && !has_storage_admin() {
         return (-1i64) as u64;
     }
+    if matches!(frame.rdi, api::ENUMERATE | api::INVENTORY) {
+        let Some(info) = crate::storage::DEVICES.lock().enumerate(frame.rsi as usize) else {
+            return 0;
+        };
+        let mut record = [0u8; api::INVENTORY_RECORD_SIZE];
+        let words = [
+            info.id, info.parent, info.start, info.blocks, info.operations,
+            info.partition, info.layout, 512,
+        ];
+        for (slot, word) in record.chunks_exact_mut(8).zip(words) {
+            slot.copy_from_slice(&word.to_le_bytes());
+        }
+        let size = if frame.rdi == api::INVENTORY {
+            record[64..80].copy_from_slice(&info.uuid);
+            record[80..96].copy_from_slice(&info.type_uuid);
+            api::INVENTORY_RECORD_SIZE
+        } else {
+            api::DEVICE_RECORD_SIZE
+        };
+        return if copy_to_user(frame.rdx, &record[..size]).is_ok() { 1 } else { (-14i64) as u64 };
+    }
     #[cfg(feature = "vfs_c1e2_test")]
     {
         let inventory = matches!(frame.rdi, api::LIST_MOUNTS | api::INVENTORY_MOUNTS);
@@ -6057,10 +6080,7 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
                         (-14i64) as u64
                     };
                 }
-                let Some(index) = frame.rsi.checked_sub(completion.result1) else {
-                    return (-5i64) as u64;
-                };
-                legacy_storage_ctl(frame, None, index)
+                0
             });
         }
     }
@@ -6104,7 +6124,9 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
         let device = crate::storage::DEVICES.lock().get(frame.rsi);
         let Some(info) = device else { return (-2i64) as u64 };
         let parent = if info.parent == 0 { info.id } else { info.parent };
-        if parent != crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
+        if cfg!(feature = "vfs_c2j3a_candidate")
+            || parent != crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire)
+        {
             if let Err(error) = crate::storage::service_mount_extent(frame.rsi) {
                 return crate::storage::error(error);
             }
@@ -6151,7 +6173,7 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
             },
         );
     }
-    legacy_storage_ctl(frame, target.as_deref(), frame.rsi)
+    (-22i64) as u64
 }
 
 #[cfg(feature = "vfs_c2j3a_candidate")]
@@ -6188,85 +6210,6 @@ fn sys_protected_boot_handoff(frame: &mut SyscallFrame) -> u64 {
             (-(reply.errno as i64)) as u64
         }
     })
-}
-
-fn legacy_storage_ctl(frame: &mut SyscallFrame, target: Option<&str>, index: u64) -> u64 {
-    use ::sunlight_ipc::storage as api;
-    let mut record = [0u8; api::MOUNT_RECORD_SIZE];
-    let record_size;
-    {
-        // The file-syscall lock covers validation, probing, publication,
-        // busy checks, flush and detach. Never take SCHEDULER here.
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return (-5i64) as u64;
-        };
-        match frame.rdi {
-            api::ENUMERATE | api::INVENTORY => {
-                let Some(info) = crate::storage::DEVICES.lock().enumerate(frame.rsi as usize)
-                else {
-                    return 0;
-                };
-                let words = [
-                    info.id,
-                    info.parent,
-                    info.start,
-                    info.blocks,
-                    info.operations,
-                    info.partition,
-                    info.layout,
-                    512,
-                ];
-                for (slot, word) in record.chunks_exact_mut(8).zip(words) {
-                    slot.copy_from_slice(&word.to_le_bytes());
-                }
-                record_size = if frame.rdi == api::INVENTORY {
-                    record[64..80].copy_from_slice(&info.uuid);
-                    record[80..96].copy_from_slice(&info.type_uuid);
-                    api::INVENTORY_RECORD_SIZE
-                } else {
-                    api::DEVICE_RECORD_SIZE
-                };
-            }
-            api::LIST_MOUNTS | api::INVENTORY_MOUNTS => {
-                let Some(info) = vfs.mount_info(index as usize) else {
-                    return 0;
-                };
-                if info.path.len() >= api::TARGET_MAX {
-                    return (-22i64) as u64;
-                }
-                let words = [
-                    info.id,
-                    info.source,
-                    u64::from(info.protected),
-                    info.path.len() as u64,
-                ];
-                for (slot, word) in record.chunks_exact_mut(8).zip(words) {
-                    slot.copy_from_slice(&word.to_le_bytes());
-                }
-                record[32..32 + info.path.len()].copy_from_slice(info.path.as_bytes());
-                record_size = api::MOUNT_RECORD_SIZE;
-            }
-            api::MOUNT_FAT32 => {
-                return match crate::storage::mount(vfs, frame.rsi, target.unwrap_or(""))
-                {
-                    Ok(()) => 0,
-                    Err(error) => crate::storage::error(error),
-                }
-            }
-            api::UNMOUNT => {
-                return match vfs.unmount(frame.rsi) {
-                    Ok(()) => 0,
-                    Err(error) => crate::storage::error(error),
-                }
-            }
-            _ => return (-22i64) as u64,
-        }
-    }
-    if copy_to_user(frame.rdx, &record[..record_size]).is_err() {
-        return (-14i64) as u64;
-    }
-    1
 }
 
 #[cfg(not(feature = "vfs_c2e_candidate"))]
@@ -6325,6 +6268,24 @@ fn downloads_route_valid(path: &str) -> bool {
 }
 
 fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u64) -> u64 {
+    if path == crate::process::mmap::SHARED_PAGE_PATH {
+        use crate::process::fd_table::{CapRights, FileHandle};
+        let allowed_flags = O_ACCMODE | O_CLOEXEC;
+        if flags & !allowed_flags != 0 || flags & O_ACCMODE != 0 && flags & O_ACCMODE != 2 {
+            return ERR_EINVAL;
+        }
+        let mut sched = crate::sched::SCHEDULER.lock();
+        if sched.current_process().uid != 0 {
+            return ERR_EACCES;
+        }
+        let mut rights = CapRights::READ | CapRights::MMAP_R;
+        if flags & O_ACCMODE == 2 {
+            rights |= CapRights::WRITE | CapRights::MMAP_W;
+        }
+        return sched.current_shared_process_mut().fd_table
+            .open(FileHandle::SHARED_PAGE, CapRights::new(rights), flags as u32)
+            .map_or(if current_is_linux() { linux_errno(24) } else { u64::MAX }, |fd| fd as u64);
+    }
     if path == "/dev/null" && current_is_linux() {
         use crate::process::fd_table::{CapRights, FileHandle};
         let Ok(open) = sunlight_compat_linux::open_flags::parse(flags) else {
@@ -6371,8 +6332,6 @@ fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u6
             },
         );
     }
-    // An explicitly selected caller never recovers kernel traversal. The copied
-    // route admits supported regular-file opens.
     if file_open_routed() || (downloads_cwd() && !path.starts_with('/')) {
         return service_open(frame, path, flags, mode, current_is_linux());
     }
@@ -6383,298 +6342,9 @@ fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u6
         }
         return service_open(frame, path, flags, mode, current_is_linux());
     }
-    if path == "/var/lib/sunlight-kv/broker.store"
-        && !crate::sched::with_scheduler(|s| s.current_process().trusted_kv_service)
-    {
-        return ERR_EACCES;
-    }
-    let is_linux = crate::sched::with_scheduler(|s| s.current_process().is_linux_compat());
-    // Linux flags are an ABI contract, not flags passed through to VFS.
-    // Both Linux open and openat arrive here; native open keeps its own path.
-    let linux_flags = if is_linux {
-        match sunlight_compat_linux::open_flags::parse(flags) {
-            Ok(parsed) => Some(parsed),
-            Err(()) => {
-                if option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1") {
-                    crate::serial_println!(
-                        "[HELIOS-ABI-TRACE] open rejected path={:?} flags={:#x} mode={:#x} unsupported={:#x}",
-                        path, flags, mode, flags & !sunlight_compat_linux::abi::OPEN_SUPPORTED_FLAGS
-                    );
-                }
-                return ERR_EINVAL;
-            }
-        }
-    } else {
-        None
-    };
-    let (wants_read, wants_write, wants_create, wants_exclusive, wants_directory, wants_truncate) =
-        if let Some(parsed) = linux_flags {
-            (
-                parsed.read,
-                parsed.write,
-                parsed.create,
-                parsed.exclusive,
-                parsed.directory,
-                parsed.truncate,
-            )
-        } else {
-            let accmode = flags & O_ACCMODE;
-            let read = accmode == 0 || accmode == 2;
-            let write = accmode == 1 || accmode == 2;
-            let create = flags & O_CREAT != 0;
-            let exclusive = flags & O_EXCL != 0;
-            let truncate = flags & O_TRUNC != 0;
-            if accmode == 3 || (exclusive && !create) || (truncate && !write) {
-                return ERR_EINVAL;
-            }
-            (
-                read,
-                write,
-                create,
-                exclusive,
-                flags & O_DIRECTORY != 0,
-                truncate,
-            )
-        };
-    if path == crate::process::mmap::SHARED_PAGE_PATH {
-        use crate::process::fd_table::{CapRights, FileHandle};
-        let allowed_flags = O_ACCMODE | O_CLOEXEC;
-        if flags & !allowed_flags != 0 || !wants_read {
-            return ERR_EINVAL;
-        }
-        let mut sched = crate::sched::SCHEDULER.lock();
-        if sched.current_process().uid != 0 {
-            return ERR_EACCES;
-        }
-        let mut rights = CapRights::READ | CapRights::MMAP_R;
-        if wants_write {
-            rights |= CapRights::WRITE | CapRights::MMAP_W;
-        }
-        return sched.current_shared_process_mut().fd_table
-            .open(FileHandle::SHARED_PAGE, CapRights::new(rights), flags as u32)
-            .map_or(if is_linux { linux_errno(24) } else { u64::MAX }, |fd| fd as u64);
-    }
-    let trace_yazi_path = path == "/root/.config/yazi/yazi.toml"
-        || (path.starts_with("/dev/shm/") && path.contains("yazi-"));
-    if is_linux && option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1") && trace_yazi_path {
-        let tid = crate::sched::with_scheduler(|sched| sched.current_process().pid);
-        crate::serial_println!(
-            "[HELIOS-ABI-TRACE] open accepted tid={} path={:?} flags={:#x} mode={:#x}",
-            tid,
-            path,
-            flags,
-            mode
-        );
-        if path == "/root/.config/yazi/yazi.toml" {
-            YAZI_CONFIG_LOOKUP_SEEN.store(true, core::sync::atomic::Ordering::Relaxed);
-            crate::sched::with_scheduler(|sched| {
-                let process = sched.current_shared_process();
-                crate::serial_println!(
-                    "[HELIOS-ABI-TRACE] config context uid={} euid={} cwd={:?} HOME={:?} XDG_CONFIG_HOME={:?}",
-                    process.uid, process.uid, process.cwd,
-                    process.env.get("HOME"), process.env.get("XDG_CONFIG_HOME")
-                );
-            });
-        }
-    }
-
-    // Open on the VFS first, then register the fd. KERNEL_VFS is released
-    // before SCHEDULER is taken (lock-order invariant).
-    let vfs_handle = {
-        let (uid, gid, actor) = current_fs_actor();
-        let storage_admin = has_storage_admin();
-        let mut policy_denied = false;
-        if private_secret_child(path) {
-            // Path-level root identity is deliberately insufficient for
-            // service-private material. Only an explicitly spawned
-            // HostKeyAdmin service may obtain a descriptor, even if an
-            // attacker made the object permissive before this check.
-            if !has_host_key_admin() {
-                return ERR_EACCES;
-            }
-        }
-        if wants_write || wants_create {
-            if private_secret_child(path) {
-                return ERR_EACCES;
-            }
-            let operation = if wants_create {
-                sunlight_fs::FsOperation::Create
-            } else {
-                sunlight_fs::FsOperation::Write
-            };
-            crate::serial_println!(
-                "[SUNLIGHT-FS] request actor={:?} op={:?} path={}",
-                actor,
-                operation,
-                path
-            );
-            let decision = sunlight_fs::can_write(actor, path, operation, None, false);
-            crate::serial_println!(
-                "[SUNLIGHT-FS] decision actor={:?} op={:?} path={} result={} reason={:?} err={:?}",
-                actor,
-                operation,
-                path,
-                if decision.allowed { "allow" } else { "deny" },
-                decision.reason,
-                decision.error
-            );
-            policy_denied = !decision.allowed;
-        }
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return ERR_EIO;
-        };
-        // StorageAdmin conveys writes only on a currently installed runtime
-        // mount. Resolve policy and open under the lifecycle lock together.
-        if policy_denied && !(storage_admin && vfs.is_runtime_path(path)) {
-            return ERR_EACCES;
-        }
-        let existing = vfs.stat(path).ok();
-        if let Some(stat) = existing {
-            if stat.file_type == sunlight_fs::vfs::FileType::Directory {
-                if wants_write || (wants_create && wants_exclusive) {
-                    return ERR_EISDIR;
-                }
-            } else if wants_directory {
-                return ERR_ENOTDIR;
-            }
-        } else if wants_directory {
-            return ERR_NOENT;
-        }
-        let opened = if wants_create {
-            if existing
-                .as_ref()
-                .map(|stat| stat.file_type == sunlight_fs::vfs::FileType::Directory)
-                .unwrap_or(false)
-            {
-                return ERR_EISDIR;
-            }
-            let mode = (mode as u16) & 0o777;
-            let mode = if mode == 0 { 0o644 } else { mode };
-            let result = if wants_exclusive {
-                vfs.create_file_exclusive(path, uid, gid, mode)
-            } else {
-                vfs.create_file(path, uid, gid, mode)
-            };
-            match result {
-                Ok(h) => h,
-                Err(error) => {
-                    return if is_linux {
-                        linux_from_fs(error)
-                    } else {
-                        fs_error_raw(error)
-                    };
-                }
-            }
-        } else {
-            let stat = match existing {
-                Some(stat) => stat,
-                None => {
-                    if is_linux
-                        && option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1")
-                        && path == "/root/.config/yazi/yazi.toml"
-                    {
-                        crate::serial_println!(
-                            "[HELIOS-ABI-TRACE] open result path={:?} ret=-ENOENT",
-                            path
-                        );
-                    }
-                    return ERR_NOENT;
-                }
-            };
-            let want = if wants_write {
-                sunlight_fs::permission::PermCheck::Write
-            } else {
-                sunlight_fs::permission::PermCheck::Read
-            };
-            if !sunlight_fs::permission::check_permission(
-                &stat,
-                &sunlight_fs::permission::Credential { uid, gid },
-                want,
-            ) {
-                return ERR_EACCES;
-            }
-            match vfs.open(path) {
-                Ok(h) => h,
-                Err(e) => {
-                    crate::serial_println!("[HELIOS] open({}) -> err {:?}", path, e);
-                    return if is_linux {
-                        linux_from_fs(e)
-                    } else {
-                        fs_error_raw(e)
-                    };
-                }
-            }
-        };
-        if wants_truncate {
-            if let Err(error) = vfs.truncate(opened) {
-                let _ = vfs.close(opened);
-                return if is_linux {
-                    linux_from_fs(error)
-                } else {
-                    fs_error_raw(error)
-                };
-            }
-        }
-        opened
-    };
-
-    let mut sched = crate::sched::SCHEDULER.lock();
-    let handle = crate::process::fd_table::FileHandle::vfs(vfs_handle.0);
-    let mut rights_bits = crate::process::fd_table::CapRights::FSTAT;
-    if wants_read {
-        rights_bits |= crate::process::fd_table::CapRights::READ;
-    }
-    if wants_write {
-        rights_bits |= crate::process::fd_table::CapRights::WRITE;
-    }
-    let rights = crate::process::fd_table::CapRights::new(rights_bits);
-    let descriptor_flags = linux_flags
-        .map(|parsed| parsed.status | if parsed.cloexec { O_CLOEXEC as u32 } else { 0 })
-        .unwrap_or(flags as u32);
-    #[cfg(feature = "native_c_guest")]
-    let parity_pid = sched.current_process().pid;
-    let result =
-        match sched
-            .current_shared_process_mut()
-            .fd_table
-            .open(handle, rights, descriptor_flags)
-        {
-            Ok(fd) => fd as u64,
-            Err(e) => {
-                crate::serial_println!("[HELIOS] open({}) -> fd error {:?}", path, e);
-                drop(sched);
-                if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {
-                    let _ = vfs.close(vfs_handle);
-                }
-                u64::MAX
-            }
-        };
-    // This point is reached only after opening a kernel VFS handle and
-    // installing its descriptor. The service route returns before it.
-    #[cfg(feature = "native_c_guest")]
-    if result <= i32::MAX as u64
-        && matches!(path, "/tmp/parity-musl.tmp" | "/tmp/parity-native.tmp")
-    {
-        let handler = if is_linux && frame.rax == 257 {
-            "sys_linux_openat"
-        } else {
-            "sys_open"
-        };
-        crate::serial_println!(
-            "[PARITY-OPEN] pid={} linux={} nr={} handler={} backend=kernel-vfs",
-            parity_pid, is_linux, frame.rax, handler
-        );
-    }
-    if is_linux && option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1") && trace_yazi_path {
-        crate::serial_println!(
-            "[HELIOS-ABI-TRACE] open result path={:?} ret={:#x}",
-            path,
-            result
-        );
-    }
-    result
+    service_errno_raw(5, current_is_linux())
 }
+
 
 /// Create an exclusive mode-0600 private staging file.  The restricted
 /// directory and capability check keep this operation from becoming a generic
@@ -6959,11 +6629,8 @@ fn resolve_legacy_existing(
     })
 }
 
-/// Linux x86-64 statfs, for mounts with a live FAT allocation count.
+/// Linux x86-64 statfs from the caller's retained service namespace.
 fn sys_linux_statfs(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_compat_linux::abi::from_native_result;
-    use sunlight_fs::FsError;
-
     let out = frame.rsi;
     let bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
         Ok(bytes) => bytes,
@@ -6972,49 +6639,29 @@ fn sys_linux_statfs(frame: &mut SyscallFrame) -> u64 {
     let Ok(path) = core::str::from_utf8(&bytes) else {
         return linux_errno(22);
     };
-    #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate"))]
-    if mount_observation_routed() {
-        if path.is_empty() {
-            return linux_errno(2);
-        }
-        return service_mount_observation(frame, Some(path), |sched, completion| {
-            let word = |offset| u32::from_le_bytes(
-                completion.payload[offset..offset + 4].try_into().unwrap(),
-            );
-            let record = linux_fat_statfs(word(0), word(4), word(8));
-            let copied = crate::memory::user::current_hhdm().and_then(|hhdm| {
-                crate::memory::user::copy_to_process_bytes(sched.current_process(), hhdm, out, &record)
-            });
-            copied.map_or_else(|error| user_memory_failure_for(true, error), |()| 0)
+    if path.is_empty() {
+        return linux_errno(2);
+    }
+    service_mount_observation(frame, Some(path), |sched, completion| {
+        let word = |offset| u32::from_le_bytes(
+            completion.payload[offset..offset + 4].try_into().unwrap(),
+        );
+        let record = linux_statfs_record(word(12), word(0), word(4), word(8));
+        let copied = crate::memory::user::current_hhdm().and_then(|hhdm| {
+            crate::memory::user::copy_to_process_bytes(sched.current_process(), hhdm, out, &record)
         });
-    }
-    let resolved = match resolve_native_existing(path, false) {
-        Ok(path) => path,
-        Err(error) => return from_native_result(error),
-    };
-    let capacity = crate::KERNEL_VFS
-        .lock()
-        .as_ref()
-        .ok_or(FsError::Io)
-        .and_then(|vfs| vfs.fat_capacity(resolved.metadata.mount_id));
-    let (unit, blocks, free) = match capacity {
-        Ok(capacity) => capacity,
-        Err(error) => return crate::storage::error(error),
-    };
-    match copy_to_user(out, &linux_fat_statfs(unit, blocks, free)) {
-        Ok(()) => 0,
-        Err(error) => error,
-    }
+        copied.map_or_else(|error| user_memory_failure_for(true, error), |()| 0)
+    })
 }
 
-fn linux_fat_statfs(unit: u32, blocks: u32, free: u32) -> [u8; 120] {
+fn linux_statfs_record(fs_type: u32, unit: u32, blocks: u32, free: u32) -> [u8; 120] {
     let mut record = [0u8; 120];
     for (offset, value) in [
-        (0, 0x4d44u64), // MSDOS_SUPER_MAGIC
+        (0, u64::from(fs_type)),
         (8, u64::from(unit)),
         (16, u64::from(blocks)),
         (24, u64::from(free)),
-        (32, u64::from(free)), // FAT has no privileged allocation reserve.
+        (32, u64::from(free)),
         (64, 255),
         (72, u64::from(unit)),
     ] {
@@ -7023,14 +6670,6 @@ fn linux_fat_statfs(unit: u32, blocks: u32, free: u32) -> [u8; 120] {
     record
 }
 
-#[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate"))]
-fn mount_observation_routed() -> bool {
-    crate::sched::with_scheduler(|sched| {
-        sched.current_process().vfs_file_routed || sched.current_shared_process().vfs_file_routed
-    })
-}
-
-#[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate"))]
 fn service_mount_observation(
     frame: &mut SyscallFrame,
     path: Option<&str>,
@@ -7532,6 +7171,12 @@ fn service_open_at(
         _ => api::ACCESS_WRITE,
     };
     let mut options = access;
+    #[cfg(feature = "vfs_c2k2b2_candidate")]
+    if !is_linux && matches!(path, "/state/sunlight-kv/kv.store" | "/state/sunlight-kv/broker.store")
+        && crate::sched::with_scheduler(|sched| sched.current_process().trusted_kv_service)
+    {
+        options |= api::OPEN_TRUSTED_KV;
+    }
     if parsed.directory {
         options |= api::OPEN_DIRECTORY;
     }
@@ -7544,7 +7189,7 @@ fn service_open_at(
     if parsed.truncate {
         options |= api::OPEN_TRUNCATE;
     }
-    if (parsed.create || parsed.truncate) && has_storage_admin() {
+    if options & api::OPEN_TRUSTED_KV == 0 && (parsed.create || parsed.truncate) && has_storage_admin() {
         options |= api::OPEN_STORAGE_ADMIN;
     }
     let mode = if parsed.create {
@@ -9161,10 +8806,12 @@ fn namespace_mutation_routed(first: (i32, u64), second: Option<(i32, u64)>) -> b
     let selected = crate::sched::with_scheduler(|sched| {
         let current = sched.current_process();
         let shared = sched.current_shared_process();
-        cfg!(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate"))
+        (cfg!(feature = "vfs_c2j3a_candidate")
+            && (current.vfs_file_routed || shared.vfs_file_routed))
+        || (cfg!(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate"))
             && (current.vfs_stat_routed || shared.vfs_stat_routed)
             && (cfg!(feature = "vfs_c1e2_test")
-                || current.vfs_file_routed || shared.vfs_file_routed)
+                || current.vfs_file_routed || shared.vfs_file_routed))
     });
     let relative_to_cwd = |(dirfd, ptr)| {
         dirfd == sunlight_compat_linux::abi::AT_FDCWD
@@ -12740,6 +12387,23 @@ fn sys_file_reserve(frame: &mut SyscallFrame) -> u64 {
 /// Syscall: FileSync (153) — force an open VFS file to stable media.
 fn sys_file_sync(frame: &mut SyscallFrame) -> u64 {
     let fd = frame.rdi as i32;
+    if let Some((token, authority, rights)) = service_fd(fd) {
+        use crate::process::fd_table::CapRights;
+
+        if !rights.contains(CapRights::new(CapRights::WRITE)) {
+            return ERR_EBADF;
+        }
+        return service_file(
+            frame,
+            crate::ipc::FileOperation::Sync { token },
+            Some(authority),
+            None,
+            |_, completion| match completion.errno {
+                0 => 0,
+                errno => service_errno_raw(errno, false),
+            },
+        );
+    }
     let entry = {
         let sched = crate::sched::SCHEDULER.lock();
         if sched
@@ -14188,7 +13852,7 @@ fn mmap_with_flags(frame: &mut SyscallFrame, flags: u32) -> u64 {
     let fd = frame.r8 as i32;
     let offset = frame.r9;
 
-    #[cfg(all(debug_assertions, feature = "vfs_service_private_mmap"))]
+    #[cfg(any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap")))]
     if flags & crate::process::mmap::MAP_ANONYMOUS == 0 {
         if let Some((linux, result)) = crate::process::mmap::service::step_if_owned([
             addr, length, prot as u64, flags as u64, fd as u64, offset,
@@ -14317,8 +13981,8 @@ fn mmap_syscall_error(linux_compat: bool, error: crate::process::mmap::MmapError
     }
     linux_errno(match error {
         MmapError::BadFd => 9,
-        MmapError::Unsupported => 19,
         MmapError::FileIo => 5,
+        MmapError::Unsupported => 19,
         MmapError::PermissionDenied => 13,
         MmapError::NoMemory => 12,
         MmapError::AlreadyMapped => 17,
@@ -16670,7 +16334,7 @@ fn sys_powerctl(frame: &mut SyscallFrame) -> u64 {
             #[cfg(feature = "vfs_c2j3a_candidate")]
             if crate::vfs_n1j_test::orderly_shutdown_required() {
                 crate::vfs_n1j_test::begin_shutdown();
-                return service_file(
+                let result = service_file(
                     frame,
                     crate::ipc::FileOperation::SettleShutdown,
                     None,
@@ -16686,6 +16350,11 @@ fn sys_powerctl(frame: &mut SyscallFrame) -> u64 {
                         crate::arch::x86_64::acpi::shutdown();
                     },
                 );
+                #[cfg(feature = "vfs_c2j3a_native_io_test")]
+                if result == ERR_EIO {
+                    crate::vfs_n1j_test::shutdown_inventory("rejected", false);
+                }
+                return result;
             }
             crate::serial_println!("[SYSCALL] shutdown requested");
             crate::arch::x86_64::acpi::shutdown();

@@ -339,13 +339,24 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
         directory_open: bool,
         executable: bool,
         private: bool,
+        trusted_kv: bool,
         anchor: Option<FileHandle>,
     ) -> Result<crate::open::File<Device>, FsError> {
         match &self.filesystem {
             Backend::Mounted(fs) => {
                 let cwd = anchor.unwrap_or(self.directory);
                 let mut namespace = fs.lock();
-                if self.downloads_cwd || directory_open || executable || anchor.is_some() {
+                let state_log = |candidate: &str| {
+                    ["/state/sunlight-kv/kv.store", "/state/sunlight-kv/broker.store"]
+                        .iter().any(|log| candidate.eq_ignore_ascii_case(log))
+                };
+                if trusted_kv && (!state_log(path) || !namespace.is_trusted_state_path(path)) {
+                    return Err(FsError::PermissionDenied);
+                }
+                let downloads_only_executable = executable && !cfg!(all(
+                    feature = "vfs-c2e-candidate", feature = "vfs-c2i1-candidate"
+                ));
+                if self.downloads_cwd || directory_open || downloads_only_executable || anchor.is_some() {
                     namespace.check_downloads_beneath(self.root, cwd, path, caller)?;
                 }
                 if directory_open {
@@ -387,6 +398,15 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                     caller,
                     options,
                     |path| {
+                        if path.split('/').nth(1) == Some("state")
+                            && path.split('/').nth(2).is_some_and(|part| part.eq_ignore_ascii_case("sunlight-kv"))
+                            && !(trusted_kv && state_log(path))
+                        {
+                            return Err(FsError::PermissionDenied);
+                        }
+                        if path == "/var/lib/sunlight-kv/broker.store" {
+                            return Err(FsError::PermissionDenied);
+                        }
                         if cfg!(feature = "vfs-c2e-candidate")
                             && sunlight_ipc::vfs_rpc::file_transport::private_child(path)
                             && !private
@@ -397,6 +417,9 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                     },
                     |fs, path| {
                         use sunlight_fs::FsOperation;
+                        if trusted_kv && state_log(path) && fs.is_trusted_state_path(path) {
+                            return Ok(());
+                        }
                         if fs.is_protected_boot_path(path) {
                             return authorize_write(fs, path, caller, FsOperation::Write, false)
                                 .map_err(|_| FsError::PermissionDenied);
@@ -558,5 +581,4 @@ fn canonical(path: &str) -> Result<(), FsError> {
 #[cfg(test)]
 mod tests;
 
-#[cfg(any(not(target_os = "none"), feature = "attachment-transactions"))]
 pub mod attachment;

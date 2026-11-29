@@ -1,13 +1,8 @@
-//! Storage lifecycle is serialized by KERNEL_VFS, including FAT probing and sync.
+//! Block transport registry and I/O accounting.
 use sunlight_block::busy_time::BusyTime;
 use sunlight_block::partition::MAX_PARTITIONS;
 use sunlight_block::registry::{DeviceInfo, DeviceRegistry, FAT32, WRITE};
-use sunlight_fs::{FsError, Vfs};
-
-// Bound extra synchronous reads before the mount is visible. Larger
-// filesystems and removable USB media do not publish capacity in this tier.
-pub const MAX_CAPACITY_FAT_SECTORS: u32 = 1024;
-
+use sunlight_fs::FsError;
 pub static DEVICES: spin::Mutex<DeviceRegistry> = spin::Mutex::new(DeviceRegistry::new());
 
 pub(crate) fn register_virtio_disk(blk: &sunlight_virtio::VirtioBlk) -> Option<u64> {
@@ -64,31 +59,6 @@ pub(crate) fn register_disposable(blk: &mut sunlight_virtio::VirtioBlk) -> u64 {
 
 pub(crate) fn virtio_partition(parent: u64, start: u64, blocks: u64) -> Option<DeviceInfo> {
     DEVICES.lock().find_extent(parent, start, blocks).filter(|info| info.parent == parent)
-}
-
-#[cfg(all(
-    feature = "vfs_c2b_test",
-    any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")
-))]
-pub(crate) fn verify_early_reservation(mut try_mount: impl FnMut(u64) -> Result<(), FsError>) {
-    use core::sync::atomic::Ordering;
-    use sunlight_block::registry::MAX_DEVICES;
-
-    let boot = crate::VIRTIO_DEVICE_ID.load(Ordering::Acquire);
-    assert_ne!(boot, 0);
-    assert!(!crate::vfs_n1j_test::reserves_storage_parent(boot));
-    let mut fenced = 0;
-    for row in (0..MAX_DEVICES).filter_map(|index| DEVICES.lock().enumerate(index)) {
-        let parent = if row.parent == 0 { row.id } else { row.parent };
-        if crate::vfs_n1j_test::reserves_storage_parent(parent)
-            || (cfg!(feature = "vfs_c2j2c_on_demand") && parent != boot)
-        {
-            assert!(matches!(try_mount(row.id), Err(FsError::Busy)));
-            fenced += 1;
-        }
-    }
-    assert!(fenced >= 2);
-    crate::serial_println!("[VFS-C2B] legacy mount fenced rows={} boot_parent={}", fenced, boot);
 }
 
 pub(crate) unsafe fn read_virtio(
@@ -182,61 +152,17 @@ pub(crate) fn service_mount_extent(source: u64) -> Result<(DeviceInfo, DeviceInf
 
     let (parent, extent) = DEVICES.lock().resolve_extent(source).ok_or(FsError::NotFound)?;
     if parent.id == crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
-        return Err(FsError::Busy);
+        if crate::vfs_n1j_test::protected_boot().is_some()
+            || !crate::vfs_n1j_test::reserves_storage_parent(parent.id)
+        {
+            return Err(FsError::Busy);
+        }
     }
     let required = FAT32 | READ | WRITE | FLUSH;
     if extent.operations & required != required {
         return Err(FsError::Unsupported);
     }
     Ok((parent, extent))
-}
-
-pub fn mount(vfs: &mut Vfs<crate::KernelDisk>, device: u64, target: &str) -> Result<(), FsError> {
-    let info = DEVICES.lock().get(device).ok_or(FsError::NotFound)?;
-    let parent = if info.parent == 0 {
-        info.id
-    } else {
-        info.parent
-    };
-    #[cfg(feature = "vfs_c2j3a_candidate")]
-    if parent == crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
-        return Err(FsError::Busy);
-    }
-    #[cfg(feature = "vfs_c1e2_test")]
-    if crate::vfs_n1j_test::reserves_storage_parent(parent) {
-        return Err(FsError::Busy);
-    }
-    #[cfg(feature = "vfs_c2j2b_candidate")]
-    if parent != crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
-        return Err(FsError::Busy);
-    }
-    #[cfg(feature = "vfs_c2i1_candidate")]
-    if crate::persistent_boot_mount::fences_parent(parent)
-        || (crate::persistent_boot_mount::claims_mnt()
-            && (target == "/mnt" || target.starts_with("/mnt/")))
-    {
-        return Err(FsError::Busy);
-    }
-    if info.operations & (FAT32 | WRITE) != FAT32 | WRITE {
-        return Err(FsError::Unsupported);
-    }
-    vfs.validate_runtime_target(target, device)?;
-    let usb = parent == crate::usb_storage::DEVICE_ID.load(core::sync::atomic::Ordering::Acquire);
-    let transport = if usb {
-        crate::KernelBlkDev::Usb
-    } else if parent == crate::VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire) {
-        crate::KernelBlkDev::Virtio((info.parent != 0).then_some(info))
-    } else {
-        return Err(FsError::NotFound);
-    };
-    let view = sunlight_block::PartitionBlockDevice::new(transport, info.start, info.blocks)
-        .map_err(|_| FsError::Io)?;
-    let mut fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(view, usb))
-        .ok_or(FsError::Unsupported)?;
-    if !usb {
-        let _ = fat.sample_capacity(MAX_CAPACITY_FAT_SECTORS);
-    }
-    vfs.mount_runtime_fat(target, device, fat)
 }
 
 /// StorageCtl uses ordinary negative errno values, independent of the older

@@ -1,0 +1,22 @@
+{
+  "milestone": "VFS-C2K2B",
+  "status": "PARTIAL",
+  "destination": "/state/sunlight-kv",
+  "evidence_root": "target/vfs-c2k2b",
+  "copied_service_sync": "PARTIAL",
+  "runtime_consumer_migration": "NOT_RUN",
+  "legacy_callers_retired": [],
+  "host_library_suites": {"status": "PASS", "tests": 430, "log": "host-lib.log"},
+  "host_binary_test_build": {"status": "FAIL", "log": "host.log"},
+  "ownership_guards": {
+    "strict": {"before": "FAIL", "after": "FAIL"},
+    "no_growth": {"before": "FAIL", "after": "FAIL"},
+    "before_after_logs_identical": true
+  },
+  "guarded_ordinary_boot": "BLOCKED",
+  "parallel_descriptors": "NOT_RUN",
+  "release_builds": "NOT_RUN",
+  "native_two_boot_persistence": "NOT_RUN",
+  "closed_image_integrity": "NOT_RUN",
+  "historical_evidence": "vfs-trusted-kv-consumer-migration-results.json"
+}

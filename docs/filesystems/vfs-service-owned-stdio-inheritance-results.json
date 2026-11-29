@@ -1,0 +1,50 @@
+{
+  "milestone": "VFS-C2K1",
+  "status": "PASS",
+  "scope": "One-vCPU isolated protected candidate; ordinary native spawn of native and Helios ELF consumers",
+  "evidence_root": "target/vfs-c2k1",
+  "focused_guest": {
+    "status": "PASS",
+    "logs": ["guest-4.log", "guest-4/serial.log"],
+    "native_stdin_stdout_stderr": "PASS",
+    "helios_stdin_stdout_stderr": "PASS",
+    "exact_payload_and_shared_offset": "PASS",
+    "mixed_tty_pipe_service_and_parent_close_before_child_write": "PASS",
+    "failed_post_retain_publication": "PASS",
+    "exact_child_file_owner_retirement": "PASS",
+    "final_kernel_rows": 0,
+    "final_kernel_refs": 0,
+    "mixed_stream_tty_rendering": "NOT_RUN",
+    "linux_process_form_clone": "BLOCKED",
+    "earlier_full_boot": {"status": "FAIL", "reason": "Nonboot StorageCtl mount returned ENOENT", "logs": ["guest/serial.log", "guest-2/serial.log"]}
+  },
+  "hosted": {
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"},
+    "registration_and_lifecycle": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "filesystem_fat_ipc_service": {"status": "PASS", "tests": 417, "log": "filesystem.log"},
+    "scheduler": {"status": "PASS", "log": "scheduler.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "production-final.log"},
+    "protected": {"status": "PASS", "log": "protected-final.log"},
+    "compressed_protected": {"status": "PASS", "log": "compressed-final.log"}
+  },
+  "ownership_guards": {
+    "strict": {"status": "FAIL", "references": 71, "log": "guard-check-final.log"},
+    "no_growth": {"status": "FAIL", "historical_findings": 4, "log": "guard-no-growth-final.log"}
+  },
+  "historical_saved_elf": {
+    "status": "FAIL",
+    "root": "target/vfs-c2k",
+    "logs": ["c1e10-unknown.log", "c1e10-populated.log", "c1e11-unknown.log", "c1e11-populated.log", "c1e12-unknown.log", "c1e12-populated.log"]
+  },
+  "fresh_source_built": {
+    "c1e10_unknown": {"status": "PASS", "log": "c1e10-unknown.log"},
+    "c1e10_populated": {"status": "PASS", "log": "c1e10-populated.log"},
+    "c1e11_unknown": {"status": "PASS", "log": "c1e11-unknown.log"},
+    "c1e11_populated": {"status": "PASS", "log": "c1e11-populated.log"},
+    "c1e12_unknown": {"status": "PASS", "log": "c1e12-unknown.log"},
+    "c1e12_populated": {"status": "PASS", "log": "c1e12-populated.log"}
+  },
+  "production_root_cutover": "BLOCKED"
+}

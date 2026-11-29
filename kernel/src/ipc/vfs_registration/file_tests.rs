@@ -185,6 +185,35 @@ fn publishing_parks_the_caller_and_the_exact_reply_resumes_it_once() {
 }
 
 #[test]
+fn reply_before_cpu_handoff_allows_the_next_file_publication() {
+    let (mut runtime, mut sched, identity) = setup();
+    let operation = || FileOperation::Read { token: 7, length: 1 };
+    runtime.publish_file(identity, operation(), None, &mut sched).unwrap();
+    let mut frame = [0; api::FRAME_BYTES];
+    let id = runtime.next_file(identity.registration, &mut frame).unwrap().unwrap();
+    let reply = reply_frame(identity, id, api::READ, 0, 1, b"x");
+    runtime.reply_file(identity.registration, &reply, &mut sched).unwrap();
+    assert_eq!(sched.processes[0].state, ProcessState::Ready);
+    assert_eq!(runtime.take_file(identity.caller, api::READ).unwrap().payload, b"x");
+
+    // The host CPU still owns slot zero. A queued task in another slot
+    // must remain ineligible, even with otherwise valid caller credentials.
+    let mut queued_identity = identity;
+    queued_identity.caller.pid += 1;
+    sched.processes.push(Process {
+        pid: queued_identity.caller.pid as usize,
+        state: ProcessState::Ready,
+        ..setup().1.processes.pop().unwrap()
+    });
+    assert_eq!(
+        runtime.publish_file(queued_identity, operation(), None, &mut sched),
+        Err(Error::Busy)
+    );
+    runtime.publish_file(identity, operation(), None, &mut sched).unwrap();
+    assert_eq!(sched.processes[0].state, ProcessState::BlockedOnIpc);
+}
+
+#[test]
 fn expiry_is_terminal_and_wakes_without_retransmission() {
     let (mut runtime, mut sched, identity) = setup();
     runtime

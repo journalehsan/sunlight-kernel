@@ -244,7 +244,10 @@ fn authenticated_fat_attachment_survives_reopen_and_fences_closing_views() {
             view.capacity("/mnt/volume/absent/.."),
             Err(FsError::NotFound.into())
         );
-        assert_eq!(view.capacity("/other"), Err(FsError::Unsupported.into()));
+        let root_capacity = view.capacity("/other").unwrap();
+        assert_eq!(root_capacity.id, rows.rows()[0].id);
+        assert!(!root_capacity.fat);
+        assert!(capacity.fat);
         assert_eq!(
             namespace
                 .caller_view("/other", "/other", ROOT)

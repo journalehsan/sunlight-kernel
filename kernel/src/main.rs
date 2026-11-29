@@ -135,8 +135,11 @@ static PTY_SERVER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/pty_server");
 static NET_SERVER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/net_server");
+#[cfg(not(feature = "vfs_c2k2b2_candidate"))]
 static SUNLIGHTD_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlightd");
+#[cfg(feature = "vfs_c2k2b2_candidate")]
+static SUNLIGHTD_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sunlightd"));
 static TIMEZONE_SERVICE_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/timezone_service");
 static TIMED_ELF_BYTES: &[u8] = embedded_service_bytes!("../../target/x86_64-unknown-none/release/timed");
@@ -256,14 +259,21 @@ static NICECTL_ELF_BYTES: &[u8] =
 static SUNLIGHT_GCD_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/gcd");
 // Key-value storage daemon launched by sunlightd.
+#[cfg(not(feature = "vfs_c2k2b2_candidate"))]
 static SUNLIGHT_KV_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-kv");
+#[cfg(feature = "vfs_c2k2b2_candidate")]
+static SUNLIGHT_KV_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-kv"));
 // Key-value control CLI (talks to sunlight-kv via IPC).
 static SUNLIGHT_KVCTL_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-kvctl");
 // TLS service (certs via sunlight-kv) + its control CLI.
+#[cfg(not(feature = "vfs_c2k2b2_native_test"))]
 static SUNLIGHT_ACCOUNT_BROKER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-account-broker");
+#[cfg(feature = "vfs_c2k2b2_native_test")]
+static SUNLIGHT_ACCOUNT_BROKER_ELF_BYTES: &[u8] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-account-broker"));
 static SUNLIGHT_TLS_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-tls");
 #[cfg(not(feature = "vfs_c2e_candidate"))]
@@ -771,7 +781,7 @@ pub extern "C" fn _start() -> ! {
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     usb_storage::init(&mut vmm, hhdm_offset.as_u64());
 
-    // 5.5. Kernel-global VFS over INITRAMFS + boot FAT volume (Phase 6.5.3)
+    // 5.5. Bootstrap resource inventory
     memory::tmpfs::init(hhdm_offset.as_u64());
     #[cfg(feature = "tmpfs_test")]
     memory::tmpfs::run_gate();
@@ -794,7 +804,8 @@ pub extern "C" fn _start() -> ! {
     }
     #[cfg(feature = "vfs_c2i1_candidate")]
     let fat_share_phys = init_block_and_fat(hhdm_offset);
-    init_kernel_vfs(boot_seed);
+    #[cfg(feature = "vfs_c2j3a_native_io_test")]
+    serial_println!("[BOOT-IO] persistent kernel boot attachments=0");
 
     // 6. Syscall MSRs
     serial_println!("[SYSCALL] Setting up MSRs...");
@@ -972,11 +983,12 @@ pub extern "C" fn _start() -> ! {
             process::spawn::map_boot_user_stack(&mut init, &mut pmm, hhdm_offset)
                 .expect("init stack mapping failed");
             init.init_context(entry, layout::USER_STACK_TOP);
-            // Explicit image-scoped migration pilot: root and cwd are the
-            // service-mounted `/`, with metadata lookup authority only.
+            // The registration handshake supplies init's retained root and cwd.
+            // Copied file requests require that same receipt.
             init.vfs_root_metadata = true;
             init.vfs_boot_root = true;
             init.vfs_stat_routed = true;
+            init.vfs_file_routed = cfg!(feature = "vfs_c2j3a_candidate");
             init.set_initial_args(capability::SPAWN_TOKEN.0, 0, 0, 0);
             // Release PMM before taking the scheduler lock. Every other path in
             // the kernel (timer_rust, reap_process_resources, the spawn syscall)
@@ -1000,7 +1012,11 @@ pub extern "C" fn _start() -> ! {
     #[cfg(feature = "vfs_c1e2_test")]
     process::fd_table::FdTable::qualify_retirement();
 
-    #[cfg(all(feature = "vfs_c1e1_test", any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")))]
+    #[cfg(all(
+        feature = "vfs_c1e1_test",
+        not(feature = "vfs_c2j3a_candidate"),
+        any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")
+    ))]
     for fixture_pid in ::sunlight_ipc::storage::FIXTURE_CALLER_PID
         ..=if cfg!(feature = "vfs_c1e2_test") {
             ::sunlight_ipc::storage::FIXTURE_LINUX_PID
@@ -2225,18 +2241,6 @@ pub enum KernelDisk {
     Cached(alloc::boxed::Box<sunlight_block::CachedBlockDevice<DiskView, 16>>),
     Usb(DiskView),
 }
-impl KernelDisk {
-    #[inline(never)]
-    fn new(view: DiskView, usb: bool) -> Self {
-        if usb {
-            Self::Usb(view)
-        } else {
-            Self::Cached(alloc::boxed::Box::new(
-                sunlight_block::CachedBlockDevice::new(view),
-            ))
-        }
-    }
-}
 impl sunlight_block::BlockDevice for KernelDisk {
     fn read_block(
         &mut self,
@@ -2557,6 +2561,15 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
             }
         }
     }
+    // An explicit PARTUUID claims this parent before the implicit boot
+    // reader selects a volume. StorageCtl will acquire the configured extent.
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if persistent_boot_mount::fences_parent(device_id) {
+        let disk = registered_disk.0.take().expect("registered boot disk");
+        drop(registered_disk);
+        vfs_n1j_test::install_configured_boot_parent(disk, _queue_phys, _req_phys, device_id);
+        return share_phys;
+    }
     let superfloppy = table.layout == sunlight_block::partition::Layout::Superfloppy;
     let selected = if superfloppy {
         sunlight_block::partition::Partition {
@@ -2722,117 +2735,11 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
     share_phys
 }
 
-#[path = "storage_partition_test.rs"]
-mod storage_partition_test;
 mod storage;
 #[cfg(feature = "vfs_c2i1_candidate")]
 mod persistent_boot_mount;
 mod usb_xhci;
 mod usb_storage;
-
-/// Build the authoritative VFS: legacy superfloppies retain `/boot` or
-/// `/state`; an unambiguous eligible partition mounts at `/mnt`.
-/// See docs/storage/partitioned-storage.md for selection and trust policy.
-fn init_kernel_vfs(seed: &'static [sunlight_fs::RamEntry]) {
-    let mut vfs: sunlight_fs::Vfs<KernelDisk> = sunlight_fs::Vfs::new();
-    #[cfg(feature = "vfs_c2e_candidate")]
-    vfs.reserve_service_downloads(seed)
-        .expect("C2E requires the empty Downloads boot mountpoint");
-
-    if vfs
-        .mount_tmpfs("/", sunlight_fs::Tmpfs::new(seed))
-        .is_err()
-    {
-        serial_println!("[VFS] kernel ramfs mount FAILED");
-        return;
-    }
-
-    #[cfg(not(feature = "vfs_c2j3a_candidate"))]
-    let partition = *BLOCK_PARTITION.lock();
-    #[cfg(all(feature = "vfs_c2i1_candidate", not(feature = "vfs_c2j3a_candidate")))]
-    let partition = partition.filter(|_| {
-        let parent = VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire);
-        !vfs_n1j_test::reserves_storage_parent(parent)
-            && !persistent_boot_mount::fences_parent(parent)
-    });
-    #[cfg(not(feature = "vfs_c2j3a_candidate"))]
-    if let Some(partition) = partition.filter(|partition| {
-        VIRTIO_BLK.lock().0.is_some()
-            && option_env!("SUNLIGHT_RUNTIME_STORAGE_TEST") != Some("1")
-            && (partition.uuid == [0; 16] || {
-                use sunlight_fs::{fstab::{defer_uuid_from_table, MAX_FSTAB_BYTES}, parse_boot_fstab};
-                let mut buffer = alloc::vec![0; MAX_FSTAB_BYTES];
-                let buffer = buffer.as_mut_slice().try_into().expect("fstab buffer size");
-                !defer_uuid_from_table(parse_boot_fstab(seed, buffer), &partition.uuid)
-            })
-    }) {
-        let view = sunlight_block::PartitionBlockDevice::new(
-            KernelBlkDev::Virtio(storage::virtio_partition(
-                VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire),
-                partition.start,
-                partition.blocks,
-            )),
-            partition.start,
-            partition.blocks,
-        )
-        .expect("validated partition");
-        let disk = KernelDisk::new(view, false);
-        match sunlight_fat::Fat32::mount(disk) {
-            Some(mut fat) => {
-                let _ = fat.sample_capacity(storage::MAX_CAPACITY_FAT_SECTORS);
-                let kind = BLOCK_VOLUME_KIND.load(core::sync::atomic::Ordering::Acquire);
-                let mountpoint = if kind == BLOCK_VOLUME_STATE {
-                    "/state"
-                } else if kind == BLOCK_VOLUME_PARTITION {
-                    "/mnt"
-                } else {
-                    "/boot"
-                };
-                if vfs.mount_fat(mountpoint, fat).is_ok() {
-                    if let Some(info) = storage::DEVICES.lock().find_extent(
-                        VIRTIO_DEVICE_ID.load(core::sync::atomic::Ordering::Acquire),
-                        partition.start,
-                        partition.blocks,
-                    ) {
-                        let _ = vfs.set_mount_source(mountpoint, info.id);
-                    }
-                    serial_println!("[VFS] FAT volume mounted at {}", mountpoint);
-                    if mountpoint == "/state" {
-                        // This marker directory exists only on the disk mount.
-                        // Apps must not silently fall back to an unbounded RAM file.
-                        let _ = vfs.mkdir("/state/users", 0, 0, 0o755);
-                    }
-                } else {
-                    serial_println!("[VFS] {} mount failed", mountpoint);
-                }
-            }
-            None => {
-                serial_println!("[VFS] FAT detection failed for /boot");
-            }
-        }
-    }
-
-    #[cfg(all(
-        feature = "vfs_c2b_test",
-        any(not(feature = "vfs_c2i1_candidate"), feature = "vfs_c2j1a_native_test")
-    ))]
-    storage::verify_early_reservation(|id| {
-        let target = if cfg!(feature = "vfs_c2j1a_native_test") { "/var" } else { "/mnt/volume" };
-        storage::mount(&mut vfs, id, target)
-    });
-    #[cfg(feature = "vfs_c2j3a_native_io_test")]
-    {
-        let count = (0..).map_while(|index| vfs.mount_info(index))
-            .filter(|mount| mount.path == "/boot").count();
-        assert_eq!(count, 0);
-        serial_println!("[BOOT-IO] persistent kernel boot attachments={}", count);
-    }
-    *KERNEL_VFS.lock() = Some(vfs);
-    serial_println!("[VFS] kernel mount OK");
-    if !cfg!(feature = "vfs_c2j3a_candidate") && option_env!("SUNLIGHT_STORAGE_TEST") == Some("1") {
-        storage_partition_test::run();
-    }
-}
 
 /// Serial boot boundary diagnostics shared by Legacy BIOS and UEFI.
 ///

@@ -9,7 +9,7 @@ is deployed or verify boot behavior.
 | Subsystem | Kernel responsibilities | User-space responsibilities |
 | --- | --- | --- |
 | Core and service management | Scheduling, threads, virtual memory, interrupts, IPC transport, capability enforcement, and ELF loading. Boot starts `init`, `vfs_server`, and `tty_server` as ring-3 processes. | `init` runs name registration and starts base services. `sunlightd` supervises and activates daemons. [Kernel boot](../../kernel/src/main.rs#L937) · [Init](../../services/init/src/main.rs#L28) · [Service supervisor](../../services/sunlightd/src/supervisor.rs) |
-| VFS and filesystems | The ordinary build creates `KERNEL_VFS` over initramfs and can mount boot FAT. The protected-boot candidate still constructs a kernel VFS and skips its boot FAT mount path. | `vfs_server` creates a separate namespace using the shared `sunlight-fs` code. The protected candidate routes protected boot I/O to the service over kernel-mediated block leases. [Kernel VFS](../../kernel/src/main.rs#L2736) · [Service VFS](../../services/vfs_server/src/main.rs#L247) · [Protected boot](../filesystems/vfs-protected-boot-settlement.md) |
+| VFS and filesystems | The default build no longer populates a mutable kernel namespace. The kernel provides authenticated transport and block leases. Legacy consumers and early FAT discovery/bootstrap reads remain in the strict inventory. | `vfs_server` owns the runtime namespace, persistent attachments and file descriptions in the coordinated default. [Service VFS](../../services/vfs_server/src/main.rs#L247) · [Cutover status](../filesystems/vfs-final-runtime-ownership-cutover.md) |
 | Networking | VirtIO-net and VMXNET3 initialization, DMA queues, and frame TX/RX. The kernel also owns Unix sockets, route netlink, and native IPv4 stream FD placeholders. The Helios socket handler accepts Unix streams and route netlink and rejects `AF_INET`. | `net_server` runs the `smoltcp` TCP/IP stack over the kernel frame interface. Native libc bridges IPv4 stream FDs to that service. `networkd` and `resolved` handle network configuration and resolution. [NICs](../../kernel/src/main.rs#L3195) · [Network stack](../../services/net_server/src/main.rs#L116) · [Libc bridge](../../sunlight-libc/src/net_bridge.rs) · [Helios sockets](../../kernel/src/arch/x86_64/syscall.rs#L10528) |
 | Block and USB | VirtIO block setup and transport. A kernel xHCI implementation drives USB mass storage and can reserve its controller against user-space access. | `vfs_server` can operate over leased block devices. `sunlight-usb-mouse` has a separate xHCI implementation using mapped MMIO and DMA. [VirtIO block](../../kernel/src/main.rs#L2347) · [Kernel USB storage](../../kernel/src/usb_storage.rs) · [User-space USB mouse](../../services/sunlight-usb-mouse/src/usb_mouse.rs) |
 | PS/2 and terminals | PS/2 initialization, interrupts, raw-byte routing, and per-tab TTY rings. | Keyboard and mouse services decode input. `tty_server` handles terminal behavior and `pty_server` brokers PTYs. [IRQ routing](../../kernel/src/arch/x86_64/interrupts.rs#L1514) · [TTY rings](../../kernel/src/process/tty_io.rs) · [Init](../../services/init/src/main.rs#L28) |
@@ -19,9 +19,9 @@ is deployed or verify boot behavior.
 
 ## Ownership checks for new work
 
-- **VFS has two live namespace instances.** Trace boot, native and Helios
-  syscalls, and existing FDs before changing routing. Record which build enables
-  each path. The ordinary build does not enable `vfs_c2j3a_candidate`.
+- **VFS runtime authority defaults to Ring 3.** Trace boot, native and Helios
+  syscalls, and existing FDs before changing routing. The strict ownership
+  guard still fails, and normal guarded boot remains blocked.
   [VFS migration](../filesystems/userspace-vfs-migration.md)
 - **xHCI has two controller implementations.** Check both before changing USB
   controller setup, reset, enumeration, or DMA ownership. The kernel path
@@ -38,3 +38,45 @@ Follow the runtime entry point, Cargo dependencies, boot flags, and IPC calls
 to find the owner. Directory names alone are insufficient. The top-level
 `drivers/` crate is a stub, while actual drivers sit in the kernel, shared
 crates, and service binaries. [Driver crate](../../drivers/src/lib.rs)
+
+The opt-in [persistent KV candidate](../filesystems/vfs-persistent-kv-migration.md)
+keeps the two KV logs and their access policy in Ring 3. The kernel supplies
+embedded-image identity and file continuation transport; VFS owns the file
+descriptions and trusted FAT attachment.
+
+The [coordinated caller candidate](../filesystems/vfs-ordinary-caller-routing-retirement.md)
+sets ordinary file and stat routing when the kernel publishes a child with
+an authenticated retained namespace. VFS owns pathname resolution,
+namespace mutations, and open descriptions for those callers. At C2K3,
+executable acquisition outside Downloads and some mount observation and
+mapping paths still depended on the kernel namespace. The production
+configuration continues to use the legacy root.
+
+[VFS-C2K4](../filesystems/vfs-coordinated-production-root-cutover.md)
+extends the existing coordinated route to init's ordinary file I/O,
+configured first-parent VirtIO handoff, service-only mount inventory,
+mutable executable acquisition beyond Downloads, and release private
+mapping population. Init waits for required fstab publication before
+starting base services. The production route still reaches
+`init_kernel_vfs` and `storage::mount`. The exact strict and no-growth
+inventories and hardware activation blockers are recorded in the
+[C2K4 results ledger](../filesystems/vfs-coordinated-production-root-cutover-results.json).
+
+[VFS-C2K4B](../filesystems/vfs-legacy-mount-observation-retirement.md)
+retires direct kernel filesystem observation for Linux mountinfo and
+statfs. The kernel owns Linux formatting, process identity and authenticated
+transport. VFS owns the committed topology and capacity sample. Production
+activation remains gated while legacy FAT construction and private mapping
+population remain.
+
+[VFS-C2K4D](../filesystems/vfs-legacy-descriptor-producer-retirement.md)
+excludes legacy generic OPEN, runtime FAT attachment and private mmap
+population from the coordinated build. These ownership paths remain in
+the ordinary build, so the source inventory and production activation
+verdict are unchanged.
+
+[VFS-C2K6](../filesystems/vfs-strict-ownership-closure.md) removes the
+remaining kernel namespace read for executable acquisition. The kernel
+still loads immutable embedded images; mutable acquisition uses the existing
+authenticated service route. Strict ownership and guarded boot remain open
+gates while the other legacy consumers and early FAT accesses remain.

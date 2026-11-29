@@ -161,38 +161,6 @@ fn same_linux_group(s: &Scheduler, idx: usize) -> bool {
         && caller.address_space.identity() == target.address_space.identity()
 }
 
-fn has_kernel_mount_view(s: &Scheduler) -> bool {
-    let caller = s.current_process();
-    #[cfg(feature = "vfs_c1e2_test")]
-    if caller.is_linux_compat()
-        && s.current_pid() == s.current_shared_process().pid
-        && caller.vfs_file_routed
-    {
-        return true;
-    }
-    caller.is_linux_compat()
-        && !caller.vfs_file_routed
-        && !s.current_shared_process().vfs_file_routed
-        && !s.current_shared_process().vfs_root_rebased
-}
-
-pub(crate) fn mountinfo_snapshot() -> Result<Vec<u8>, u64> {
-    let vfs = crate::KERNEL_VFS.lock();
-    let devices = crate::storage::DEVICES.lock();
-    vfs.as_ref()
-        .ok_or(5u64)?
-        .linux_mountinfo(MAX_BYTES, |id| {
-            devices.get(id).is_some_and(|device| {
-                device.operations & sunlight_block::registry::FAT32 != 0
-            })
-        })
-        .map(String::into_bytes)
-        .map_err(|error| match error {
-            sunlight_fs::FsError::NoMemory => 75,
-            _ => 95,
-        })
-}
-
 impl Node {
     pub(crate) fn lookup(s: &Scheduler, path: &str) -> Result<Self, u64> {
         match path.trim_end_matches('/') {
@@ -257,7 +225,7 @@ impl Node {
             Some("cmdline") => Ok(Self::Args(id)),
             Some("status") => Ok(Self::Status(id)),
             Some("stat") => Ok(Self::Stat(id)),
-            Some("mountinfo") if name == "self" && has_kernel_mount_view(s) => {
+            Some("mountinfo") if name == "self" && s.current_process().is_linux_compat() => {
                 Ok(Self::MountInfo(id))
             }
             _ => Err(2),
@@ -277,7 +245,7 @@ impl Node {
     pub(crate) fn live(self, s: &Scheduler) -> bool {
         if let Self::MountInfo(id) = self {
             let caller = s.current_process();
-            return has_kernel_mount_view(s)
+            return caller.is_linux_compat()
                 && caller.linux_tgid.unwrap_or(caller.pid) == id.pid
                 && find(s, id.pid).is_some_and(|idx| Identity::of(&s.processes[idx]) == id);
         }

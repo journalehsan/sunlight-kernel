@@ -1063,6 +1063,66 @@ fn flush_one_persist() {
 #[cfg(feature = "sunlightos")]
 const BROKER_STORE: &[u8] = b"/var/lib/sunlight-kv/broker.store";
 
+#[cfg(feature = "persistent-state")]
+const STATE_GENERAL: &[u8] = b"/state/sunlight-kv/kv.store";
+#[cfg(feature = "persistent-state")]
+const STATE_BROKER: &[u8] = b"/state/sunlight-kv/broker.store";
+
+#[cfg(feature = "persistent-state")]
+fn open_state_log(path: &[u8]) -> Result<Fd, libc::Errno> {
+    libc::open_with_flags_mode(path, libc::O_RDWR | libc::O_CREAT | libc::O_CLOEXEC, 0o600)
+}
+
+#[cfg(feature = "persistent-state")]
+fn persist_native(key: &str, record: &[u8]) -> Result<(), sunlight_kv::KvError> {
+    let path = if key.starts_with("account-broker:") { STATE_BROKER } else { STATE_GENERAL };
+    let append = || {
+        let fd = open_state_log(path)?;
+        let result = (|| {
+            libc::lseek(fd, 0, 2)?;
+            write_all(fd, record)?;
+            libc::file_sync(fd)
+        })();
+        let close = libc::close(fd);
+        result.and(close)
+    };
+    append().map_err(|error| {
+        diag_note_error(diag_err::PERSIST_FAIL);
+        serial_println!("[KV] persistent append failed: {:?}", error);
+        sunlight_kv::KvError::InvalidRequest
+    })?;
+    unsafe {
+        sat_inc(&mut DIAG.persist_flush_ok);
+        sat_add(&mut DIAG.persist_record_bytes, record.len() as u64);
+    }
+    Ok(())
+}
+
+#[cfg(feature = "persistent-state")]
+fn recover_native() -> Result<BTreeMap<String, (Vec<u8>, sunlight_kv::Acl)>, libc::Errno> {
+    for legacy in [SM_STORE_PATH, BROKER_STORE] {
+        match libc::stat(legacy) {
+            Err(libc::Errno::NoEntry) => {}
+            Ok(stat) if stat.size == 0 => {}
+            Err(error) => return Err(error),
+            Ok(_) => {
+                serial_println!("[KV] existing legacy log requires offline import");
+                return Err(libc::Errno::Exists);
+            }
+        }
+    }
+    let recover = |path, broker| {
+        let fd = open_state_log(path)?;
+        let mut records = recover_store(fd);
+        libc::close(fd)?;
+        records.retain(|key, _| key.starts_with("account-broker:") == broker);
+        Ok::<_, libc::Errno>(records)
+    };
+    let mut records = recover(STATE_GENERAL, false)?;
+    records.extend(recover(STATE_BROKER, true)?);
+    Ok(records)
+}
+
 #[cfg(feature = "sunlightos")]
 fn append_broker_record(record: &[u8]) -> Result<(), sunlight_kv::KvError> {
     let fd = libc::open_with_flags_mode(
@@ -1123,6 +1183,9 @@ fn do_put_caller(key: &str, value: &[u8], caller: &Caller) -> Result<(), sunligh
         return Err(sunlight_kv::KvError::InvalidRequest);
     }
     let rec = build_record_bytes(key, value, &acl_bytes, FLAG_PUT);
+    #[cfg(feature = "persistent-state")]
+    persist_native(key, &rec)?;
+    #[cfg(not(feature = "persistent-state"))]
     if key.starts_with("account-broker:") {
         append_broker_record(&rec)?;
     }
@@ -1141,6 +1204,7 @@ fn do_put_caller(key: &str, value: &[u8], caller: &Caller) -> Result<(), sunligh
         sat_add(&mut DIAG.payload_bytes, value.len() as u64);
         sat_inc(&mut DIAG.mutations);
     }
+    #[cfg(not(feature = "persistent-state"))]
     if !key.starts_with("account-broker:") {
         queue_persist_record(key, rec);
     }
@@ -1198,6 +1262,9 @@ fn do_delete_caller(key: &str, caller: &Caller) -> Result<(), sunlight_kv::KvErr
     };
 
     let rec = build_record_bytes(key, &[], &acl_bytes, FLAG_DELETE);
+    #[cfg(feature = "persistent-state")]
+    persist_native(key, &rec)?;
+    #[cfg(not(feature = "persistent-state"))]
     if key.starts_with("account-broker:") {
         append_broker_record(&rec)?;
     }
@@ -1209,6 +1276,7 @@ fn do_delete_caller(key: &str, caller: &Caller) -> Result<(), sunlight_kv::KvErr
         }
         sat_inc(&mut DIAG.mutations);
     }
+    #[cfg(not(feature = "persistent-state"))]
     if !key.starts_with("account-broker:") {
         queue_persist_record(key, rec);
     }
@@ -1394,11 +1462,16 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
     debug_log("[SUNLIGHT-KV] main() reached (no_std)\n");
     serial_println!("[SUNLIGHT-KV] Starting sunlight-kv (SunlightOS mode)");
 
-    let ep = endpoint_create();
-    nameserver_register("sunlight-kv", ep);
-    serial_println!("[SUNLIGHT-KV] Registered as 'sunlight-kv'");
-
-    // Prefer sm for store content (writes always via sm; reads may use direct for recover compat)
+    #[cfg(feature = "persistent-state")]
+    let (live_map, volatile_only) = match recover_native() {
+        Ok(records) => (records, false),
+        Err(error) => {
+            serial_println!("[SUNLIGHT-KV] persistent startup failed: {:?}", error);
+            libc::exit(1);
+        }
+    };
+    #[cfg(not(feature = "persistent-state"))]
+    let (live_map, volatile_only) = {
     let (mut live_map, volatile_only) =
         if let Ok(bytes) = sm_read_file(b"/var/lib/sunlight/kv.store") {
             // We have bytes from sm; use a simple path: write to a mem fd? For minimal, fall to direct open if possible or parse inline later.
@@ -1437,6 +1510,8 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
         live_map.extend(recover_store(fd));
         let _ = libc::close(fd);
     }
+    (live_map, volatile_only)
+    };
     let mut payload_sum: u64 = 0;
     for (_k, (v, _)) in live_map.iter() {
         payload_sum = payload_sum.saturating_add(v.len() as u64);
@@ -1453,6 +1528,9 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
         DIAG.payload_bytes = payload_sum;
     }
 
+    let ep = endpoint_create();
+    nameserver_register("sunlight-kv", ep);
+    serial_println!("[SUNLIGHT-KV] Registered as 'sunlight-kv'");
     serial_println!("[SUNLIGHT-KV] Entering IPC loop");
 
     // IPC invariant: every request path through the match below must produce

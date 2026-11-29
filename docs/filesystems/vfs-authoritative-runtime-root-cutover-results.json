@@ -1,0 +1,43 @@
+{
+  "milestone": "VFS-C2K",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k",
+  "production": {
+    "authoritative_runtime_root": "BLOCKED",
+    "guarded_ordinary_boot": "BLOCKED",
+    "mutable_kernel_root_owners_retired": 0,
+    "persistent_fat_constructor_callers_retired": 0
+  },
+  "guards": {
+    "strict": {"before": "FAIL", "after": "FAIL", "references": 71, "logs": ["before--check.log", "after--check.log"]},
+    "no_growth": {"before": "FAIL", "after": "FAIL", "findings": 4, "logs": ["before--no-growth.log", "after--no-growth.log"]}
+  },
+  "hosted": {
+    "filesystem_storage_ipc_transport": {"status": "PASS", "tests": 520, "log": "host.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"},
+    "scheduler": {"status": "PASS", "log": "scheduler.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "production.log"},
+    "protected_io": {"status": "PASS", "log": "candidate-pci.log"},
+    "compressed_protected": {"status": "PASS", "log": "compressed.log"}
+  },
+  "isolated_guest": {
+    "native_mkdir_stat_chdir_relative_io": "PASS",
+    "protected_boot_native_and_helios_io": "PASS",
+    "on_demand_mount_visibility": "PASS",
+    "dual_virtio_busy_retry_two_closed_images": {"status": "PASS", "logs": ["dual-retry.log", "dual-retry/serial.log"]},
+    "mixed_usb_virtio_busy_retry_two_closed_images": {"status": "PASS", "logs": ["mixed-retry.log", "mixed-retry/serial.log"]},
+    "earlier_runner_attempts": {"status": "FAIL", "logs": ["native.log", "mixed.log"], "reason": "Dual VirtIO run omitted the busy assertion flag; mixed runner still expected eight descriptor installs. Both serial logs record the new filesystem regression passing."},
+    "shared_cwd_workers": "NOT_RUN",
+    "production_trusted_state_and_fstab": "NOT_RUN",
+    "service_loss_and_publication_compensation": "NOT_RUN"
+  },
+  "historical_elf_replays": {
+    "status": "FAIL",
+    "reason": "All six invocations failed to attest settlement; serial evidence varies by invocation. These are existing C2J3 ELFs.",
+    "logs": ["c1e10-unknown.log", "c1e10-populated.log", "c1e11-unknown.log", "c1e11-populated.log", "c1e12-unknown.log", "c1e12-populated.log"]
+  },
+  "historical_c2c_checksum": "BLOCKED"
+}

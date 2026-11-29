@@ -10,21 +10,23 @@ import shutil
 import subprocess
 import time
 
-from vfs_native_multi_virtio import configure_implicit
-
 BOOT_PAYLOAD = b"Sunlight protected boot ordinary file payload\n"
 OTHER_UPDATE = b"nonboot-payload\n"
 MARKERS = (
     "[BOOT-IO] persistent kernel boot attachments=0",
     "committed parent=1",
+    "[VFS-C2K1] native inherited stdio payload and offset PASS",
+    "[VFS-C2K1] Helios inherited stdio payload and offset PASS",
+    "[BOOT-IO] mkdir stat chdir relative file lifecycle PASS",
     "[BOOT-IO] enumerate stat open read seek close and write denial PASS",
     "committed parent=2",
+    "[VFS-C2K2B1] native persistent file sync returned success",
     "[BOOT-IO] independent nonboot file and mount isolation PASS",
     "[VFS-N1O] released lease=",
     "[BOOT-IO] boot readback after nonboot withdrawal PASS",
     "[BOOT-IO] Helios stat openat read seek close PASS",
     "[BOOT-IO] pre-poweroff service_descriptions=0 refs=0",
-    "[BOOT-IO] pre-poweroff acknowledged service closes=8",
+    "[BOOT-IO] pre-poweroff acknowledged service closes=16",
     "[BOOT-IO] all consumer acknowledgements complete",
 )
 PANIC_MARKERS = ("panicked at ", "Stop code: KERNEL_PANIC")
@@ -56,9 +58,6 @@ def prepare(work, name, files):
         seed = work / pathlib.Path(path).name
         seed.write_bytes(data)
         subprocess.run(["mcopy", "-i", str(image), str(seed), f"::{path}"], check=True)
-    if name == "other":
-        shutil.copyfile(image, work / "other-unmarked.fat")
-        configure_implicit("raw", image, work / "other-unmarked.fat")
     shutil.copyfile(image, work / f"{name}.before")
     return image
 
@@ -92,6 +91,11 @@ def main():
     parser.add_argument("elf", type=pathlib.Path)
     parser.add_argument("work", type=pathlib.Path)
     parser.add_argument("--delayed", action="store_true")
+    parser.add_argument("--usb", action="store_true")
+    parser.add_argument("--busy", action="store_true")
+    parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
+    parser.add_argument("--stdio-only", action="store_true")
+    parser.add_argument("--shared-namespace", action="store_true")
     parser.add_argument("--fault", choices=("publication", "service-loss"))
     args = parser.parse_args()
     work = args.work
@@ -110,18 +114,32 @@ def main():
     boot_files = {"HELLO.TXT": b"C2J3A native boot fixture\n",
                   "PROBE/DATA.TXT": BOOT_PAYLOAD, "PROBE/WRITE.TXT": boot_seed}
     other_files = {"OTHER.TXT": other_seed}
+    if args.shared_namespace:
+        for name, flags in (("NATIVE.ELF", []), ("HELIOS.ELF", ["-DHELIOS"])):
+            elf = work / name
+            subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-Os", "-nostdlib",
+                            "-static", "-no-pie", "-fno-stack-protector",
+                            "-Wl,--build-id=none", *flags,
+                            "tools/tests/vfs-shared-namespace.c", "-o", elf], check=True)
+            if flags:
+                subprocess.run(["bash", "tools/stamp_helios_elf.sh", elf], check=True)
+            boot_files[name] = elf.read_bytes()
     drives = []
     for slot, (name, files) in enumerate((("boot", boot_files), ("other", other_files)), 10):
         image = prepare(work, name, files)
-        drives += ["-drive", f"file={image},format=raw,if=none,id={name},cache=writeback",
-                   "-device", f"virtio-blk-pci,drive={name},disable-modern=on,addr={slot:#x}"]
+        drives += ["-drive", f"file={image},format=raw,if=none,id={name},cache=writeback"]
+        if name == "other" and args.usb:
+            drives += ["-device", "qemu-xhci,id=storage,addr=0x0b,p2=1,p3=0",
+                       "-device", "usb-storage,bus=storage.0,port=1,drive=other,removable=on"]
+        else:
+            drives += ["-device", f"virtio-blk-pci,drive={name},disable-modern=on,addr={slot:#x}"]
     with (work / "qemu.log").open("wb") as log:
         command = [
-            "qemu-system-x86_64", "-m", "2048M", "-smp", "1", "-cpu", "max",
+            "qemu-system-x86_64", "-m", "2048M", "-smp", str(args.cpus), "-cpu", "max",
             "-display", "none", "-no-reboot", "-nic", "none", "-boot", "d",
             "-cdrom", str(iso), "-serial", f"file:{work / 'serial.log'}", *drives,
         ]
-        if args.fault:
+        if args.fault or args.stdio_only:
             with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as guest:
                 try:
                     deadline = time.monotonic() + 90
@@ -131,7 +149,9 @@ def main():
                         if serial_path.exists():
                             serial = serial_path.read_text(errors="replace")
                             if any(marker in serial for marker in (
-                                "[BOOT-FAULT] zero unresolved ownership", *PANIC_MARKERS,
+                                ("[VFS-C2K1] stdio reference census rows=0 refs=0"
+                                 if args.stdio_only else "[BOOT-FAULT] zero unresolved ownership"),
+                                *PANIC_MARKERS,
                             )):
                                 break
                         time.sleep(0.25)
@@ -142,6 +162,27 @@ def main():
         else:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
     serial = (work / "serial.log").read_text(errors="replace")
+    if f"Per-core work-stealing scheduler: {args.cpus} online core(s)" not in serial:
+        raise RuntimeError(f"guest did not bring {args.cpus} CPUs online")
+    if not args.usb and "[BLK]  Discovered VirtIO PCI 00:0b.0 parent=2" not in serial:
+        raise RuntimeError("the ordinary VirtIO PCI scan did not install the second parent")
+    if args.stdio_only:
+        published = re.findall(r"\[VFS-C2K1\] published (pid=\d+ incarnation=\d+ image=\d+) streams=(\d+)", serial)
+        refused = re.findall(r"\[VFS-C2K1\] refused (pid=\d+ incarnation=\d+ image=\d+)", serial)
+        retired = set(re.findall(r"\[VFS-C2K1\] file owner retired (pid=\d+ incarnation=\d+ image=\d+)", serial))
+        if (sorted(count for _, count in published) != ["1", "3", "3"]
+                or len(refused) != 1
+                or len({identity for identity, _ in published} | set(refused)) != 4
+                or not ({identity for identity, _ in published} | set(refused)) <= retired
+                or not all(marker in serial for marker in (
+                    "[VFS-C2K1] native inherited stdio payload and offset PASS",
+                    "[VFS-C2K1] Helios inherited stdio payload and offset PASS",
+                    "[VFS-C2K1] pipe-gated child wrote after parent closure PASS",
+                    "[VFS-C2K1] stdio reference census rows=0 refs=0",
+                ))):
+            raise RuntimeError("missing stdio payload, publication, compensation or retirement evidence")
+        print("PASS: native and Helios stdio, pipe gate, refused publication and exact owner retirement")
+        return
     if args.fault:
         verify(work, "boot", boot_files)
         verify(work, "other", other_files)
@@ -158,7 +199,9 @@ def main():
         return
     position = 0
     shutdown_markers = (
-        "[VFS-SHUTDOWN] before descriptions=0 refs=0",
+        f"[VFS-SHUTDOWN] before descriptions={int(args.busy)} refs={int(args.busy)}",
+        *(("[VFS-SHUTDOWN] rejected descriptions=1 refs=1",
+           "[BOOT-IO] busy shutdown rejected; description closed") if args.busy else ()),
         "[VFS-SHUTDOWN] synchronized lease=",
         "[VFS-SHUTDOWN] released lease=",
         "[VFS-SHUTDOWN] synchronized lease=",
@@ -170,27 +213,80 @@ def main():
         "[VFS-SHUTDOWN] settlement confirmed before ACPI S5",
         "[ACPI] Shutdown:",
     )
-    for marker in MARKERS + shutdown_markers:
-        position = serial.index(marker, position) + len(marker)
+    markers = tuple(
+        {"committed parent=1": "committed parent=2",
+         "committed parent=2": "committed parent=1"}.get(marker, marker) if args.usb else marker
+        for marker in MARKERS
+    )
+    for marker in markers + shutdown_markers:
+        found = serial.find(marker, position)
+        if found < 0:
+            raise RuntimeError(f"missing ordered serial marker: {marker}")
+        position = found + len(marker)
 
     if serial.index("[ACPI] Shutdown:") < serial.index(shutdown_markers[-2]):
         raise RuntimeError("ACPI S5 preceded confirmed settlement")
     for parent in (1, 2):
+        mappings = "None" if args.usb and parent == 1 else "Some(0)"
         expected = (
             f"[VFS-SHUTDOWN] pre-S5 parent={parent} status=Vacant committed=None "
-            "active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) "
+            f"active_lease=false pending_blocks=0 transport_pending=false mapping_users={mappings} "
             "flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
         )
         if expected not in serial:
             raise RuntimeError(f"parent {parent}: missing settled inventory")
         if f"[VFS-SHUTDOWN] before parent={parent} status=Active committed=Some(" not in serial:
             raise RuntimeError(f"parent {parent}: missing committed attachment at start")
+        if args.busy:
+            before, rejected = (
+                re.search(rf"^\[VFS-SHUTDOWN\] {boundary} parent={parent} (.*)$", serial, re.M)
+                for boundary in ("before", "rejected")
+            )
+            if rejected is None or before is None or before[1] != rejected[1]:
+                raise RuntimeError(f"parent {parent}: ownership changed on rejected shutdown")
     before_poweroff = serial.split("[VFS-SHUTDOWN] before descriptions=", 1)[0]
+    sync_return = before_poweroff.find("[VFS-C2K2B1] native persistent file sync returned success")
+    sync_reply = re.search(
+        r"\[VFS-C2K2B1\] authenticated service sync reply request=\d+ epoch=\d+ errno=0\b",
+        before_poweroff,
+    )
+    if sync_reply is None or sync_return < sync_reply.end():
+        raise RuntimeError("missing authenticated service completion before native sync returned")
+    if args.busy:
+        before_poweroff = before_poweroff.split("[FSTAB] boot apply complete", 1)[1]
+    ordinary_marker = "[VFS-C2K3] ordinary Native applets shared retained cwd PASS"
+    if args.shared_namespace:
+        ordinary_marker = "[VFS-C2K3A] Native and Helios shared namespace PASS"
+        staging = "[VFS-C2K3A] staged mutable executable sources"
+        shared_serial = serial.split("[VFS-SHUTDOWN] before descriptions=", 1)[0]
+        workload = shared_serial.split(staging, 1)[-1].split(ordinary_marker, 1)[0]
+        opened = re.findall(r"installed service description pid=(\d+) linux=(true|false) fd=\d+ epoch=(\d+)", workload)
+        owners = {pid for pid, _, _ in opened}
+        mapped = re.findall(r"\[VFS-D2A\] committed pid=(\d+) .*span=4096 bytes=6 ", workload)
+        expected_mappers = {pid for pid, linux, _ in opened if linux == "true"}
+        native_opens = Counter(pid for pid, linux, _ in opened if linux == "false")
+        expected_mappers.update(pid for pid, count in native_opens.items() if count == 2)
+        if len(mapped) != 2 or set(mapped) != expected_mappers:
+            raise RuntimeError("missing Native or Helios private file mapping")
+        closed = re.findall(r"service close acknowledged pid=(\d+) epoch=(\d+) errno=0\b", workload)
+        retired = set(re.findall(r"file owner retired pid=(\d+) ", workload))
+        exits = set(re.findall(r"process_mark_finished pid=(\d+) name='c2k3a-(?:native|linux)' reason=exit code=0\b", workload))
+        if (ordinary_marker not in shared_serial or staging not in shared_serial
+                or "[VFS-C2K1] stdio reference census rows=0 refs=0" not in workload
+                or Counter(linux for _, linux, _ in opened) != {"true": 7, "false": 3}
+                or len(owners) != 3 or owners != exits or not owners <= retired
+                or not Counter((pid, epoch) for pid, epoch in closed if pid in owners)
+                    <= Counter((pid, epoch) for pid, _, epoch in opened)
+                or len([pid for pid, _ in closed if pid not in owners]) != 3):
+            raise RuntimeError("missing shared namespace service ownership or settlement")
+        before_poweroff = before_poweroff.split("[BOOT-IO] all consumer acknowledgements complete", 1)[0]
+    if ordinary_marker in before_poweroff:
+        before_poweroff = before_poweroff.split(ordinary_marker, 1)[1]
     installed = re.findall(r"installed service description pid=(\d+) linux=(true|false) fd=\d+ epoch=(\d+)",
                            before_poweroff)
     closed = re.findall(r"service close acknowledged pid=(\d+) epoch=(\d+) errno=0\b",
                         before_poweroff)
-    if (len(installed) != 8 or sum(linux == "true" for _, linux, _ in installed) != 1
+    if (len(installed) != 16 or sum(linux == "true" for _, linux, _ in installed) != 1
             or Counter((pid, epoch) for pid, _, epoch in installed) != Counter(closed)
             or "present=true service=true legacy=false" not in before_poweroff):
         raise RuntimeError("missing ordinary service descriptor ownership or close acknowledgements")

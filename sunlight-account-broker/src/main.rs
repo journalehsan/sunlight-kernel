@@ -497,14 +497,23 @@ fn storage_probe(action: u64) -> Result<()> {
             }
         }
     }
-    if sunlight_libc::stat(b"/var/lib/sunlight/kv.store")
-        .map_or(true, |stat| stat.mode & 0o777 != 0o600)
-    {
-        return Err(Error::Kv);
-    }
-    if sunlight_libc::open(b"/var/lib/sunlight-kv/broker.store").is_ok() {
+    let protected = if cfg!(feature = "vfs-persistent-kv-test") {
+        b"/state/sunlight-kv/broker.store".as_slice()
+    } else {
+        if sunlight_libc::stat(b"/var/lib/sunlight/kv.store")
+            .map_or(true, |stat| stat.mode & 0o777 != 0o600)
+        {
+            return Err(Error::Kv);
+        }
+        b"/var/lib/sunlight-kv/broker.store".as_slice()
+    };
+    if sunlight_libc::open(protected).is_ok() {
         return Err(Error::Unauthorized);
     }
-    debug_log("[ONLINE-ACCOUNTS] native 1K/4K storage probe PASS; shared log mode=0600; backing-file access denied");
+    if cfg!(feature = "vfs-persistent-kv-test") {
+        debug_log("[KV-PERSIST] broker 1K/4K probe PASS; backing-file access denied");
+    } else {
+        debug_log("[ONLINE-ACCOUNTS] native 1K/4K storage probe PASS; shared log mode=0600; backing-file access denied");
+    }
     Ok(())
 }

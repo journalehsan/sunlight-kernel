@@ -5,11 +5,17 @@ use crate::memory::pmm::PhysicalMemoryManager;
 use crate::process::{fd_table::FileDescriptor, pending::Child, spawn::SpawnError};
 use x86_64::VirtAddr;
 
+#[cfg(feature = "vfs_c2j3a_native_io_test")]
+pub(crate) static REJECT_STDIO_PUBLICATION: core::sync::atomic::AtomicUsize =
+    core::sync::atomic::AtomicUsize::new(0);
+
 pub(crate) enum Launch {
     Native {
         cpu: usize,
         membership: Option<sunlight_ipc::account_session::SessionRef>,
         streams: [Option<(i32, FileDescriptor)>; 3],
+        service_tokens: [u64; 3],
+        service_streams_derived: bool,
         trace: crate::launch_trace::LaunchTrace,
         path: alloc::string::String,
         #[cfg(feature = "vfs_c2i1_candidate")]
@@ -36,7 +42,7 @@ fn mounts_ready(launch: &Launch, sched: &Scheduler, parent: &Process) -> bool {
 
 pub(crate) fn stage(
     mut child: Process,
-    launch: Launch,
+    mut launch: Launch,
     sched: &mut Scheduler,
     pmm: &mut PhysicalMemoryManager,
     hhdm: VirtAddr,
@@ -47,6 +53,31 @@ pub(crate) fn stage(
     if !mounts_ready(&launch, sched, &sched.processes[idx]) {
         unsafe { crate::process::spawn::rollback_initial_image(&mut child, pmm, hhdm) };
         return Err(SpawnError::NamespaceUnavailable);
+    }
+    if let Launch::Native { streams, service_tokens, .. } = &mut launch {
+        let installed = (|| {
+            for (fd, stream) in streams.iter().enumerate() {
+                let Some((_, source)) = stream.filter(|(_, entry)| entry.handle.is_service()) else {
+                    continue;
+                };
+                let (token, epoch) = crate::process::fd_table::service_description(
+                    source.handle.service_index(),
+                ).ok_or(SpawnError::NamespaceUnavailable)?;
+                let registration = live_registration(&mut RUNTIME.lock(), sched, caps)
+                    .ok_or(SpawnError::NamespaceUnavailable)?;
+                if epoch != registration.epoch {
+                    return Err(SpawnError::NamespaceUnavailable);
+                }
+                child.fd_table.install_child_service_stream(fd as i32, source, token, epoch)
+                    .map_err(|_| SpawnError::NoMemory)?;
+                service_tokens[fd] = token;
+            }
+            Ok(())
+        })();
+        if let Err(error) = installed {
+            unsafe { crate::process::spawn::rollback_initial_image(&mut child, pmm, hhdm) };
+            return Err(error);
+        }
     }
     let mut storage = match crate::process::thread_admission::try_box_uninit() {
         Ok(storage) => storage,
@@ -139,13 +170,27 @@ pub(crate) fn resume(
         idx, claim, sched, caps,
         |sched| {
             let parent = &sched.processes[idx];
+            #[cfg(feature = "vfs_c2j3a_native_io_test")]
+            if matches!(&*launch, Launch::Native { service_tokens, .. } if *service_tokens != [0; 3])
+                && REJECT_STDIO_PUBLICATION.compare_exchange(
+                    parent.pid, 0, core::sync::atomic::Ordering::Relaxed,
+                    core::sync::atomic::Ordering::Relaxed,
+                ).is_ok()
+            {
+                crate::serial_println!(
+                    "[VFS-C2K1] refused pid={} incarnation={} image={}",
+                    claim.child.ticket.pid, claim.child.incarnation, claim.child.image_generation,
+                );
+                return Err(Error::Preparation);
+            }
             #[cfg(feature = "vfs_c2i1_candidate")]
             if !mounts_ready(&launch, sched, parent) {
                 return Err(Error::Preparation);
             }
             let valid = match &*launch {
-                Launch::Native { membership, streams, .. } => {
+                Launch::Native { membership, streams, service_tokens, service_streams_derived, .. } => {
                     parent.account_membership == *membership
+                        && (*service_streams_derived || *service_tokens == [0; 3])
                         && membership.is_none_or(|reference| caps.session_allocation_live(reference, tick))
                         && streams.iter().flatten().all(|(fd, entry)| {
                             parent.fd_table.get(*fd) == Some(entry)
@@ -181,6 +226,17 @@ pub(crate) fn resume(
         },
         |sched, identity, attribution| {
             let mut process = take_bound_child(sched, identity, attribution);
+            #[cfg(feature = "vfs_c2j3a_native_io_test")]
+            if let Launch::Native { service_tokens, .. } = &*launch {
+                let count = service_tokens.iter().filter(|token| **token != 0).count();
+                if count != 0 {
+                    let caller = process_identity(&process);
+                    crate::serial_println!(
+                        "[VFS-C2K1] published pid={} incarnation={} image={} streams={}",
+                        caller.pid, caller.incarnation, caller.address_space_generation, count,
+                    );
+                }
+            }
             if native {
                 process.child_wait = crate::process::ChildWait::Pending;
             }

@@ -3823,6 +3823,15 @@ shutdown stay **NOT_RUN**.
 [Panic resolution](vfs-unexpected-retirement-panic-resolution.md) ·
 [Results](vfs-unexpected-retirement-panic-resolution-results.json)
 
+VFS-C2J4 is **PARTIAL**. Protected StorageCtl now rejects ordinary boot-parent
+mount requests before legacy dispatch. Production still needs one coordinated
+activation of root/cwd admission, protected boot and trusted state publication,
+and authenticated manual/fstab attachment on the same service graph.
+`storage::mount` remains a historical finding; construction in production and
+earlier supported profiles has not been retired. See the
+[constructor inventory](vfs-global-runtime-fat-retirement.md) and
+[qualification results](vfs-global-runtime-fat-retirement-results.json).
+
 The remaining cutover must qualify the protected and shared-worker paths in guarded native
 boot, install authoritative root and cwd admission for remaining ordinary
 callers, publish the remaining exclusive persistent mounts and runtime
@@ -3865,6 +3874,147 @@ routing by default.
    evidence. Start at one vCPU and 2 GiB, then expand CPU coverage after that
    gate passes. Distinguish pre-publication errors from authenticated ENOENT.
 
+[VFS-C2K](vfs-authoritative-runtime-root-cutover.md) is **PARTIAL**. The
+existing protected-boot guest now checks ordinary mkdir, stat, chdir and
+relative file I/O through the same service owner it uses for persistent
+attachments. This exercises selected callers. The admission and routing
+cutover, trusted state publication, and kernel FAT retirement remain open.
+
+[VFS-C2K1](vfs-service-owned-stdio-inheritance.md) adds service-owned stdio
+redirection to the retained spawn transaction used by native and Helios ELF
+launch. The focused guest checks payload, cursor sharing, parent close,
+child retirement and failed-publication compensation. Keep production
+defaults and both ownership guards unchanged pending coordinated cutover.
+
+[VFS-C2K2](vfs-authoritative-trusted-state-publication.md) is **PARTIAL**.
+The existing protected preparation validates and synchronizes a newly created
+`/state/users` marker before issuing a receipt. Consumer migration, native
+publication and closed-image qualification, and retirement of additional
+kernel callers remain open.
+
+[VFS-C2K2A](vfs-trusted-kv-consumer-migration.md) remains open. The embedded
+KV daemon uses RAM-backed logs under `/var/lib` via legacy direct opens and
+storage-manager IPC. Guest restart qualification requires a durable location
+for both logs and equivalent authenticated policy and synchronization there.
+
+[VFS-C2K2B](vfs-persistent-trusted-kv-storage.md) selects
+`/state/sunlight-kv` for both existing logs. The copied protocol and service
+dispatcher support file sync; private FAT policy, authorized
+import, and daemon activation remain open. Native restart acceptance is
+**NOT_RUN**.
+
+[VFS-C2K2B1](vfs-service-owned-file-sync.md) connects the native file sync
+syscall to that authenticated operation. Ordinary application sync,
+descriptor close, orderly shutdown and closed-image FAT checks pass in
+the isolated candidate. Both ownership guards retain their baseline
+failures, so ordinary guarded boot remains blocked. Helios has no sync
+mapping in its existing ABI.
+
+[VFS-C2K2B2](vfs-persistent-kv-migration.md) wires both actual daemon logs to
+the authenticated persistent candidate under `/state/sunlight-kv`. Track
+two-boot acceptance and regressions in the
+[results index](vfs-persistent-kv-migration-results.json). Production cutover
+remains gated on native acceptance and the unchanged ownership guards.
+
+### VFS-C2K3: ordinary caller routing retirement
+
+[VFS-C2K3](vfs-ordinary-caller-routing-retirement.md) moves the coordinated
+candidate's copied file and stat routing to authenticated child publication.
+Ordinary Native applets qualified inherited cwd and shared path visibility.
+The [results ledger](vfs-ordinary-caller-routing-retirement-results.json)
+tracks the remaining ordinary Helios qualification and the live legacy
+dependencies. Keep production activation blocked pending those gates.
+
+### VFS-C2K3A: shared Native and Helios namespace
+
+[VFS-C2K3A](vfs-native-helios-shared-namespace.md) **PASS** in the isolated
+coordinated candidate. Separate Native and Helios ELF images acquired
+through the existing authenticated Downloads source made and verified
+mutations in the same Ring 3 namespace. Helios accessed the renamed
+directory through both its retained directory FD and inherited cwd.
+The [results ledger](vfs-native-helios-shared-namespace-results.json)
+records normal exit and settlement on VirtIO and USB qualification runs.
+Broader executable acquisition and the rest of legacy retirement remain
+open; production activation is **BLOCKED** by the unchanged ownership guards.
+
+### VFS-C2K4: coordinated production root and storage cutover
+
+[VFS-C2K4](vfs-coordinated-production-root-cutover.md) is **PARTIAL**.
+The coordinated path serves init's file I/O through the authenticated root,
+holds base-service admission until required fstab mounts succeed, and routes
+the first fstab-claimed VirtIO parent through service publication. Ordinary
+retained callers use the existing executable acquisition and release private
+mapping paths. Production activation is **BLOCKED** by the four historical
+no-growth findings and the retained transport's secondary VirtIO discovery
+and SMP qualification constraints. The strict inventory remains at 71
+references. See the [results ledger](vfs-coordinated-production-root-cutover-results.json)
+for before-and-after inventories and individual acceptance statuses.
+
+### VFS-C2K4A: production VirtIO storage readiness
+
+The existing coordinated path discovers secondary VirtIO block functions
+through the ordinary PCI scan. It hands settled queues to the existing
+per-parent lease adapter and preserves protected boot and fstab publication.
+The copied continuation admits a Ready caller that still owns its CPU after
+a remote reply. Native qualification covers 1, 2 and 4 vCPUs, with
+required fstab readiness and separate end-to-end I/O and settlement guests.
+Production activation remains **BLOCKED** by the strict and no-growth
+ownership guards. The [readiness report](vfs-production-virtio-readiness.md)
+and [results ledger](vfs-production-virtio-readiness-results.json) record
+the matrix and remaining gates.
+
+### VFS-C2K4B: legacy mount observation retirement
+
+Linux mountinfo and statfs use the existing authenticated retained
+namespace operation. The kernel no longer samples legacy mount topology or
+FAT capacity for either observer. The two unchanged ownership inventories
+fall from 71 references and four new findings to 69 and two. Production
+activation remains blocked by legacy FAT construction and private mmap.
+See the [report](vfs-legacy-mount-observation-retirement.md) and
+[results](vfs-legacy-mount-observation-retirement-results.json) for evidence
+and the remaining observation qualification gates.
+
+### VFS-C2K4C: legacy private mmap retirement
+
+**BLOCKED.** Ordinary production OPEN and Helios open/openat still install
+kernel-owned descriptions on the legacy writable root and FAT mounts.
+D2A/D2B require a retained service description for the exact file and
+caller image; the legacy handles cannot supply one. Retire these producers
+and settle inherited descriptions through the existing coordinated
+publication path before deleting the legacy reader. Do not reopen by path
+to reconstruct a mapping description. See the
+[report](vfs-legacy-private-mmap-retirement.md) and
+[results](vfs-legacy-private-mmap-retirement-results.json).
+
+### VFS-C2K4D: legacy regular-file descriptor producer retirement
+
+**PARTIAL.** The coordinated build excludes the generic legacy OPEN
+producer, runtime StorageCtl FAT constructor and legacy private mmap
+reader. Retained spawn refuses a private child carrying any legacy VFS
+descriptor. The ordinary build still has its legacy root and storage
+owners; keep production activation blocked. See the
+[report](vfs-legacy-descriptor-producer-retirement.md) and
+[results](vfs-legacy-descriptor-producer-retirement-results.json).
+
+### VFS-C2K5: Default runtime ownership cutover
+
+**PARTIAL.** The ordinary default now selects the existing coordinated VFS
+and persistent KV route. The startup mutable kernel root, runtime FAT
+constructor, generic legacy OPEN producer and legacy mmap reader were
+removed. No-growth passes; strict and full integrated qualification remain
+open. Keep guarded ordinary boot closed. See the
+[cutover report](vfs-final-runtime-ownership-cutover.md) and
+[results](vfs-final-runtime-ownership-cutover-results.json).
+
+### VFS-C2K6: Strict ownership closure
+
+**PARTIAL.** Removed the legacy executable reader and moved seven host test
+sites to the mounted service namespace. No-growth passes with zero additions;
+strict fails with 51 of 59 initial findings remaining. Normal guarded boot
+remains blocked and integrated qualification has not run.
+See the [closure report](vfs-strict-ownership-closure.md) and
+[results](vfs-strict-ownership-closure-results.json).
+
 ### VFS-D3: ZRAM independence and private mappings
 
 Keep ZRAM swap-out, compression, decompression, page-table updates and
@@ -3906,5 +4056,5 @@ and TLB synchronization when committing or cancelling the mapping.
 
 Track three separate limitations: restored pages are not re-enrolled in
 reclaim, tmpfs backing frames are outside the anonymous candidate filter, and
-ordinary production descriptors still lack the service-backed population route. Moving tmpfs
-to ring 3 does not make its backing pages swappable.
+service-backed private mappings still require production qualification. Moving
+tmpfs to ring 3 does not make its backing pages swappable.

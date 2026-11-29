@@ -679,6 +679,7 @@ name = "sunlight_kv"
 path = "src/lib.rs"
 
 [features]
+persistent-state = ["sunlightos"]
 default = ["host"]
 # Host / development build: full std daemon using Unix sockets + direct filesystem append log.
 host = [

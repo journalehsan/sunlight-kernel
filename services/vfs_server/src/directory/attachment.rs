@@ -179,7 +179,6 @@ impl<D: BlockDevice> CallerView<D> {
     }
 }
 
-#[cfg(feature = "vfs-c1e2-test")]
 impl<D: BlockDevice> DirectoryPair<D> {
     pub(crate) fn mount_observation(
         &self,
@@ -197,8 +196,13 @@ impl<D: BlockDevice> DirectoryPair<D> {
             let capacity = fs.attachment_capacity_beneath(self.root, self.directory, path, caller)?;
             let mount = id(capacity.id).ok_or(FsError::Unsupported)?;
             let mut payload = Vec::new();
-            payload.try_reserve_exact(12).map_err(|_| FsError::NoMemory)?;
-            for word in [capacity.unit, capacity.blocks, capacity.free] {
+            payload.try_reserve_exact(16).map_err(|_| FsError::NoMemory)?;
+            let fs_type = if capacity.fat {
+                sunlight_ipc::vfs_rpc::file_transport::STATFS_VFAT
+            } else {
+                sunlight_ipc::vfs_rpc::file_transport::STATFS_TMPFS
+            };
+            for word in [capacity.unit, capacity.blocks, capacity.free, fs_type] {
                 payload.extend_from_slice(&word.to_le_bytes());
             }
             Ok((revision, mount, payload))

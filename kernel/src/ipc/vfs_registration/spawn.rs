@@ -167,6 +167,32 @@ impl Runtime {
             }
     }
 
+    pub(super) fn derive_spawn_streams(
+        &mut self, source: Receipt, input: &[u8], sched: &Scheduler,
+    ) -> Result<[u64; 3], IpcError> {
+        #[cfg(all(not(test), feature = "vfs_c1a_candidate"))]
+        if let Ok(Frame::Retain { request_id, .. }) = Frame::decode(input) {
+            if let Some(ordinary::Launch::Native {
+                streams, service_tokens, service_streams_derived, ..
+            }) = self.spawns.iter_mut().flatten()
+                .find(|call| call.claim.registration == source.registration()
+                    && call.claim.request_id == request_id && !call.detached)
+                .and_then(|call| call.ordinary.as_deref_mut())
+            {
+                let parent = sched.processes.iter()
+                    .find(|process| process_identity(process) == source.scope().caller)
+                    .ok_or(IpcError::InvalidCapability)?;
+                if !streams.iter().flatten().all(|(fd, entry)| parent.fd_table.get(*fd) == Some(entry)) {
+                    return Err(IpcError::InvalidCapability);
+                }
+                *service_streams_derived = true;
+                return Ok(*service_tokens);
+            }
+        }
+        let _ = (source, input, sched);
+        Ok([0; 3])
+    }
+
     pub(super) fn stage_spawn(
         &mut self,
         idx: usize,
@@ -219,6 +245,17 @@ impl Runtime {
             .pending_children
             .private(child)
             .ok_or(Error::Identity)?;
+        #[cfg(all(not(test), feature = "vfs_c2j3a_candidate"))]
+        if let Some((fd, handle)) = (0..256).find_map(|fd| {
+            let entry = process.fd_table.get(fd)?;
+            entry.handle.is_vfs().then_some((fd, entry.handle.vfs_handle()))
+        }) {
+            crate::serial_println!(
+                "[VFS] refusing retained admission: parent={:?} child={:?} fd={} legacy_handle={}",
+                launch.parent, child, fd, handle
+            );
+            return Err(Error::Preparation);
+        }
         if process_identity(process) != caller(child)
             || process.cwd != source_process.cwd
             || (worker && (child.image_generation != source_process.address_space.identity().generation
@@ -844,7 +881,7 @@ pub(crate) mod ordinary;
 #[path = "worker.rs"]
 pub(crate) mod worker;
 
-#[cfg(any(test, feature = "vfs_c2d_candidate"))]
+#[cfg(any(test, all(feature = "vfs_c2d_candidate", not(feature = "vfs_c2j3a_candidate"))))]
 pub(crate) fn tmpfs_utility(path: &str, argv0: &[u8]) -> bool {
     let Some((directory, applet)) = path.rsplit_once('/') else {
         return false;
@@ -894,7 +931,9 @@ fn take_bound_child(
     let stat_routed = launch.stat_routed || process.vfs_stat_routed;
     #[cfg(not(feature = "vfs_c2d_candidate"))]
     let stat_routed = launch.stat_routed;
-    process.vfs_stat_routed = stat_routed;
+    process.vfs_stat_routed = cfg!(feature = "vfs_c2j3a_candidate") || stat_routed;
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    { process.vfs_file_routed = true; }
     process.vfs_root_rebased = launch.root_rebased;
     process.vfs_downloads_cwd = launch.downloads_cwd;
     debug_assert_eq!(process.ppid, launch.parent.pid);

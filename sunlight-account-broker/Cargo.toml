@@ -52,6 +52,7 @@ path = "src/main.rs"
 required-features = ["native-service"]
 
 [features]
+vfs-persistent-kv-test = []
 default = []
 native-provider-test = ["native-service"]
 native-mock = ["native-service"]

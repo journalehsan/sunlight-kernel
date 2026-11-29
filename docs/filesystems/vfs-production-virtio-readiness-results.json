@@ -1,0 +1,705 @@
+{
+  "milestone": "VFS-C2K4A",
+  "evidence_root": "target/vfs-c2k4a.Yk2nJf",
+  "native_acceptance": "PASS",
+  "production_activation": "BLOCKED",
+  "broader_production_root_cutover": "PARTIAL",
+  "artifact_provenance": {
+    "ordinary_discovery_selector_unset": true,
+    "disposable_media_marker_present": false,
+    "io": {
+      "elf": "io-final.elf",
+      "sha256": "15070bcf1a8173c5cd7d0a60650eac91de394076ccbd54346a209abb46dae29c",
+      "build_log": "build-io-final.log",
+      "features": [
+        "vfs_c2j3a_native_io_test"
+      ]
+    },
+    "fstab": {
+      "elf": "fstab-final.elf",
+      "sha256": "a649bef08f7e068200b37e8536244282fde59113dee8748dc7e321dcb594390b",
+      "build_log": "build-fstab-final.log",
+      "features": [
+        "vfs_c2j3a_candidate",
+        "vfs_c2j1b_native_test"
+      ],
+      "runner": "startup-protected-retry.py"
+    }
+  },
+  "matrix": [
+    {
+      "vcpus": 1,
+      "status": "PASS",
+      "required_fstab_startup": {
+        "status": "PASS",
+        "log": "protected-fstab-1-retry-native.log",
+        "serial": "protected-fstab-fstab-1-retry/serial.log",
+        "boot_parent": 1,
+        "required_mounts": [
+          {
+            "target": "/mnt/parent-a",
+            "parent": 2,
+            "source": 3,
+            "lease_generation": 2
+          },
+          {
+            "target": "/mnt/parent-b",
+            "parent": 4,
+            "source": 5,
+            "lease_generation": 3
+          }
+        ],
+        "closed_images": "PASS: boot payload and all three FAT images unchanged",
+        "termination": "Harness ends capture after ordinary base-service admission"
+      },
+      "protected_boot_io_and_lifecycle": {
+        "status": "PASS",
+        "log": "io-final-1.log",
+        "vcpus": 1,
+        "serial": "io-final-1/serial.log",
+        "lease_acquisitions": [
+          {
+            "parent": 1,
+            "source": 1,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 1,
+            "registration_epoch": 1
+          },
+          {
+            "parent": 2,
+            "source": 2,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 2,
+            "registration_epoch": 1
+          },
+          {
+            "parent": 2,
+            "source": 2,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 3,
+            "registration_epoch": 1
+          }
+        ],
+        "manual_withdrawal_generation": 2,
+        "shutdown_synchronized_generations": [
+          1,
+          3
+        ],
+        "shutdown_released_generations": [
+          1,
+          3
+        ],
+        "pre_workload_shutdown": {
+          "consumer_opens": 16,
+          "acknowledged_consumer_closes": 16,
+          "descriptions": 0,
+          "descriptor_references": 0
+        },
+        "busy_shutdown": {
+          "status": "PASS",
+          "descriptions": 1,
+          "descriptor_references": 1,
+          "parent_inventory_unchanged": true,
+          "retry": "PASS"
+        },
+        "pre_s5": {
+          "descriptions": 0,
+          "descriptor_references": 0,
+          "parents": [
+            {
+              "parent": 1,
+              "transport": "VirtIO",
+              "status": "Vacant",
+              "committed_generation": null,
+              "active_lease": false,
+              "pending_block_requests": 0,
+              "pending_transport_request": false,
+              "mapping_users": 0,
+              "flush_pending": false,
+              "retained_data": 0,
+              "unresolved": false,
+              "retained_dma_bytes": 20480,
+              "reclaimed_dma_bytes": 0
+            },
+            {
+              "parent": 2,
+              "transport": "VirtIO",
+              "status": "Vacant",
+              "committed_generation": null,
+              "active_lease": false,
+              "pending_block_requests": 0,
+              "pending_transport_request": false,
+              "mapping_users": 0,
+              "flush_pending": false,
+              "retained_data": 0,
+              "unresolved": false,
+              "retained_dma_bytes": 20480,
+              "reclaimed_dma_bytes": 0
+            }
+          ],
+          "aggregate_retained_dma_bytes": 40960,
+          "aggregate_reclaimed_dma_bytes": 0
+        },
+        "closed_images": {
+          "boot": {
+            "status": "PASS",
+            "log": "io-final-1/boot-fsck.log",
+            "before_sha256": "8b31fcc27771e96b38be36f4d956352b551fd10d570f14901fe09613ef93a30a",
+            "after_sha256": "8b31fcc27771e96b38be36f4d956352b551fd10d570f14901fe09613ef93a30a"
+          },
+          "other": {
+            "status": "PASS",
+            "log": "io-final-1/other-fsck.log",
+            "before_sha256": "95acdba1e5f16e9260807cf8d07ad70d013f1896dcc0b41236a6e610a119f1ce",
+            "after_sha256": "55a09a09f7c3aab945e7340b4f28374a196d77e1bc4a5261b7e99bbff111e330"
+          }
+        }
+      }
+    },
+    {
+      "vcpus": 2,
+      "status": "PASS",
+      "required_fstab_startup": {
+        "status": "PASS",
+        "log": "protected-fstab-2-retry-native.log",
+        "serial": "protected-fstab-fstab-2-retry/serial.log",
+        "boot_parent": 1,
+        "required_mounts": [
+          {
+            "target": "/mnt/parent-a",
+            "parent": 2,
+            "source": 3,
+            "lease_generation": 2
+          },
+          {
+            "target": "/mnt/parent-b",
+            "parent": 4,
+            "source": 5,
+            "lease_generation": 3
+          }
+        ],
+        "closed_images": "PASS: boot payload and all three FAT images unchanged",
+        "termination": "Harness ends capture after ordinary base-service admission"
+      },
+      "protected_boot_io_and_lifecycle": {
+        "status": "PASS",
+        "log": "io-final-2.log",
+        "vcpus": 2,
+        "serial": "io-final-2/serial.log",
+        "lease_acquisitions": [
+          {
+            "parent": 1,
+            "source": 1,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 1,
+            "registration_epoch": 1
+          },
+          {
+            "parent": 2,
+            "source": 2,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 2,
+            "registration_epoch": 1
+          },
+          {
+            "parent": 2,
+            "source": 2,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 3,
+            "registration_epoch": 1
+          }
+        ],
+        "manual_withdrawal_generation": 2,
+        "shutdown_synchronized_generations": [
+          1,
+          3
+        ],
+        "shutdown_released_generations": [
+          1,
+          3
+        ],
+        "pre_workload_shutdown": {
+          "consumer_opens": 16,
+          "acknowledged_consumer_closes": 16,
+          "descriptions": 0,
+          "descriptor_references": 0
+        },
+        "busy_shutdown": {
+          "status": "PASS",
+          "descriptions": 1,
+          "descriptor_references": 1,
+          "parent_inventory_unchanged": true,
+          "retry": "PASS"
+        },
+        "pre_s5": {
+          "descriptions": 0,
+          "descriptor_references": 0,
+          "parents": [
+            {
+              "parent": 1,
+              "transport": "VirtIO",
+              "status": "Vacant",
+              "committed_generation": null,
+              "active_lease": false,
+              "pending_block_requests": 0,
+              "pending_transport_request": false,
+              "mapping_users": 0,
+              "flush_pending": false,
+              "retained_data": 0,
+              "unresolved": false,
+              "retained_dma_bytes": 20480,
+              "reclaimed_dma_bytes": 0
+            },
+            {
+              "parent": 2,
+              "transport": "VirtIO",
+              "status": "Vacant",
+              "committed_generation": null,
+              "active_lease": false,
+              "pending_block_requests": 0,
+              "pending_transport_request": false,
+              "mapping_users": 0,
+              "flush_pending": false,
+              "retained_data": 0,
+              "unresolved": false,
+              "retained_dma_bytes": 20480,
+              "reclaimed_dma_bytes": 0
+            }
+          ],
+          "aggregate_retained_dma_bytes": 40960,
+          "aggregate_reclaimed_dma_bytes": 0
+        },
+        "closed_images": {
+          "boot": {
+            "status": "PASS",
+            "log": "io-final-2/boot-fsck.log",
+            "before_sha256": "b54e36fe94b30bab42dd64ea1b64c3d30e832f6b6347dc549bf7954c9080b5e1",
+            "after_sha256": "b54e36fe94b30bab42dd64ea1b64c3d30e832f6b6347dc549bf7954c9080b5e1"
+          },
+          "other": {
+            "status": "PASS",
+            "log": "io-final-2/other-fsck.log",
+            "before_sha256": "0273752951a2fe9be6339cd3673316dc9589ba4c516e11f943d9e1b13dc7d0d7",
+            "after_sha256": "f653819f90b0dbcd0dc416940ec7eb411c34e08f263a755be230a1389fc8f6a4"
+          }
+        }
+      }
+    },
+    {
+      "vcpus": 4,
+      "status": "PASS",
+      "required_fstab_startup": {
+        "status": "PASS",
+        "log": "protected-fstab-4-retry-native.log",
+        "serial": "protected-fstab-fstab-4-retry/serial.log",
+        "boot_parent": 1,
+        "required_mounts": [
+          {
+            "target": "/mnt/parent-a",
+            "parent": 2,
+            "source": 3,
+            "lease_generation": 2
+          },
+          {
+            "target": "/mnt/parent-b",
+            "parent": 4,
+            "source": 5,
+            "lease_generation": 3
+          }
+        ],
+        "closed_images": "PASS: boot payload and all three FAT images unchanged",
+        "termination": "Harness ends capture after ordinary base-service admission"
+      },
+      "protected_boot_io_and_lifecycle": {
+        "status": "PASS",
+        "log": "io-final-4.log",
+        "vcpus": 4,
+        "serial": "io-final-4/serial.log",
+        "lease_acquisitions": [
+          {
+            "parent": 1,
+            "source": 1,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 1,
+            "registration_epoch": 1
+          },
+          {
+            "parent": 2,
+            "source": 2,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 2,
+            "registration_epoch": 1
+          },
+          {
+            "parent": 2,
+            "source": 2,
+            "start_lba": 0,
+            "blocks": 131072,
+            "generation": 3,
+            "registration_epoch": 1
+          }
+        ],
+        "manual_withdrawal_generation": 2,
+        "shutdown_synchronized_generations": [
+          1,
+          3
+        ],
+        "shutdown_released_generations": [
+          1,
+          3
+        ],
+        "pre_workload_shutdown": {
+          "consumer_opens": 16,
+          "acknowledged_consumer_closes": 16,
+          "descriptions": 0,
+          "descriptor_references": 0
+        },
+        "busy_shutdown": {
+          "status": "PASS",
+          "descriptions": 1,
+          "descriptor_references": 1,
+          "parent_inventory_unchanged": true,
+          "retry": "PASS"
+        },
+        "pre_s5": {
+          "descriptions": 0,
+          "descriptor_references": 0,
+          "parents": [
+            {
+              "parent": 1,
+              "transport": "VirtIO",
+              "status": "Vacant",
+              "committed_generation": null,
+              "active_lease": false,
+              "pending_block_requests": 0,
+              "pending_transport_request": false,
+              "mapping_users": 0,
+              "flush_pending": false,
+              "retained_data": 0,
+              "unresolved": false,
+              "retained_dma_bytes": 20480,
+              "reclaimed_dma_bytes": 0
+            },
+            {
+              "parent": 2,
+              "transport": "VirtIO",
+              "status": "Vacant",
+              "committed_generation": null,
+              "active_lease": false,
+              "pending_block_requests": 0,
+              "pending_transport_request": false,
+              "mapping_users": 0,
+              "flush_pending": false,
+              "retained_data": 0,
+              "unresolved": false,
+              "retained_dma_bytes": 20480,
+              "reclaimed_dma_bytes": 0
+            }
+          ],
+          "aggregate_retained_dma_bytes": 40960,
+          "aggregate_reclaimed_dma_bytes": 0
+        },
+        "closed_images": {
+          "boot": {
+            "status": "PASS",
+            "log": "io-final-4/boot-fsck.log",
+            "before_sha256": "64fd3bd37339728b1aa0f6d24840c036273061e327648944395d1937bb628d56",
+            "after_sha256": "64fd3bd37339728b1aa0f6d24840c036273061e327648944395d1937bb628d56"
+          },
+          "other": {
+            "status": "PASS",
+            "log": "io-final-4/other-fsck.log",
+            "before_sha256": "af5892d96e218aeb522dc4cd2fb7392db6764e898724c018d659a596fc839cd2",
+            "after_sha256": "c589056e10cdbab23d3d2a88d8979a963bd938d0185f4019b2c054c3e1dc09b5"
+          }
+        }
+      }
+    }
+  ],
+  "mixed_usb_virtio": {
+    "status": "PASS",
+    "log": "io-final-usb.log",
+    "vcpus": 2,
+    "serial": "io-final-usb/serial.log",
+    "lease_acquisitions": [
+      {
+        "parent": 2,
+        "source": 2,
+        "start_lba": 0,
+        "blocks": 131072,
+        "generation": 1,
+        "registration_epoch": 1
+      },
+      {
+        "parent": 1,
+        "source": 1,
+        "start_lba": 0,
+        "blocks": 131072,
+        "generation": 2,
+        "registration_epoch": 1
+      },
+      {
+        "parent": 1,
+        "source": 1,
+        "start_lba": 0,
+        "blocks": 131072,
+        "generation": 3,
+        "registration_epoch": 1
+      }
+    ],
+    "manual_withdrawal_generation": 2,
+    "shutdown_synchronized_generations": [
+      1,
+      3
+    ],
+    "shutdown_released_generations": [
+      1,
+      3
+    ],
+    "pre_workload_shutdown": {
+      "consumer_opens": 16,
+      "acknowledged_consumer_closes": 16,
+      "descriptions": 0,
+      "descriptor_references": 0
+    },
+    "busy_shutdown": {
+      "status": "PASS",
+      "descriptions": 1,
+      "descriptor_references": 1,
+      "parent_inventory_unchanged": true,
+      "retry": "PASS"
+    },
+    "pre_s5": {
+      "descriptions": 0,
+      "descriptor_references": 0,
+      "parents": [
+        {
+          "parent": 1,
+          "transport": "USB",
+          "status": "Vacant",
+          "committed_generation": null,
+          "active_lease": false,
+          "pending_block_requests": 0,
+          "pending_transport_request": false,
+          "mapping_users": null,
+          "flush_pending": false,
+          "retained_data": 0,
+          "unresolved": false,
+          "retained_dma_bytes": 20480,
+          "reclaimed_dma_bytes": 0
+        },
+        {
+          "parent": 2,
+          "transport": "VirtIO",
+          "status": "Vacant",
+          "committed_generation": null,
+          "active_lease": false,
+          "pending_block_requests": 0,
+          "pending_transport_request": false,
+          "mapping_users": 0,
+          "flush_pending": false,
+          "retained_data": 0,
+          "unresolved": false,
+          "retained_dma_bytes": 20480,
+          "reclaimed_dma_bytes": 0
+        }
+      ],
+      "aggregate_retained_dma_bytes": 40960,
+      "aggregate_reclaimed_dma_bytes": 0
+    },
+    "closed_images": {
+      "boot": {
+        "status": "PASS",
+        "log": "io-final-usb/boot-fsck.log",
+        "before_sha256": "899978b921b8351a23da635eaed6ae5d06a0491649a3b585cdb4671d38e7d05c",
+        "after_sha256": "899978b921b8351a23da635eaed6ae5d06a0491649a3b585cdb4671d38e7d05c"
+      },
+      "other": {
+        "status": "PASS",
+        "log": "io-final-usb/other-fsck.log",
+        "before_sha256": "6712dce5f07dffe55f196c9e865f897ae8ce80f1b25df6fcebc69088d3c5da5c",
+        "after_sha256": "b02dc2fcf49d67b5448658b1f6934ea3bc8f257696c3526ccfb176d9c0ed4fcf"
+      }
+    }
+  },
+  "regressions": {
+    "required_mount_missing_and_tty_ready": {
+      "status": "PASS",
+      "log": "protected-fstab-missing-retry-native.log",
+      "serial": "protected-fstab-required-failure-2-retry/serial.log",
+      "vcpus": 2
+    },
+    "persistent_kv_recovery_and_authorization": {
+      "status": "PASS",
+      "log": "kv.log"
+    },
+    "unexpected_vfs_retirement": {
+      "status": "PASS",
+      "log": "service-loss.log",
+      "serial": "service-loss/serial.log",
+      "vcpus": 2
+    },
+    "shared_native_and_helios_namespace": {
+      "status": "PASS",
+      "matrix": "protected_boot_io_and_lifecycle"
+    },
+    "mutable_executable_acquisition": {
+      "status": "PASS",
+      "matrix": "protected_boot_io_and_lifecycle"
+    },
+    "service_stdio_inheritance": {
+      "status": "PASS",
+      "matrix": "protected_boot_io_and_lifecycle"
+    },
+    "native_file_sync": {
+      "status": "PASS",
+      "matrix": "protected_boot_io_and_lifecycle"
+    },
+    "protected_boot_io": {
+      "status": "PASS",
+      "matrix": "protected_boot_io_and_lifecycle"
+    },
+    "busy_shutdown_rejection_and_retry": {
+      "status": "PASS",
+      "matrix": "protected_boot_io_and_lifecycle"
+    }
+  },
+  "focused_tests": {
+    "block_fat_fs_ipc_virtio": {
+      "status": "PASS",
+      "log": "subsystems.log",
+      "tests": 423
+    },
+    "kernel_storage_capability_and_lifecycle": {
+      "status": "PASS",
+      "log": "host-kernel.log",
+      "tests": 226
+    },
+    "vfs_service": {
+      "status": "PASS",
+      "log": "host-vfs.log",
+      "tests": 100
+    },
+    "scheduler": {
+      "status": "PASS",
+      "log": "scheduler.log",
+      "tests": 39
+    },
+    "registration_and_copied_continuations": {
+      "status": "PASS",
+      "log": "registration-smp.log",
+      "tests": 122
+    },
+    "parallel_descriptors": {
+      "status": "PASS",
+      "log": "descriptors.log",
+      "tests": 21,
+      "threads": 8
+    }
+  },
+  "release_builds": {
+    "ordinary": {
+      "status": "PASS",
+      "log": "release-production-final.log"
+    },
+    "persistent": {
+      "status": "PASS",
+      "log": "release-persistent.log"
+    },
+    "compressed": {
+      "status": "PASS",
+      "log": "build-compressed-retry-final.log",
+      "features": [
+        "vfs_c2k2b2_candidate",
+        "boot_resources"
+      ]
+    }
+  },
+  "ownership_guards": {
+    "strict": {
+      "before": {
+        "status": "FAIL",
+        "count": 71,
+        "log": "before-check.log"
+      },
+      "after": {
+        "status": "FAIL",
+        "count": 71,
+        "log": "after-check.log"
+      },
+      "same_findings": true
+    },
+    "no_growth": {
+      "before": {
+        "status": "FAIL",
+        "count": 4,
+        "log": "before-no-growth.log"
+      },
+      "after": {
+        "status": "FAIL",
+        "count": 4,
+        "log": "after-no-growth.log"
+      },
+      "same_findings": true
+    }
+  },
+  "other_coverage": {
+    "single_guest_combining_fstab_admission_and_manual_io_through_s5": {
+      "status": "NOT_RUN",
+      "reason": "Matrix uses separate startup and manual I/O guests."
+    },
+    "real_hardware": {
+      "status": "NOT_RUN",
+      "reason": "This milestone used isolated native QEMU guests."
+    },
+    "ordinary_production_boot": {
+      "status": "BLOCKED",
+      "reason": "The unchanged no-growth gate fails."
+    }
+  },
+  "preserved_attempts": [
+    {
+      "status": "FAIL",
+      "serial": [
+        "io-2/serial.log",
+        "io-4/serial.log",
+        "io-usb/serial.log",
+        "diagnostic-2/serial.log"
+      ],
+      "reason": "Ordinary copied-file calls failed with Busy before the SMP continuation fix."
+    },
+    {
+      "status": "FAIL",
+      "serial": [
+        "io-smp-2/serial.log",
+        "io-smp-4/serial.log",
+        "io-smp-usb/serial.log"
+      ],
+      "reason": "The unscoped close counter counted the bootstrap StorageCtl close."
+    },
+    {
+      "status": "FAIL",
+      "logs": [
+        "protected-fstab-1.log",
+        "protected-fstab-2.log",
+        "protected-fstab-4.log",
+        "protected-fstab-missing.log"
+      ],
+      "reason": "Initial startup captures used a 45-second deadline and ended before guest serial output."
+    },
+    {
+      "status": "FAIL",
+      "log": "release-compressed-service.log",
+      "reason": "The first standalone service build used an invalid feature name."
+    }
+  ],
+  "historical_evidence": "docs/filesystems/vfs-coordinated-production-root-cutover-results.json"
+}

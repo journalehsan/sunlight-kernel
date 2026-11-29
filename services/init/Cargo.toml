@@ -697,6 +697,7 @@ sunlight-ipc = { path = "../../ipc" }
 
 [features]
 vfs-protected-boot = []
+vfs-persistent-kv-test = ["vfs-protected-boot"]
 vfs-protected-boot-io = ["vfs-protected-boot"]
 vfs-boot-publication-failure = ["vfs-protected-boot-io"]
 vfs-boot-service-loss = ["vfs-protected-boot-io"]

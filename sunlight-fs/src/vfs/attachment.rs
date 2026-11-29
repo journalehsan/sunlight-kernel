@@ -33,6 +33,7 @@ pub struct AttachmentCapacity {
     pub unit: u32,
     pub blocks: u32,
     pub free: u32,
+    pub fat: bool,
 }
 
 /// Unique work item for one closing mount incarnation.
@@ -83,16 +84,20 @@ impl<D: BlockDevice> Vfs<D> {
         }
         let (slot, _) = self.resolve_mount(resolved.as_str())?;
         let mount = self.mounts[slot].as_ref().ok_or(FsError::NotFound)?;
-        if mount.device_attachment.is_none() {
-            return Err(FsError::Unsupported);
-        }
         let id = u64::from(mount.tag) + 1;
-        let (unit, blocks, free) = self.fat_capacity(id)?;
+        let (fat, (unit, blocks, free)) = match &mount.fs {
+            FsNode::Ram(fs) => (false, fs.block_capacity()),
+            FsNode::Fat(_) if matches!(mount.device_attachment, Some(DeviceState::Active)) => {
+                (true, self.fat_capacity(id)?)
+            }
+            FsNode::Fat(_) => return Err(FsError::Unsupported),
+        };
         Ok(AttachmentCapacity {
             id,
             unit,
             blocks,
             free,
+            fat,
         })
     }
 

@@ -139,23 +139,30 @@ pub(crate) fn check_pre_poweroff() -> bool {
     crate::serial_println!("[BOOT-IO] pre-poweroff acknowledged service closes={}", closed);
     // One initial boot read, four coexistence descriptions, two post-withdrawal
     // boot reads, and one Helios read.
-    let mut ready = tests.len() == 2 && closed == 8;
+    let mut ready = tests.len() == 2 && closed == 16;
     for test in tests.iter() {
         let snapshot = test.probe.authority.snapshot();
-        let disk = test.probe.device.as_ref().expect("isolated VirtIO parent");
         let binding = test.binding.as_ref().expect("registered qualification parent");
+        let (pending, mappings, retained) = test.probe.device.as_ref().map_or(
+            (false, None, crate::usb_xhci::DMA_PAGES * 4096),
+            |disk| (
+                disk.outstanding().is_some(),
+                disk.mapping_users(),
+                (QUEUE_PAGES + 1) * 4096,
+            ),
+        );
         crate::serial_println!(
             "[BOOT-IO] pre-poweroff parent={} status={:?} lease={:?} committed={:?} outstanding={} transport_outstanding={} mapping_users={:?} flush_pending={} retained_data={} settling={} retained_dma={}",
             test.physical.id, snapshot.status, snapshot.lease.as_ref().map(Lease::generation),
-            binding.committed_generation, snapshot.outstanding, disk.outstanding().is_some(),
-            disk.mapping_users(), snapshot.flush_pending, snapshot.retained_data,
+            binding.committed_generation, snapshot.outstanding, pending,
+            mappings, snapshot.flush_pending, snapshot.retained_data,
             binding.settled.is_some() || binding.retirement.is_some(),
-            (QUEUE_PAGES + 1) * 4096,
+            retained,
         );
-        let expected = match test.physical.id {
-            1 => snapshot.status == Status::Active && binding.committed_generation.is_some(),
-            2 => snapshot.status == Status::Vacant && binding.committed_generation.is_none(),
-            _ => false,
+        let expected = if test.protected_target.is_some() {
+            snapshot.status == Status::Active && binding.committed_generation.is_some()
+        } else {
+            snapshot.status == Status::Vacant && binding.committed_generation.is_none()
         };
         ready &= expected && binding.retirement.is_none() && binding.settled.is_none()
             && snapshot.outstanding == 0 && snapshot.retained_data == 0 && !snapshot.flush_pending
@@ -229,6 +236,7 @@ const READ_WRITE: Rights = Rights {
     flush: true,
 };
 
+#[cfg(not(feature = "vfs_c2j3a_candidate"))]
 pub(crate) fn install(
     device: VirtioBlk,
     queue: PhysAddr,
@@ -240,6 +248,7 @@ pub(crate) fn install(
         #[cfg(feature = "vfs_c1c_test")] source,
         #[cfg(feature = "vfs_c2j2b_candidate")] automatic,
         None,
+        false,
     );
 }
 
@@ -247,7 +256,21 @@ pub(crate) fn install(
 pub(crate) fn install_protected_boot(
     device: VirtioBlk, queue: PhysAddr, bounce: PhysAddr, source: u64, target: &'static str,
 ) {
-    install_inner(device, queue, bounce, source, false, Some(target));
+    install_inner(device, queue, bounce, source, false, Some(target), true);
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn install_configured_boot_parent(
+    device: VirtioBlk, queue: PhysAddr, bounce: PhysAddr, parent: u64,
+) {
+    install_inner(device, queue, bounce, parent, false, None, true);
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn install_discovered_parent(
+    device: VirtioBlk, queue: PhysAddr, bounce: PhysAddr, parent: u64, automatic: bool,
+) {
+    install_inner(device, queue, bounce, parent, automatic, None, true);
 }
 
 #[cfg(feature = "vfs_c2j3a_candidate")]
@@ -264,15 +287,22 @@ fn install_inner(
     #[cfg(feature = "vfs_c1c_test")] source: u64,
     #[cfg(feature = "vfs_c2j2b_candidate")] automatic: bool,
     _protected_target: Option<&'static str>,
+    settled_boot_transport: bool,
 ) {
-    assert!(crate::MP_REQ
-        .response()
-        .is_none_or(|response| response.cpus().len() == 1));
+    // The disposable qualification initializer is scoped to its UP fixture.
+    // Boot hands off a settled queue before AP startup. Runtime requests and
+    // retirement both take TEST, the sole owner of the polled queue and bounce
+    // frame. No interrupt handler consumes its used ring.
+    if !settled_boot_transport {
+        assert!(crate::MP_REQ
+            .response()
+            .is_none_or(|response| response.cpus().len() == 1));
+    }
     #[cfg(feature = "vfs_c1c_test")]
     let (physical, source) = crate::storage::DEVICES.lock().resolve_extent(source).unwrap();
     #[cfg(feature = "vfs_c1c_test")]
     assert_eq!(physical.blocks, device.block_count());
-    let probe = if _protected_target.is_some() {
+    let probe = if settled_boot_transport {
         if device.outstanding().is_some() || device.has_uncertain_io()
             || device.mapping_users() != Some(0) || !device.supports_write()
             || !device.supports_flush() || device.geometry().logical_block != 512

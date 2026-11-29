@@ -765,6 +765,8 @@ vfs_shutdown_delay_test = ["vfs_c2j3a_native_io_test"]
 vfs_boot_publication_failure_test = ["vfs_c2j3a_native_io_test"]
 vfs_boot_service_loss_test = ["vfs_c2j3a_native_io_test"]
 vfs_c2j3a_candidate = ["vfs_c2j2b_candidate", "vfs_c2e_candidate"]
+vfs_c2k2b2_candidate = ["vfs_c2j3a_candidate"]
+vfs_c2k2b2_native_test = ["vfs_c2k2b2_candidate"]
 vfs_c2j2b_native_test = ["vfs_c2j1b_native_test", "vfs_c2j2b_candidate"]
 # Install eligible parents without automatic reservation; explicit/fstab mounts reserve on demand.
 vfs_c2j2c_on_demand = []
@@ -826,7 +828,7 @@ dependency_test = ["idle_test"]
 recovery_test = ["dependency_test"]
 # Native Hayro/viewer artifacts are built with tools/build_docserv.sh.
 # The optional legacy MuPDF renderer requires a separate musl C/C++ toolchain.
-default = []
+default = ["vfs_c2k2b2_candidate"]
 native_std_probe = []
 # Isolated arbitrary native ELF acceptance fixture; never used in normal boots.
 native_c_guest = []

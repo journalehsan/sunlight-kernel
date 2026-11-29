@@ -51,14 +51,114 @@ fn replace(path: &[u8], payload: &[u8]) {
     let fd = open_with_flags(path, O_RDWR).expect("authorized open");
     assert_eq!(fstat(fd).expect("fixture size").size, payload.len() as u64);
     assert_eq!(write(fd, payload), Ok(payload.len()));
+    sunlight_libc::file_sync(fd).expect("ordinary persistent file sync");
+    debug_log("[VFS-C2K2B1] native persistent file sync returned success");
     close(fd).expect("close writer");
     verify(path, payload);
 }
 
 pub fn run(phase: &[u8]) {
     match phase {
+        b"stdio-child" => {
+            let mut input = [0; 4];
+            assert_eq!(read(sunlight_libc::Fd(0), &mut input), Ok(4));
+            assert_eq!(&input, b"unli");
+            assert_eq!(write(sunlight_libc::Fd(1), b"out"), Ok(3));
+            assert_eq!(write(sunlight_libc::Fd(2), b"err"), Ok(3));
+        }
+        b"stdio-pipe-child" => {
+            assert_eq!(unsafe { sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, 0, 7) }, 1);
+            let mut input = [0; 1];
+            assert_eq!(read(sunlight_libc::Fd(0), &mut input), Ok(1));
+            assert_eq!(&input, b"!");
+            assert_eq!(write(sunlight_libc::Fd(1), b"pipe-gated"), Ok(10));
+            assert_eq!(write(sunlight_libc::Fd(2), b"tty\n"), Ok(4));
+        }
+        b"stdio" => {
+            use sunlight_libc::{spawn_with_stdio, unlink, waitpid, O_CLOEXEC, O_CREAT, O_EXCL};
+            for linux in [false, true] {
+                let output_path = b"/tmp/c2k1-stdio";
+                let input = open(INPUT).unwrap();
+                assert_eq!(lseek(input, 1, sunlight_libc::SEEK_SET), Ok(1));
+                let output = sunlight_libc::open_with_flags_mode(
+                    output_path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o600,
+                ).unwrap();
+                let (path, args): (&[u8], &[&[u8]]) = if linux {
+                    (b"/bin/helios-boot-io", &[b"helios-boot-io", b"stdio"])
+                } else {
+                    (b"/bin/cat", &[b"cat", b"--protected-boot-io", b"stdio-child"])
+                };
+                if !linux {
+                    assert_eq!(unsafe { sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, 0, 4) }, 1);
+                    assert!(spawn_with_stdio(path, args, Some(input), Some(output), Some(output)).is_err());
+                    assert_eq!(lseek(input, 0, sunlight_libc::SEEK_CUR), Ok(1));
+                    assert_eq!(lseek(output, 0, sunlight_libc::SEEK_CUR), Ok(0));
+                }
+                let child = spawn_with_stdio(path, args, Some(input), Some(output), Some(output))
+                    .expect("ordinary stdio redirection");
+                close(input).unwrap();
+                assert_eq!(waitpid(child), Ok(37));
+                assert_eq!(lseek(output, 0, sunlight_libc::SEEK_CUR), Ok(6));
+                assert_eq!(lseek(output, 0, sunlight_libc::SEEK_SET), Ok(0));
+                let mut result = [0; 7];
+                assert_eq!(read(output, &mut result), Ok(6));
+                assert_eq!(&result[..6], b"outerr");
+                close(output).unwrap();
+                unlink(output_path).unwrap();
+                debug_log(if linux {
+                    "[VFS-C2K1] Helios inherited stdio payload and offset PASS"
+                } else {
+                    "[VFS-C2K1] native inherited stdio payload and offset PASS"
+                });
+            }
+            assert_eq!(unsafe { sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, 0, 6) }, 1);
+            let output_path = b"/tmp/c2k1-pipe";
+            let output = sunlight_libc::open_with_flags_mode(
+                output_path, O_RDWR | O_CREAT | O_EXCL, 0o600,
+            ).unwrap();
+            let (read_end, write_end) = sunlight_libc::pipe().unwrap();
+            let child = spawn_with_stdio(
+                b"/bin/cat", &[b"cat", b"--protected-boot-io", b"stdio-pipe-child"],
+                Some(read_end), Some(output), None,
+            ).unwrap();
+            close(output).unwrap();
+            close(read_end).unwrap();
+            assert_eq!(write(write_end, b"!"), Ok(1));
+            close(write_end).unwrap();
+            assert_eq!(waitpid(child), Ok(37));
+            let result = open(output_path).unwrap();
+            let mut bytes = [0; 11];
+            assert_eq!(read(result, &mut bytes), Ok(10));
+            assert_eq!(&bytes[..10], b"pipe-gated");
+            close(result).unwrap();
+            unlink(output_path).unwrap();
+            debug_log("[VFS-C2K1] pipe-gated child wrote after parent closure PASS");
+        }
         b"denial" => {
             debug_log("[BOOT-IO] ordinary authenticated consumer entered");
+            use sunlight_libc::{chdir, mkdir, open_with_flags_mode, rename, unlink, O_CREAT, O_EXCL};
+            let directory = b"/tmp/c2k-namespace";
+            mkdir(directory, 0o700).expect("ordinary mkdir");
+            assert_eq!(stat(directory).expect("ordinary stat after mkdir").file_type, sunlight_libc::FT_DIR);
+            chdir(directory).expect("ordinary chdir after mkdir");
+            let fd = open_with_flags_mode(b"created", O_RDWR | O_CREAT | O_EXCL, 0o600)
+                .expect("ordinary relative create after chdir");
+            assert_eq!(
+                unsafe { sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, fd.0 as u64, 1) },
+                1
+            );
+            assert_eq!(write(fd, b"cwd"), Ok(3));
+            close(fd).expect("close relative file");
+            rename(b"created", b"renamed").expect("ordinary relative rename");
+            let fd = open(b"renamed").expect("ordinary relative reopen");
+            let mut bytes = [0; 3];
+            assert_eq!(read(fd, &mut bytes), Ok(3));
+            assert_eq!(&bytes, b"cwd");
+            close(fd).expect("close reopened file");
+            unlink(b"renamed").expect("ordinary relative unlink");
+            assert_eq!(stat(b"renamed").err(), Some(Errno::NoEntry));
+            chdir(b"/").expect("return to service root");
+            debug_log("[BOOT-IO] mkdir stat chdir relative file lifecycle PASS");
             let mut entries = [DirEntry::zeroed(); 8];
             let count = read_dir(DIRECTORY, &mut entries).expect("boot enumeration");
             assert!(entries[..count]
@@ -90,6 +190,17 @@ pub fn run(phase: &[u8]) {
         b"unpublished" => {
             assert!(open(INPUT).is_err());
             debug_log("[BOOT-FAILURE] ordinary boot open rejected");
+        }
+        b"busy-shutdown" => {
+            let held = open(INPUT).expect("hold service description");
+            assert_eq!(
+                unsafe { sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, held.0 as u64, 1) },
+                1
+            );
+            assert_eq!(unsafe { sunlight_libc::sys::syscall1(80, 0) } as i64, -9);
+            assert!(open(INPUT).is_err());
+            close(held).expect("drain service description after refusal");
+            debug_log("[BOOT-IO] busy shutdown rejected; description closed");
         }
         b"service-loss" => {
             let files = [INPUT, OTHER].map(|path| open(path).expect("live service description"));

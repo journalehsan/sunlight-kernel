@@ -408,6 +408,12 @@ impl<D: BlockDevice> FatFs<D> {
 
     fn user_metadata(&self, path: &str, mut stat: FileStat) -> FileStat {
         if self.user_storage {
+            if path.split('/').nth(1).is_some_and(|part| part.eq_ignore_ascii_case("sunlight-kv")) {
+                stat.uid = 0;
+                stat.gid = 0;
+                stat.mode = if stat.file_type == FileType::Directory { 0o700 } else { 0o600 };
+                return stat;
+            }
             if let Some(owner) = path
                 .strip_prefix("/users/")
                 .and_then(|p| p.split('/').next())
@@ -1233,6 +1239,12 @@ impl<D: BlockDevice> Vfs<D> {
     pub fn is_protected_boot_path(&self, path: &str) -> bool {
         self.resolve_mount(path).ok().and_then(|(index, _)| self.mounts[index].as_ref())
             .is_some_and(|mount| mount.protected && mount.path == "/boot")
+    }
+
+    pub fn is_trusted_state_path(&self, path: &str) -> bool {
+        self.resolve_mount(path).ok().and_then(|(index, _)| self.mounts[index].as_ref())
+            .is_some_and(|mount| mount.protected && mount.source != 0 && mount.path == "/state"
+                && matches!(&mount.fs, FsNode::Fat(_)))
     }
 
     /// Resolve a previously authorized mount incarnation without another

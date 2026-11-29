@@ -9,6 +9,9 @@ use sunlight_ipc::vfs_rpc::{
 /// Implementations must obtain identity/lifecycle evidence independently of
 /// request payloads. Ordinary IPC must never implement this trusted interface.
 pub trait Control {
+    fn derive_streams(&mut self, _epoch: u64, _bytes: &[u8; FRAME_BYTES]) -> Option<[u64; 3]> {
+        Some([0; 3])
+    }
     fn derive_source(
         &mut self,
         _epoch: u64,
@@ -68,6 +71,9 @@ pub trait Control {
 
 pub struct CopiedControl;
 impl Control for CopiedControl {
+    fn derive_streams(&mut self, epoch: u64, bytes: &[u8; FRAME_BYTES]) -> Option<[u64; 3]> {
+        transport::derive_streams(epoch, bytes)
+    }
     fn derive_source(
         &mut self,
         epoch: u64,
@@ -369,6 +375,9 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 return Err(Error::Identity);
             }
             if let Some(source) = control.derive_source(authenticated.epoch, bytes) {
+                let Some(tokens) = control.derive_streams(authenticated.epoch, bytes) else {
+                    return self.policy_mut(authenticated)?.refuse(authenticated, bytes);
+                };
                 let installed =
                     self.policy_mut(authenticated)?
                         .derive_retained_caller(source, scope, || {
@@ -377,8 +386,19 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 if installed.is_err() {
                     return self.policy_mut(authenticated)?.refuse(authenticated, bytes);
                 }
+                if tokens != [0; 3] && self.file_entry_mut(authenticated)
+                    .map_err(|_| Error::Identity)?
+                    .files.inherit_streams(source.scope().caller, scope.caller, tokens).is_err()
+                {
+                    self.withdraw(authenticated, scope)?;
+                    return self.policy_mut(authenticated)?.refuse(authenticated, bytes);
+                }
                 let result = self.request(authenticated, bytes);
                 if !matches!(result, Ok(Frame::Retained(_))) {
+                    if tokens != [0; 3] {
+                        self.file_entry_mut(authenticated).map_err(|_| Error::Identity)?
+                            .files.retire_caller(scope.caller);
+                    }
                     self.withdraw(authenticated, scope)?;
                 }
                 return result;

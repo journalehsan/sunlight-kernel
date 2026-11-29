@@ -308,6 +308,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
             flags & api::OPEN_DIRECTORY != 0,
             flags & api::OPEN_EXECUTABLE != 0,
             flags & api::OPEN_PRIVATE != 0,
+            flags & api::OPEN_TRUSTED_KV != 0,
             anchor,
         )?;
         if !revalidate() {
@@ -651,7 +652,6 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                     Err(error) => failed(&error),
                 }
             }
-            #[cfg(feature = "vfs-c1e2-test")]
             api::MOUNTINFO | api::STATFS => {
                 use crate::directory::attachment::Error as ObservationError;
                 let Some(receipt) = Receipt::from_parts(
@@ -834,6 +834,12 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                     );
                     reply(0, 0, 0, &record)
                 }
+                Err(error) => failed(&error),
+            },
+            api::SYNC => match self.file_entry_mut(authenticated).ok()?.files
+                .sync(request.caller, request.token).map_err(Error::Filesystem)
+            {
+                Ok(()) => reply(0, 0, 0, &[]),
                 Err(error) => failed(&error),
             },
             api::TRUNCATE => match self.truncate_file(authenticated, request.caller, request.token)

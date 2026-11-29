@@ -1,0 +1,997 @@
+{
+  "status": "PARTIAL",
+  "ownership": {
+    "before": {
+      "no_growth": "PASS",
+      "strict": "FAIL",
+      "inventory": [
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 4506,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "acquire executable",
+          "replacement": "embedded executable and authenticated acquisition",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6248,
+          "guard": "filesystem namespace construction",
+          "code": "fn validate_secret_parent<D: sunlight_block::BlockDevice>(vfs: &mut sunlight_fs::Vfs<D>) -> bool {",
+          "disposition": "REMAINS",
+          "responsibility": "validate secret parent",
+          "replacement": "protected file service",
+          "classification": "obsolete API",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6416,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "secret create",
+          "replacement": "protected file service",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6441,
+          "guard": "kernel-global namespace",
+          "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {",
+          "disposition": "REMAINS",
+          "responsibility": "secret create rollback",
+          "replacement": "protected file service",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6503,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "secret publish",
+          "replacement": "protected file service",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6560,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "secret remove temp",
+          "replacement": "protected file service",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6615,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "legacy cwd/path lookup",
+          "replacement": "retained namespace",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 7821,
+          "guard": "kernel-global namespace",
+          "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {",
+          "disposition": "REMAINS",
+          "responsibility": "close replaced descriptor",
+          "replacement": "retained description release",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8295,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "descriptor pathname",
+          "replacement": "retained dirfd",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8355,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "Linux dirfd pathname",
+          "replacement": "retained dirfd",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8572,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "Linux positional I/O",
+          "replacement": "retained description I/O",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8674,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "getdents listing",
+          "replacement": "service directory iteration",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8716,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "getdents directory identity",
+          "replacement": "service directory iteration",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8793,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "faccessat",
+          "replacement": "authenticated stat with access policy",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 9067,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "mkdirat",
+          "replacement": "namespace mutation",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 9096,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "readlinkat",
+          "replacement": "procfs and authenticated stat",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11011,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "renameat",
+          "replacement": "namespace mutation",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11055,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "unlinkat",
+          "replacement": "namespace mutation",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11190,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "newfstatat",
+          "replacement": "authenticated stat",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11982,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native readdir",
+          "replacement": "service directory iteration",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12088,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native stat",
+          "replacement": "authenticated stat",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12260,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native mkdir",
+          "replacement": "namespace mutation",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12301,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native unlink",
+          "replacement": "namespace mutation",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12365,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native rename",
+          "replacement": "namespace mutation",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12409,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "file reserve",
+          "replacement": "service description reserve; verify support",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12460,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "file sync",
+          "replacement": "service description sync",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12486,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "directory sync",
+          "replacement": "service directory sync",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12518,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "Linux fchmod",
+          "replacement": "service metadata operation; verify support",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12572,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native chmod",
+          "replacement": "service metadata operation; verify support",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12613,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native chown",
+          "replacement": "service metadata operation; verify support",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12693,
+          "guard": "kernel-global namespace",
+          "code": "match crate::KERNEL_VFS.lock().as_mut() {",
+          "disposition": "REMAINS",
+          "responsibility": "native close",
+          "replacement": "retained description release",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12894,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native read",
+          "replacement": "retained description read",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 13240,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native write",
+          "replacement": "retained description write",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 13525,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native seek",
+          "replacement": "retained description seek",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 13738,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "responsibility": "native fstat",
+          "replacement": "retained description stat",
+          "classification": "legacy runtime consumer",
+          "reachability": "Syscall route or helper; legacy branch cannot access a populated kernel namespace in ordinary boot."
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/namespace_tests.rs",
+          "line": 39,
+          "guard": "filesystem backend construction",
+          "code": "let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(0, 4)).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+          "line": 550,
+          "guard": "filesystem backend construction",
+          "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+          "line": 636,
+          "guard": "filesystem backend construction",
+          "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+          "line": 699,
+          "guard": "filesystem backend construction",
+          "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+          "line": 883,
+          "guard": "filesystem backend construction",
+          "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+          "line": 1128,
+          "guard": "filesystem backend construction",
+          "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+          "line": 1257,
+          "guard": "filesystem backend construction",
+          "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();",
+          "disposition": "RETIRED",
+          "classification": "host qualification fixture",
+          "responsibility": "registration and retained directory lifecycle",
+          "replacement": "host harness mounted Ring-3 directory namespace",
+          "reachability": "host tests only"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2278,
+          "guard": "kernel-global namespace",
+          "code": "pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+          "disposition": "REMAINS",
+          "classification": "obsolete structure",
+          "responsibility": "global filesystem namespace slot",
+          "replacement": "registered Ring-3 VFS; remove slot after all consumers",
+          "reachability": "declared globally; empty in ordinary boot"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2278,
+          "guard": "filesystem namespace construction",
+          "code": "pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+          "disposition": "REMAINS",
+          "classification": "obsolete structure",
+          "responsibility": "global filesystem namespace slot",
+          "replacement": "registered Ring-3 VFS; remove slot after all consumers",
+          "reachability": "declared globally; empty in ordinary boot"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2599,
+          "guard": "filesystem backend construction",
+          "code": "if sunlight_fat::Fat32::mount(view).is_some() {",
+          "disposition": "REMAINS",
+          "classification": "temporary early FAT access",
+          "responsibility": "eligible partition selection and ambiguity rejection",
+          "replacement": "Ring-3 FAT validation over boot inventory extents with ambiguity rejection",
+          "reachability": "early VirtIO boot with eligible storage; local FAT object dropped before handoff"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2655,
+          "guard": "filesystem backend construction",
+          "code": "let mut fat = match sunlight_fat::Fat32::mount(",
+          "disposition": "REMAINS",
+          "classification": "temporary early FAT access",
+          "responsibility": "FAT validation and historical boot payload staging",
+          "replacement": "protected Ring-3 mount; replace historical share fixture with service reads",
+          "reachability": "early VirtIO boot with eligible storage; local FAT object dropped before handoff"
+        },
+        {
+          "path": "kernel/src/memory/tmpfs.rs",
+          "line": 41,
+          "guard": "filesystem backend construction",
+          "code": "let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "tmpfs PMM/frame lifecycle",
+          "replacement": "retain frame-provider coverage in an authoritative service guest"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 64,
+          "guard": "kernel-global namespace",
+          "code": "crate::KERNEL_VFS",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "native C workload setup, file evidence and ownership counters",
+          "replacement": "port to native service syscalls and exact lifecycle counters"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 76,
+          "guard": "kernel-global namespace",
+          "code": "crate::KERNEL_VFS",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "native C workload setup, file evidence and ownership counters",
+          "replacement": "port to native service syscalls and exact lifecycle counters"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 83,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "native C workload setup, file evidence and ownership counters",
+          "replacement": "port to native service syscalls and exact lifecycle counters"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 96,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "native C workload setup, file evidence and ownership counters",
+          "replacement": "port to native service syscalls and exact lifecycle counters"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 112,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "native C workload setup, file evidence and ownership counters",
+          "replacement": "port to native service syscalls and exact lifecycle counters"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 132,
+          "guard": "kernel-global namespace",
+          "code": "crate::KERNEL_VFS",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "native C workload setup, file evidence and ownership counters",
+          "replacement": "port to native service syscalls and exact lifecycle counters"
+        },
+        {
+          "path": "kernel/src/sched/mod.rs",
+          "line": 2999,
+          "guard": "kernel-global namespace",
+          "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {",
+          "disposition": "REMAINS",
+          "classification": "legacy runtime consumer",
+          "responsibility": "retired process descriptor cleanup",
+          "replacement": "retained description lifecycle",
+          "reachability": "reap route for legacy descriptor cleanup"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 2,
+          "guard": "kernel-global namespace",
+          "code": "use crate::{KernelDisk, KERNEL_VFS};",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "partition persistence and fresh remount checks",
+          "replacement": "protected attach, withdrawal and independent closed-image verification"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 17,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = KERNEL_VFS.lock();",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "partition persistence and fresh remount checks",
+          "replacement": "protected attach, withdrawal and independent closed-image verification"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 71,
+          "guard": "filesystem backend construction",
+          "code": "let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "partition persistence and fresh remount checks",
+          "replacement": "protected attach, withdrawal and independent closed-image verification"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 73,
+          "guard": "filesystem namespace construction",
+          "code": "let mut remounted: Vfs<KernelDisk> = Vfs::new();",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "partition persistence and fresh remount checks",
+          "replacement": "protected attach, withdrawal and independent closed-image verification"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 74,
+          "guard": "filesystem backend construction",
+          "code": "remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;",
+          "disposition": "REMAINS",
+          "classification": "historical qualification fixture",
+          "reachability": "feature-gated guest test",
+          "responsibility": "partition persistence and fresh remount checks",
+          "replacement": "protected attach, withdrawal and independent closed-image verification"
+        }
+      ]
+    },
+    "after": {
+      "no_growth": "PASS",
+      "strict": "FAIL",
+      "inventory": [
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6216,
+          "guard": "filesystem namespace construction",
+          "code": "fn validate_secret_parent<D: sunlight_block::BlockDevice>(vfs: &mut sunlight_fs::Vfs<D>) -> bool {"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6384,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6409,
+          "guard": "kernel-global namespace",
+          "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6471,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6528,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 6583,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 7789,
+          "guard": "kernel-global namespace",
+          "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8263,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8323,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8540,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8642,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8684,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 8761,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 9035,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 9064,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 10979,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11023,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11158,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 11950,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12056,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12228,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12269,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12333,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12377,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12428,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12454,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12486,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12540,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12581,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12661,
+          "guard": "kernel-global namespace",
+          "code": "match crate::KERNEL_VFS.lock().as_mut() {"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 12862,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 13208,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 13493,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/arch/x86_64/syscall.rs",
+          "line": 13706,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2278,
+          "guard": "kernel-global namespace",
+          "code": "pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2278,
+          "guard": "filesystem namespace construction",
+          "code": "pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2599,
+          "guard": "filesystem backend construction",
+          "code": "if sunlight_fat::Fat32::mount(view).is_some() {"
+        },
+        {
+          "path": "kernel/src/main.rs",
+          "line": 2655,
+          "guard": "filesystem backend construction",
+          "code": "let mut fat = match sunlight_fat::Fat32::mount("
+        },
+        {
+          "path": "kernel/src/memory/tmpfs.rs",
+          "line": 41,
+          "guard": "filesystem backend construction",
+          "code": "let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 64,
+          "guard": "kernel-global namespace",
+          "code": "crate::KERNEL_VFS"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 76,
+          "guard": "kernel-global namespace",
+          "code": "crate::KERNEL_VFS"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 83,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 96,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 112,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = crate::KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/native_c_guest.rs",
+          "line": 132,
+          "guard": "kernel-global namespace",
+          "code": "crate::KERNEL_VFS"
+        },
+        {
+          "path": "kernel/src/sched/mod.rs",
+          "line": 2999,
+          "guard": "kernel-global namespace",
+          "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 2,
+          "guard": "kernel-global namespace",
+          "code": "use crate::{KernelDisk, KERNEL_VFS};"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 17,
+          "guard": "kernel-global namespace",
+          "code": "let mut guard = KERNEL_VFS.lock();"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 71,
+          "guard": "filesystem backend construction",
+          "code": "let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 73,
+          "guard": "filesystem namespace construction",
+          "code": "let mut remounted: Vfs<KernelDisk> = Vfs::new();"
+        },
+        {
+          "path": "kernel/src/storage_partition_test.rs",
+          "line": 74,
+          "guard": "filesystem backend construction",
+          "code": "remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;"
+        }
+      ]
+    }
+  },
+  "validation": {
+    "ordinary_release": "PASS",
+    "registration": {
+      "status": "PASS",
+      "passed": 122
+    },
+    "isolated_release": "NOT_RUN",
+    "compressed_release": "NOT_RUN",
+    "parallel_descriptors": "NOT_RUN",
+    "scheduler": "NOT_RUN",
+    "integrated_ordinary": {
+      "vcpu_1": "NOT_RUN",
+      "vcpu_2": "NOT_RUN",
+      "vcpu_4": "NOT_RUN"
+    },
+    "normal_guarded_boot": "BLOCKED",
+    "c1e12": "NOT_RUN",
+    "mmap_exit_exec": "NOT_RUN",
+    "helios_state_capacity": "NOT_RUN",
+    "manual_mount_observation": "NOT_RUN",
+    "mount_observation_service_loss": "NOT_RUN",
+    "authenticated_btop": "NOT_RUN",
+    "two_boot_kv_recovery": "NOT_RUN"
+  },
+  "logs": "target/vfs-c2k6/"
+}

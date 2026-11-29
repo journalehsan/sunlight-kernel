@@ -33,6 +33,7 @@ pub fn archive_size(header: &[u8]) -> Result<usize, FsError> {
     Ok(size)
 }
 
+#[derive(Clone)]
 pub(crate) struct Resource {
     archive: &'static [u8],
     descriptors: &'static [u8],

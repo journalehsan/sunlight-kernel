@@ -226,6 +226,15 @@ impl Tmpfs {
             ))
     }
 
+    #[cfg(any(not(target_os = "none"), feature = "attachment-transactions"))]
+    pub(crate) fn block_capacity(&self) -> (u32, u32, u32) {
+        let unit = sunlight_mm::PAGE_SIZE;
+        let limit = self.limits.as_ref().map_or(TMPFS_DEFAULT_MAX_BYTES, |limits| limits.max_bytes);
+        let blocks = (limit / unit).min(u32::MAX as usize) as u32;
+        let available = limit.saturating_sub(self.usage().0) / unit;
+        (unit as u32, blocks, available.min(blocks as usize) as u32)
+    }
+
     /// Return the stable inode number for a filesystem-local path.
     pub fn lookup(&self, path: &str) -> Result<u64, FsError> {
         let idx = self.entry_idx(path)?;

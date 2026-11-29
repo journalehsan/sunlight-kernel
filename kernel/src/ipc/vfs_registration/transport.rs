@@ -331,6 +331,13 @@ impl Runtime {
                 })
                 .ok_or(IpcError::InvalidCapability)?;
             if file_ack {
+                #[cfg(feature = "vfs_c2j3a_native_io_test")]
+                if !cfg!(test) {
+                    crate::serial_println!(
+                        "[VFS-C2K1] file owner retired pid={} incarnation={} image={}",
+                        caller.pid, caller.incarnation, caller.address_space_generation,
+                    );
+                }
                 remote.callers[slot] = None;
             } else {
                 // Keep the lifetime reservation until independent exit/exec.
@@ -654,6 +661,16 @@ fn control_runtime(
                 .encode()
                 .map(Some)
                 .map_err(|_| IpcError::InvalidCapability)
+        }
+        api::DERIVE_STREAMS => {
+            let source = runtime.authorize_derivation(registration, input, sched)?;
+            let mut output = [0; FRAME_BYTES];
+            for (bytes, token) in output.chunks_exact_mut(8)
+                .zip(runtime.derive_spawn_streams(source, input, sched)?)
+            {
+                bytes.copy_from_slice(&token.to_le_bytes());
+            }
+            Ok(Some(output))
         }
         api::AUTHORIZE_ROOT => {
             if runtime.authorize_root(registration, input, sched)? != "/" {

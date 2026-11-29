@@ -689,6 +689,7 @@ sunlight-libc = { path = "../../sunlight-libc" }
 heapless = "0.8"
 
 [features]
+vfs-persistent-kv = []
 # Only start docserv when its optional executable is included in the image.
 default = []
 document-service = []

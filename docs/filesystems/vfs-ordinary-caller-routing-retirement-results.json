@@ -1,0 +1,34 @@
+{
+  "milestone": "VFS-C2K3",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k3.IQF1NL",
+  "candidate_retained_child_routing": {"status": "PASS"},
+  "ordinary_native_namespace": {"status": "PASS", "serial": ["virtio-final/serial.log", "usb-final/serial.log"], "marker": "[VFS-C2K3] ordinary Native applets shared retained cwd PASS"},
+  "ordinary_helios_shared_namespace_qualification": "NOT_RUN",
+  "complete_candidate_legacy_route_retirement": "PARTIAL",
+  "two_boot_kv_and_backing_file_denial": {"status": "PASS", "log": "kv.log", "serial": ["kv/boot-1.serial", "kv/boot-2.serial"]},
+  "protected_io_sync_stdio_and_storage": {
+    "virtio": {"status": "PASS", "log": "virtio-final.log"},
+    "usb": {"status": "PASS", "log": "usb-final.log"}
+  },
+  "filesystem_and_ipc_libraries": {"status": "PASS", "log": "filesystems.log"},
+  "registration_and_lifecycle": {"status": "PASS", "tests": 121, "log": "registration.log"},
+  "scheduler": {"status": "PASS", "log": "scheduler.log"},
+  "parallel_descriptors": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"},
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "persistent_candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "ownership_guards": {
+    "strict": {"status": "FAIL", "references": 71, "before": "before-check.log", "after": "after-check.log"},
+    "no_growth": {"status": "FAIL", "unmatched": 4, "before": "before-no-growth.log", "after": "after-no-growth.log"}
+  },
+  "production_cutover": "BLOCKED",
+  "preserved_failed_attempts": [
+    {"status": "FAIL", "log": "protected/serial.log", "reason": "Omitted second VirtIO PCI selector; mount reported ENOENT."},
+    {"status": "FAIL", "log": "protected-pci.log", "reason": "Previous trace census included the additional routed fstab open."},
+    {"status": "FAIL", "log": "ordinary.log", "reason": "Previous trace census included bootstrap and ordinary applet opens."}
+  ],
+  "historical_results": "vfs-persistent-kv-migration-results.json"
+}

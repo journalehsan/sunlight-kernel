@@ -120,7 +120,56 @@ fn manual_source(registry: &DeviceRegistry, transport_parent: u64) -> Option<u64
     sources.next().is_none().then_some(source)
 }
 
-#[cfg(target_os = "none")]
+// The coordinated runtime uses the same PCI walk as the first block device.
+#[cfg(all(target_os = "none", feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn reserve(
+    boot: (u8, u8, u8, u16),
+    hhdm: VirtAddr,
+    boot_may_mount_mnt: bool,
+) {
+    let boot_precedence = POLICY.lock().as_ref().is_some_and(|policy| {
+        boot_may_mount_mnt && !policy.entries.iter().any(Option::is_some)
+    });
+    BOOT_MNT_PRECEDENCE.store(boot_precedence, core::sync::atomic::Ordering::Release);
+
+    let mut candidates = alloc::vec::Vec::new();
+    unsafe {
+        sunlight_virtio::find_virtio_blk_where(|candidate| {
+            candidates.push(candidate);
+            false
+        });
+    }
+    for &candidate in &candidates {
+        if candidate == boot || candidate.3 == 0
+            || candidates.iter().any(|other| *other != candidate && other.3 == candidate.3)
+        {
+            continue;
+        }
+        let Some((mut disk, queue, bounce)) = crate::init_discovered_virtio(candidate, hhdm)
+        else {
+            continue;
+        };
+        let Some(parent) = crate::storage::register_virtio_disk(&disk) else {
+            continue;
+        };
+        if crate::storage::discover_virtio_partitions(&mut disk, parent).is_err() {
+            crate::serial_println!("[BLK]  Rejected partition table for VirtIO parent={parent}");
+            continue;
+        }
+        crate::serial_println!(
+            "[BLK]  Discovered VirtIO PCI {:02x}:{:02x}.{} parent={parent}",
+            candidate.0, candidate.1, candidate.2
+        );
+        let automatic = !boot_precedence && !cfg!(feature = "vfs_c2j2c_on_demand")
+            && POLICY.lock().as_ref().is_some_and(|policy| {
+                !policy.entries.iter().any(Option::is_some)
+                    && manual_source(&crate::storage::DEVICES.lock(), parent).is_some()
+            });
+        crate::vfs_n1j_test::install_discovered_parent(disk, queue, bounce, parent, automatic);
+    }
+}
+
+#[cfg(all(target_os = "none", not(feature = "vfs_c2j3a_candidate")))]
 pub(crate) fn reserve(
     boot: (u8, u8, u8, u16),
     hhdm: VirtAddr,

@@ -583,14 +583,11 @@ impl RetainedStorage {
             .map_err(storage_errno)?;
         let snapshot = view.snapshot().map_err(storage_errno)?;
         snapshot.install(|rows| {
-            let mut attachments = rows.iter().filter(|row| row.mountpoint != "/");
+            let mut attachments = rows.iter().filter(|row| row.source != 0);
             let count = attachments.clone().count() as u64;
             let Some(row) = attachments.nth(request.token as usize) else {
                 return Ok((count, None));
             };
-            if row.source == 0 {
-                return Err(95u64);
-            }
             let id = api::service_mount_id(request.registration.epoch, row.id).ok_or(75u64)?;
             let record = api::mount_record(id, row.source, row.protected, &row.mountpoint)
                 .ok_or(75u64)?;
@@ -902,9 +899,17 @@ fn prepare_retained(
         log("[BOOT-FAILURE] rejected before lease acquisition");
         return Err(Error::Stale);
     }
-    let reservation = namespace.reserve_device_attachment(target, protected_boot)?;
+    let reservation = namespace.reserve_device_attachment(target, protected_boot)
+        .inspect_err(|error| {
+            if cfg!(feature = "vfs-persistent-kv") {
+                log(&alloc::format!("[KV-PERSIST] reservation failed: {error:?}"));
+            }
+        })?;
     let generation = call(0x10a, request.request_id, 0, request.registration.epoch);
     if generation == u64::MAX {
+        if cfg!(feature = "vfs-persistent-kv") {
+            log("[KV-PERSIST] lease acquisition rejected");
+        }
         return Err(Error::Stale);
     }
     let lease = Arc::new(Lease(generation));
@@ -931,10 +936,27 @@ fn prepare_retained(
     };
     let prepared = stage().and_then(|mut ready| {
         if cfg!(feature = "vfs-c2i1-candidate") {
-            if protected_boot && target == "/state"
-                && matches!(ready.backend.stat("/users"), Err(FsError::NotFound))
-            {
-                ready.backend.mkdir("/users", 0, 0, 0o755)?;
+            if protected_boot && target == "/state" {
+                match ready.backend.stat("/users") {
+                    Ok(stat) if stat.file_type == sunlight_fs::FileType::Directory => {}
+                    Ok(_) => return Err(FsError::NotDir.into()),
+                    Err(FsError::NotFound) => {
+                        ready.backend.mkdir("/users", 0, 0, 0o755)?;
+                        ready.backend.sync_dir("/users")?;
+                    }
+                    Err(error) => return Err(error.into()),
+                }
+                if cfg!(feature = "vfs-persistent-kv") {
+                    match ready.backend.stat("/sunlight-kv") {
+                        Ok(stat) if stat.file_type == sunlight_fs::FileType::Directory => {}
+                        Ok(_) => return Err(FsError::NotDir.into()),
+                        Err(FsError::NotFound) => {
+                            ready.backend.mkdir("/sunlight-kv", 0, 0, 0o700)?;
+                            ready.backend.sync_dir("/sunlight-kv")?;
+                        }
+                        Err(error) => return Err(error.into()),
+                    }
+                }
             }
             drop(ready.reservation.lock(namespace)?);
             ready.lease.control(0x109)?;
@@ -972,6 +994,9 @@ fn prepare_retained(
             Ok(ready)
         }
         Err(error) => {
+            if cfg!(feature = "vfs-persistent-kv") {
+                log(&alloc::format!("[KV-PERSIST] preparation failed: {error:?}"));
+            }
             assert_eq!(Arc::strong_count(&lease), 1);
             settle(&lease)?;
             log("[VFS-C1E2] compensated reservations=0 backends=0 lease=vacant descriptors=0");

@@ -1153,6 +1153,39 @@ impl FdTable {
         Ok(())
     }
 
+    #[cfg(feature = "vfs_c1a_candidate")]
+    pub(crate) fn install_child_service_stream(
+        &mut self,
+        fd: i32,
+        source: FileDescriptor,
+        token: u64,
+        epoch: u64,
+    ) -> Result<(), FdError> {
+        assert!((0..3).contains(&fd) && source.handle.is_service());
+        assert_eq!(self.get(fd).unwrap().handle.0, fd as u32);
+        let handle = (0..3)
+            .filter_map(|slot| self.get(slot))
+            .map(|entry| entry.handle)
+            .find(|handle| handle.is_service()
+                && service_description(handle.service_index()) == Some((token, epoch)));
+        let handle = match handle {
+            Some(handle) => handle,
+            None => FileHandle::service(new_service_description(token, epoch).ok_or(FdError::NoSlots)?),
+        };
+        self.install_from(fd, FileDescriptor { handle, ..source })
+    }
+
+    #[cfg(feature = "vfs_c1a_candidate")]
+    pub(crate) fn discard_private_service_streams(&mut self) {
+        for fd in 0..3 {
+            if self.get(fd).is_some_and(|entry| entry.handle.is_service()) {
+                self.take(fd).expect("private service stream");
+                self.install_at(fd, FileHandle(fd as u32), CapRights::new(0), 0)
+                    .expect("valid private stream slot");
+            }
+        }
+    }
+
     /// Check if fd has required rights
     pub fn check_rights(&self, fd: i32, required: CapRights) -> Result<(), FdError> {
         let fd_entry = self.get(fd).ok_or(FdError::InvalidFd)?;

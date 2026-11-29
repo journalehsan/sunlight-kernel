@@ -18,6 +18,11 @@ fn mounted_namespace() -> sunlight_vfs_server::directory::DirectoryNamespace {
     fs.mount_tmpfs("/", sunlight_fs::Tmpfs::new(&[])).unwrap();
     sunlight_vfs_server::directory::DirectoryNamespace::mounted(fs).unwrap()
 }
+fn mounted_namespace_with_limits(limits: sunlight_fs::TmpfsLimits) -> sunlight_vfs_server::directory::DirectoryNamespace {
+    let mut fs = sunlight_fs::Vfs::new();
+    fs.mount_tmpfs("/", sunlight_fs::Tmpfs::with_limits(&[], limits).unwrap()).unwrap();
+    sunlight_vfs_server::directory::DirectoryNamespace::mounted(fs).unwrap()
+}
 fn mounted_cwd_namespace(uid: u32, gid: u32) -> sunlight_vfs_server::directory::DirectoryNamespace {
     let namespace = mounted_namespace();
     {
@@ -103,6 +108,7 @@ pub mod sched {
         pub(crate) pending_children: crate::process::pending_state::Pending<Box<Process>, 8>,
     }
     impl Scheduler {
+        pub fn current_process_index(&self) -> Option<usize> { Some(0) }
         pub fn shared_process_index(&self, idx: usize) -> usize {
             self.processes[idx].shared_owner.unwrap_or(idx)
         }

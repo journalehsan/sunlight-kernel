@@ -1,0 +1,27 @@
+{
+  "milestone": "VFS-C2K2A",
+  "status": "INCOMPLETE",
+  "evidence_root": "target/vfs-c2k2a",
+  "blocker": "Both existing KV logs are RAM-backed; the trusted FAT handoff has no mapping for their current paths or equivalent private metadata at a durable location.",
+  "consumer_migration": "NOT_IMPLEMENTED",
+  "newly_retired_kernel_callers": [],
+  "hosted": {
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "filesystem_fat_ipc_vfs_kv": {"status": "PASS", "tests": 444, "log": "filesystem.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "production.log"},
+    "protected": {"status": "PASS", "log": "protected.log"},
+    "compressed_protected": {"status": "PASS", "log": "compressed-corrected.log"}
+  },
+  "guards": {
+    "strict": {"before": "FAIL", "after": "FAIL", "references": 71},
+    "no_growth": {"before": "FAIL", "after": "FAIL", "findings": 4},
+    "before_after_logs_identical": true
+  },
+  "native_kv_startup_and_restart": "NOT_RUN",
+  "native_regressions": "NOT_RUN",
+  "closed_image_integrity": "NOT_RUN",
+  "historical_evidence": "vfs-authoritative-trusted-state-publication-results.json"
+}

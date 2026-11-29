@@ -331,7 +331,7 @@ impl Runtime {
         }
         if !process.vfs_shared_cwd_join_allowed
             || self.chdir_busy(idx, sched)
-            || process.state != ProcessState::Running
+            || !super::can_park_caller(sched, idx)
             || process.pending_call.is_some()
             || process.ipc_reply_target.is_some()
             || owner.is_exiting()

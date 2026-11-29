@@ -1,7 +1,7 @@
 use super::*;
 use crate::linux_procfs::{self, Node, OpenFile};
 
-pub(super) fn open(_frame: &mut SyscallFrame, path: &str, flags: u64) -> u64 {
+pub(super) fn open(frame: &mut SyscallFrame, path: &str, flags: u64) -> u64 {
     let Ok(parsed) = sunlight_compat_linux::open_flags::parse(flags) else {
         return linux_errno(22);
     };
@@ -19,21 +19,12 @@ pub(super) fn open(_frame: &mut SyscallFrame, path: &str, flags: u64) -> u64 {
         return linux_errno(20);
     }
     let status = parsed.status | if parsed.cloexec { O_CLOEXEC as u32 } else { 0 };
-    #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate"))]
-    if matches!(node, Node::MountInfo(_)) && mount_observation_routed() {
-        return service_mount_observation(_frame, None, |sched, completion| {
+    if matches!(node, Node::MountInfo(_)) {
+        return service_mount_observation(frame, None, |sched, completion| {
             install(sched, node, Some(completion.payload), status)
         });
     }
-    let mountinfo = if matches!(node, Node::MountInfo(_)) {
-        match linux_procfs::mountinfo_snapshot() {
-            Ok(bytes) => Some(bytes),
-            Err(error) => return linux_errno(error),
-        }
-    } else {
-        None
-    };
-    crate::sched::with_scheduler(|sched| install(sched, node, mountinfo, status))
+    crate::sched::with_scheduler(|sched| install(sched, node, None, status))
 }
 
 fn install(sched: &mut crate::sched::Scheduler, node: Node, bytes: Option<Vec<u8>>, status: u32) -> u64 {

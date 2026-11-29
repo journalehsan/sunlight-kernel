@@ -1,0 +1,28 @@
+{
+  "milestone": "VFS-C2K2",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k2",
+  "ring3_preparation": "PARTIAL",
+  "consumer_migration": "NOT_RUN",
+  "newly_retired_kernel_callers": [],
+  "hosted": {
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "log": "descriptor.log"},
+    "registration_lifecycle": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "filesystem_fat_ipc_service_libraries": {"status": "PASS", "tests": 417, "log": "filesystem-lib.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "production.log"},
+    "protected": {"status": "PASS", "log": "protected.log"},
+    "compressed_protected": {"status": "PASS", "log": "compressed-resources.log"}
+  },
+  "guards": {
+    "strict": {"before": "FAIL", "after": "FAIL", "references": 71},
+    "no_growth": {"before": "FAIL", "after": "FAIL", "findings": 4},
+    "before_after_logs_identical": true
+  },
+  "native_trusted_state_and_consumer": "NOT_RUN",
+  "native_regressions": "NOT_RUN",
+  "historical_saved_elf": {"status": "FAIL", "cases": 6, "cause": "unresolved", "evidence": "vfs-service-owned-stdio-inheritance-results.json"},
+  "historical_fresh_source_built": {"status": "PASS", "cases": 6, "evidence": "vfs-service-owned-stdio-inheritance-results.json"},
+  "guarded_production_root_cutover": "BLOCKED"
+}

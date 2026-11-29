@@ -579,6 +579,9 @@ fn main() {
         println!("cargo:rerun-if-changed=../services/vfs_server");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
         let mut features = String::from("vfs-c2e-candidate");
+        if env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some() {
+            features.push_str(",vfs-persistent-kv");
+        }
         if env::var_os("CARGO_FEATURE_VFS_SHUTDOWN_DELAY_TEST").is_some() {
             features.push_str(",vfs-shutdown-delay-test");
         }
@@ -587,6 +590,9 @@ fn main() {
         }
         if env::var_os("CARGO_FEATURE_VFS_C2I1_CANDIDATE").is_some() {
             features.push_str(",vfs-c2i1-candidate");
+        }
+        if env::var_os("CARGO_FEATURE_VFS_C2J1B_NATIVE_TEST").is_some() {
+            features.push_str(",vfs-c2j1b-native-test,sunlight-fs/vfs-c2j1b-fixture");
         }
         if env::var_os("CARGO_FEATURE_BOOT_RESOURCES").is_some() {
             features.push_str(",boot-resources");
@@ -687,6 +693,7 @@ fn main() {
 
     if env::var_os("CARGO_FEATURE_VFS_C2J3A_CANDIDATE").is_some() {
         println!("cargo:rerun-if-changed=../services/init");
+        println!("cargo:rerun-if-env-changed=SUNLIGHT_VFS_SHARED_NAMESPACE_TEST");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
         let native_io = env::var_os("CARGO_FEATURE_VFS_C2J3A_NATIVE_IO_TEST").is_some();
         if native_io {
@@ -712,7 +719,9 @@ fn main() {
                 package: "sunlight-init",
                 output: "sunlight-init",
                 rustflags: service_rustflags,
-                args: &["--release", "--features", if env::var_os("CARGO_FEATURE_VFS_BOOT_PUBLICATION_FAILURE_TEST").is_some() {
+                args: &["--release", "--features", if env::var_os("CARGO_FEATURE_VFS_C2K2B2_NATIVE_TEST").is_some() {
+                    "vfs-persistent-kv-test"
+                } else if env::var_os("CARGO_FEATURE_VFS_BOOT_PUBLICATION_FAILURE_TEST").is_some() {
                     "vfs-boot-publication-failure"
                 } else if env::var_os("CARGO_FEATURE_VFS_BOOT_SERVICE_LOSS_TEST").is_some() {
                     "vfs-boot-service-loss"
@@ -832,7 +841,11 @@ fn main() {
             package: "sunlightd",
             output: "sunlightd",
             rustflags: service_rustflags,
-            args: &["--release"],
+            args: if env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some() {
+                &["--release", "--features", "vfs-persistent-kv"]
+            } else {
+                &["--release"]
+            },
         },
         EmbeddedBinary {
             package: "rand_service",
@@ -1127,7 +1140,11 @@ fn main() {
             rustflags: service_rustflags,
             args: &[
                 "--features",
-                "sunlightos",
+                if env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some() {
+                    "sunlightos,persistent-state"
+                } else {
+                    "sunlightos"
+                },
                 "--no-default-features",
                 "--release",
             ],
@@ -1174,7 +1191,11 @@ fn main() {
             package: "sunlight-account-broker",
             output: "sunlight-account-broker",
             rustflags: service_rustflags,
-            args: &["--features", "native-service", "--release"],
+            args: &["--features", if env::var_os("CARGO_FEATURE_VFS_C2K2B2_NATIVE_TEST").is_some() {
+                "native-service,vfs-persistent-kv-test"
+            } else {
+                "native-service"
+            }, "--release"],
         },
         EmbeddedBinary {
             package: "sunlight-tls",
@@ -1388,6 +1409,24 @@ fn main() {
     ];
 
     for bin in binaries {
+        let isolated = (env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some()
+            && matches!(bin.output, "sunlight-kv" | "sunlightd"))
+            || (env::var_os("CARGO_FEATURE_VFS_C2K2B2_NATIVE_TEST").is_some()
+                && bin.output == "sunlight-account-broker");
+        if isolated {
+            println!("cargo:rerun-if-changed=../{}/src", if bin.output == "sunlightd" {
+                "services/sunlightd"
+            } else {
+                bin.output
+            });
+            build_package(
+                workspace_root,
+                &scratch_target_dir.join("vfs-persistent-kv"),
+                &PathBuf::from(env::var_os("OUT_DIR").unwrap()),
+                bin,
+            );
+            continue;
+        }
         let path = release_dir.join(bin.output);
         let needs_build = !path.exists() || !userspace_elf_looks_valid(&path);
         if needs_build {

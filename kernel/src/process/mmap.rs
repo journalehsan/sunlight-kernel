@@ -13,7 +13,7 @@ use core::sync::atomic::{AtomicU64, Ordering};
 use x86_64::structures::paging::{Page, PageTableFlags, PhysFrame, Size4KiB};
 use x86_64::{PhysAddr, VirtAddr};
 
-#[cfg(all(debug_assertions, feature = "vfs_service_private_mmap"))]
+#[cfg(any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap")))]
 pub(crate) mod service;
 
 const MMAP_REGION_BASE: u64 = 0x10_0000_0000;
@@ -249,75 +249,7 @@ pub fn sys_mmap(
         return map_shared_fd(addr, length, prot, fd, offset, pmm, sched);
     }
     if flags & MAP_ANONYMOUS == 0 && sched.current_process().is_linux_compat() {
-        if flags & MAP_PRIVATE == 0
-            || flags & !(MAP_PRIVATE | MAP_FIXED | MAP_FIXED_NOREPLACE) != 0
-        {
-            return Err(MmapError::InvalidFlags);
-        }
-        let (_, span) = checked_page_layout(length).map_err(|_| MmapError::InvalidAddress)?;
-        if offset & 4095 != 0
-            || offset.checked_add(span).is_none_or(|end| end > i64::MAX as u64)
-        {
-            return Err(MmapError::InvalidAddress);
-        }
-        let descriptor = sched
-            .current_shared_process()
-            .fd_table
-            .get(fd)
-            .ok_or(MmapError::BadFd)?;
-        if !descriptor.handle.is_vfs() {
-            return Err(MmapError::Unsupported);
-        }
-        if !descriptor.rights.contains(CapRights::new(CapRights::READ)) {
-            return Err(MmapError::PermissionDenied);
-        }
-        let handle = sunlight_fs::vfs::FileHandle(descriptor.handle.vfs_handle());
-        // Keep the descriptor live under the scheduler lock and serialize
-        // reads against VFS writers for the duration of the copy.
-        let mut guard = crate::KERNEL_VFS.lock();
-        let vfs = guard.as_mut().ok_or(MmapError::FileIo)?;
-        let stat = vfs.fstat_handle(handle).map_err(|_| MmapError::FileIo)?;
-        if stat.file_type != sunlight_fs::vfs::FileType::File {
-            return Err(MmapError::Unsupported);
-        }
-        let mut populate = |index: u64, frame: PhysAddr, hhdm: VirtAddr| {
-            let file_offset = (offset + index * 4096) as usize;
-            let count = stat.size.saturating_sub(file_offset).min(4096);
-            if count == 0 {
-                return Ok(());
-            }
-            // The frame is sanitized, exclusively owned, and still unpublished.
-            let bytes = unsafe {
-                core::slice::from_raw_parts_mut((hhdm + frame.as_u64()).as_mut_ptr::<u8>(), count)
-            };
-            let mut done = 0;
-            while done < count {
-                let read = vfs.read(handle, file_offset + done, &mut bytes[done..])
-                    .map_err(|_| MmapError::FileIo)?;
-                if read == 0 {
-                    return Err(MmapError::FileIo);
-                }
-                done += read;
-            }
-            Ok(())
-        };
-        let addr = if flags & (MAP_FIXED | MAP_FIXED_NOREPLACE) == 0 {
-            0
-        } else {
-            addr
-        };
-        return map_private_kind(
-            addr,
-            length,
-            prot,
-            flags,
-            pmm,
-            sched,
-            MappingKind::Anonymous,
-            false,
-            Some(&mut populate),
-            false,
-        );
+        return Err(MmapError::Unsupported);
     }
     if fd != -1 || offset != 0 {
         return Err(MmapError::InvalidFlags);

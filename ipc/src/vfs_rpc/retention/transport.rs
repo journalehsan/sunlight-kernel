@@ -23,6 +23,7 @@ pub const INITIAL_CWD: u64 = 5;
 /// Exact retained source for a kernel-staged spawn/exec handoff. The source
 /// lease stays owned until the child preparation settles, even after retirement.
 pub const DERIVE_SOURCE: u64 = 8;
+pub const DERIVE_STREAMS: u64 = 13;
 pub const CWD_BYTES: usize = 8 + 4096;
 
 pub fn has_input(operation: u64) -> bool {
@@ -30,6 +31,7 @@ pub fn has_input(operation: u64) -> bool {
         operation,
         REPLY
             | DERIVE_SOURCE
+            | DERIVE_STREAMS
             | AUTHORIZE_ROOT
             | INITIAL_CWD
             | crate::vfs_rpc::file_transport::REPLY
@@ -56,7 +58,7 @@ pub fn is_control_wakeup(message: &crate::IpcMsg) -> bool {
 pub fn copy_length(operation: u64, epoch: u64, length: u64, reserved: [u64; 3]) -> Option<usize> {
     let expected = match operation {
         SNAPSHOT if epoch == 0 => REGISTRATION_BYTES,
-        NEXT | REPLY | AUTHORIZE_ROOT | DERIVE_SOURCE if epoch != 0 => FRAME_BYTES,
+        NEXT | REPLY | AUTHORIZE_ROOT | DERIVE_SOURCE | DERIVE_STREAMS if epoch != 0 => FRAME_BYTES,
         STATUS if epoch != 0 => STATUS_BYTES,
         INITIAL_CWD if epoch != 0 => CWD_BYTES,
         super::super::chdir_transport::CONTEXT if epoch != 0 => {
@@ -118,6 +120,27 @@ pub fn derive_source(epoch: u64, retain: &[u8; FRAME_BYTES]) -> Option<super::Re
         }
         _ => None,
     }
+}
+
+pub fn derive_streams(epoch: u64, retain: &[u8; FRAME_BYTES]) -> Option<[u64; 3]> {
+    let mut bytes = *retain;
+    let (status, _) = unsafe {
+        crate::raw_syscall(
+            crate::SunlightSyscall::VfsRetention,
+            DERIVE_STREAMS,
+            bytes.as_mut_ptr() as u64,
+            FRAME_BYTES as u64,
+            epoch,
+            0,
+            0,
+            0,
+        )
+    };
+    (status == 0).then(|| {
+        core::array::from_fn(|fd| {
+            u64::from_le_bytes(bytes[fd * 8..(fd + 1) * 8].try_into().unwrap())
+        })
+    })
 }
 
 pub fn initial_cwd(epoch: u64, retain: &[u8; FRAME_BYTES]) -> Option<[u8; CWD_BYTES]> {

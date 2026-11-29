@@ -547,7 +547,7 @@ fn copied_control_correlates_real_pins_and_compensates_changed_credentials() {
     let reg = identity.registration;
     let mut service = Service::<4, 4, 2>::new();
     service.bind(reg).unwrap();
-    let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();
+    let namespace = crate::mounted_namespace();
     kernel.queue_namespace(identity, LOOKUP_METADATA).unwrap();
     let bytes = call(&mut kernel, &sched, &caps, 3, api::NEXT, reg.epoch, &[])
         .unwrap()
@@ -633,7 +633,7 @@ fn failed_copy_never_retransmits_retain_and_late_success_releases_after_retireme
     let reg = identity.registration;
     let mut service = Service::<4, 4, 2>::new();
     service.bind(reg).unwrap();
-    let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();
+    let namespace = crate::mounted_namespace();
     kernel.queue_namespace(identity, LOOKUP_METADATA).unwrap();
     let bytes = call(&mut kernel, &sched, &caps, 3, api::NEXT, reg.epoch, &[])
         .unwrap()
@@ -696,7 +696,7 @@ fn copied_control_installs_once_and_releases_only_after_local_drain() {
     let reg = identity.registration;
     let mut service = Service::<4, 4, 2>::new();
     service.bind(reg).unwrap();
-    let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();
+    let namespace = crate::mounted_namespace();
     kernel.queue_namespace(identity, LOOKUP_METADATA).unwrap();
     let bytes = call(&mut kernel, &sched, &caps, 3, api::NEXT, reg.epoch, &[])
         .unwrap()
@@ -880,7 +880,7 @@ fn caller_barrier_retries_blocks_later_retains_and_compensates_inflight_success(
     let Frame::Retain { scope, .. } = Frame::decode(&bytes).unwrap() else {
         panic!()
     };
-    let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();
+    let namespace = crate::mounted_namespace();
     service.install(reg, scope, &namespace, "/", "/").unwrap();
     let success = service.request(reg, &bytes).unwrap();
     let Frame::Retained(receipt) = success else {
@@ -1125,7 +1125,7 @@ impl sunlight_vfs_server::runtime::control::Control for Channel<'_> {
 fn shared_poll_retries_caller_barriers_across_epochs_and_preserves_reused_pid() {
     let (mut kernel, mut sched, caps, identity) = setup();
     let old = identity.registration;
-    let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();
+    let namespace = crate::mounted_namespace();
     let mut service = Service::<2, 2, 2>::new();
     service.bind(old).unwrap();
     kernel.queue_namespace(identity, LOOKUP_METADATA).unwrap();
@@ -1254,7 +1254,7 @@ fn service_poll_retires_old_policy_retries_release_and_services_replacement() {
     let Frame::Retain { scope, .. } = retain else {
         panic!()
     };
-    let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();
+    let namespace = crate::mounted_namespace();
     service.install(old, scope, &namespace, "/", "/").unwrap();
     let mut channel = Channel {
         kernel: &mut kernel,

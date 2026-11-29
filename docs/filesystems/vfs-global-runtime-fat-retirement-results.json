@@ -1,0 +1,53 @@
+{
+  "milestone": "VFS-C2J4",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-global-runtime-fat-retirement",
+  "retirement": {
+    "status": "BLOCKED",
+    "constructor_count_before": 5,
+    "constructor_count_after": 5,
+    "call_sites_removed": 0,
+    "before": "before-constructors.log",
+    "after": "final-constructors.log",
+    "production_blocker": "Legacy pathname, cwd and executable routing still depends on KERNEL_VFS. The persistent boot, trusted state and manual/fstab producers require coordinated activation with service root and mount admission."
+  },
+  "guards": {
+    "strict": {"before": "FAIL", "after": "FAIL", "before_count": 71, "after_count": 71, "logs": ["before-check.log", "final-check.log"]},
+    "no_growth": {
+      "before": "FAIL",
+      "after": "FAIL",
+      "findings": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"],
+      "logs": ["before-no-growth.log", "final-no-growth.log"]
+    }
+  },
+  "native": {
+    "mixed_shutdown": {"status": "PASS", "log": "shutdown-mixed-v2/serial.log", "closed_images": ["shutdown-mixed-v2/boot-fsck.log", "shutdown-mixed-v2/other-fsck.log"]},
+    "virtio_shutdown": {"status": "PASS", "log": "shutdown-virtio-v2/serial.log"},
+    "busy_retry_and_unchanged_ownership": {"status": "PASS", "logs": ["shutdown-mixed-v2/serial.log", "shutdown-virtio-v2/serial.log"]},
+    "delayed_shutdown_acknowledgement": {"status": "PASS", "log": "delayed/serial.log"},
+    "protected_publication_compensation": {"status": "PASS", "log": "publication/serial.log"},
+    "unexpected_retirement": {"status": "PASS", "log": "service-loss/serial.log"},
+    "earlier_c1e10_to_c1e12_matrix": {"status": "NOT_RUN"},
+    "usb_reset_and_dma_reclamation": {"status": "NOT_RUN"},
+    "post_insertion_publication_rejection": {"status": "NOT_RUN"},
+    "guarded_ordinary_boot": {"status": "BLOCKED"},
+    "historical_c2c_checksum": {"status": "BLOCKED"}
+  },
+  "host": {
+    "storage_filesystem_ipc_service_transport": {"status": "PASS", "tests": 520, "log": "host.log"},
+    "parallel_descriptor": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "scheduler": {"status": "PASS", "log": "scheduler-final-detail.log"}
+  },
+  "release": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "retained_failed_attempts": [
+    {"status": "FAIL", "log": "shutdown-mixed/serial.log", "reason": "Fixture assumed VirtIO indexed before USB."},
+    {"status": "FAIL", "log": "shutdown-virtio/serial.log", "reason": "Bootstrap init was not admitted for protected ordinary file open."},
+    {"status": "FAIL", "log": "scheduler-detail.log", "reason": "Hosted dispatcher extraction omitted the aligned idle stack helper."},
+    {"status": "FAIL", "log": "scheduler-retest-detail.log", "reason": "First extraction pattern did not match the aligned stack declaration."}
+  ]
+}

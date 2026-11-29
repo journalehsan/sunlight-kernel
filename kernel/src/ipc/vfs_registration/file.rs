@@ -31,7 +31,6 @@ pub(super) struct Publication {
     executable: bool,
     private: bool,
     buffer: alloc::vec::Vec<u8>,
-    #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     observation: Option<(Receipt, alloc::vec::Vec<u8>, [u64; 2])>,
     dispatched: bool,
 }
@@ -45,7 +44,6 @@ impl Publication {
 /// One caller-owned file request. Borrowed paths and payloads stay valid only
 /// for the duration of the syscall that admits them.
 pub(crate) enum FileOperation<'a> {
-    #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     ObserveMount { path: Option<&'a str> },
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     MutateNamespace { op: u64, flags: u64, anchor: u64, paths: &'a str, storage_admin: bool },
@@ -94,6 +92,9 @@ pub(crate) enum FileOperation<'a> {
     Truncate {
         token: u64,
     },
+    Sync {
+        token: u64,
+    },
     Close {
         token: u64,
     },
@@ -116,7 +117,6 @@ impl FileOperation<'_> {
         match *self {
             #[cfg(feature = "vfs_c2j3a_candidate")]
             Self::SettleShutdown => 0,
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::ObserveMount { .. } => 0,
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::MutateNamespace { anchor, .. } => anchor,
@@ -141,6 +141,7 @@ impl FileOperation<'_> {
             | Self::Seek { token, .. }
             | Self::Stat { token }
             | Self::Truncate { token }
+            | Self::Sync { token }
             | Self::Close { token }
             | Self::Dup { token } => token,
         }
@@ -150,9 +151,7 @@ impl FileOperation<'_> {
         match self {
             #[cfg(feature = "vfs_c2j3a_candidate")]
             Self::SettleShutdown => api::SETTLE_SHUTDOWN,
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::ObserveMount { path: None } => api::MOUNTINFO,
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::ObserveMount { path: Some(_) } => api::STATFS,
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::MutateNamespace { op, .. } => *op,
@@ -180,6 +179,7 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectory { .. } => api::READ_DIRECTORY,
             Self::Truncate { .. } => api::TRUNCATE,
+            Self::Sync { .. } => api::SYNC,
             Self::Close { .. } => api::CLOSE,
             Self::Dup { .. } => api::DUP,
         }
@@ -390,9 +390,9 @@ impl Runtime {
             .iter()
             .position(|p| process_identity(p) == identity.caller && !p.is_exiting())
             .ok_or(Error::Identity)?;
-        if sched.processes[idx].state != ProcessState::Running
+        if !super::can_park_caller(sched, idx)
             || sched.processes[idx].pending_call.is_some()
-            || sched.processes[idx].ipc_reply_target.is_some()
+            || file_reply_conflict(&sched.processes[idx])
             || self.caller_publication(identity.caller).is_some()
         {
             return Err(Error::Busy);
@@ -413,7 +413,6 @@ impl Runtime {
         }
         let request_id = self.file_ids.allocate().ok_or(Error::Capacity)?;
         let (op, token, arg0, arg1, payload, receipt_words) = match &operation {
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             FileOperation::ObserveMount { path } => {
                 let receipt = receipt.ok_or(Error::NotReady)?;
                 (operation.op(), 0, 0, 0, path.unwrap_or("").as_bytes(),
@@ -501,6 +500,7 @@ impl Runtime {
             }
             FileOperation::Stat { token } => (api::STAT, *token, 0, 0, &[][..], None),
             FileOperation::Truncate { token } => (api::TRUNCATE, *token, 0, 0, &[][..], None),
+            FileOperation::Sync { token } => (api::SYNC, *token, 0, 0, &[][..], None),
             FileOperation::Close { token } => (api::CLOSE, *token, 0, 0, &[][..], None),
             FileOperation::Dup { token } => (api::DUP, *token, 0, 0, &[][..], None),
         };
@@ -511,8 +511,9 @@ impl Runtime {
         // authenticated caller against an already-open token, and the codec
         // rejects credential words on those operations.
         let (uid, gid) = match &operation {
+            FileOperation::ObserveMount { .. } => (identity.uid, identity.gid),
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
-            FileOperation::ObserveMount { .. } | FileOperation::MutateNamespace { .. } => (identity.uid, identity.gid),
+            FileOperation::MutateNamespace { .. } => (identity.uid, identity.gid),
             FileOperation::Open { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::PublishPrivate { .. } => (identity.uid, identity.gid),
@@ -552,7 +553,6 @@ impl Runtime {
             .try_reserve_exact(api::FRAME_BYTES)
             .map_err(|_| Error::Capacity)?;
         buffer.extend_from_slice(&bytes);
-        #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
         let observation = if api::retained_path(op) {
             let mut path = alloc::vec::Vec::new();
             path.try_reserve_exact(payload.len()).map_err(|_| Error::Capacity)?;
@@ -575,7 +575,6 @@ impl Runtime {
             executable: op == api::OPEN && arg0 & api::OPEN_EXECUTABLE != 0,
             private: operation.private(),
             buffer,
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             observation,
             dispatched: false,
         });
@@ -633,7 +632,6 @@ impl Runtime {
                 registration,
             },
             op: api::CLOSE,
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             observation: None,
             dispatched: false,
             replied: false,
@@ -711,7 +709,7 @@ impl Runtime {
             crate::serial_println!("[VFS-C1E10] pulled publication {}", id);
         }
         #[cfg(feature = "vfs_c1e2_test")]
-        if api::mount_mutation(publication.op) {
+        if api::mount_mutation(publication.op) || publication.op == api::SETTLE_SHUTDOWN {
             for pending in self.file_publications.iter_mut().flatten() {
                 if pending.identity.registration == registration
                     && pending.replied && api::mount_observation(pending.op)
@@ -795,6 +793,13 @@ impl Runtime {
                 })
             })
             .ok_or(Error::Identity)?;
+        #[cfg(feature = "vfs_c2j3a_native_io_test")]
+        if reply.op == api::SYNC {
+            crate::serial_println!(
+                "[VFS-C2K2B1] authenticated service sync reply request={} epoch={} errno={}",
+                reply.request_id, registration.epoch, reply.errno
+            );
+        }
         #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
         if (api::namespace_mutation(reply.op) || matches!(reply.op, api::STAT_AT | api::READ_DIRECTORY))
             && !self.namespace_mutation_live(self.file_publications[slot].as_ref().unwrap(), sched)
@@ -888,7 +893,10 @@ impl Runtime {
             .is_some_and(|publication| matches!(publication.op, api::TRANSFER | api::CLOSE));
         #[cfg(feature = "vfs_c2j3a_native_io_test")]
         if reply.op == api::CLOSE {
-            if reply.errno == 0 {
+            if reply.errno == 0 && sched.processes.iter().any(|process| {
+                process_identity(process) == reply.caller
+                    && matches!(process.name_str(), "cat" | "helios-boot-io")
+            }) {
                 crate::vfs_n1j_test::record_boot_io_close_ack();
             }
             crate::serial_println!("[BOOT-IO] service close acknowledged pid={} epoch={} errno={}",
@@ -908,7 +916,7 @@ impl Runtime {
             .position(|p| process_identity(p) == caller && !p.is_exiting())
         {
             if sched.processes[idx].pending_call.is_none()
-                && sched.processes[idx].ipc_reply_target.is_none()
+                && !file_reply_conflict(&sched.processes[idx])
                 && sched.processes[idx].state == ProcessState::BlockedOnIpc
             {
                 super::super::wake_terminal(sched, idx);
@@ -979,7 +987,6 @@ impl Runtime {
                 registration,
             },
             op: api::TRANSFER,
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             observation: None,
             dispatched: false,
             replied: false,
@@ -1148,7 +1155,7 @@ impl Runtime {
                 .position(|p| process_identity(p) == publication.identity.caller && !p.is_exiting())
             {
                 if sched.processes[idx].pending_call.is_some()
-                    || sched.processes[idx].ipc_reply_target.is_some()
+                    || file_reply_conflict(&sched.processes[idx])
                 {
                     continue;
                 }
@@ -1181,6 +1188,17 @@ fn private_caller_live(identity: AdmissionIdentity, sched: &Scheduler) -> bool {
 
 /// Kernel-origin entry only. The caller must yield through the scheduler and
 /// retain its exact operation until terminal delivery or cleanup.
+fn file_reply_conflict(process: &crate::process::Process) -> bool {
+    if process.ipc_reply_target.is_none() {
+        return false;
+    }
+    #[cfg(feature = "vfs_c2k2b2_candidate")]
+    if process.trusted_kv_service {
+        return false;
+    }
+    true
+}
+
 pub(crate) fn file_call(
     pid: usize,
     operation: FileOperation<'_>,
@@ -1199,14 +1217,14 @@ pub(crate) fn file_call(
                 | api::UNMOUNT_STORAGE | api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN));
     let candidate_path = cfg!(feature = "vfs_c2e_candidate")
         && (operation.op() == api::OPEN || api::retained_path(operation.op()) || descriptor.is_some());
-    if !routed && !storage && !candidate_path {
+    if !routed && !storage && !candidate_path && !api::mount_observation(operation.op()) {
         return Err(Error::Identity);
     }
     if sched
         .processes
         .iter()
         .find(|p| p.pid == pid)
-        .is_some_and(|p| p.pending_call.is_some() || p.ipc_reply_target.is_some())
+        .is_some_and(|p| p.pending_call.is_some() || file_reply_conflict(p))
     {
         return Err(Error::Busy);
     }
@@ -1245,9 +1263,9 @@ pub(crate) fn file_call(
             {
                 return Err(Error::Busy);
             }
-            #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             if let Some((path, flags)) = match &operation {
                 FileOperation::ObserveMount { path } => Some((path.unwrap_or(""), [0, 0])),
+                #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
                 FileOperation::MutateNamespace { paths, flags, .. } => Some((*paths, [*flags, 0])),
                 #[cfg(feature = "vfs_c2e_candidate")]
                 FileOperation::ReadDirectory { path, offset, count } => {
@@ -1295,7 +1313,9 @@ pub(crate) fn file_call(
             if let Some(completion) = runtime.take_file(caller, op) {
                 return Ok(FileCall::Complete(completion));
             }
-            runtime.wake_file_callers(sched);
+            // A wake may reach the owning CPU before it switches away. Park
+            // the same request again if its own completion has yet to arrive.
+            sched.processes[idx].state = ProcessState::BlockedOnIpc;
             return Ok(FileCall::Pending);
         }
     }
@@ -1326,8 +1346,11 @@ pub(crate) fn file_call(
         runtime.check_descriptor(identity, descriptor)?;
     }
     let receipt = match &operation {
+        FileOperation::ObserveMount { .. } => {
+            Some(runtime.caller_receipt(identity).ok_or(Error::NotReady)?)
+        }
         #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
-        FileOperation::ObserveMount { .. } | FileOperation::MutateNamespace { .. } => {
+        FileOperation::MutateNamespace { .. } => {
             Some(runtime.caller_receipt(identity).ok_or(Error::NotReady)?)
         }
         #[cfg(feature = "vfs_c2e_candidate")]
@@ -1464,7 +1487,7 @@ pub(crate) fn retire_storage_fixture_caller(
 }
 
 /// Drop the exact cancelled mapping read without touching ordinary Close.
-#[cfg(all(not(test), debug_assertions, feature = "vfs_service_private_mmap"))]
+#[cfg(all(not(test), any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap"))))]
 pub(crate) fn cancel_mapping_read(caller: Caller, epoch: u64, token: u64) {
     RUNTIME.lock().cancel_mapping_read(caller, epoch, token);
 }

@@ -92,7 +92,7 @@ fn apply_mount(device: u64, target: &str) -> Result<(), i64> {
 
 fn apply_fstab() -> Result<(), i64> {
     use sunlight_utils::fstab;
-    // Native reads reach KERNEL_VFS; reject oversized input instead of parsing a prefix.
+    // Reject oversized input instead of parsing a prefix.
     let fd = sunlight_libc::open(b"/etc/fstab").map_err(|_| {
         diagnostic(format_args!("[FSTAB] cannot open /etc/fstab"));
         -5

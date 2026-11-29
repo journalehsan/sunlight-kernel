@@ -280,6 +280,13 @@ pub extern "C" fn _start() -> ! {
     };
     #[cfg(not(feature = "boot-resources"))]
     let seed = sunlight_fs::INITRAMFS;
+    #[cfg(feature = "vfs-persistent-kv")]
+    let filtered_seed: alloc::vec::Vec<_> = seed.iter()
+        .filter(|entry| !entry.path.starts_with("/state/"))
+        .cloned()
+        .collect();
+    #[cfg(feature = "vfs-persistent-kv")]
+    let seed = alloc::boxed::Box::leak(filtered_seed.into_boxed_slice());
     let boot_mountpoint = mount_from_fstab(&mut vfs, &mut boot, seed);
     #[cfg(feature = "vfs-c2i1-candidate")]
     if matches!(vfs.stat("/boot"), Err(FsError::NotFound)) {
@@ -1127,6 +1134,9 @@ fn handle_request(state: &mut State, msg: IpcMsg) -> IpcMsg {
 
 /// Open a VFS path, routing /boot/* to BootFs.
 fn open_path(state: &mut State, path: &str) -> IpcMsg {
+    if cfg!(feature = "vfs-persistent-kv") && state.vfs.lock().is_trusted_state_path(path) {
+        return error_reply(FsError::PermissionDenied);
+    }
     if cfg!(feature = "vfs-c2e-candidate")
         && sunlight_ipc::vfs_rpc::file_transport::private_child(path)
     {
@@ -1432,6 +1442,9 @@ fn protected_mutation(path: &str) -> bool {
 }
 
 fn mkdir_path(state: &mut State, path: &str, uid: u32, gid: u32, mode: u16) -> IpcMsg {
+    if cfg!(feature = "vfs-persistent-kv") && state.vfs.lock().is_trusted_state_path(path) {
+        return error_reply(FsError::PermissionDenied);
+    }
     if protected_mutation(path) {
         return error_reply(FsError::PermissionDenied);
     }
@@ -1505,6 +1518,9 @@ fn chown_path(state: &mut State, path: &str, uid: u32, gid: u32) -> IpcMsg {
 }
 
 fn unlink_path(state: &mut State, path: &str) -> IpcMsg {
+    if cfg!(feature = "vfs-persistent-kv") && state.vfs.lock().is_trusted_state_path(path) {
+        return error_reply(FsError::PermissionDenied);
+    }
     if protected_mutation(path) {
         return error_reply(FsError::PermissionDenied);
     }
@@ -1518,6 +1534,12 @@ fn unlink_path(state: &mut State, path: &str) -> IpcMsg {
 }
 
 fn rename_path(state: &mut State, old: &str, new: &str) -> IpcMsg {
+    if cfg!(feature = "vfs-persistent-kv") {
+        let vfs = state.vfs.lock();
+        if vfs.is_trusted_state_path(old) || vfs.is_trusted_state_path(new) {
+            return error_reply(FsError::PermissionDenied);
+        }
+    }
     if protected_mutation(old) || protected_mutation(new) {
         return error_reply(FsError::PermissionDenied);
     }

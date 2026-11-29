@@ -2,6 +2,8 @@
 .global _start
 .text
 _start:
+    cmpq $2, (%rsp)
+    je inherited_stdio
     mov $41, %r12d
     mov $262, %eax                 /* newfstatat */
     mov $-100, %edi                /* AT_FDCWD */
@@ -81,6 +83,35 @@ syscall_failed:
     neg %eax
     add $128, %eax
     mov %eax, %r12d
+    jmp fail
+inherited_stdio:
+    mov $61, %r12d
+    xor %eax, %eax
+    xor %edi, %edi
+    lea contents(%rip), %rsi
+    mov $4, %edx
+    syscall
+    cmp $4, %rax
+    jne fail
+    cmpl $0x696c6e75, contents(%rip)
+    jne fail
+    inc %r12d
+    mov $1, %eax
+    mov $1, %edi
+    lea stdout_bytes(%rip), %rsi
+    mov $3, %edx
+    syscall
+    cmp $3, %rax
+    jne fail
+    inc %r12d
+    mov $1, %eax
+    mov $2, %edi
+    lea stderr_bytes(%rip), %rsi
+    mov $3, %edx
+    syscall
+    cmp $3, %rax
+    jne fail
+    mov $37, %r12d
 fail:
     mov $60, %eax                  /* exit */
     mov %r12d, %edi
@@ -90,6 +121,8 @@ fail:
 .section .rodata
 path: .asciz "/boot/PROBE/DATA.TXT"
 absent: .asciz "/boot/PROBE/MISSING.TXT"
+stdout_bytes: .ascii "out"
+stderr_bytes: .ascii "err"
 payload: .ascii "Sunlight protected boot ordinary file payload\n"
 .set payload_length, . - payload
 

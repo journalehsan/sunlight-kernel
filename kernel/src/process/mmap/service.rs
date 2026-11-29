@@ -1,4 +1,4 @@
-//! Isolated service-file continuation. No user leaf exists during IPC.
+//! Service-file continuation. No user leaf exists during IPC.
 use super::*;
 #[path = "read_progress.rs"]
 mod read_progress;
@@ -272,6 +272,7 @@ impl Transaction {
             Ok(())
         };
         let mut pmm = crate::PMM.lock();
+        #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         let counts = |sched: &Scheduler, pmm: &PhysicalMemoryManager| {
             let owner = sched.current_memory_owner();
             (
@@ -281,13 +282,16 @@ impl Transaction {
                 owner.mmap_next,
             )
         };
+        #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         let before = counts(sched, &pmm);
+        #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         let allocation_limit = match self.fault {
             2 => Some(0),
             3 | 5 => Some(1),
             6 => Some(4),
             _ => None,
         };
+        #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         if let Some(limit) = allocation_limit {
             pmm.fail_test_allocations_after(limit);
         }
@@ -303,6 +307,7 @@ impl Transaction {
             Some(&mut populate),
             true,
         );
+        #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         if allocation_limit.is_some() {
             pmm.clear_test_allocation_failure();
             assert_eq!(result, Err(MmapError::NoMemory));

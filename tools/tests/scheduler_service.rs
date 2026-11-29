@@ -220,7 +220,7 @@ mod process {
 mod sunlight_ipc {
     pub(crate) use crate::cpu_accounting;
 }
-static mut CORE_IDLE_STACKS: [[u8; 128]; 1] = [[0; 128]];
+// PRODUCTION_IDLE_STACKS
 fn build_kernel_idle_frame(_: u64) -> u64 {
     999
 }

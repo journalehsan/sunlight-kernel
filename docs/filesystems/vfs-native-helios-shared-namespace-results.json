@@ -1,0 +1,63 @@
+{
+  "milestone": "VFS-C2K3A",
+  "status": "PASS",
+  "evidence_root": "target/vfs-c2k3a.vqdawm",
+  "shared_namespace": {
+    "status": "PASS",
+    "serial": ["virtio-verified/serial.log", "usb-verified/serial.log"],
+    "marker": "[VFS-C2K3A] Native and Helios shared namespace PASS",
+    "native_pids": [19, 21],
+    "helios_pid": 20,
+    "epoch": 1,
+    "native_descriptions": 3,
+    "helios_descriptions": 7,
+    "pre_s5_descriptions": 0,
+    "pre_s5_references": 0
+  },
+  "executable_acquisition": {
+    "status": "PASS",
+    "source": "mutable retained Downloads, authenticated copied OPEN and PREAD, existing ELF loader",
+    "native": {
+      "seed": "/boot/NATIVE.ELF",
+      "executed": "/root/Downloads/c2k3a-native",
+      "sha256": "97f722458d578fc39623228c528141cfbe98887db9b977e3c8659887538bd259"
+    },
+    "helios": {
+      "seed": "/boot/HELIOS.ELF",
+      "executed": "/root/Downloads/c2k3a-linux",
+      "sha256": "2589590111ac64405be204b09ee48677f9aa93e238d7ab98b8dd4d98f1ffb11b"
+    },
+    "immutable_setup_executable": "/bin/cp",
+    "outside_downloads": "NOT_RUN"
+  },
+  "protected_io_sync_stdio_storage_and_shutdown": {
+    "status": "PASS",
+    "logs": ["virtio-verified.log", "usb-verified.log"]
+  },
+  "trusted_kv_two_boot": {"status": "PASS", "log": "kv.log"},
+  "filesystem_and_ipc_libraries": {"status": "PASS", "log": "filesystems.log"},
+  "registration_executable_loader_and_lifecycle": {"status": "PASS", "tests": 121, "log": "registration.log"},
+  "scheduler": {"status": "PASS", "log": "scheduler.log"},
+  "parallel_descriptors": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"},
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "persistent_candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "ownership_guards": {
+    "strict": {"status": "FAIL", "references": 71, "before": "before-check.log", "after": "after-check.log"},
+    "no_growth": {"status": "FAIL", "unmatched": 4, "before": "before-no-growth.log", "after": "after-no-growth.log"}
+  },
+  "legacy_route_retirement": "PARTIAL",
+  "production_cutover": "BLOCKED",
+  "helios_file_sync": "NOT_RUN",
+  "native_applet_requalification": "NOT_RUN",
+  "preserved_attempts": [
+    {"status": "FAIL", "serial": "virtio-1/serial.log", "reason": "Bootstrap init could not open the protected boot seed directly; the guest fell back to the historical applet path."},
+    {"status": "FAIL", "serial": "virtio-2/serial.log", "reason": "The retained directory FD request was outside the existing Downloads scope."},
+    {"status": "PARTIAL", "serial": "virtio-3/serial.log", "reason": "Both mutations were verified; a post-rename check assumed ENOENT for a missing directory OPEN."},
+    {"status": "PARTIAL", "serial": "virtio-4/serial.log", "reason": "The shared workload passed; the original guest close census included additional workload closes."},
+    {"status": "PARTIAL", "serial": "virtio-final/serial.log", "log": "virtio-final.log", "reason": "Workload and S5 passed; the host census included the earlier fstab open."}
+  ],
+  "historical_results": "vfs-ordinary-caller-routing-retirement-results.json"
+}

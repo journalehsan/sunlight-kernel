@@ -1571,6 +1571,8 @@ pub(crate) unsafe fn rollback_initial_image(
     pmm: &mut PhysicalMemoryManager,
     hhdm: VirtAddr,
 ) {
+    #[cfg(feature = "vfs_c1a_candidate")]
+    process.fd_table.discard_private_service_streams();
     for fd in 0..3 {
         let entry = process.fd_table.take(fd).expect("initial spawn descriptor");
         assert_eq!(entry.handle.0, fd as u32);

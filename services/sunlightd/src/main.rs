@@ -589,7 +589,7 @@ WantedBy=sunlight.target
 
     // sunlight-kv.service - persistent key-value storage (append-only log backend)
     // The shared log uses sunlight-sm; broker-private records use KV-owned ramfs.
-    let kv_service = r#"[Unit]
+    let legacy_kv_service = r#"[Unit]
 Description=SunlightOS Key-Value Storage Daemon
 After=sunlight-sm.service
 Requires=sunlight-sm.service
@@ -608,6 +608,15 @@ StandardError=journal
 [Install]
 WantedBy=sunlight.target
 "#;
+    let persistent_unit;
+    let kv_service = if cfg!(feature = "vfs-persistent-kv") {
+        persistent_unit = legacy_kv_service
+            .replace("After=sunlight-sm.service\nRequires=sunlight-sm.service\n", "")
+            .replace("Capability=storage-admin\n", "");
+        persistent_unit.as_str()
+    } else {
+        legacy_kv_service
+    };
     if let Ok(unit) = parse_service_unit(kv_service.as_bytes()) {
         let _ = services.add(unit);
     }

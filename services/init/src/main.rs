@@ -108,6 +108,15 @@ fn drain_nameserver(ep: EndpointId, registry: &mut Registry, budget: usize, time
     }
 }
 
+// Keep the independent TTY and nameserver available when storage prevents admission.
+#[cfg(all(feature = "vfs-protected-boot", not(feature = "vfs-boot-publication-failure")))]
+fn await_mount_recovery(ep: EndpointId, registry: &mut Registry) -> ! {
+    debug_log("[init] required storage failed; ordinary service admission stopped");
+    loop {
+        drain_nameserver(ep, registry, DRAIN_MSGS_PER_SPAWN, 100);
+    }
+}
+
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
     #[cfg(feature = "vfs-protected-boot-io")]
@@ -356,21 +365,49 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
         #[cfg(feature = "vfs-boot-publication-failure")]
         let boot: Result<(), i64> = Err(-5);
         #[cfg(feature = "vfs-protected-boot")]
-        if boot.is_err() {
+        if let Err(error) = boot {
             debug_log("[VFS-C2J3A] protected FAT publication failed");
+            #[cfg(feature = "vfs-persistent-kv-test")]
+            debug_log(match error {
+                -1 => "[KV-PERSIST] publication EPERM",
+                -2 => "[KV-PERSIST] publication ENOENT",
+                -5 => "[KV-PERSIST] publication EIO",
+                -13 => "[KV-PERSIST] publication EACCES",
+                -16 => "[KV-PERSIST] publication EBUSY",
+                -116 => "[KV-PERSIST] publication ESTALE",
+                _ => "[KV-PERSIST] publication unexpected errno",
+            });
+            #[cfg(not(feature = "vfs-persistent-kv-test"))]
+            let _ = error;
         }
-        match sunlight_libc::spawn(b"/bin/storagectl", &[b"storagectl", b"fstab"], None)
-            .and_then(sunlight_libc::waitpid)
-        {
-            Ok(0) => debug_log("[FSTAB] boot apply complete"),
-            _ => {
-                debug_log("[FSTAB] REQUIRED FAILURE: boot degraded; inspect storagectl diagnostics")
-            }
+        #[cfg(all(feature = "vfs-protected-boot", not(feature = "vfs-boot-publication-failure")))]
+        if boot.is_err() {
+            await_mount_recovery(ep, &mut registry);
+        }
+
+        let fstab = sunlight_libc::spawn(b"/bin/storagectl", &[b"storagectl", b"fstab"], None)
+            .and_then(|pid| loop {
+                if let Some(status) = sunlight_libc::try_waitpid(pid)? {
+                    break Ok(status);
+                }
+                drain_nameserver(ep, &mut registry, DRAIN_MSGS_PER_SPAWN, DRAIN_TIMEOUT_MS);
+            });
+        if fstab == Ok(0) {
+            debug_log("[FSTAB] boot apply complete");
+        } else {
+            debug_log("[FSTAB] REQUIRED FAILURE: inspect storagectl diagnostics");
+            #[cfg(all(feature = "vfs-protected-boot", not(feature = "vfs-boot-publication-failure")))]
+            await_mount_recovery(ep, &mut registry);
         }
 
         #[cfg(feature = "vfs-protected-boot-io")]
         if boot.is_ok() {
             qualify_protected_boot_io();
+        }
+        #[cfg(feature = "vfs-persistent-kv-test")]
+        {
+            boot.expect("trusted state publication");
+            qualify_persistent_kv(ep, &mut registry);
         }
 
         for path in INIT_SERVICES.iter() {
@@ -480,6 +517,75 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
             }
         }
     }
+}
+
+#[cfg(feature = "vfs-persistent-kv-test")]
+fn qualify_persistent_kv(ep: EndpointId, registry: &mut Registry) -> ! {
+    sunlight_libc::spawn(b"/sbin/sunlight-kv", &[b"sunlight-kv"], None)
+        .expect("spawn actual KV");
+    let start = sunlight_ipc::monotonic_millis();
+    let cap = loop {
+        if let Some(entry) = registry.iter().find(|entry| {
+            entry.name == name_to_u64("sunlight-kv") && entry.is_live()
+        }) {
+            break entry.public_cap;
+        }
+        assert!(sunlight_ipc::monotonic_millis() - start < 10_000, "KV registration");
+        drain_nameserver(ep, registry, 8, 20);
+    };
+    let key = b"public:c2k2b2";
+    let expected = b"general-first-boot";
+    let get = || {
+        let mut msg = IpcMsg::with_label(0x4b02).word(0, key.len() as u64);
+        for (index, byte) in key.iter().enumerate() {
+            msg.words[1 + index / 8] |= u64::from(*byte) << (8 * (index % 8));
+        }
+        sunlight_ipc::ipc_call_timeout(cap, msg, 5000).expect("general KV reply")
+    };
+    let reply = get();
+    let action: &[u8] = match reply.label {
+        0x4bee => {
+            let (key_ptr, key_cap) = sunlight_ipc::shm_alloc().expect("key page");
+            let (value_ptr, value_cap) = sunlight_ipc::shm_alloc().expect("value page");
+            unsafe {
+                core::ptr::copy_nonoverlapping(key.as_ptr(), key_ptr, key.len());
+                core::ptr::copy_nonoverlapping(expected.as_ptr(), value_ptr, expected.len());
+            }
+            let put = IpcMsg::with_label(0x4b08).word(0, key.len() as u64)
+                .word(1, expected.len() as u64).with_cap(0, key_cap).with_cap(1, value_cap);
+            let result = sunlight_ipc::ipc_call_timeout(cap, put, 5000);
+            let _ = sunlight_ipc::shm_free(key_cap);
+            let _ = sunlight_ipc::shm_free(value_cap);
+            assert_eq!(result.expect("general PUT").label, 0x4bff);
+            b"--storage-seed"
+        }
+        0x4b05 => {
+            assert_eq!(reply.words[0], expected.len() as u64);
+            for (index, byte) in expected.iter().enumerate() {
+                assert_eq!((reply.words[1 + index / 8] >> (8 * (index % 8))) as u8, *byte);
+            }
+            b"--storage-check"
+        }
+        _ => panic!("unexpected general KV reply"),
+    };
+    let broker = b"/sbin/sunlight-account-broker";
+    let child = sunlight_libc::spawn(broker, &[broker, action], None).expect("broker client");
+    let start = sunlight_ipc::monotonic_millis();
+    loop {
+        if let Some(code) = sunlight_libc::try_waitpid(child).expect("broker wait") {
+            assert_eq!(code, 0);
+            break;
+        }
+        assert!(sunlight_ipc::monotonic_millis() - start < 10_000, "broker probe");
+        drain_nameserver(ep, registry, 8, 20);
+    }
+    assert!(sunlight_libc::open(b"/state/sunlight-kv/broker.store").is_err());
+    if action == b"--storage-seed" {
+        debug_log("[KV-PERSIST] first boot seed PASS");
+    } else {
+        debug_log("[KV-PERSIST] second boot recovery PASS");
+    }
+    sunlight_libc::power::shutdown();
 }
 
 /// Exercise authenticated service-only metadata plus ordinary path semantics.
@@ -1310,6 +1416,50 @@ fn wait_zram_reap(pid: u64) {
 }
 
 #[cfg(feature = "vfs-protected-boot-io")]
+fn qualify_shared_namespace() {
+    use sunlight_libc::*;
+
+    fn stage(source: &[u8], path: &[u8]) {
+        let destination = open_with_flags_mode(path, O_WRONLY | O_CREAT | O_EXCL, 0o755)
+            .expect("create executable in the runtime root");
+        close(destination).expect("close staged executable");
+        let copier = spawn(b"/bin/cp", &[b"cp", source, path], None).expect("spawn seed copier");
+        assert_eq!(waitpid(copier), Ok(0));
+    }
+
+    let native = b"/tmp/c2k3a-native";
+    let helios = b"/root/Downloads/c2k3a-linux";
+    stage(b"/boot/NATIVE.ELF", native);
+    stage(b"/boot/HELIOS.ELF", helios);
+    debug_log("[VFS-C2K3A] staged mutable executable sources");
+
+    let creator = spawn(native, &[native, b"create"], None).expect("spawn Native creator");
+    assert_eq!(waitpid(creator), Ok(0));
+    chdir(b"/root/Downloads/c2k3a").expect("enter shared directory");
+
+    let (ready_read, ready_write) = pipe().expect("readiness pipe");
+    let (go_read, go_write) = pipe().expect("resume pipe");
+    let linux = spawn_with_stdio(helios, &[helios], Some(go_read), Some(ready_write), None)
+        .expect("spawn Helios");
+    close(ready_write).unwrap();
+    close(go_read).unwrap();
+    let mut signal = [0];
+    if read(ready_read, &mut signal) != Ok(1) || signal != *b"R" {
+        panic!("Helios failed before readiness: {:?}", waitpid(linux));
+    }
+    close(ready_read).unwrap();
+
+    let verifier = spawn(native, &[native, b"rename"], None).expect("spawn Native verifier");
+    assert_eq!(waitpid(verifier), Ok(0));
+    write_all(go_write, b"G").expect("resume Helios after rename");
+    close(go_write).unwrap();
+    assert_eq!(waitpid(linux), Ok(0));
+    chdir(b"/").expect("release shared cwd");
+    assert_eq!(unsafe { sunlight_libc::sys::syscall2(0xf1d0, 0, 5) }, 1);
+    debug_log("[VFS-C2K3A] Native and Helios shared namespace PASS");
+}
+
+#[cfg(feature = "vfs-protected-boot-io")]
 fn qualify_protected_boot_io() -> ! {
     use sunlight_ipc::storage as api;
     use sunlight_libc::{spawn, waitpid};
@@ -1346,12 +1496,31 @@ fn qualify_protected_boot_io() -> ! {
 
     let probe = |phase| child(b"/bin/cat", &[b"cat", b"--protected-boot-io", phase], 37);
     let boot = mount(b"/boot").expect("protected mount");
-    assert_eq!((boot.1, boot.2), (1, 1));
+    assert_eq!(boot.2, 1);
+    let other_id = match boot.1 {
+        1 => b"2",
+        2 => b"1",
+        _ => panic!("unexpected protected boot fixture device"),
+    };
+    let other_source = u64::from(other_id[0] - b'0');
     assert_ne!(boot.0 & api::SERVICE_MOUNT_BIT, 0);
+    if option_env!("SUNLIGHT_VFS_SHARED_NAMESPACE_TEST") != Some("1") {
+        child(b"/bin/mkdir", &[b"mkdir", b"/tmp/ordinary-callers"], 0);
+        sunlight_libc::chdir(b"/tmp/ordinary-callers").expect("enter ordinary caller directory");
+        child(b"/bin/touch", &[b"touch", b"before"], 0);
+        child(b"/bin/mv", &[b"mv", b"before", b"after"], 0);
+        child(b"/bin/stat", &[b"stat", b"/tmp/ordinary-callers/after"], 0);
+        child(b"/bin/rm", &[b"rm", b"after"], 0);
+        assert!(sunlight_libc::stat(b"/tmp/ordinary-callers/after").is_err());
+        sunlight_libc::chdir(b"/").expect("restore bootstrap cwd");
+        debug_log("[VFS-C2K3] ordinary Native applets shared retained cwd PASS");
+    }
+    probe(b"stdio");
+    assert_eq!(unsafe { sunlight_libc::sys::syscall2(0xf1d0, 0, 5) }, 1);
     probe(b"denial");
-    child(b"/bin/storagectl", &[b"storagectl", b"mount", b"2", b"/mnt"], 0);
+    child(b"/bin/storagectl", &[b"storagectl", b"mount", other_id, b"/mnt"], 0);
     let other = mount(b"/mnt").expect("independent mount");
-    assert_eq!((other.1, other.2), (2, 0));
+    assert_eq!((other.1, other.2), (other_source, 0));
     assert_ne!(other.0 & api::SERVICE_MOUNT_BIT, 0);
     assert_ne!(boot.0, other.0);
     #[cfg(feature = "vfs-boot-service-loss")]
@@ -1377,8 +1546,12 @@ fn qualify_protected_boot_io() -> ! {
     debug_log("[BOOT-IO] Helios stat openat read seek close PASS");
     assert_eq!(unsafe { sunlight_libc::sys::syscall2(0xf1d0, 0, 2) }, 1);
     debug_log("[BOOT-IO] all consumer acknowledgements complete");
-    child(b"/bin/storagectl", &[b"storagectl", b"mount", b"2", b"/mnt"], 0);
-    assert_eq!(mount(b"/mnt").map(|row| (row.1, row.2)), Some((2, 0)));
+    if option_env!("SUNLIGHT_VFS_SHARED_NAMESPACE_TEST") == Some("1") {
+        qualify_shared_namespace();
+    }
+    child(b"/bin/storagectl", &[b"storagectl", b"mount", other_id, b"/mnt"], 0);
+    assert_eq!(mount(b"/mnt").map(|row| (row.1, row.2)), Some((other_source, 0)));
+    probe(b"busy-shutdown");
     sunlight_libc::power::shutdown();
 }
 

@@ -76,7 +76,7 @@ impl Runtime {
             })
             .ok_or(Error::Identity)?;
         let process = &sched.processes[idx];
-        if process.state != ProcessState::Running
+        if !super::can_park_caller(sched, idx)
             || process.pending_call.is_some()
             || self
                 .publications

@@ -227,6 +227,36 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         let description = Arc::clone(&self.entries[index].as_ref().unwrap().description);
         self.publish(owner, description)
     }
+    pub(crate) fn inherit_streams(
+        &mut self, parent: Caller, child: Caller, tokens: [u64; 3],
+    ) -> Result<(), FsError> {
+        let mut aliases = [None, None, None];
+        for (index, token) in tokens.into_iter().enumerate() {
+            if token == 0 || tokens[..index].contains(&token) {
+                continue;
+            }
+            let source = self.index(parent, token)?;
+            if self.index(child, token).is_ok() {
+                return Err(FsError::BadHandle);
+            }
+            aliases[index] = Some(Entry {
+                owner: child,
+                token,
+                description: self.entries[source].as_ref().unwrap().description.clone(),
+            });
+        }
+        if self.entries.iter().filter(|slot| slot.is_none()).count()
+            < aliases.iter().flatten().count()
+        {
+            return Err(FsError::TooManyOpenFiles);
+        }
+        for (slot, alias) in self.entries.iter_mut().filter(|slot| slot.is_none())
+            .zip(aliases.into_iter().flatten())
+        {
+            *slot = Some(alias);
+        }
+        Ok(())
+    }
     pub(crate) fn close(&mut self, owner: Caller, token: u64) -> Result<(), FsError> {
         let index = self.index(owner, token)?;
         self.entries[index] = None;
@@ -349,6 +379,17 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
             return Ok(*stat);
         }
         let result = d.file.filesystem.lock().fstat_handle(d.file.handle);
+        result
+    }
+    pub(crate) fn sync(&self, owner: Caller, token: u64) -> Result<(), FsError> {
+        let description = self.description(owner, token)?.lock();
+        if description.file.directory {
+            return Err(FsError::IsDir);
+        }
+        if !description.access.write() {
+            return Err(FsError::PermissionDenied);
+        }
+        let result = description.file.filesystem.lock().sync_file(description.file.handle);
         result
     }
     pub(crate) fn truncate(&self, owner: Caller, token: u64) -> Result<(), FsError> {

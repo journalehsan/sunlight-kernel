@@ -1,0 +1,39 @@
+{
+  "milestone": "VFS-C2K2B1",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k2b1",
+  "native_end_to_end": {
+    "status": "PASS",
+    "runner_log": "guest-busy.log",
+    "serial": "guest-busy/serial.log",
+    "path": "/mnt/OTHER.TXT",
+    "payload": "nonboot-payload\n",
+    "authenticated_reply": {"request": 62, "epoch": 1, "errno": 0},
+    "orderly_shutdown": "PASS",
+    "closed_image_integrity": {
+      "status": "PASS",
+      "logs": ["guest-busy/boot-fsck.log", "guest-busy/other-fsck.log"]
+    }
+  },
+  "helios_sync": {"status": "NOT_RUN", "reason": "Existing Linux ABI has no fsync or fdatasync mapping"},
+  "host_libraries": {"status": "PASS", "tests": 417, "log": "host.log"},
+  "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+  "parallel_descriptors": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"},
+  "native_service_binary": {"status": "PASS", "target": "x86_64-unknown-none", "log": "guest-build.log"},
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "protected_candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "ownership_guards": {
+    "strict": {"status": "FAIL", "references": 71, "log": "guard-check.log"},
+    "no_growth": {"status": "FAIL", "unmatched": 4, "log": "guard-no-growth.log"},
+    "findings_unchanged_from_c2k2b": true
+  },
+  "ordinary_guarded_boot": "BLOCKED",
+  "historical_host_build": {"status": "FAIL", "log": "target/vfs-c2k2b/host.log", "error": "E0152 duplicate panic_impl in unsupported hosted binary test"},
+  "preserved_verifier_attempts": [
+    {"status": "FAIL", "log": "guest.log", "reason": "Verifier expected stdio markers after the descriptor census"},
+    {"status": "FAIL", "log": "guest-verified.log", "reason": "Verifier was invoked without --busy, which the fixture exercises"}
+  ]
+}

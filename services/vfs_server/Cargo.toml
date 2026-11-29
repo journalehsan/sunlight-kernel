@@ -690,17 +690,18 @@ path = "src/main.rs"
 spin = "0.9"
 sunlight-libc = { path = "../../sunlight-libc", features = ["global-alloc"] }
 sunlight-mm = { path = "../../sunlight-mm" }
-sunlight-fs = { path = "../../sunlight-fs" }
+sunlight-fs = { path = "../../sunlight-fs", features = ["attachment-transactions"] }
 sunlight-ipc = { path = "../../ipc" }
 sunlight-fat = { path = "../../sunlight-fat" }
 heapless = "0.8"
 
 [features]
+vfs-persistent-kv = []
 vfs-boot-publication-failure = ["vfs-c1e10-test"]
 vfs-shutdown-delay-test = ["vfs-c1e2-test"]
 vfs-d1b-test = []
 vfs-d2b-test = ["vfs-d1b-test"]
-attachment-transactions = ["sunlight-fs/attachment-transactions"]
+attachment-transactions = []
 boot-resources = ["sunlight-fs/boot-resources"]
 # Fault injection only in the dedicated native stat failure gate.
 stat-failure-test = ["sunlight-ipc/stat-failure-test"]

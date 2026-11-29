@@ -31,6 +31,8 @@ pub const INVENTORY_STORAGE: u64 = 15;
 pub const UNMOUNT_STORAGE: u64 = 16;
 pub const MOUNTINFO: u64 = 17;
 pub const STATFS: u64 = 18;
+pub const STATFS_VFAT: u32 = 0x4d44;
+pub const STATFS_TMPFS: u32 = 0x0102_1994;
 pub const MKDIR: u64 = 19;
 pub const UNLINK: u64 = 20;
 pub const RENAME: u64 = 21;
@@ -39,6 +41,7 @@ pub const STAT_AT: u64 = 22;
 pub const PUBLISH_PRIVATE: u64 = 23;
 pub const READ_DIRECTORY: u64 = 24;
 pub const SETTLE_SHUTDOWN: u64 = 25;
+pub const SYNC: u64 = 26;
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub const PRIVATE_DIRECTORY: &str = "/etc/sunlight";
@@ -69,6 +72,16 @@ pub fn mount_observation(op: u64) -> bool {
     matches!(op, MOUNTINFO | STATFS)
 }
 
+fn valid_statfs(payload: &[u8]) -> bool {
+    let mut words = payload.chunks_exact(4);
+    if payload.len() != 16 {
+        return false;
+    }
+    let mut word = || u32::from_le_bytes(words.next().unwrap().try_into().unwrap());
+    let (unit, blocks, free, kind) = (word(), word(), word(), word());
+    unit.is_power_of_two() && free <= blocks && matches!(kind, STATFS_VFAT | STATFS_TMPFS)
+}
+
 pub fn mount_mutation(op: u64) -> bool {
     matches!(op, PUBLISH_STORAGE | UNMOUNT_STORAGE)
 }
@@ -83,7 +96,7 @@ pub const EMPTY: u64 = 1;
 /// the range alone.
 fn is_file_op(op: u64) -> bool {
     (OPEN..=TRANSFER).contains(&op)
-        || matches!(op, PREAD | PUBLISH_PRIVATE | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
+        || matches!(op, PREAD | SYNC | PUBLISH_PRIVATE | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
             | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN) || retained_path(op)
 }
 
@@ -103,6 +116,7 @@ pub const OPEN_DIRECTORY: u64 = 64;
 pub const OPEN_EXECUTABLE: u64 = 128;
 /// Kernel-attested HostKeyAdmin, carried exclusively on the copied channel.
 pub const OPEN_PRIVATE: u64 = 256;
+pub const OPEN_TRUSTED_KV: u64 = 512;
 pub const MAX_EXECUTABLE_BYTES: usize = 2 * 1024 * 1024;
 pub const OPEN_ACCESS: u64 = ACCESS_READ | ACCESS_WRITE;
 
@@ -333,7 +347,11 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
             }
         }
         OPEN => {
-            if request.arg0 & !(OPEN_ACCESS | OPEN_CREATE | OPEN_EXCLUSIVE | OPEN_TRUNCATE | OPEN_STORAGE_ADMIN | OPEN_DIRECTORY | OPEN_EXECUTABLE | OPEN_PRIVATE) != 0
+            if request.arg0 & !(OPEN_ACCESS | OPEN_CREATE | OPEN_EXCLUSIVE | OPEN_TRUNCATE | OPEN_STORAGE_ADMIN | OPEN_DIRECTORY | OPEN_EXECUTABLE | OPEN_PRIVATE | OPEN_TRUSTED_KV) != 0
+                || (request.arg0 & OPEN_TRUSTED_KV != 0
+                    && (request.uid != 0 || request.token != 0
+                        || request.arg0 & !(OPEN_ACCESS | OPEN_CREATE | OPEN_TRUSTED_KV) != 0
+                        || (request.arg0 & OPEN_CREATE != 0 && request.arg1 != 0o600)))
                 || (request.arg0 & OPEN_EXECUTABLE != 0 && (request.arg0 != ACCESS_READ | OPEN_EXECUTABLE || request.token != 0))
                 || (request.arg0 & OPEN_DIRECTORY != 0 && request.arg0 != ACCESS_READ | OPEN_DIRECTORY)
                 || (request.token != 0 && (request.payload.is_empty() || request.payload.starts_with(b"/")))
@@ -429,7 +447,7 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
-        STAT | TRUNCATE | CLOSE | DUP => {
+        STAT | TRUNCATE | CLOSE | DUP | SYNC => {
             if request.token == 0
                 || request.arg0 != 0
                 || request.arg1 != 0
@@ -610,7 +628,7 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
         }
         MOUNTINFO if reply.result0 != 0 && reply.result1 == 0
             && reply.length != 0 && core::str::from_utf8(reply.payload).is_ok() => {}
-        STATFS if reply.result0 != 0 && reply.length == 12
+        STATFS if reply.result0 != 0 && valid_statfs(reply.payload)
             && crate::storage::local_mount_id(reply.registration.epoch, reply.result1).is_some() => {}
         MOUNTINFO | STATFS => return Err(ProtocolError::Encoding),
         MKDIR | UNLINK | RENAME => {
@@ -675,7 +693,7 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
-        TRUNCATE | CLOSE | PUBLISH_PRIVATE => {
+        TRUNCATE | CLOSE | PUBLISH_PRIVATE | SYNC => {
             if reply.result0 != 0 || reply.result1 != 0 || reply.length != 0 {
                 return Err(ProtocolError::Encoding);
             }

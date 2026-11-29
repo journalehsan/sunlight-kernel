@@ -1,0 +1,47 @@
+{
+  "milestone": "VFS-C2K2B2",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k2b2",
+  "native_two_boot": {
+    "status": "PASS",
+    "runner_log": "attempt-10.log",
+    "first_boot": "attempt-10/boot-1.serial",
+    "second_boot": "attempt-10/boot-2.serial",
+    "closed_image_integrity_and_exact_records": "PASS",
+    "fsck": ["attempt-10/boot-1.fsck", "attempt-10/boot-2.fsck"],
+    "pre_poweroff_descriptions_and_refs": [0, 0],
+    "broker_backing_file_denial": "PASS"
+  },
+  "host_libraries": {"status": "PASS", "tests": 432, "log": "host-final.log"},
+  "registration_and_lifecycle": {"status": "PASS", "tests": 121, "log": "final-registration.log"},
+  "parallel_descriptors": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"},
+  "release_builds": {
+    "production": {"status": "PASS", "log": "final-release-production.log"},
+    "persistent_candidate": {"status": "PASS", "log": "final-release-candidate.log"},
+    "compressed_resources": {"status": "PASS", "log": "final-release-compressed.log"}
+  },
+  "protected_io_regression": {
+    "status": "PASS",
+    "covers": ["C2K2B1 native file sync", "C2K1 inherited stdio", "protected boot I/O", "storage isolation and settlement"],
+    "log": "protected-regression.log",
+    "serial": "protected-regression/serial.log"
+  },
+  "ownership_guards": {
+    "strict": {"status": "FAIL", "references": 71, "before": "guard-before-check.log", "after": "guard-after-check.log"},
+    "no_growth": {"status": "FAIL", "unmatched": 4, "before": "guard-before-no-growth.log", "after": "guard-after-no-growth.log"},
+    "findings_unchanged_ignoring_line_numbers": true
+  },
+  "ordinary_guarded_boot": "BLOCKED",
+  "independent_remount": "NOT_RUN",
+  "preserved_failures": [
+    {"status": "FAIL", "log": "attempt-1/boot-1.serial", "reason": "Trusted state publication failed"},
+    {"status": "FAIL", "log": "native-build-2.log", "reason": "Fixture diagnostics referenced alloc in no-allocator init"},
+    {"status": "FAIL", "log": "attempt-3/boot-1.serial", "reason": "Trusted state publication returned EIO"},
+    {"status": "FAIL", "log": "attempt-4/boot-1.serial", "reason": "RAM seed made the mount target busy"},
+    {"status": "FAIL", "log": "native-build-5.log", "reason": "RAM seed entries were not Copy"},
+    {"status": "FAIL", "log": "attempt-6/boot-1.serial", "reason": "Init fixture waited without draining its name server"},
+    {"status": "FAIL", "log": "attempt-7/boot-1.serial", "reason": "Embedding reused cached legacy daemon"},
+    {"status": "FAIL", "log": "attempt-8/boot-1.serial", "reason": "Copied file calls rejected a daemon with a live IPC reply target"},
+    {"status": "FAIL", "log": "attempt-9.log", "reason": "Independent verifier detected incorrect fixture inline PUT framing"}
+  ]
+}

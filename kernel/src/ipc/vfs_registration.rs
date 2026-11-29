@@ -705,7 +705,7 @@ pub(crate) use file::{
     file_call as vfs_file_call, wake_file_callers as vfs_wake_file_callers, FileCall,
     FileCompletion, FileOperation,
 };
-#[cfg(all(not(test), debug_assertions, feature = "vfs_service_private_mmap"))]
+#[cfg(all(not(test), any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap"))))]
 pub(crate) use file::cancel_mapping_read;
 #[cfg(all(not(test), debug_assertions, feature = "vfs_d2b_test"))]
 pub(crate) fn fixture_mapping_read(caller: Caller, service: Caller, id: u64) -> Option<(u64, u64)> {
@@ -727,7 +727,7 @@ pub(crate) use transport::{control, file_control, initial_cwd, FileControl};
 mod wakeup;
 pub(super) use wakeup::{take_control_wakeup, wake_control_receivers};
 
-#[cfg(all(not(test), debug_assertions, feature = "vfs_service_private_mmap"))]
+#[cfg(all(not(test), any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap"))))]
 pub(crate) fn mapping_epoch(sched: &Scheduler, caps: &CapabilityBroker) -> Option<u64> {
     let identity = capture(sched.current_pid(), sched, caps).ok()?;
     RUNTIME.lock().caller_receipt(identity)?;
@@ -752,7 +752,7 @@ pub(crate) fn process_identity(process: &crate::process::Process) -> Caller {
 pub(crate) fn retire_process(expected: Caller) {
     #[cfg(all(feature = "vfs_c2e_candidate", not(test)))]
     crate::arch::x86_64::syscall::retire_executable_source(expected);
-    #[cfg(all(not(test), debug_assertions, feature = "vfs_service_private_mmap"))]
+    #[cfg(all(not(test), any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap"))))]
     crate::process::mmap::service::retire(expected);
     RUNTIME.lock().retire_process(expected);
 }
@@ -993,6 +993,18 @@ pub(crate) fn reconcile_namespaces() {
     let mut runtime = RUNTIME.lock();
     runtime.reconcile_namespaces();
     runtime.collect_remote();
+}
+
+// A reply from another CPU can publish Ready before the caller's CPU has
+// switched away. That CPU can enter another syscall while it still owns the
+// caller. A queued Ready task cannot publish or park in its place.
+fn can_park_caller(sched: &Scheduler, idx: usize) -> bool {
+    use crate::process::ProcessState;
+    match sched.processes[idx].state {
+        ProcessState::Running => true,
+        ProcessState::Ready => sched.current_process_index() == Some(idx),
+        _ => false,
+    }
 }
 
 fn live_registration(

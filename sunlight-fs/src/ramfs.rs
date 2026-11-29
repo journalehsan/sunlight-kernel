@@ -12,6 +12,7 @@ pub const RAMFS_MAX_ENTRIES: usize = 640
     + 4 * cfg!(all(debug_assertions, feature = "helios-runtime-mmap")) as usize
     + 4 * cfg!(all(debug_assertions, feature = "helios-runtime-c-dso")) as usize;
 
+#[derive(Clone)]
 pub struct RamEntry {
     pub path: &'static str,
     pub data: &'static [u8],

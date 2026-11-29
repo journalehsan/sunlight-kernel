@@ -1,7 +1,7 @@
 //! Production kernel/service components with supplied identities, no transport.
 use super::super::vfs_resources::{charged_bytes, TEST_LEDGER_LOCK};
 use super::*;
-use sunlight_fs::{mode, FileSystem, Tmpfs, TmpfsLimits};
+use sunlight_fs::mode;
 use sunlight_ipc::vfs_rpc::{
     context::{self, LOOKUP_METADATA},
     lifecycle::Failure,
@@ -36,15 +36,14 @@ fn runtime() -> (
     };
     let mut service = Service::new();
     service.bind(registration).unwrap();
-    let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(0, 4)).unwrap();
-    fs.mkdir("/root", 1, 2, mode::DIR_755).unwrap();
-    fs.mkdir("/root/cwd", 3, 4, mode::DIR_700).unwrap();
-    (
-        kernel,
-        identity,
-        service,
-        DirectoryNamespace::new(fs).unwrap(),
-    )
+    let namespace = crate::mounted_namespace_with_limits(sunlight_fs::TmpfsLimits::new(0, 4));
+    {
+        let shared = namespace.shared();
+        let mut fs = shared.lock();
+        fs.mkdir("/root", 1, 2, mode::DIR_755).unwrap();
+        fs.mkdir("/root/cwd", 3, 4, mode::DIR_700).unwrap();
+    }
+    (kernel, identity, service, namespace)
 }
 
 fn provision(

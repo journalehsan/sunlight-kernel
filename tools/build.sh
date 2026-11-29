@@ -165,7 +165,7 @@ if [[ "${SUNLIGHT_DOCUMENT_VIEWER:-1}" != 0 ]]; then
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlightd --release --features document-service
 else
     echo "[build] Document rendering disabled (SUNLIGHT_DOCUMENT_VIEWER=0); enabling it for the legacy MuPDF backend also needs DOCSERV_BACKEND=mupdf-legacy and a musl C/C++ toolchain"
-    document_kernel_features=(--no-default-features)
+    document_kernel_features=()
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlightd --release --no-default-features
 fi
 cargo build --package sunlight-kernel "${document_kernel_features[@]}" "${git_kernel_features[@]}"

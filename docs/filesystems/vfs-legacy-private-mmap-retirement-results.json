@@ -1,0 +1,520 @@
+{
+  "milestone": "VFS-C2K4C",
+  "status": "BLOCKED",
+  "source_retirement": "BLOCKED",
+  "evidence_directory": "target/vfs-c2k4c.gJLkeL",
+  "guards": {
+    "before": {
+      "strict": {
+        "status": "FAIL",
+        "exit": 1,
+        "count": 69,
+        "log": "before-strict.log"
+      },
+      "no_growth": {
+        "status": "FAIL",
+        "exit": 1,
+        "count": 2,
+        "log": "before-no-growth.log"
+      }
+    },
+    "after": {
+      "strict": {
+        "status": "FAIL",
+        "exit": 1,
+        "count": 69,
+        "log": "after-strict.log"
+      },
+      "no_growth": {
+        "status": "FAIL",
+        "exit": 1,
+        "count": 2,
+        "log": "after-no-growth.log"
+      }
+    },
+    "before_after_byte_identical": true,
+    "exact_inventory_shared_by_both_runs": [
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 4506,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6263,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6310,
+        "category": "filesystem namespace construction",
+        "code": "fn validate_secret_parent<D: sunlight_block::BlockDevice>(vfs: &mut sunlight_fs::Vfs<D>) -> bool {"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6558,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6682,
+        "category": "kernel-global namespace",
+        "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6749,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6774,
+        "category": "kernel-global namespace",
+        "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6836,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6893,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 6948,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 8154,
+        "category": "kernel-global namespace",
+        "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 8628,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 8688,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 8905,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 9007,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 9049,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 9126,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 9400,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 9429,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 11344,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 11388,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 11523,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12315,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12421,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12593,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12634,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12698,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12742,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12793,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12819,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12851,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12905,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 12946,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 13026,
+        "category": "kernel-global namespace",
+        "code": "match crate::KERNEL_VFS.lock().as_mut() {"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 13227,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 13573,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 13858,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/arch/x86_64/syscall.rs",
+        "line": 14071,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/namespace_tests.rs",
+        "line": 39,
+        "category": "filesystem backend construction",
+        "code": "let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(0, 4)).unwrap();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+        "line": 550,
+        "category": "filesystem backend construction",
+        "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+        "line": 636,
+        "category": "filesystem backend construction",
+        "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+        "line": 699,
+        "category": "filesystem backend construction",
+        "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+        "line": 883,
+        "category": "filesystem backend construction",
+        "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+        "line": 1128,
+        "category": "filesystem backend construction",
+        "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();"
+      },
+      {
+        "path": "kernel/src/ipc/vfs_registration/transport_tests.rs",
+        "line": 1257,
+        "category": "filesystem backend construction",
+        "code": "let namespace = DirectoryNamespace::new(sunlight_fs::Tmpfs::new(&[])).unwrap();"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2289,
+        "category": "kernel-global namespace",
+        "code": "pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2289,
+        "category": "filesystem namespace construction",
+        "code": "pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2610,
+        "category": "filesystem backend construction",
+        "code": "if sunlight_fat::Fat32::mount(view).is_some() {"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2666,
+        "category": "filesystem backend construction",
+        "code": "let mut fat = match sunlight_fat::Fat32::mount("
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2761,
+        "category": "filesystem namespace construction",
+        "code": "let mut vfs: sunlight_fs::Vfs<KernelDisk> = sunlight_fs::Vfs::new();"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2767,
+        "category": "filesystem backend construction",
+        "code": ".mount_tmpfs(\"/\", sunlight_fs::Tmpfs::new(seed))"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2804,
+        "category": "filesystem backend construction",
+        "code": "match sunlight_fat::Fat32::mount(disk) {"
+      },
+      {
+        "path": "kernel/src/main.rs",
+        "line": 2855,
+        "category": "kernel-global namespace",
+        "code": "*KERNEL_VFS.lock() = Some(vfs);"
+      },
+      {
+        "path": "kernel/src/memory/tmpfs.rs",
+        "line": 41,
+        "category": "filesystem backend construction",
+        "code": "let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;"
+      },
+      {
+        "path": "kernel/src/native_c_guest.rs",
+        "line": 64,
+        "category": "kernel-global namespace",
+        "code": "crate::KERNEL_VFS"
+      },
+      {
+        "path": "kernel/src/native_c_guest.rs",
+        "line": 76,
+        "category": "kernel-global namespace",
+        "code": "crate::KERNEL_VFS"
+      },
+      {
+        "path": "kernel/src/native_c_guest.rs",
+        "line": 83,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/native_c_guest.rs",
+        "line": 96,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/native_c_guest.rs",
+        "line": 112,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/native_c_guest.rs",
+        "line": 132,
+        "category": "kernel-global namespace",
+        "code": "crate::KERNEL_VFS"
+      },
+      {
+        "path": "kernel/src/process/mmap.rs",
+        "line": 277,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/sched/mod.rs",
+        "line": 2999,
+        "category": "kernel-global namespace",
+        "code": "if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {"
+      },
+      {
+        "path": "kernel/src/storage.rs",
+        "line": 202,
+        "category": "filesystem namespace construction",
+        "code": "pub fn mount(vfs: &mut Vfs<crate::KernelDisk>, device: u64, target: &str) -> Result<(), FsError> {"
+      },
+      {
+        "path": "kernel/src/storage.rs",
+        "line": 242,
+        "category": "filesystem backend construction",
+        "code": "let mut fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(view, usb))"
+      },
+      {
+        "path": "kernel/src/storage_partition_test.rs",
+        "line": 2,
+        "category": "kernel-global namespace",
+        "code": "use crate::{KernelDisk, KERNEL_VFS};"
+      },
+      {
+        "path": "kernel/src/storage_partition_test.rs",
+        "line": 17,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/storage_partition_test.rs",
+        "line": 71,
+        "category": "filesystem backend construction",
+        "code": "let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))"
+      },
+      {
+        "path": "kernel/src/storage_partition_test.rs",
+        "line": 73,
+        "category": "filesystem namespace construction",
+        "code": "let mut remounted: Vfs<KernelDisk> = Vfs::new();"
+      },
+      {
+        "path": "kernel/src/storage_partition_test.rs",
+        "line": 74,
+        "category": "filesystem backend construction",
+        "code": "remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;"
+      }
+    ],
+    "no_growth_findings_shared_by_both_runs": [
+      {
+        "path": "kernel/src/process/mmap.rs",
+        "line": 277,
+        "category": "kernel-global namespace",
+        "code": "let mut guard = crate::KERNEL_VFS.lock();"
+      },
+      {
+        "path": "kernel/src/storage.rs",
+        "line": 242,
+        "category": "filesystem backend construction",
+        "code": "let mut fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(view, usb))"
+      }
+    ]
+  },
+  "host": {
+    "filesystem_ipc_vfs": {
+      "status": "PASS",
+      "tests": 403,
+      "log": "host.log"
+    },
+    "registration": {
+      "status": "PASS",
+      "tests": 122,
+      "log": "registration.log"
+    },
+    "descriptors": {
+      "status": "PASS",
+      "tests": 21,
+      "threads": 8,
+      "log": "descriptors.log"
+    },
+    "scheduler": {
+      "status": "PASS",
+      "tests": 38,
+      "log": "scheduler.log"
+    },
+    "guest_vm_and_mapping_lifecycle": "NOT_RUN"
+  },
+  "release": {
+    "production": {
+      "status": "PASS",
+      "log": "release.log"
+    },
+    "coordinated_persistent": {
+      "status": "PASS",
+      "features": "vfs_c2j3a_candidate",
+      "log": "release-persistent.log"
+    },
+    "compressed": {
+      "status": "PASS",
+      "features": "boot_resources,native_document_viewer",
+      "log": "release-compressed.log",
+      "service_log": "release-compressed-service.log"
+    }
+  },
+  "guests": {
+    "ordinary_boot": "BLOCKED",
+    "native_helios_1_2_4": "NOT_RUN",
+    "c1e12_replay": "NOT_RUN",
+    "c2k4b_outstanding_observation": "NOT_RUN",
+    "btop": "NOT_RUN",
+    "other_regressions": "NOT_RUN"
+  },
+  "historical_evidence": [
+    "vfs-legacy-mount-observation-retirement-results.json",
+    "vfs-committed-fat-private-mmap-results.json"
+  ]
+}
