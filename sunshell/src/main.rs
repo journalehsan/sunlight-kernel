@@ -790,11 +790,11 @@ mod sunlight {
             let cmd = cmd.as_str();
             let args: alloc::vec::Vec<&str> = expanded.iter().map(|s| s.as_str()).collect();
 
-            // Handle shutdown and reboot specially (they don't return)
+            // Handle power commands separately from ordinary output.
             match cmd {
                 "shutdown" => {
                     self.cmd_shutdown();
-                    unreachable!();
+                    return ([0; MAX_OUT], 0);
                 }
                 "reboot" => {
                     self.cmd_reboot();
@@ -2551,16 +2551,12 @@ mod sunlight {
             b""
         }
 
-        fn cmd_shutdown(&self) -> ! {
-            debug_log("[TTY]  cmd: shutdown -> Broadcasting system shutdown loop...");
-            unsafe {
-                core::arch::asm!(
-                    "mov rax, 80", // PowerCtl syscall number
-                    "mov rdi, 0",  // 0 = shutdown
-                    "syscall",
-                    options(noreturn),
-                );
-            }
+        fn cmd_shutdown(&self) {
+            debug_log("[TTY]  cmd: shutdown -> Requesting orderly shutdown");
+            sunlight_ipc::ipc_reply(pack_output(b""));
+            let result = unsafe { sunlight_libc::sys::syscall1(80, 0) };
+            debug_log("[TTY] shutdown settlement rejected");
+            self.builtin_status.set(u8::from(result != 0));
         }
 
         fn cmd_reboot(&self) -> ! {

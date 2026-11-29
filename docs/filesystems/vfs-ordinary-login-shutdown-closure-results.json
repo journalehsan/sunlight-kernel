@@ -1,0 +1,76 @@
+{
+  "phase": "VFS-C2K7B",
+  "status": "PASS",
+  "baseline": "2856acf59",
+  "evidence_directory": "target/vfs-c2k7b",
+  "elf_and_closed_image_hashes": "sha256.log",
+  "ownership": {
+    "strict_before": {"status": "PASS", "findings": 0, "log": "strict-before.log"},
+    "no_growth_before": {"status": "PASS", "additions": 0, "log": "no-growth-before.log"},
+    "strict_after": {"status": "PASS", "findings": 0, "log": "strict-after.log"},
+    "no_growth_after": {"status": "PASS", "additions": 0, "log": "no-growth-after.log"}
+  },
+  "acceptance_order": ["login_screen", "authenticated_shell"],
+  "login_screen": {
+    "status": "PASS",
+    "cpus": 1,
+    "ordinary_service_startup": "PASS",
+    "trusted_state_and_persistent_kv": "PASS",
+    "authentication": "NOT_RUN",
+    "settlement_and_acpi": "PASS",
+    "qemu_exit_status": 0,
+    "serial": "final-poweroff/serial.log",
+    "closed_fat": {"status": "PASS", "logs": ["final-poweroff/state.fsck", "final-poweroff/aux.fsck"]},
+    "kv_backing_files": "final-poweroff/state-kv.mdir"
+  },
+  "authenticated_shell": {
+    "status": "PASS",
+    "cpus": 1,
+    "ordinary_service_startup": "PASS",
+    "trusted_state_and_persistent_kv": "PASS",
+    "authentication_and_shell": "PASS",
+    "settlement_and_acpi": "PASS",
+    "qemu_exit_status": 0,
+    "serial": "final-login/serial.log",
+    "closed_fat": {"status": "PASS", "logs": ["final-login/state.fsck", "final-login/aux.fsck"]},
+    "kv_backing_files": "final-login/state-kv.mdir"
+  },
+  "final_inventory_each_case": {
+    "description_rows": 0,
+    "references": 0,
+    "active_leases": 0,
+    "committed_attachments": 0,
+    "pending_blocks": 0,
+    "transport_pending_parents": 0,
+    "flush_pending_parents": 0,
+    "mapping_users": 0,
+    "unresolved_parents": 0,
+    "retained_dma_bytes_per_parent": {"1": 20480, "2": 20480},
+    "retained_dma_bytes": 40960,
+    "reclaimed_dma_bytes": 0
+  },
+  "validation": {
+    "descriptors": {"status": "PASS", "passed": 21, "threads": 21, "log": "descriptors.log"},
+    "auth_tty": {"status": "PASS", "uac": 18, "tty": 45, "log": "auth-tty-tests.log"},
+    "ipc": {"status": "PASS", "passed": 176, "log": "ipc-tests.log"},
+    "ordinary_release": {"status": "PASS", "log": "final-ordinary-build.log"},
+    "isolated_release": {"status": "PASS", "log": "final-isolated-build.log"},
+    "service_loss_release": {"status": "PASS", "log": "final-service-loss-build.log"},
+    "no_default_features": {"status": "PASS", "log": "final-no-default.log"},
+    "broader_integrated_workload": "NOT_RUN",
+    "smp": "NOT_RUN",
+    "isolated_native_requalification": "NOT_RUN"
+  },
+  "historical": {
+    "c2k7a": "vfs-integrated-guest-qualification-results.json",
+    "persistent_kv": "vfs-persistent-kv-migration-results.json",
+    "namespace_and_storage": "vfs-final-residual-ownership-retirement-results.json",
+    "intermediate_shell_shutdown": {
+      "status": "PARTIAL",
+      "authentication_and_shell": "PASS",
+      "settlement_and_acpi": "FAIL",
+      "serial": "login/serial.log",
+      "runner": "login.log"
+    }
+  }
+}

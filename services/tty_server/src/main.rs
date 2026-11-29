@@ -240,6 +240,7 @@ fn request_login_power(result: LoginResult) {
     } else {
         "[TTY]  Shutdown requested from login screen"
     });
+    sunlight_ipc::ipc_reply(IpcMsg::with_label(0));
     unsafe {
         core::arch::asm!(
             "syscall",

@@ -1,0 +1,63 @@
+{
+  "phase": "VFS-C2K7A",
+  "source": "2856acf59",
+  "status": "PARTIAL",
+  "evidence_directory": "target/vfs-c2k7a",
+  "ownership": {
+    "strict_before": {"status": "PASS", "findings": 0, "log": "strict-before.log"},
+    "no_growth_before": {"status": "PASS", "additions": 0, "log": "no-growth-before.log"},
+    "strict_after": {"status": "PASS", "findings": 0, "log": "strict-after.log"},
+    "no_growth_after": {"status": "PASS", "additions": 0, "log": "no-growth-after.log"}
+  },
+  "integrated": {
+    "1_vcpu": {
+      "status": "FAIL",
+      "fixture_and_boot_admission": "PASS",
+      "persistent_kv_startup": "PASS",
+      "authenticated_login": "FAIL",
+      "shell_and_integrated_workload": "BLOCKED",
+      "native_and_helios_apps": "NOT_RUN",
+      "shared_filesystem_and_mutable_executable": "NOT_RUN",
+      "inherited_cwd_and_service_stdio": "NOT_RUN",
+      "native_sync_and_append": "NOT_RUN",
+      "private_file_backed_mappings": "NOT_RUN",
+      "mountinfo_and_statfs": "NOT_RUN",
+      "manual_attachment_and_withdrawal": "NOT_RUN",
+      "authenticated_btop": "NOT_RUN",
+      "persistent_kv_operations": "NOT_RUN",
+      "session_shutdown": "NOT_RUN",
+      "final_accounting": "NOT_RUN",
+      "closed_image_expected_payloads": "NOT_RUN",
+      "serial": "guest-1-hold/serial.log",
+      "login_capture": "guest-1-hold/login-after.ppm"
+    },
+    "2_vcpus": "BLOCKED",
+    "4_vcpus": "BLOCKED"
+  },
+  "isolated_login_screen_poweroff": {
+    "status": "FAIL",
+    "serial": "poweroff/serial.log",
+    "before": {
+      "description_rows": 0,
+      "references": 0,
+      "active_leases": 2,
+      "committed_attachments": 2,
+      "pending_blocks": 0,
+      "transport_pending_parents": 0,
+      "flush_pending_parents": 0,
+      "mapping_users": 0,
+      "retained_dma_bytes": 40960,
+      "reclaimed_dma_bytes": 0,
+      "unresolved_parents": 2
+    },
+    "final": null
+  },
+  "separate_gates": {
+    "tmpfs_port": "NOT_RUN",
+    "three_layout_partition_port": "NOT_RUN",
+    "hosted_libc_secret_store": "FAIL",
+    "native_c_cpp_matrix": "PARTIAL",
+    "other_isolated_regressions_this_phase": "NOT_RUN",
+    "prior_ledger": "vfs-final-production-qualification-results.json"
+  }
+}

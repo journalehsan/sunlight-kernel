@@ -389,7 +389,7 @@ impl Runtime {
             .ok_or(Error::Identity)?;
         if !super::can_park_caller(sched, idx)
             || sched.processes[idx].pending_call.is_some()
-            || file_reply_conflict(&sched.processes[idx])
+            || file_reply_conflict(&sched.processes[idx], operation.op())
             || self.caller_publication(identity.caller).is_some()
         {
             return Err(Error::Busy);
@@ -913,7 +913,7 @@ impl Runtime {
             .position(|p| process_identity(p) == caller && !p.is_exiting())
         {
             if sched.processes[idx].pending_call.is_none()
-                && !file_reply_conflict(&sched.processes[idx])
+                && !file_reply_conflict(&sched.processes[idx], reply.op)
                 && sched.processes[idx].state == ProcessState::BlockedOnIpc
             {
                 super::super::wake_terminal(sched, idx);
@@ -1152,7 +1152,7 @@ impl Runtime {
                 .position(|p| process_identity(p) == publication.identity.caller && !p.is_exiting())
             {
                 if sched.processes[idx].pending_call.is_some()
-                    || file_reply_conflict(&sched.processes[idx])
+                    || file_reply_conflict(&sched.processes[idx], publication.op)
                 {
                     continue;
                 }
@@ -1184,12 +1184,15 @@ fn private_caller_live(identity: AdmissionIdentity, sched: &Scheduler) -> bool {
 
 /// Kernel-origin entry only. The caller must yield through the scheduler and
 /// retain its exact operation until terminal delivery or cleanup.
-fn file_reply_conflict(process: &crate::process::Process) -> bool {
+fn file_reply_conflict(process: &crate::process::Process, op: u64) -> bool {
     if process.ipc_reply_target.is_none() {
         return false;
     }
     #[cfg(feature = "vfs_c2k2b2_candidate")]
     if process.trusted_kv_service {
+        return false;
+    }
+    if process.trusted_auth_broker && matches!(op, api::OPEN | api::READ | api::CLOSE) {
         return false;
     }
     true
@@ -1222,7 +1225,7 @@ pub(crate) fn file_call(
         .processes
         .iter()
         .find(|p| p.pid == pid)
-        .is_some_and(|p| p.pending_call.is_some() || file_reply_conflict(p))
+        .is_some_and(|p| p.pending_call.is_some() || file_reply_conflict(p, operation.op()))
     {
         return Err(Error::Busy);
     }

@@ -1,0 +1,63 @@
+{
+  "phase": "VFS-C2K7",
+  "source": "2856acf59",
+  "evidence_directory": "target/vfs-c2k7",
+  "architecture": "PASS",
+  "production_qualification": "PARTIAL",
+  "ownership": {
+    "strict_before": {"status": "PASS", "findings": 0, "log": "strict-before.log"},
+    "no_growth_before": {"status": "PASS", "additions": 0, "log": "no-growth-before.log"},
+    "strict_after": {"status": "PASS", "findings": 0, "log": "strict-after.log"},
+    "no_growth_after": {"status": "PASS", "additions": 0, "log": "no-growth-after.log"},
+    "normal_phase_3_0": {"status": "PASS", "log": "normal.log"}
+  },
+  "integrated": {
+    "1_vcpu": {
+      "status": "FAIL",
+      "serial": "guarded-1/serial.log",
+      "runner": "guarded-1.log",
+      "registration_namespace_and_protected_attachment": "PASS",
+      "fstab_before_base_service_admission": "PASS",
+      "session_service_readiness": "PASS",
+      "authenticated_session_and_app_workload": "NOT_RUN",
+      "persistent_kv": "FAIL",
+      "orderly_shutdown": "NOT_RUN",
+      "closed_image_integrity_and_payloads": "NOT_RUN",
+      "final_accounting": {
+        "status": "NOT_RUN",
+        "descriptor_rows": null,
+        "references": null,
+        "leases": null,
+        "requests": null,
+        "mapping_users": null
+      }
+    },
+    "2_vcpus": "BLOCKED",
+    "4_vcpus": "BLOCKED"
+  },
+  "fixture_migrations": {
+    "ring3_tmpfs": "NOT_RUN",
+    "partition_restart_superfloppy_mbr_gpt": "NOT_RUN"
+  },
+  "remaining_native_gates": {
+    "c1e12_private_fat_mapping": "NOT_RUN",
+    "private_mmap_exit_exec": "NOT_RUN",
+    "helios_state_capacity": "NOT_RUN",
+    "mount_observation_around_manual_attach": "NOT_RUN",
+    "linux_observation_after_vfs_loss": "NOT_RUN",
+    "authenticated_btop": "NOT_RUN"
+  },
+  "regression": {
+    "native_c_cpp_94_cases": "PARTIAL",
+    "shared_namespace_stdio_worker_alias_sync_append": "NOT_RUN",
+    "protected_staging_kv_recovery_authorization": "NOT_RUN",
+    "compressed_bios_uefi": "NOT_RUN",
+    "virtio_usb_publication_shutdown": "NOT_RUN",
+    "busy_shutdown_retry_unexpected_vfs_retirement": "NOT_RUN",
+    "parallel_descriptors": {"status": "PASS", "passed": 21, "threads": 21, "log": "descriptors.log"},
+    "hosted_fat_filesystem_ipc": {"status": "PASS", "passed": 320, "log": "host-fs-ipc.log"},
+    "release_ordinary_isolated_service_loss": {"status": "PASS", "log": "build-status.log"},
+    "no_default_features": {"status": "PASS", "log": "no-default-build.log"},
+    "broader_hosted_libc": {"status": "FAIL", "exit": 124, "log": "libc-serial.log"}
+  }
+}

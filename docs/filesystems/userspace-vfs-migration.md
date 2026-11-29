@@ -4089,6 +4089,37 @@ from the namespace it owns. See the [report](vfs-final-residual-ownership-retire
 and [results ledger](vfs-final-residual-ownership-retirement-results.json)
 for gate outcomes and remaining fixture coverage.
 
+### VFS-C2K7 integrated production qualification
+
+Ownership remains **PASS**. Production qualification remains **PARTIAL**:
+the ordinary 1-vCPU attempt reached fstab completion, base service launch and
+session readiness, but did not establish persistent KV or complete an
+authenticated application workload through orderly shutdown. Require a
+complete 1-vCPU run with exact settlement and closed-image evidence before
+accepting the 2- and 4-vCPU repeats. Track fixture ports and separate
+regressions in the [qualification report](vfs-final-production-qualification.md)
+and [results ledger](vfs-final-production-qualification-results.json).
+
+### VFS-C2K7A ordinary integrated guest
+
+**PARTIAL.** The corrected first-slot trusted state fixture reaches persistent
+KV startup on one vCPU. Authenticated login is rejected, and a separate
+login-screen poweroff reaches settlement but does not confirm it. Finish
+the authenticated workload and final resource and FAT checks on one vCPU
+before repeating at two and four. See the
+[report](vfs-integrated-guest-qualification.md) and
+[results](vfs-integrated-guest-qualification-results.json).
+
+### VFS-C2K7B ordinary login and shutdown closure
+
+**PASS** on one vCPU, first for independent login-screen poweroff and then
+for ordinary authenticated shell entry and shutdown. Both runs confirmed
+settlement before ACPI S5 and passed independent closed-image FAT checks.
+The VFS ownership guards remain unchanged. The broader integrated
+application workload and SMP matrix remain **NOT_RUN** in this stage.
+See the [closure report](vfs-ordinary-login-shutdown-closure.md) and
+[results](vfs-ordinary-login-shutdown-closure-results.json).
+
 ### VFS-D3: ZRAM independence and private mappings
 
 Keep ZRAM swap-out, compression, decompression, page-table updates and
