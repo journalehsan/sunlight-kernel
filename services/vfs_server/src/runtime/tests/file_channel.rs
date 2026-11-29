@@ -115,6 +115,33 @@ fn drive<const N: usize>(
 }
 
 #[test]
+fn copied_tmpfs_append_uses_live_eof_for_independent_writers() {
+    let (mut runtime, mut channel, _) = fixture::<4>();
+    let mut open = |runtime: &mut Runtime<2, 4, 2>| {
+        let reply = drive(runtime, &mut channel,
+            request(api::OPEN, 0, api::ACCESS_READ | api::ACCESS_WRITE, 0, b"data"));
+        assert_eq!(reply.errno, 0);
+        reply.result0
+    };
+    let first = open(&mut runtime);
+    let second = open(&mut runtime);
+    let alias = runtime.duplicate_file(registration(), scope().caller, first).unwrap();
+    let mut send = |op, token, arg0, arg1, payload| {
+        let reply = drive(&mut runtime, &mut channel, io(op, token, arg0, arg1, payload));
+        assert_eq!(reply.errno, 0);
+        reply
+    };
+    assert_eq!(send(api::WRITE, first, api::WRITE_APPEND, 0, b"A").result0, 1);
+    assert_eq!(send(api::WRITE, second, api::WRITE_APPEND, 0, b"BB").result0, 2);
+    assert_eq!(send(api::SEEK, alias, api::SEEK_CURRENT, 0, b"").result0, 7);
+    assert_eq!(send(api::SEEK, alias, api::SEEK_START, 1, b"").result0, 1);
+    assert_eq!(send(api::WRITE, first, api::WRITE_APPEND, 0, b"C").result0, 1);
+    assert_eq!(send(api::SEEK, alias, api::SEEK_CURRENT, 0, b"").result0, 10);
+    send(api::SEEK, second, api::SEEK_START, 0, b"");
+    assert_eq!(send(api::READ, second, 0, 16, b"").payload, b"abcdefABBC");
+}
+
+#[test]
 fn copied_open_read_write_seek_stat_dup_and_close_share_one_description() {
     let (mut rt, mut channel, _receipt) = fixture::<4>();
     let open = drive(

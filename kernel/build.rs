@@ -16,7 +16,15 @@ fn main() {
         let manifest = env::var("SUNLIGHT_NATIVE_C_MANIFEST")
             .expect("native_c_guest requires tools/native-c/guest.py");
         println!("cargo:rerun-if-changed={manifest}");
-        // guest.py explicitly builds the fixture's two support services.
+        for name in ["SUNLIGHT_NATIVE_C_VFS", "SUNLIGHT_NATIVE_C_RUNNER"] {
+            println!("cargo:rerun-if-env-changed={name}");
+            let source = env::var(name).expect("native C support binary");
+            println!("cargo:rerun-if-changed={source}");
+            if name == "SUNLIGHT_NATIVE_C_VFS" {
+                fs::copy(source, PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("sunlight-vfs-server"))
+                    .expect("copy native C VFS support binary");
+            }
+        }
         return;
     }
     if env::var_os("CARGO_FEATURE_SFS5B4_TEST").is_some() {

@@ -1,0 +1,67 @@
+{
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k6c1",
+  "spawn": {
+    "status": "PASS",
+    "original_syscall": 39,
+    "original_result": "-1 (Errno::Failed)",
+    "original_evidence": "target/vfs-c2k6c/capture-2-admit/serial.log",
+    "cause": "C2E executable routing excludes /tmp in both kernel selection and service authorization"
+  },
+  "capture": {
+    "status": "PARTIAL",
+    "vcpus": {
+      "1": "capture-1-long",
+      "2": "capture-2-final",
+      "4": "capture-4-final"
+    },
+    "executed_per_guest": 94,
+    "accepted_per_guest": 91,
+    "final_service_description_rows": 0,
+    "final_service_description_refs": 0,
+    "exact_payload_checks_passed": ["write", "stdout", "cxx-output"],
+    "failed_cases": {
+      "stdio-full": "Exit 30: service OPEN rejects append. Captured stderr matches; stdout lacks the final file/tmpfile line.",
+      "cpp-runtime": "Exit 0: emitted only exception OK; expected TLS, static initialization and atexit lines too.",
+      "cpp-runtime-native": "Same output mismatch as cpp-runtime."
+    }
+  },
+  "protected_staging_feature_off": {
+    "status": "PASS",
+    "vcpus": 2,
+    "evidence": "staging-final",
+    "checks": ["authorization", "mode", "write-only access", "publication", "exact contents", "collision compensation", "abandoned-stage cleanup", "descriptor settlement"]
+  },
+  "regression": {
+    "parallel_descriptor_tests": {"status": "PASS", "passed": 21, "evidence": "host-final.log"},
+    "registration": {"status": "PASS", "passed": 122, "evidence": "host-final.log"},
+    "scheduler_and_lifecycle": {"status": "PASS", "evidence": "host-final.log"},
+    "hosted_private_staging": {"status": "PASS", "evidence": "focused-final.log"},
+    "release_builds": {"status": "PASS", "evidence": "release-final/build-status.log"},
+    "no_default_features_check": {"status": "PASS", "evidence": "feature-off-final.log"},
+    "native_helios_io_and_private_mmap": {"status": "PASS", "vcpus": [1, 2, 4], "evidence": "shared-busy-{1,2,4}.log"},
+    "stdio_and_failed_child_publication": {"status": "PASS", "evidence": "stdio.log"},
+    "binding_loss": {"status": "PASS", "evidence": "loss-final.log"},
+    "protected_boot_publication_fault_rerun": {"status": "NOT_RUN", "preserved_pass": "target/vfs-c2k6c/publication-2.log"},
+    "standalone_private_mmap_settlement_rerun": {"status": "NOT_RUN", "preserved_pass": "target/vfs-c2k6b/d2b-feature-off/verify.log"}
+  },
+  "ownership": {
+    "strict": {"status": "FAIL", "references": 16},
+    "no_growth": {"status": "PASS", "findings": 0},
+    "normal_guarded_boot": "BLOCKED",
+    "evidence": "guards-final.log"
+  },
+  "preserved_attempts": [
+    "target/vfs-c2k6b",
+    "target/vfs-c2k6c",
+    "capture-2-first",
+    "capture-2-coordinated",
+    "capture-2-settlement",
+    "capture-4-settlement",
+    "capture-1-final",
+    "staging-off",
+    "staging-off-retry",
+    "staging-off-bound",
+    "shared-final-{1,2,4}"
+  ]
+}

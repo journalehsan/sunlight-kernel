@@ -702,10 +702,8 @@ linked_list_allocator = "0.10"
 sunlight-tui = { path = "../sunlight-tui" }
 sunlight-virtio = { path = "../sunlight-virtio" }
 sunlight-block = { path = "../sunlight-block" }
-sunlight-fat = { path = "../sunlight-fat" }
 sunlight-elf = { path = "../sunlight-elf" }
 sha2 = { version = "0.10", default-features = false, optional = true }
-sunlight-mm = { path = "../sunlight-mm" }
 sunlight-fs = { path = "../sunlight-fs" }
 sunlight-compat-linux = { path = "../compat-linux" }
 sunlight-net = { path = "../sunlight-net" }
@@ -736,7 +734,6 @@ vfs-n1o-test = ["vfs-n1m-test"]
 sfs5b3-test = ["sfs5a-test"]
 sfs5b4-test = ["sfs5a-test"]
 # Bounded PMM-backed filesystem regression gate; off in ordinary boots.
-tmpfs_test = []
 # M5.3R4 attachment prerequisite; not admitted in release or ordinary boots.
 session_launch_test = []
 vfs_l1p_test = ["mm2a_test_injection"]

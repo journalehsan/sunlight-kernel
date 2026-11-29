@@ -3,7 +3,12 @@
 .text
 _start:
     cmpq $2, (%rsp)
-    je inherited_stdio
+    jne ordinary_io
+    mov 16(%rsp), %rax
+    cmpb $'l', (%rax)
+    je binding_loss
+    jmp inherited_stdio
+ordinary_io:
     mov $41, %r12d
     mov $262, %eax                 /* newfstatat */
     mov $-100, %edi                /* AT_FDCWD */
@@ -110,6 +115,116 @@ inherited_stdio:
     mov $3, %edx
     syscall
     cmp $3, %rax
+    jne fail
+    mov $37, %r12d
+    jmp fail
+binding_loss:
+    mov $70, %r12d
+    mov $257, %eax                 /* openat */
+    mov $-100, %edi
+    lea path(%rip), %rsi
+    xor %edx, %edx
+    syscall
+    test %rax, %rax
+    js fail
+    mov %eax, %ebx
+
+    inc %r12d
+    mov $32, %eax                  /* dup */
+    mov %ebx, %edi
+    syscall
+    test %rax, %rax
+    js fail
+    mov %eax, %r13d
+    xor %eax, %eax                 /* consume one byte through the alias */
+    mov %r13d, %edi
+    lea contents(%rip), %rsi
+    mov $1, %edx
+    syscall
+    cmp $1, %rax
+    jne fail
+    cmpb $'S', contents(%rip)
+    jne fail
+    mov $8, %eax                   /* original sees the same cursor */
+    mov %ebx, %edi
+    xor %esi, %esi
+    mov $1, %edx
+    syscall
+    cmp $1, %rax
+    jne fail
+
+    inc %r12d
+    movb $'R', contents(%rip)
+    mov $1, %eax
+    mov $1, %edi
+    lea contents(%rip), %rsi
+    mov $1, %edx
+    syscall
+    cmp $1, %rax
+    jne fail
+    xor %eax, %eax                 /* wait for the parent to retire VFS */
+    xor %edi, %edi
+    syscall
+    cmp $1, %rax
+    jne fail
+    cmpb $'G', contents(%rip)
+    jne fail
+
+    /* These use native result translation. The current bridge maps the
+       service's raw -EIO to Linux EBADF in the native sentinel window. */
+    inc %r12d
+    xor %eax, %eax                 /* stale read */
+    mov %r13d, %edi
+    lea contents(%rip), %rsi
+    mov $1, %edx
+    syscall
+    cmp $-9, %rax
+    jne fail
+    mov $5, %eax                   /* stale fstat */
+    mov %ebx, %edi
+    lea metadata(%rip), %rsi
+    syscall
+    cmp $-9, %rax
+    jne fail
+    mov $8, %eax                   /* stale seek */
+    xor %esi, %esi
+    xor %edx, %edx
+    syscall
+    cmp $-9, %rax
+    jne fail
+
+    inc %r12d
+    mov $257, %eax                 /* new openat */
+    mov $-100, %edi
+    lea path(%rip), %rsi
+    xor %edx, %edx
+    syscall
+    cmp $-9, %rax
+    jne fail
+    inc %r12d
+    mov $262, %eax                 /* newfstatat */
+    mov $-100, %edi
+    lea path(%rip), %rsi
+    lea metadata(%rip), %rdx
+    xor %r10d, %r10d
+    syscall
+    cmp $-11, %rax                 /* stat admission reports EAGAIN */
+    jne fail
+
+    inc %r12d
+    mov $3, %eax                   /* consume the alias */
+    mov %r13d, %edi
+    syscall
+    test %rax, %rax
+    jne fail
+    mov $3, %eax                   /* final close succeeds after withdrawal */
+    mov %ebx, %edi
+    syscall
+    test %rax, %rax
+    jne fail
+    mov $3, %eax                   /* descriptor was consumed */
+    syscall
+    cmp $-9, %rax
     jne fail
     mov $37, %r12d
 fail:

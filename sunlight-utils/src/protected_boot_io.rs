@@ -35,8 +35,11 @@ fn verify(path: &[u8], payload: &[u8]) {
     assert_eq!(&bytes[..offset], payload);
     assert_eq!(read(fd, &mut bytes[..1]), Ok(0));
     assert_eq!(lseek(fd, 2, 0), Ok(2));
-    assert_eq!(read(fd, &mut bytes[..4]), Ok(4));
+    let alias = sunlight_libc::dup(fd).expect("duplicate service descriptor");
+    assert_eq!(read(alias, &mut bytes[..4]), Ok(4));
     assert_eq!(&bytes[..4], &payload[2..6]);
+    assert_eq!(lseek(fd, 0, sunlight_libc::SEEK_CUR), Ok(6));
+    close(alias).expect("release duplicate");
     close(fd).expect("ordinary close");
     assert_eq!(
         unsafe { sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, fd.0 as u64, 0) },
@@ -71,6 +74,20 @@ pub fn run(phase: &[u8]) {
             let mut input = [0; 1];
             assert_eq!(read(sunlight_libc::Fd(0), &mut input), Ok(1));
             assert_eq!(&input, b"!");
+            use sunlight_libc::sys::{syscall4, SYS_SOCKETPAIR};
+            const AF_UNIX: u64 = 1;
+            const SOCK_STREAM: u64 = 1;
+            let mut sockets = [u32::MAX; 2];
+            assert_eq!(unsafe {
+                syscall4(SYS_SOCKETPAIR, AF_UNIX, SOCK_STREAM, 0, sockets.as_mut_ptr() as u64)
+            }, 0);
+            let [sender, receiver] = sockets.map(sunlight_libc::Fd);
+            assert_eq!(write(sender, b"S"), Ok(1));
+            assert_eq!(read(receiver, &mut input), Ok(1));
+            assert_eq!(&input, b"S");
+            close(sender).unwrap();
+            close(receiver).unwrap();
+            debug_log("[VFS-C2K1] mixed file, TTY, pipe and socket I/O PASS");
             assert_eq!(write(sunlight_libc::Fd(1), b"pipe-gated"), Ok(10));
             assert_eq!(write(sunlight_libc::Fd(2), b"tty\n"), Ok(4));
         }
@@ -159,6 +176,10 @@ pub fn run(phase: &[u8]) {
             assert_eq!(stat(b"renamed").err(), Some(Errno::NoEntry));
             chdir(b"/").expect("return to service root");
             debug_log("[BOOT-IO] mkdir stat chdir relative file lifecycle PASS");
+            verify(b"/boot/HELLO.TXT", b"SunlightOS FAT32 boot volume\n");
+            verify(b"/boot/BOOT/PHASE35.TXT", b"Phase 3.5 FAT32 OK\n");
+            assert_eq!(open(b"/boot/MISSING.TXT"), Err(Errno::NoEntry));
+            debug_log("[SunlightOS] Phase 3.5 OK");
             let mut entries = [DirEntry::zeroed(); 8];
             let count = read_dir(DIRECTORY, &mut entries).expect("boot enumeration");
             assert!(entries[..count]
@@ -209,8 +230,33 @@ pub fn run(phase: &[u8]) {
                     sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, fd.0 as u64, 1)
                 }, 1);
             }
-            debug_log("[BOOT-LOSS] retiring VFS with two live descriptions");
+            let (child_read, parent_write) = sunlight_libc::pipe().unwrap();
+            let (parent_read, child_write) = sunlight_libc::pipe().unwrap();
+            let child = sunlight_libc::spawn_with_stdio(
+                b"/bin/helios-boot-io",
+                &[b"helios-boot-io", b"loss"],
+                Some(child_read),
+                Some(child_write),
+                None,
+            ).expect("Helios service-loss probe");
+            close(child_read).unwrap();
+            close(child_write).unwrap();
+            let mut ready = [0];
+            assert_eq!(read(parent_read, &mut ready), Ok(1));
+            assert_eq!(&ready, b"R");
+            close(parent_read).unwrap();
+            assert_eq!(
+                unsafe { sunlight_libc::sys::syscall3(DESCRIPTOR_CHECKPOINT, 3, 8, 4) },
+                1
+            );
+            debug_log("[BOOT-LOSS] retiring VFS with two Native descriptions and one duplicated Helios description");
             sunlight_libc::kill(3, 9).expect("retire fixture VFS process");
+            assert!(stat(INPUT).is_err());
+            assert!(read_dir(DIRECTORY, &mut [DirEntry::zeroed()]).is_err());
+            assert!(sunlight_libc::mkdir(b"/tmp/c2k6a-unavailable", 0o700).is_err());
+            assert!(sunlight_libc::rename(INPUT, ABSENT).is_err());
+            assert!(sunlight_libc::unlink(INPUT).is_err());
+            debug_log("[BOOT-LOSS] pathname operations rejected");
             for (fd, path) in files.into_iter().zip([INPUT, OTHER]) {
                 assert!(read(fd, &mut [0; 1]).is_err());
                 assert!(open(path).is_err());
@@ -218,6 +264,10 @@ pub fn run(phase: &[u8]) {
                 close(fd).expect("drop retired description");
             }
             debug_log("[BOOT-LOSS] descriptions closed");
+            assert_eq!(write(parent_write, b"G"), Ok(1));
+            close(parent_write).unwrap();
+            assert_eq!(sunlight_libc::waitpid(child), Ok(37));
+            debug_log("[BOOT-LOSS] Helios stale I/O and pathname rejection, duplicate close and exit PASS");
         }
         _ => panic!("unknown protected boot fixture phase"),
     }

@@ -31,7 +31,6 @@ pub mod swap;
 mod candidate_queue;
 pub mod swap_slot;
 pub mod tlb;
-pub mod tmpfs;
 pub mod user;
 pub mod validate;
 pub mod vmm;

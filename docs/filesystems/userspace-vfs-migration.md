@@ -4015,6 +4015,80 @@ remains blocked and integrated qualification has not run.
 See the [closure report](vfs-strict-ownership-closure.md) and
 [results](vfs-strict-ownership-closure-results.json).
 
+### VFS-C2K6A legacy syscall fallback retirement
+
+**PARTIAL.** Removed the mutable kernel namespace fallbacks for Native
+directory reading and pathname stat, Native and Helios mkdir, unlink and
+rename, and Helios pathname stat. The authenticated service transactions
+remain the runtime owners. Strict ownership falls from 51 to 42 references
+and no-growth passes with zero additions. Normal guarded boot stays
+**BLOCKED**. See the [retirement report](vfs-legacy-syscall-fallback-retirement.md)
+and [results ledger](vfs-legacy-syscall-fallback-retirement-results.json)
+for live qualification and the remaining consumers.
+
+### VFS-C2K6B legacy descriptor lifecycle retirement
+
+**PARTIAL.** Removed three strict references from legacy Helios directory
+descriptor lookup and enumeration. The remaining legacy descriptor producers
+install regular files for protected staging and the opt-in Native C fixture.
+Retire those producers before deleting regular-file dispatch, final backend
+release or the legacy descriptor variant. Strict ownership falls from 42 to
+39 references. No-growth still reports zero additions. Normal guarded boot
+remains **BLOCKED**. See the [retirement report](vfs-legacy-descriptor-lifecycle-retirement.md)
+and [results ledger](vfs-legacy-descriptor-lifecycle-retirement-results.json).
+
+### VFS-C2K6C final legacy regular-file descriptor retirement
+
+**PARTIAL.** Protected staging and Native C capture now use the existing
+authenticated VFS file descriptions. The legacy regular-file descriptor
+tag, syscall dispatch and backend cleanup were removed. Strict ownership
+reports 16 references (from 39); no-growth passes with zero additions.
+Normal guarded boot remains **BLOCKED**. See the
+[report](vfs-final-legacy-descriptor-retirement.md) and
+[results ledger](vfs-final-legacy-descriptor-retirement-results.json).
+
+### VFS-C2K6C1 Native C capture regression closure
+
+The isolated capture fixture selects the existing coordinated executable
+route in both the kernel and VFS service. Protected staging has a separate
+synthetic guest probe with the coordinated kernel feature disabled. See the
+[diagnosis](vfs-native-c-capture-regression-closure.md) and
+[qualification ledger](vfs-native-c-capture-regression-closure-results.json).
+Normal guarded boot remains **BLOCKED** by strict ownership.
+
+### VFS-C2K6C2 Native C and C++ regression closure
+
+The native capture gate passes 94/94 cases on 1, 2 and 4 vCPUs with
+zero remaining descriptor rows and references. The Ring 3 filesystem owner
+serializes live EOF selection with append WRITE, and snapshot workers derive
+authenticated service aliases for inherited stdio before publication.
+See the [report](vfs-native-c-cpp-regression-closure.md) and
+[results ledger](vfs-native-c-cpp-regression-closure-results.json).
+No-growth passes with zero additions. Strict ownership still reports 16
+references; keep normal guarded boot **BLOCKED**.
+
+### VFS-C2K6D early FAT and bootstrap dependency retirement
+
+The kernel registers boot extents and hands off the selected device without
+mounting FAT or staging files. Ring 3 validates and publishes the protected
+attachment and owns all ordinary file access. The historical Phase 3.5
+payload checks run through that attachment. See the
+[report](vfs-early-bootstrap-dependency-retirement.md) and
+[results ledger](vfs-early-bootstrap-dependency-retirement-results.json).
+No-growth passes with zero additions; strict ownership still reports 14
+references. Normal guarded boot remains **BLOCKED**.
+
+### VFS-C2K6E final residual ownership retirement
+
+The empty kernel namespace and its syscall fallbacks, unused disk wrapper
+and kernel filesystem fixtures are retired. Strict ownership now passes
+with zero references; no-growth passes with zero additions. The normal
+guarded Phase 3.0 boot passed. Compressed
+BIOS and UEFI session startup pass after VFS reads public account data
+from the namespace it owns. See the [report](vfs-final-residual-ownership-retirement.md)
+and [results ledger](vfs-final-residual-ownership-retirement-results.json)
+for gate outcomes and remaining fixture coverage.
+
 ### VFS-D3: ZRAM independence and private mappings
 
 Keep ZRAM swap-out, compression, decompression, page-table updates and

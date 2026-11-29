@@ -151,6 +151,13 @@ pub(crate) fn resume(
                 .pending_children
                 .private(claim.child)
                 .ok_or(Error::Identity)?;
+            if worker.native_thread && worker.native_shared_owner.is_none()
+                && !worker.fd_table.matches_thread_snapshot(
+                    &sched.current_shared_process().fd_table,
+                )
+            {
+                return Err(Error::Identity);
+            }
             if worker.account_membership != sched.processes[idx].account_membership
                 || worker.account_membership.is_some_and(|reference| {
                     !caps.session_allocation_live(reference, sched.global_tick)

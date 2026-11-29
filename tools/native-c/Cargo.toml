@@ -46,3 +46,11 @@ sunlight-libc = { path = "../../sunlight-libc", features = ["native-c"] }
 [profile.release]
 panic = "abort"
 
+
+[features]
+guest-runner = ["sunlight-libc/global-alloc"]
+
+[[bin]]
+name = "native-c-runner"
+path = "src/guest_runner.rs"
+required-features = ["guest-runner"]

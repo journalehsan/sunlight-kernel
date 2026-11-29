@@ -7,7 +7,6 @@ use alloc::vec::Vec;
 // The libc allocator reclaims dropped policy pins, leases and temporary paths.
 // Cwd transitions reuse the same bounded heap for the service lifetime.
 
-use sunlight_fat::{FatSharePage, FAT_SHARE_VADDR, SHARE_MAGIC};
 use sunlight_fs::{
     check_permission, parse_group, parse_passwd, Credential, FileHandle, FileType,
     FsError, FstabEntry, PermCheck, RamEntry, Vfs,
@@ -30,9 +29,8 @@ const MAX_PATH_BYTES: usize = 32;
 const READ_REPLY_BYTES: usize = 16;
 const OPEN_META_SLOTS: usize = 64;
 
-// Handle encoding: high byte = mount (0=ram, 1=boot), lower bytes = local handle
+// Handle encoding: high byte = compatibility tag (0), lower bytes = local handle
 const MOUNT_RAM: u32 = 0;
-const MOUNT_BOOT: u32 = 1;
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
@@ -47,120 +45,6 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
         }
     }
     loop {}
-}
-
-// ---------------------------------------------------------------------------
-// Boot filesystem backed by the kernel-populated FAT32 share page
-// ---------------------------------------------------------------------------
-
-/// Max open handles for the boot filesystem.
-const BOOT_MAX_HANDLES: usize = 16;
-
-struct BootHandle {
-    file_idx: u8, // index into share.files
-    in_use: bool,
-}
-
-struct BootFs {
-    share: &'static FatSharePage,
-    handles: [BootHandle; BOOT_MAX_HANDLES],
-}
-
-impl BootFs {
-    /// Read share page at FAT_SHARE_VADDR. Returns None if magic is wrong or
-    /// no files were loaded (block device not present).
-    ///
-    /// SAFETY: The kernel must have mapped the share page at FAT_SHARE_VADDR before
-    /// this process starts. The page is read-only from the vfs_server's perspective.
-    unsafe fn new() -> Option<Self> {
-        let share = &*(FAT_SHARE_VADDR as *const FatSharePage);
-        if share.magic != SHARE_MAGIC || share.count == 0 {
-            return None;
-        }
-        Some(BootFs {
-            share,
-            handles: core::array::from_fn(|_| BootHandle {
-                file_idx: 0,
-                in_use: false,
-            }),
-        })
-    }
-
-    /// Look up a local path (e.g. "/HELLO.TXT") in the share page.
-    fn find_file(&self, local_path: &str) -> Option<usize> {
-        let needle = local_path.as_bytes();
-        for idx in 0..self.share.count as usize {
-            let f = &self.share.files[idx];
-            if f.path_bytes() == needle {
-                return Some(idx);
-            }
-        }
-        None
-    }
-
-    fn open(&mut self, local_path: &str) -> Result<FileHandle, FsError> {
-        let idx = self.find_file(local_path).ok_or(FsError::NotFound)?;
-        for (h, slot) in self.handles.iter_mut().enumerate() {
-            if !slot.in_use {
-                slot.file_idx = idx as u8;
-                slot.in_use = true;
-                return Ok(pack_handle(MOUNT_BOOT, FileHandle((h + 1) as u32)));
-            }
-        }
-        Err(FsError::TooManyOpenFiles)
-    }
-
-    fn read(
-        &mut self,
-        local_handle: FileHandle,
-        offset: usize,
-        buf: &mut [u8],
-    ) -> Result<usize, FsError> {
-        let h = local_handle.0.checked_sub(1).ok_or(FsError::BadHandle)? as usize;
-        let slot = self.handles.get(h).ok_or(FsError::BadHandle)?;
-        if !slot.in_use {
-            return Err(FsError::BadHandle);
-        }
-        let data = self.share.files[slot.file_idx as usize].data_bytes();
-        if offset >= data.len() {
-            return Ok(0);
-        }
-        let src = &data[offset..];
-        let len = src.len().min(buf.len());
-        buf[..len].copy_from_slice(&src[..len]);
-        Ok(len)
-    }
-
-    fn close(&mut self, local_handle: FileHandle) -> Result<(), FsError> {
-        let h = local_handle.0.checked_sub(1).ok_or(FsError::BadHandle)? as usize;
-        let slot = self.handles.get_mut(h).ok_or(FsError::BadHandle)?;
-        if !slot.in_use {
-            return Err(FsError::BadHandle);
-        }
-        slot.in_use = false;
-        Ok(())
-    }
-
-    fn fstat(&self, local_handle: FileHandle) -> Result<sunlight_fs::FileStat, FsError> {
-        let h = local_handle.0.checked_sub(1).ok_or(FsError::BadHandle)? as usize;
-        let slot = self.handles.get(h).ok_or(FsError::BadHandle)?;
-        if !slot.in_use {
-            return Err(FsError::BadHandle);
-        }
-        Ok(sunlight_fs::FileStat {
-            file_type: FileType::File,
-            size: self.share.files[slot.file_idx as usize].data_len as usize,
-            uid: 0,
-            gid: 0,
-            mode: sunlight_fs::mode::FILE_755,
-            nlinks: 1,
-        })
-    }
-
-    fn stat(&self, local_path: &str) -> Result<(usize, FileType), FsError> {
-        let idx = self.find_file(local_path).ok_or(FsError::NotFound)?;
-        Ok((self.share.files[idx].data_len as usize, FileType::File))
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -185,8 +69,6 @@ struct State {
     namespace: sunlight_vfs_server::directory::DirectoryNamespace<StorageDevice>,
     #[cfg(feature = "vfs-c1e2-test")]
     storage: RetainedStorage,
-    boot: Option<BootFs>,
-    boot_mountpoint: Option<&'static str>,
     open_meta: [OpenMeta; OPEN_META_SLOTS],
 }
 
@@ -218,7 +100,8 @@ impl OpenMeta {
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
     #[cfg(feature = "vfs-c1e2-test")]
-    if linux_fixture_call(sunlight_ipc::NATIVE_SYSCALL_TAG | 33, 0, 0, 0)
+    if !cfg!(feature = "native-c-guest-seed")
+        && linux_fixture_call(sunlight_ipc::NATIVE_SYSCALL_TAG | 33, 0, 0, 0)
         == sunlight_ipc::storage::FIXTURE_LINUX_PID as i64
     {
         #[cfg(feature = "vfs-c2j1a-native-test")]
@@ -266,7 +149,6 @@ pub extern "C" fn _start() -> ! {
 
     // Root filesystem (RamFs)
     let mut vfs = Vfs::new();
-    let mut boot = None;
     #[cfg(feature = "boot-resources")]
     let seed = {
         use sunlight_fs::boot_resources as resources;
@@ -278,8 +160,10 @@ pub extern "C" fn _start() -> ! {
         debug_log("[BOOT-RES] VFS inventory ready");
         entries
     };
-    #[cfg(not(feature = "boot-resources"))]
+    #[cfg(all(not(feature = "boot-resources"), not(feature = "native-c-guest-seed")))]
     let seed = sunlight_fs::INITRAMFS;
+    #[cfg(feature = "native-c-guest-seed")]
+    let seed: &'static [RamEntry] = include!(env!("SUNLIGHT_NATIVE_C_SEED"));
     #[cfg(feature = "vfs-persistent-kv")]
     let filtered_seed: alloc::vec::Vec<_> = seed.iter()
         .filter(|entry| !entry.path.starts_with("/state/"))
@@ -287,7 +171,7 @@ pub extern "C" fn _start() -> ! {
         .collect();
     #[cfg(feature = "vfs-persistent-kv")]
     let seed = alloc::boxed::Box::leak(filtered_seed.into_boxed_slice());
-    let boot_mountpoint = mount_from_fstab(&mut vfs, &mut boot, seed);
+    mount_from_fstab(&mut vfs, seed);
     #[cfg(feature = "vfs-c2i1-candidate")]
     if matches!(vfs.stat("/boot"), Err(FsError::NotFound)) {
         vfs.mkdir("/boot", 0, 0, 0o755).expect("protected FAT mountpoint");
@@ -323,8 +207,6 @@ pub extern "C" fn _start() -> ! {
         namespace,
         #[cfg(feature = "vfs-c1e2-test")]
         storage: RetainedStorage::default(),
-        boot,
-        boot_mountpoint,
         open_meta: [OpenMeta::EMPTY; OPEN_META_SLOTS],
     };
     #[cfg(feature = "vfs-d2b-test")]
@@ -340,9 +222,6 @@ pub extern "C" fn _start() -> ! {
 
     // Phase 3.0 self-tests (RamFs)
     run_phase30_tests(&mut state, ep);
-
-    // Phase 3.5 self-tests (/boot mount)
-    run_phase35_tests(&mut state);
 
     // Phase 3.7 self-tests (Unix permissions)
     run_phase37_tests(&mut state, seed);
@@ -912,55 +791,36 @@ fn drain_files(state: &mut State) {
 // FSTAB mount coordinator
 // ---------------------------------------------------------------------------
 
-fn mount_from_fstab(vfs: &mut Vfs<StorageDevice>, boot: &mut Option<BootFs>, entries_seed: &'static [RamEntry]) -> Option<&'static str> {
+fn mount_from_fstab(vfs: &mut Vfs<StorageDevice>, entries_seed: &'static [RamEntry]) {
     use sunlight_fs::{fstab::MAX_FSTAB_BYTES, parse_boot_fstab};
 
     let mut fstab_buf = [0; MAX_FSTAB_BYTES];
     let entries = match parse_boot_fstab(entries_seed, &mut fstab_buf) {
         Ok(entries) => entries,
         Err(_) => {
-            debug_log("[FSTAB] invalid configuration; legacy view unchanged");
-            return None;
+            debug_log("[FSTAB] invalid root configuration");
+            return;
         }
     };
-    let mut boot_mountpoint = None;
 
     for entry in entries.iter().flatten() {
-        if let Some(mountpoint) = mount_fstab_entry(vfs, boot, entry, entries_seed) {
-            boot_mountpoint = Some(mountpoint);
-        }
+        mount_fstab_entry(vfs, entry, entries_seed);
     }
-
-    boot_mountpoint
 }
 
 fn mount_fstab_entry(
     vfs: &mut Vfs<StorageDevice>,
-    boot: &mut Option<BootFs>,
     entry: &FstabEntry<'_>,
     seed: &'static [RamEntry],
-) -> Option<&'static str> {
-    match entry.fs_type {
-        "ramfs" | "tmpfs" => {
-            if entry.mountpoint == "/" {
-                use sunlight_vfs_server::boot_root::BootRoot;
-                let root = if cfg!(feature = "vfs-c1e2-test") {
-                    BootRoot::Writable
-                } else {
-                    BootRoot::Compatibility
-                };
-                root.mount(vfs, seed).expect("service boot root mount");
-            }
-            None
-        }
-        "bootfs" => {
-            if entry.mountpoint == "/boot" && boot.is_none() {
-                // SAFETY: Kernel maps the FAT share page before starting this process.
-                *boot = unsafe { BootFs::new() };
-            }
-            boot.as_ref().map(|_| "/boot")
-        }
-        _ => None,
+) {
+    if matches!(entry.fs_type, "ramfs" | "tmpfs") && entry.mountpoint == "/" {
+        use sunlight_vfs_server::boot_root::BootRoot;
+        let root = if cfg!(feature = "vfs-c1e2-test") {
+            BootRoot::Writable
+        } else {
+            BootRoot::Compatibility
+        };
+        root.mount(vfs, seed).expect("service boot root mount");
     }
 }
 
@@ -992,14 +852,10 @@ fn handle_request(state: &mut State, msg: IpcMsg) -> IpcMsg {
         // This service owns no delegation registry. Report real legacy handle
         // storage separately; these handles are not authorization grants.
         let open = state.open_meta.iter().filter(|m| m.len != 0).count();
-        let boot = state
-            .boot
-            .as_ref()
-            .map_or(0, |b| b.handles.iter().filter(|h| h.in_use).count());
         return IpcMsg::with_label(0xF11B07)
             .word(0, msg.words[0])
             .word(1, open as u64)
-            .word(2, boot as u64)
+            .word(2, 0)
             .word(
                 3,
                 sunlight_libc::alloc::heap_stats().requested_user_bytes as u64,
@@ -1132,17 +988,15 @@ fn handle_request(state: &mut State, msg: IpcMsg) -> IpcMsg {
     }
 }
 
-/// Open a VFS path, routing /boot/* to BootFs.
+/// Open a path in the service namespace.
 fn open_path(state: &mut State, path: &str) -> IpcMsg {
     if cfg!(feature = "vfs-persistent-kv") && state.vfs.lock().is_trusted_state_path(path) {
         return error_reply(FsError::PermissionDenied);
     }
-    if cfg!(feature = "vfs-c2e-candidate")
-        && sunlight_ipc::vfs_rpc::file_transport::private_child(path)
-    {
+    if sunlight_ipc::vfs_rpc::file_transport::private_child(path) {
         return error_reply(FsError::PermissionDenied);
     }
-    if cfg!(feature = "vfs-c2e-candidate") && state.open_meta.iter().all(|row| row.len != 0) {
+    if state.open_meta.iter().all(|row| row.len != 0) {
         return error_reply(FsError::TooManyOpenFiles);
     }
     // Password material is UAC-private. The legacy daemon's RAMFS is not
@@ -1155,33 +1009,20 @@ fn open_path(state: &mut State, path: &str) -> IpcMsg {
         let _ = ensure_resolv_conf(state);
     }
 
-    if let Some(local) = strip_boot_prefix(state, path) {
-        match state.boot.as_mut() {
-            Some(boot) => match boot.open(local) {
-                Ok(handle) => {
-                    remember_open(state, handle, path);
-                    ok_reply().word(1, handle.0 as u64)
-                }
-                Err(e) => error_reply(e),
-            },
-            None => error_reply(FsError::NotFound),
-        }
-    } else {
-        let opened = state.vfs.lock().open(path);
-        match opened {
-            Ok(handle) => {
-                let packed = pack_handle(MOUNT_RAM, handle);
-                if cfg!(feature = "vfs-c2e-candidate") && unpack_handle(packed).1 != handle {
-                    // The raw compatibility ABI cannot encode every mount tag.
-                    // Do not register an alias of a live service description.
-                    let _ = state.vfs.lock().close(handle);
-                    return error_reply(FsError::Unsupported);
-                }
-                remember_open(state, packed, path);
-                ok_reply().word(1, packed.0 as u64)
+    let opened = state.vfs.lock().open(path);
+    match opened {
+        Ok(handle) => {
+            let packed = pack_handle(MOUNT_RAM, handle);
+            if unpack_handle(packed).1 != handle {
+                // The raw compatibility ABI cannot encode every mount tag.
+                // Do not register an alias of a live service description.
+                let _ = state.vfs.lock().close(handle);
+                return error_reply(FsError::Unsupported);
             }
-            Err(e) => error_reply(e),
+            remember_open(state, packed, path);
+            ok_reply().word(1, packed.0 as u64)
         }
+        Err(e) => error_reply(e),
     }
 }
 
@@ -1257,31 +1098,15 @@ fn push_u8_dec(buf: &mut heapless::Vec<u8, 256>, v: u8) {
 }
 
 fn read_handle(state: &mut State, raw: FileHandle, offset: usize, requested: usize) -> IpcMsg {
-    if cfg!(feature = "vfs-c2e-candidate") && open_path_for_handle(state, raw).is_none() {
+    if open_path_for_handle(state, raw).is_none() {
         return error_reply(FsError::BadHandle);
     }
     let (mount, local) = unpack_handle(raw);
     // Use a larger temp buf so we can take shm path for >48 byte reads (zero-copy grant to caller)
     let mut big_buf = [0u8; 4096];
-    let public_account =
-        open_path_for_handle(state, raw).filter(|p| matches!(*p, "/etc/passwd" | "/etc/group"));
-    let read_res = if let Some(path) = public_account {
-        read_public_account(path, offset, &mut big_buf[..requested])
-    } else {
-        match mount {
-            MOUNT_BOOT => {
-                if let Some(boot) = state.boot.as_mut() {
-                    boot.read(local, offset, &mut big_buf[..requested])
-                } else {
-                    return error_reply(FsError::BadHandle);
-                }
-            }
-            MOUNT_RAM => state
-                .vfs
-                .lock()
-                .read(local, offset, &mut big_buf[..requested]),
-            _ => return error_reply(FsError::BadHandle),
-        }
+    let read_res = match mount {
+        MOUNT_RAM => state.vfs.lock().read(local, offset, &mut big_buf[..requested]),
+        _ => return error_reply(FsError::BadHandle),
     };
     match read_res {
         Ok(n) => {
@@ -1315,18 +1140,11 @@ fn read_handle(state: &mut State, raw: FileHandle, offset: usize, requested: usi
 }
 
 fn close_handle(state: &mut State, raw: FileHandle) -> IpcMsg {
-    if cfg!(feature = "vfs-c2e-candidate") && open_path_for_handle(state, raw).is_none() {
+    if open_path_for_handle(state, raw).is_none() {
         return error_reply(FsError::BadHandle);
     }
     let (mount, local) = unpack_handle(raw);
     let reply = match mount {
-        MOUNT_BOOT => match state.boot.as_mut() {
-            Some(boot) => match boot.close(local) {
-                Ok(()) => ok_reply(),
-                Err(e) => error_reply(e),
-            },
-            None => error_reply(FsError::BadHandle),
-        },
         MOUNT_RAM => match state.vfs.lock().close(local) {
             Ok(()) => ok_reply(),
             Err(e) => error_reply(e),
@@ -1351,30 +1169,20 @@ fn stat_path(state: &mut State, path: &str) -> IpcMsg {
     if path == "/etc/resolv.conf" {
         let _ = ensure_resolv_conf(state);
     }
-    if let Some(local) = strip_boot_prefix(state, path) {
-        match state.boot.as_ref() {
-            Some(boot) => match boot.stat(local) {
-                Ok((size, ft)) => ok_reply().word(1, size as u64).word(2, file_type_code(ft)),
-                Err(e) => error_reply(e),
-            },
-            None => error_reply(FsError::NotFound),
-        }
-    } else {
-        match sunlight_vfs_server::namespace::stat_root(
-            &mut state.vfs.lock(),
-            path,
-            Credential { uid: 0, gid: 0 },
-        ) {
-            Ok(stat) => ok_reply()
-                .word(1, stat.size as u64)
-                .word(2, file_type_code(stat.file_type)),
-            Err(e) => error_reply(e),
-        }
+    match sunlight_vfs_server::namespace::stat_root(
+        &mut state.vfs.lock(),
+        path,
+        Credential { uid: 0, gid: 0 },
+    ) {
+        Ok(stat) => ok_reply()
+            .word(1, stat.size as u64)
+            .word(2, file_type_code(stat.file_type)),
+        Err(e) => error_reply(e),
     }
 }
 
 fn fstat_handle(state: &mut State, raw: FileHandle) -> IpcMsg {
-    if cfg!(feature = "vfs-c2e-candidate") && open_path_for_handle(state, raw).is_none() {
+    if open_path_for_handle(state, raw).is_none() {
         return error_reply(FsError::BadHandle);
     }
     if let Some(path) =
@@ -1394,13 +1202,6 @@ fn fstat_handle(state: &mut State, raw: FileHandle) -> IpcMsg {
     }
     let (mount, local) = unpack_handle(raw);
     let stat = match mount {
-        MOUNT_BOOT => match state.boot.as_ref() {
-            Some(boot) => match boot.fstat(local) {
-                Ok(stat) => stat,
-                Err(e) => return error_reply(e),
-            },
-            None => return error_reply(FsError::BadHandle),
-        },
         MOUNT_RAM => match state.vfs.lock().fstat_handle(local) {
             Ok(stat) => stat,
             Err(e) => return error_reply(e),
@@ -1424,7 +1225,6 @@ fn write_handle(state: &mut State, raw: FileHandle, offset: usize, buf: &[u8]) -
     let (mount, local) = unpack_handle(raw);
     let write_res = match mount {
         MOUNT_RAM => state.vfs.lock().write(local, offset, buf),
-        MOUNT_BOOT => return error_reply(FsError::ReadOnlyFilesystem),
         _ => return error_reply(FsError::BadHandle),
     };
     match write_res {
@@ -1436,9 +1236,8 @@ fn write_handle(state: &mut State, raw: FileHandle, offset: usize, buf: &[u8]) -
 // Unauthenticated legacy messages cannot change protected children or
 // change the directory chain that grants the staging operation its scope.
 fn protected_mutation(path: &str) -> bool {
-    cfg!(feature = "vfs-c2e-candidate")
-        && (matches!(path, "/" | "/etc" | "/etc/sunlight")
-            || sunlight_ipc::vfs_rpc::file_transport::private_child(path))
+    matches!(path, "/" | "/etc" | "/etc/sunlight")
+        || sunlight_ipc::vfs_rpc::file_transport::private_child(path)
 }
 
 fn mkdir_path(state: &mut State, path: &str, uid: u32, gid: u32, mode: u16) -> IpcMsg {
@@ -1447,9 +1246,6 @@ fn mkdir_path(state: &mut State, path: &str, uid: u32, gid: u32, mode: u16) -> I
     }
     if protected_mutation(path) {
         return error_reply(FsError::PermissionDenied);
-    }
-    if strip_boot_prefix(state, path).is_some() {
-        return error_reply(FsError::ReadOnlyFilesystem);
     }
     let actor = actor_for_uid(uid);
     debug_fs_request(actor, sunlight_fs::FsOperation::Mkdir, path);
@@ -1495,9 +1291,6 @@ fn chmod_path(state: &mut State, path: &str, mode: u16) -> IpcMsg {
     if protected_mutation(path) {
         return error_reply(FsError::PermissionDenied);
     }
-    if strip_boot_prefix(state, path).is_some() {
-        return error_reply(FsError::Unsupported);
-    }
     match state.vfs.lock().chmod(path, mode) {
         Ok(()) => ok_reply(),
         Err(e) => error_reply(e),
@@ -1507,9 +1300,6 @@ fn chmod_path(state: &mut State, path: &str, mode: u16) -> IpcMsg {
 fn chown_path(state: &mut State, path: &str, uid: u32, gid: u32) -> IpcMsg {
     if protected_mutation(path) {
         return error_reply(FsError::PermissionDenied);
-    }
-    if strip_boot_prefix(state, path).is_some() {
-        return error_reply(FsError::Unsupported);
     }
     match state.vfs.lock().chown(path, uid, gid) {
         Ok(()) => ok_reply(),
@@ -1523,9 +1313,6 @@ fn unlink_path(state: &mut State, path: &str) -> IpcMsg {
     }
     if protected_mutation(path) {
         return error_reply(FsError::PermissionDenied);
-    }
-    if strip_boot_prefix(state, path).is_some() {
-        return error_reply(FsError::ReadOnlyFilesystem);
     }
     match state.vfs.lock().unlink(path) {
         Ok(()) => ok_reply(),
@@ -1543,26 +1330,10 @@ fn rename_path(state: &mut State, old: &str, new: &str) -> IpcMsg {
     if protected_mutation(old) || protected_mutation(new) {
         return error_reply(FsError::PermissionDenied);
     }
-    if strip_boot_prefix(state, old).is_some() || strip_boot_prefix(state, new).is_some() {
-        return error_reply(FsError::ReadOnlyFilesystem);
-    }
     match state.vfs.lock().rename(old, new) {
         Ok(()) => ok_reply(),
         Err(e) => error_reply(e),
     }
-}
-
-fn read_public_account(path: &str, offset: usize, out: &mut [u8]) -> Result<usize, FsError> {
-    if !matches!(path, "/etc/passwd" | "/etc/group") {
-        return Err(FsError::PermissionDenied);
-    }
-    let fd = sunlight_libc::open(path.as_bytes()).map_err(|_| FsError::Io)?;
-    let result = (|| {
-        sunlight_libc::lseek(fd, offset as i64, 0).map_err(|_| FsError::Io)?;
-        sunlight_libc::read(fd, out).map_err(|_| FsError::Io)
-    })();
-    let _ = sunlight_libc::close(fd);
-    result
 }
 
 /// Get user information by name from /etc/passwd
@@ -1572,8 +1343,13 @@ fn getpwnam(state: &mut State, username: &str) -> IpcMsg {
     match opened {
         Ok(handle) => {
             let mut buf = [0u8; 8192];
-            let _ = state.vfs.lock().close(handle);
-            match read_public_account("/etc/passwd", 0, &mut buf) {
+            let result = {
+                let mut vfs = state.vfs.lock();
+                let result = vfs.read(handle, 0, &mut buf);
+                let _ = vfs.close(handle);
+                result
+            };
+            match result {
                 Ok(n) => {
                     let passwd_data = core::str::from_utf8(&buf[..n]).unwrap_or("");
                     match parse_passwd(passwd_data.as_bytes()) {
@@ -1608,8 +1384,13 @@ fn getgrgid(state: &mut State, gid: u32) -> IpcMsg {
     match opened {
         Ok(handle) => {
             let mut buf = [0u8; 8192];
-            let _ = state.vfs.lock().close(handle);
-            match read_public_account("/etc/group", 0, &mut buf) {
+            let result = {
+                let mut vfs = state.vfs.lock();
+                let result = vfs.read(handle, 0, &mut buf);
+                let _ = vfs.close(handle);
+                result
+            };
+            match result {
                 Ok(n) => match parse_group(&buf[..n]) {
                     (entries, count) => match entries[..count].iter().find(|e| e.gid == gid) {
                         Some(_entry) => {
@@ -1633,8 +1414,13 @@ fn getpwuid(state: &mut State, uid: u32) -> IpcMsg {
     match opened {
         Ok(handle) => {
             let mut buf = [0u8; 8192];
-            let _ = state.vfs.lock().close(handle);
-            match read_public_account("/etc/passwd", 0, &mut buf) {
+            let result = {
+                let mut vfs = state.vfs.lock();
+                let result = vfs.read(handle, 0, &mut buf);
+                let _ = vfs.close(handle);
+                result
+            };
+            match result {
                 Ok(n) => {
                     let passwd_data = core::str::from_utf8(&buf[..n]).unwrap_or("");
                     match parse_passwd(passwd_data.as_bytes()) {
@@ -2065,75 +1851,6 @@ fn run_phase30_tests(state: &mut State, ep: sunlight_ipc::EndpointId) {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 3.5 self-tests (/boot gate)
-// ---------------------------------------------------------------------------
-
-fn run_phase35_tests(state: &mut State) {
-    if state.boot.is_none() {
-        return;
-    }
-    debug_log("[VFS]  /boot OK");
-
-    // Read /boot/HELLO.TXT → "SunlightOS FAT32 boot volume\n"
-    let open1 = handle_request(state, path_msg(VfsMsg::OPEN, "/boot/HELLO.TXT"));
-    if open1.label != VfsMsg::REPLY || open1.words[0] != STATUS_OK {
-        return;
-    }
-    let h1 = FileHandle(open1.words[1] as u32);
-    let mut buf1 = [0u8; 64];
-    let read1a = handle_request(state, read_msg(h1, 0, READ_REPLY_BYTES));
-    let read1b = handle_request(state, read_msg(h1, READ_REPLY_BYTES, READ_REPLY_BYTES));
-    if read1a.label == VfsMsg::REPLY && read1b.label == VfsMsg::REPLY {
-        let la = read1a.words[1] as usize;
-        let lb = read1b.words[1] as usize;
-        unpack_data(&read1a, &mut buf1[..la]);
-        unpack_data(&read1b, &mut buf1[la..la + lb]);
-        let total = la + lb;
-        if &buf1[..total] == b"SunlightOS FAT32 boot volume\n" {
-            debug_log("[VFS]  Read: \"SunlightOS FAT32 boot volume\\n\"");
-        }
-    }
-    let _ = handle_request(
-        state,
-        IpcMsg::with_label(VfsMsg::CLOSE).word(0, h1.0 as u64),
-    );
-
-    // Read /boot/BOOT/PHASE35.TXT → "Phase 3.5 FAT32 OK\n" (19 bytes, two read calls)
-    let open2 = handle_request(state, path_msg(VfsMsg::OPEN, "/boot/BOOT/PHASE35.TXT"));
-    if open2.label != VfsMsg::REPLY || open2.words[0] != STATUS_OK {
-        return;
-    }
-    let h2 = FileHandle(open2.words[1] as u32);
-    let mut buf2 = [0u8; 32];
-    let read2a = handle_request(state, read_msg(h2, 0, READ_REPLY_BYTES));
-    let read2b = handle_request(state, read_msg(h2, READ_REPLY_BYTES, READ_REPLY_BYTES));
-    if read2a.label == VfsMsg::REPLY && read2b.label == VfsMsg::REPLY {
-        let na = read2a.words[1] as usize;
-        let nb = read2b.words[1] as usize;
-        unpack_data(&read2a, &mut buf2[..na]);
-        unpack_data(&read2b, &mut buf2[na..na + nb]);
-        let total = na + nb;
-        if &buf2[..total] == b"Phase 3.5 FAT32 OK\n" {
-            debug_log("[VFS]  Read: \"Phase 3.5 FAT32 OK\\n\"");
-        }
-    }
-    let _ = handle_request(
-        state,
-        IpcMsg::with_label(VfsMsg::CLOSE).word(0, h2.0 as u64),
-    );
-
-    // ENOENT test for /boot/MISSING.TXT
-    let missing = handle_request(state, path_msg(VfsMsg::OPEN, "/boot/MISSING.TXT"));
-    if missing.label == VfsMsg::ERROR && missing.words[0] == ERR_NOT_FOUND {
-        debug_log("[VFS]  /boot/MISSING.TXT ENOENT OK");
-    } else {
-        return;
-    }
-
-    debug_log("[SunlightOS] Phase 3.5 OK");
-}
-
-// ---------------------------------------------------------------------------
 // Phase 3.7 self-tests (Unix permissions gate)
 // ---------------------------------------------------------------------------
 
@@ -2271,18 +1988,6 @@ fn run_shm_tests(state: &mut State) {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Strip the configured bootfs prefix from a path; returns the local path.
-fn strip_boot_prefix<'a>(state: &State, path: &'a str) -> Option<&'a str> {
-    let mountpoint = state.boot_mountpoint?;
-    if path == mountpoint {
-        Some("/")
-    } else if path.starts_with(mountpoint) && path.as_bytes().get(mountpoint.len()) == Some(&b'/') {
-        Some(&path[mountpoint.len()..])
-    } else {
-        None
-    }
-}
 
 fn remember_open(state: &mut State, handle: FileHandle, path: &str) {
     let slot_idx = state

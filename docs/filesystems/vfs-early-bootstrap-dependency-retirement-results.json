@@ -1,0 +1,130 @@
+{
+  "milestone": "VFS-C2K6D",
+  "status": "PARTIAL",
+  "ownership": {
+    "strict": {
+      "before": "FAIL",
+      "after": "FAIL",
+      "initial": [
+        "kernel/src/arch/x86_64/syscall.rs:6471: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8405: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8694: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11804: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11847: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11888: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/main.rs:2280: kernel-global namespace: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2280: filesystem namespace construction: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2601: filesystem backend construction: if sunlight_fat::Fat32::mount(view).is_some() {",
+        "kernel/src/main.rs:2657: filesystem backend construction: let mut fat = match sunlight_fat::Fat32::mount(",
+        "kernel/src/memory/tmpfs.rs:41: filesystem backend construction: let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;",
+        "kernel/src/storage_partition_test.rs:2: kernel-global namespace: use crate::{KernelDisk, KERNEL_VFS};",
+        "kernel/src/storage_partition_test.rs:17: kernel-global namespace: let mut guard = KERNEL_VFS.lock();",
+        "kernel/src/storage_partition_test.rs:71: filesystem backend construction: let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))",
+        "kernel/src/storage_partition_test.rs:73: filesystem namespace construction: let mut remounted: Vfs<KernelDisk> = Vfs::new();",
+        "kernel/src/storage_partition_test.rs:74: filesystem backend construction: remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;"
+      ],
+      "final": [
+        "kernel/src/arch/x86_64/syscall.rs:6471: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8405: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8694: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11804: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11847: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11888: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/main.rs:2233: kernel-global namespace: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2233: filesystem namespace construction: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/memory/tmpfs.rs:41: filesystem backend construction: let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;",
+        "kernel/src/storage_partition_test.rs:2: kernel-global namespace: use crate::{KernelDisk, KERNEL_VFS};",
+        "kernel/src/storage_partition_test.rs:17: kernel-global namespace: let mut guard = KERNEL_VFS.lock();",
+        "kernel/src/storage_partition_test.rs:71: filesystem backend construction: let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))",
+        "kernel/src/storage_partition_test.rs:73: filesystem namespace construction: let mut remounted: Vfs<KernelDisk> = Vfs::new();",
+        "kernel/src/storage_partition_test.rs:74: filesystem backend construction: remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;"
+      ],
+      "removed": [
+        "kernel/src/main.rs:2601: filesystem backend construction: if sunlight_fat::Fat32::mount(view).is_some() {",
+        "kernel/src/main.rs:2657: filesystem backend construction: let mut fat = match sunlight_fat::Fat32::mount("
+      ]
+    },
+    "no_growth": {
+      "before": "PASS",
+      "after": "PASS",
+      "additions": 0
+    },
+    "normal_guarded_boot": "BLOCKED"
+  },
+  "evidence_root": "target/vfs-c2k6d",
+  "native": {
+    "compressed_optical": {
+      "status": "PARTIAL",
+      "vcpus": 2,
+      "bios": "compressed-bios/bios-2048.serial.log",
+      "uefi": "compressed-uefi/uefi-2048.serial.log",
+      "passed": "Limine archive acquisition, VFS inventory and namespace readiness",
+      "missing": "Later prototype session service and bundle markers"
+    },
+    "bios": {
+      "status": "PASS",
+      "vcpus": [
+        1,
+        2,
+        4
+      ],
+      "logs": "verified-bios-{1,2,4}.log"
+    },
+    "uefi": {
+      "status": "PASS",
+      "vcpus": 2,
+      "log": "uefi-pflash-2.log",
+      "prior_attempt": {
+        "status": "FAIL",
+        "log": "verified-uefi-2.log",
+        "reason": "Firmware wrote NvVars to the boot FAT; payload and settlement checks passed."
+      }
+    },
+    "persistent_kv": {
+      "status": "PASS",
+      "vcpus": 1,
+      "log": "kv.log"
+    },
+    "binding_loss": {
+      "status": "PASS",
+      "vcpus": 2,
+      "log": "loss.log"
+    },
+    "native_c_cpp": {
+      "status": "NOT_RUN",
+      "historical": "94/94 at 1, 2 and 4 vCPUs; vfs-native-c-cpp-regression-closure-results.json"
+    },
+    "legacy_phase35_recipe": {
+      "status": "NOT_RUN",
+      "replacement": "Protected boot ordinary I/O workload"
+    }
+  },
+  "host": {
+    "focused": "PASS",
+    "descriptor_parallel": {
+      "status": "PASS",
+      "cases": 21
+    },
+    "registration": {
+      "status": "PASS",
+      "cases": 122
+    },
+    "builds": {
+      "ordinary": "PASS",
+      "isolated": "PASS",
+      "service_loss": "PASS",
+      "compressed": "PASS",
+      "no_default_features": "PASS"
+    },
+    "broader_libc": {
+      "status": "NOT_RUN",
+      "historical": "Unresolved failures and stalls"
+    }
+  },
+  "preserved": [
+    "Embedded init, VFS and TTY ELF provenance",
+    "Limine boot resource module",
+    "Validated partition extents and authenticated storage publication",
+    "No changes to ownership guards, stack policy, PMM or ZRAM"
+  ]
+}

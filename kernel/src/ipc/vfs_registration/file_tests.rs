@@ -772,7 +772,6 @@ fn cancelled_mapping_read_rejects_late_reply_and_preserves_exact_close() {
     assert_eq!((close.op, close.token), (api::CLOSE, token));
 }
 
-#[cfg(feature = "vfs_c2e_candidate")]
 #[test]
 fn protected_open_uses_exact_install_compensation_and_reserves_normal_close() {
     let (mut runtime, mut sched, identity) = setup();
@@ -855,7 +854,6 @@ fn protected_open_uses_exact_install_compensation_and_reserves_normal_close() {
     }
 }
 
-#[cfg(feature = "vfs_c2e_candidate")]
 #[test]
 fn protected_publication_acknowledgement_rechecks_capability_and_incarnation() {
     let (mut runtime, mut sched, identity) = setup();

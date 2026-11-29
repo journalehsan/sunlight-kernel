@@ -1,0 +1,140 @@
+{
+  "status": "PARTIAL",
+  "source_retirement": "PASS",
+  "ownership": {
+    "strict": {
+      "status": "FAIL",
+      "before_count": 39,
+      "after_count": 16,
+      "before": [
+        "kernel/src/arch/x86_64/syscall.rs:6224: filesystem namespace construction: fn validate_secret_parent<D: sunlight_block::BlockDevice>(vfs: &mut sunlight_fs::Vfs<D>) -> bool {",
+        "kernel/src/arch/x86_64/syscall.rs:6392: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:6417: kernel-global namespace: if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {",
+        "kernel/src/arch/x86_64/syscall.rs:6479: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:6536: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:6591: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:7797: kernel-global namespace: if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {",
+        "kernel/src/arch/x86_64/syscall.rs:8271: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8525: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8597: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8886: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11986: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12037: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12063: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12095: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12149: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12190: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12270: kernel-global namespace: match crate::KERNEL_VFS.lock().as_mut() {",
+        "kernel/src/arch/x86_64/syscall.rs:12471: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:12817: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:13102: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:13315: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/main.rs:2278: kernel-global namespace: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2278: filesystem namespace construction: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2599: filesystem backend construction: if sunlight_fat::Fat32::mount(view).is_some() {",
+        "kernel/src/main.rs:2655: filesystem backend construction: let mut fat = match sunlight_fat::Fat32::mount(",
+        "kernel/src/memory/tmpfs.rs:41: filesystem backend construction: let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;",
+        "kernel/src/native_c_guest.rs:64: kernel-global namespace: crate::KERNEL_VFS",
+        "kernel/src/native_c_guest.rs:76: kernel-global namespace: crate::KERNEL_VFS",
+        "kernel/src/native_c_guest.rs:83: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/native_c_guest.rs:96: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/native_c_guest.rs:112: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/native_c_guest.rs:132: kernel-global namespace: crate::KERNEL_VFS",
+        "kernel/src/sched/mod.rs:2999: kernel-global namespace: if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {",
+        "kernel/src/storage_partition_test.rs:2: kernel-global namespace: use crate::{KernelDisk, KERNEL_VFS};",
+        "kernel/src/storage_partition_test.rs:17: kernel-global namespace: let mut guard = KERNEL_VFS.lock();",
+        "kernel/src/storage_partition_test.rs:71: filesystem backend construction: let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))",
+        "kernel/src/storage_partition_test.rs:73: filesystem namespace construction: let mut remounted: Vfs<KernelDisk> = Vfs::new();",
+        "kernel/src/storage_partition_test.rs:74: filesystem backend construction: remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;"
+      ],
+      "after": [
+        "kernel/src/arch/x86_64/syscall.rs:6468: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8395: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:8684: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11794: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11837: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/arch/x86_64/syscall.rs:11878: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+        "kernel/src/main.rs:2280: kernel-global namespace: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2280: filesystem namespace construction: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+        "kernel/src/main.rs:2601: filesystem backend construction: if sunlight_fat::Fat32::mount(view).is_some() {",
+        "kernel/src/main.rs:2657: filesystem backend construction: let mut fat = match sunlight_fat::Fat32::mount(",
+        "kernel/src/memory/tmpfs.rs:41: filesystem backend construction: let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;",
+        "kernel/src/storage_partition_test.rs:2: kernel-global namespace: use crate::{KernelDisk, KERNEL_VFS};",
+        "kernel/src/storage_partition_test.rs:17: kernel-global namespace: let mut guard = KERNEL_VFS.lock();",
+        "kernel/src/storage_partition_test.rs:71: filesystem backend construction: let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))",
+        "kernel/src/storage_partition_test.rs:73: filesystem namespace construction: let mut remounted: Vfs<KernelDisk> = Vfs::new();",
+        "kernel/src/storage_partition_test.rs:74: filesystem backend construction: remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;"
+      ]
+    },
+    "no_growth": {
+      "status": "PASS",
+      "before": 0,
+      "after": 0
+    },
+    "normal_guarded_boot": "BLOCKED"
+  },
+  "validation": {
+    "parallel_descriptors": {
+      "status": "PASS",
+      "passed": 21,
+      "log": "target/vfs-c2k6c/descriptors-retry.log"
+    },
+    "shared_namespace": {
+      "status": "PASS",
+      "vcpus": [
+        1,
+        2,
+        4
+      ],
+      "logs": "target/vfs-c2k6c/shared-{1,2,4}.log"
+    },
+    "stdio_and_failed_child_publication": {
+      "status": "PASS",
+      "log": "target/vfs-c2k6c/stdio-2.log"
+    },
+    "binding_loss": {
+      "status": "PASS",
+      "log": "target/vfs-c2k6c/loss-2.log"
+    },
+    "feature_off_build": {
+      "status": "PASS",
+      "log": "target/vfs-c2k6c/feature-off-verified.log"
+    },
+    "feature_off_protected_staging_guest": "NOT_RUN",
+    "native_capture": {
+      "status": "FAIL",
+      "failed_guest": "target/vfs-c2k6c/capture-2-root/serial.log",
+      "retry": "target/vfs-c2k6c/capture-2-admit.log",
+      "experimental_route_retry": "target/vfs-c2k6c/capture-2-routed.log",
+      "reason": "Runner started and opened service files, but child spawn failed before any captured payload. 1 and 4 vCPU capture runs were not run."
+    },
+    "failed_protected_boot_publication": {
+      "status": "PASS",
+      "log": "target/vfs-c2k6c/publication-2.log"
+    },
+    "hosted_filesystem_ipc_service": {
+      "status": "PASS",
+      "passed": [130, 176, 97],
+      "log": "target/vfs-c2k6c/filesystem.log"
+    },
+    "hosted_protected_staging": {
+      "status": "PASS",
+      "log": "target/vfs-c2k6c/service-features.log"
+    },
+    "hosted_registration": {
+      "status": "PASS",
+      "passed": 122,
+      "log": "target/vfs-c2k6c/registration.log"
+    },
+    "hosted_scheduler": {
+      "status": "PASS",
+      "log": "target/vfs-c2k6c/scheduler.log"
+    },
+    "release_builds": {
+      "status": "PASS",
+      "scope": "Initial C2K6C artifacts",
+      "log": "target/vfs-c2k6c/build-status.log"
+    }
+  },
+  "preserved_evidence": "target/vfs-c2k6b and target/vfs-c2k6c; retry logs and directories are separate from failed attempts"
+}

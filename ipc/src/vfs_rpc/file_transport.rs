@@ -119,6 +119,7 @@ pub const OPEN_PRIVATE: u64 = 256;
 pub const OPEN_TRUSTED_KV: u64 = 512;
 pub const MAX_EXECUTABLE_BYTES: usize = 2 * 1024 * 1024;
 pub const OPEN_ACCESS: u64 = ACCESS_READ | ACCESS_WRITE;
+pub const WRITE_APPEND: u64 = 1;
 
 pub const SEEK_START: u64 = 0;
 pub const SEEK_CURRENT: u64 = 1;
@@ -420,7 +421,7 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         }
         WRITE => {
             if request.token == 0
-                || request.arg0 != 0
+                || request.arg0 & !WRITE_APPEND != 0
                 || request.arg1 != 0
                 || request.length == 0
                 || request.namespace_id != 0

@@ -8,6 +8,49 @@ const FILE: &str = "/mnt/volume/NEW.TXT";
 const ROOT: Credential = Credential { uid: 0, gid: 0 };
 
 #[test]
+fn fat_append_uses_live_eof_and_survives_remount() {
+    use crate::open::{Access, File, Seek, Table};
+    use sunlight_ipc::vfs_rpc::lifecycle::Caller;
+
+    let namespace = namespace();
+    let (authority, media, session) = device(true);
+    let shared = namespace.shared();
+    let attach = || {
+        namespace.publish_device_attachment(
+            namespace.stage_device_attachment(TARGET, authority.clone(), &session, &media).unwrap()
+        ).unwrap()
+    };
+    let mut mounted = attach();
+    let path = "/mnt/volume/KEEP.TXT";
+    let caller = Caller { pid: 13, incarnation: 4, address_space_generation: 5 };
+    let mut files = Table::<3, AttachmentDevice>::new();
+    let mut open = |access| {
+        let handle = shared.lock().open(path).unwrap();
+        files.insert(caller, File::new(shared.clone(), handle), access).unwrap()
+    };
+    let first = open(Access::ReadWrite);
+    let second = open(Access::Write);
+    let read_only = open(Access::Read);
+    assert_eq!(files.write_with_mode(caller, read_only, b"!", true), Err(FsError::PermissionDenied));
+    assert_eq!(files.write_with_mode(caller, first, b"A", true), Ok(1));
+    assert_eq!(files.write_with_mode(caller, second, b"BB", true), Ok(2));
+    assert_eq!(files.seek(caller, first, Seek::Current(0)), Ok(10));
+    assert_eq!(files.seek(caller, first, Seek::Start(0)), Ok(0));
+    assert_eq!(files.write_with_mode(caller, first, b"C", true), Ok(1));
+    assert_eq!(files.seek(caller, first, Seek::Current(0)), Ok(13));
+    assert_eq!(files.sync(caller, first), Ok(()));
+    files.clear();
+    namespace.withdraw_device_attachment(&mut mounted).unwrap();
+    let _remounted = attach();
+    let mut filesystem = shared.lock();
+    let handle = filesystem.open(path).unwrap();
+    let mut contents = [0; 13];
+    assert_eq!(filesystem.read(handle, 0, &mut contents), Ok(13));
+    assert_eq!(&contents, b"untouchedABBC");
+    filesystem.close(handle).unwrap();
+}
+
+#[test]
 fn block_capable_runtime_shares_attachment_namespace() {
     use crate::{open::{Access, Seek}, runtime::Runtime};
     use sunlight_ipc::vfs_rpc::{

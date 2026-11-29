@@ -405,6 +405,9 @@ fn descriptor_events_depth(
     process: &crate::process::Process,
     depth: usize,
 ) -> i16 {
+    if handle.is_service() {
+        return POLLIN | POLLOUT;
+    }
     if handle.is_eventfd() {
         let (readable, writable) = super::eventfd::readiness(handle.eventfd_index());
         return (if readable { POLLIN } else { 0 }) | (if writable { POLLOUT } else { 0 });
@@ -523,7 +526,7 @@ fn fd_is_readable(fd: i32, handle: FileHandle, process: &crate::process::Process
         return pipe_readable(handle.pipe_index());
     }
     // Legacy stdio fd0 (not yet tagged as tty_stdin): use process tab 0.
-    if fd == 0 && !handle.is_pipe() && !handle.is_vfs() {
+    if fd == 0 && !handle.is_pipe() {
         let tab = process
             .fd_table
             .get(0)
@@ -547,7 +550,6 @@ fn fd_is_writable(handle: FileHandle) -> bool {
     }
     // stdout/stderr placeholders
     !handle.is_pipe()
-        && !handle.is_vfs()
         && !handle.is_epoll()
         && !handle.is_eventfd()
         && !handle.is_unix_socket()

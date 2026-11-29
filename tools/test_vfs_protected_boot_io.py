@@ -17,7 +17,9 @@ MARKERS = (
     "committed parent=1",
     "[VFS-C2K1] native inherited stdio payload and offset PASS",
     "[VFS-C2K1] Helios inherited stdio payload and offset PASS",
+    "[VFS-C2K1] mixed file, TTY, pipe and socket I/O PASS",
     "[BOOT-IO] mkdir stat chdir relative file lifecycle PASS",
+    "[SunlightOS] Phase 3.5 OK",
     "[BOOT-IO] enumerate stat open read seek close and write denial PASS",
     "committed parent=2",
     "[VFS-C2K2B1] native persistent file sync returned success",
@@ -26,7 +28,7 @@ MARKERS = (
     "[BOOT-IO] boot readback after nonboot withdrawal PASS",
     "[BOOT-IO] Helios stat openat read seek close PASS",
     "[BOOT-IO] pre-poweroff service_descriptions=0 refs=0",
-    "[BOOT-IO] pre-poweroff acknowledged service closes=16",
+    "[BOOT-IO] pre-poweroff acknowledged service closes=18",
     "[BOOT-IO] all consumer acknowledgements complete",
 )
 PANIC_MARKERS = ("panicked at ", "Stop code: KERNEL_PANIC")
@@ -35,9 +37,12 @@ PANIC_MARKERS = ("panicked at ", "Stop code: KERNEL_PANIC")
 def verify_service_loss(serial):
     if (any(marker in serial for marker in PANIC_MARKERS)
             or "[BOOT-IO] persistent kernel boot attachments=0" not in serial
-            or "[BOOT-LOSS] retiring VFS with two live descriptions" not in serial
+            or "[BOOT-LOSS] before withdrawal descriptions=3 refs=4" not in serial
+            or "[BOOT-LOSS] retiring VFS with two Native descriptions and one duplicated Helios description" not in serial
+            or "[BOOT-LOSS] pathname operations rejected" not in serial
             or serial.count("[BOOT-LOSS] stale read and new open rejected") != 2
             or "[BOOT-LOSS] descriptions closed" not in serial
+            or "[BOOT-LOSS] Helios stale I/O and pathname rejection, duplicate close and exit PASS" not in serial
             or "[VFS-SHUTDOWN] fault fixture descriptions=0 refs=0" not in serial):
         raise RuntimeError("missing live service-loss evidence or kernel panic")
     for parent in (1, 2):
@@ -53,7 +58,7 @@ def prepare(work, name, files):
     image = work / f"{name}.raw"
     subprocess.run(["mkfs.fat", "-F", "32", "-C", str(image), "65536"], check=True)
     if name == "boot":
-        subprocess.run(["mmd", "-i", str(image), "::PROBE"], check=True)
+        subprocess.run(["mmd", "-i", str(image), "::PROBE", "::BOOT"], check=True)
     for path, data in files.items():
         seed = work / pathlib.Path(path).name
         seed.write_bytes(data)
@@ -94,6 +99,8 @@ def main():
     parser.add_argument("--usb", action="store_true")
     parser.add_argument("--busy", action="store_true")
     parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
+    parser.add_argument("--uefi", nargs=2, type=pathlib.Path, metavar=("CODE", "VARS"),
+                        help="OVMF code image and variable store template")
     parser.add_argument("--stdio-only", action="store_true")
     parser.add_argument("--shared-namespace", action="store_true")
     parser.add_argument("--fault", choices=("publication", "service-loss"))
@@ -111,7 +118,8 @@ def main():
 
     boot_seed = b"BOOT-OLD--------"
     other_seed = b"OTHER-OLD".ljust(len(OTHER_UPDATE), b"-")
-    boot_files = {"HELLO.TXT": b"C2J3A native boot fixture\n",
+    boot_files = {"HELLO.TXT": b"SunlightOS FAT32 boot volume\n",
+                  "BOOT/PHASE35.TXT": b"Phase 3.5 FAT32 OK\n",
                   "PROBE/DATA.TXT": BOOT_PAYLOAD, "PROBE/WRITE.TXT": boot_seed}
     other_files = {"OTHER.TXT": other_seed}
     if args.shared_namespace:
@@ -139,6 +147,12 @@ def main():
             "-display", "none", "-no-reboot", "-nic", "none", "-boot", "d",
             "-cdrom", str(iso), "-serial", f"file:{work / 'serial.log'}", *drives,
         ]
+        if args.uefi:
+            code, template = args.uefi
+            variables = work / "ovmf-vars.fd"
+            shutil.copyfile(template, variables)
+            command += ["-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+                        "-drive", f"if=pflash,format=raw,file={variables}"]
         if args.fault or args.stdio_only:
             with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as guest:
                 try:
@@ -177,6 +191,7 @@ def main():
                 or not all(marker in serial for marker in (
                     "[VFS-C2K1] native inherited stdio payload and offset PASS",
                     "[VFS-C2K1] Helios inherited stdio payload and offset PASS",
+                    "[VFS-C2K1] mixed file, TTY, pipe and socket I/O PASS",
                     "[VFS-C2K1] pipe-gated child wrote after parent closure PASS",
                     "[VFS-C2K1] stdio reference census rows=0 refs=0",
                 ))):
@@ -265,15 +280,23 @@ def main():
         mapped = re.findall(r"\[VFS-D2A\] committed pid=(\d+) .*span=4096 bytes=6 ", workload)
         expected_mappers = {pid for pid, linux, _ in opened if linux == "true"}
         native_opens = Counter(pid for pid, linux, _ in opened if linux == "false")
-        expected_mappers.update(pid for pid, count in native_opens.items() if count == 2)
+        exec_owners = {pid for pid, count in native_opens.items() if count == 4}
+        expected_mappers.update(exec_owners)
         if len(mapped) != 2 or set(mapped) != expected_mappers:
             raise RuntimeError("missing Native or Helios private file mapping")
         closed = re.findall(r"service close acknowledged pid=(\d+) epoch=(\d+) errno=0\b", workload)
-        retired = set(re.findall(r"file owner retired pid=(\d+) ", workload))
+        retirements = re.findall(r"file owner retired pid=(\d+) incarnation=(\d+) image=(\d+)", workload)
+        retired = {pid for pid, _, _ in retirements}
+        exec_retirements = [(pid, incarnation, image) for pid, incarnation, image in retirements
+                            if pid in exec_owners]
         exits = set(re.findall(r"process_mark_finished pid=(\d+) name='c2k3a-(?:native|linux)' reason=exit code=0\b", workload))
         if (ordinary_marker not in shared_serial or staging not in shared_serial
                 or "[VFS-C2K1] stdio reference census rows=0 refs=0" not in workload
-                or Counter(linux for _, linux, _ in opened) != {"true": 7, "false": 3}
+                or Counter(linux for _, linux, _ in opened) != {"true": 7, "false": 5}
+                or workload.count("[SYSCALL] exec: service descriptors surviving=1 transferred=1") != 1
+                or len(exec_retirements) != 2
+                or len({(pid, incarnation) for pid, incarnation, _ in exec_retirements}) != 1
+                or len({image for _, _, image in exec_retirements}) != 2
                 or len(owners) != 3 or owners != exits or not owners <= retired
                 or not Counter((pid, epoch) for pid, epoch in closed if pid in owners)
                     <= Counter((pid, epoch) for pid, _, epoch in opened)
@@ -286,7 +309,7 @@ def main():
                            before_poweroff)
     closed = re.findall(r"service close acknowledged pid=(\d+) epoch=(\d+) errno=0\b",
                         before_poweroff)
-    if (len(installed) != 16 or sum(linux == "true" for _, linux, _ in installed) != 1
+    if (len(installed) != 18 or sum(linux == "true" for _, linux, _ in installed) != 1
             or Counter((pid, epoch) for pid, _, epoch in installed) != Counter(closed)
             or "present=true service=true legacy=false" not in before_poweroff):
         raise RuntimeError("missing ordinary service descriptor ownership or close acknowledgements")

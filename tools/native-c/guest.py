@@ -66,6 +66,7 @@ def main():
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument('elf', nargs='?', type=Path)
     choice.add_argument('--suite', action='store_true')
+    choice.add_argument('--protected-staging', action='store_true')
     choice.add_argument('--cases', type=Path, help='JSON list of prebuilt native ELF cases')
     parser.add_argument('--linux-actor', action='store_true',
                         help='single raw Linux syscall actor (explicit OSABI=3); never the native suite')
@@ -298,16 +299,21 @@ def main():
             expected = {key: case[key].encode() for key in ('stdout', 'stderr') if key in case}
             add(case['name'], Path(case['elf']), case['expected_exit'], case.get('args', ()),
                 abi=abi, **expected)
-    else:
+    elif not opts.protected_staging:
         add('elf', opts.elf, opts.expect_exit, opts.arg,
             opts.stdin_file.read_bytes() if opts.stdin_file else b'',
             environment=(b'TMPDIR=/tmp', *(entry.encode() for entry in opts.env)))
 
     support_target = ROOT / 'target/native-c-guest/support'
     kernel_target = ROOT / 'target/native-c-guest/kernel'
-    support_env = dict(os.environ, RUSTFLAGS='-C link-arg=-Tservices/user-space.ld -C relocation-model=static')
+    support_env = dict(os.environ)
     for key in ('CARGO_ENCODED_RUSTFLAGS', 'CARGO_TARGET_DIR'):
         support_env.pop(key, None)
+    support_env.pop('RUSTFLAGS', None)
+    support_env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join((
+        '-C', f'link-arg=-T{ROOT / "services/user-space.ld"}',
+        '-C', 'relocation-model=static',
+    ))
     support_packages = ['-p', 'sunlight-init', '-p', 'rand_service']
     if opts.net:
         support_packages += ['-p', 'sunlight-net-server']
@@ -315,27 +321,62 @@ def main():
                                  '--release', '--target', 'x86_64-unknown-none',
                                  '--target-dir', support_target], env=support_env):
         return 1
+    release = support_target / 'x86_64-unknown-none/release'
+    seed = out / 'seed.rs'
+    locale = rust_bytes(opts.locale_conf.read_bytes() if opts.locale_conf else b'')
+    seed.write_text(
+        '{ static SEED: &[RamEntry] = &[\n'
+        'RamEntry::dir("/", 0, 0, 0o040755),\n'
+        'RamEntry::dir("/tmp", 0, 0, 0o041777),\n'
+        'RamEntry::dir("/etc", 0, 0, 0o040755),\n'
+        'RamEntry::dir("/etc/sunlight", 0, 0, 0o040700),\n'
+        'RamEntry::dir("/root", 0, 0, 0o040700),\n'
+        'RamEntry::dir("/root/Downloads", 0, 0, 0o040700),\n'
+        'RamEntry::file("/etc/fstab", 0, 0, 0o100444, b"/dev/ram0 / tmpfs defaults\\n"),\n'
+        f'RamEntry::file("/etc/locale.conf", 0, 0, 0o100444, {locale}),\n'
+        'RamEntry::dir("/tmp/native-c-dirent", 1000, 1000, 0o040700),\n'
+        'RamEntry::dir("/tmp/native-c-denied", 1000, 1000, 0o040000),\n'
+        ']; SEED }\n'
+    )
+    if command('vfs-build', [
+        'cargo', 'build', '-p', 'sunlight-vfs-server', '--features',
+        'native-c-guest-seed' + ('' if opts.protected_staging else ',vfs-c2i1-candidate'),
+        '--release', '--target', 'x86_64-unknown-none', '--target-dir', out / 'vfs',
+    ], env=dict(support_env, SUNLIGHT_NATIVE_C_SEED=str(seed))):
+        return 1
+
     manifest = out / 'manifest.rs'
-    net_elf = '&[]'
-    service_elf = '&[]'
-    wants_network = 'false'
-    if opts.net:
-        wants_network = 'true'
-        net_elf = 'include_bytes!(' + json.dumps(
-            str(support_target / 'x86_64-unknown-none/release/net_server')) + ')'
-        if opts.service:
-            service_elf = 'include_bytes!(' + json.dumps(str(opts.service.resolve())) + ')'
-    manifest.write_text('static LOCALE_CONF: &[u8] = ' + rust_bytes(opts.locale_conf.read_bytes() if opts.locale_conf else b'') + ';\n' +
-                        'static INIT_ELF: &[u8] = include_bytes!(' + json.dumps(str(support_target / 'x86_64-unknown-none/release/sunlight-init')) + ');\n' +
-                        'static RAND_ELF: &[u8] = include_bytes!(' + json.dumps(str(support_target / 'x86_64-unknown-none/release/rand_service')) + ');\n' +
-                        'pub const WANTS_NETWORK: bool = ' + wants_network + ';\n' +
-                        'static NET_ELF: &[u8] = ' + net_elf + ';\n' +
-                        'static SERVICE_ELF: &[u8] = ' + service_elf + ';\n' +
-                        'static CASES: &[Case] = &[\n' + ''.join(
-        'Case { name: ' + json.dumps(c['name']) + ', elf: include_bytes!(' + json.dumps(str(c['elf'])) +
-        '), args: &[' + ','.join(rust_bytes(a.encode()) for a in c['args']) + '], input: ' +
-        rust_bytes(c['input']) + ', environment: &[' + ','.join(rust_bytes(e) for e in c['environment']) + '] },\n' for c in cases) + '];\n')
-    env = dict(os.environ, SUNLIGHT_NATIVE_C_MANIFEST=str(manifest))
+    net = f'include_bytes!({json.dumps(str(release / "net_server"))})' if opts.net else '&[]'
+    service = f'include_bytes!({json.dumps(str(opts.service.resolve()))})' if opts.service else '&[]'
+    network = str(bool(opts.net)).lower()
+    manifest.write_text(
+        f'static INIT_ELF: &[u8] = include_bytes!({json.dumps(str(release / "sunlight-init"))});\n'
+        f'static RAND_ELF: &[u8] = include_bytes!({json.dumps(str(release / "rand_service"))});\n'
+        f'pub const WANTS_NETWORK: bool = {network};\n'
+        f'pub const PROTECTED_STAGING: bool = {str(opts.protected_staging).lower()};\n'
+        f'static NET_ELF: &[u8] = {net};\n'
+        f'static SERVICE_ELF: &[u8] = {service};\n'
+    )
+    cases_source = out / 'cases.rs'
+    cases_source.write_text(
+        f'const WANTS_NETWORK: bool = {network};\n'
+        f'const PROTECTED_STAGING: bool = {str(opts.protected_staging).lower()};\n'
+        'static CASES: &[Case] = &[\n' + ''.join(
+            'Case { name: ' + json.dumps(c['name']) + ', elf: include_bytes!(' + json.dumps(str(c['elf'])) +
+            '), args: &[' + ','.join(rust_bytes(a.encode()) for a in c['args']) + '], input: ' +
+            rust_bytes(c['input']) + ', environment: ' +
+            rust_bytes(b''.join(e + b'\0' for e in c['environment'])) + ' },\n' for c in cases
+        ) + '];\n'
+    )
+    if command('runner-build', [
+        'cargo', 'build', '--manifest-path', 'tools/native-c/Cargo.toml', '--bin', 'native-c-runner',
+        '--features', 'guest-runner', '--release', '--target', 'x86_64-unknown-none',
+        '--target-dir', out / 'runner',
+    ], env=dict(support_env, SUNLIGHT_NATIVE_C_CASES=str(cases_source))):
+        return 1
+    env = dict(os.environ, SUNLIGHT_NATIVE_C_MANIFEST=str(manifest),
+               SUNLIGHT_NATIVE_C_VFS=str(out / 'vfs/x86_64-unknown-none/release/sunlight-vfs-server'),
+               SUNLIGHT_NATIVE_C_RUNNER=str(out / 'runner/x86_64-unknown-none/release/native-c-runner'))
     for key in ('RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_TARGET_DIR'):
         env.pop(key, None)
     print(f'Building isolated native C guest ({len(cases)} ELFs, {opts.cpus} CPUs)', flush=True)
@@ -346,7 +387,8 @@ def main():
         fcntl.flock(build_lock, fcntl.LOCK_EX)
         if command('kernel-build', ['cargo', 'build', '-p', 'sunlight-kernel', '--bin', 'sunlight-kernel',
                                    '--target', 'x86_64-unknown-none', '--target-dir', kernel_target,
-                                   '--no-default-features', '--features', 'native_c_guest'], env=env):
+                                   '--no-default-features', '--features',
+                                   'native_c_guest' + ('' if opts.protected_staging else ',vfs_c2j3a_candidate')], env=env):
             return 1
         shutil.copy2(kernel_target / 'x86_64-unknown-none/debug/sunlight-kernel', kernel)
     (out / 'kernel-sha256.log').write_text(hashlib.sha256(kernel.read_bytes()).hexdigest() + '\n')
@@ -393,6 +435,10 @@ def main():
     (out / 'faults.log').write_text(''.join(line + '\n' for line in output.splitlines()
                                            if re.search(fault_pattern, line, re.I)))
     done = f'[NATIVE-C-DONE] cases={len(cases)}' in output and rc == 33 and not fault
+    if opts.protected_staging:
+        passed = done and '[PROTECTED-STAGING] authorization publish contents compensation settlement PASS' in output
+        (out / 'results.json').write_text(json.dumps({'protected_staging': 'PASS' if passed else 'FAIL'}) + '\n')
+        return 0 if passed else 1
     results = {}
     for number, case in enumerate(cases):
         row = next(r for r in rows if r['probe'] == case['name'])

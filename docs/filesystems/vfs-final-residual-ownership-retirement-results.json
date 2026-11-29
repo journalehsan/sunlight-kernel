@@ -1,0 +1,112 @@
+{
+  "milestone": "VFS-C2K6E",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k6e",
+  "ownership": {
+    "strict": {
+      "before": "FAIL",
+      "after": "PASS",
+      "remaining": 0,
+      "disposition": [
+        {
+          "reference": "kernel/src/arch/x86_64/syscall.rs:6471: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "Removed the unused kernel resolver behind native ResolvePath, Chdir fallback and legacy cwd publication. Authenticated directory transitions are retained."
+        },
+        {
+          "reference": "kernel/src/arch/x86_64/syscall.rs:8405: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "Removed dead Helios faccessat stat fallback. Synthetic procfs remains; ordinary paths return the existing EIO."
+        },
+        {
+          "reference": "kernel/src/arch/x86_64/syscall.rs:8694: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "Removed dead Helios readlinkat stat fallback. Synthetic procfs remains; ordinary paths return the existing EIO."
+        },
+        {
+          "reference": "kernel/src/arch/x86_64/syscall.rs:11804: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "Removed dead native DirSync fallback; argument validation and existing EIO remain."
+        },
+        {
+          "reference": "kernel/src/arch/x86_64/syscall.rs:11847: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "Removed dead native Chmod fallback; user-copy validation and legacy failure remain."
+        },
+        {
+          "reference": "kernel/src/arch/x86_64/syscall.rs:11888: kernel-global namespace: let mut guard = crate::KERNEL_VFS.lock();",
+          "disposition": "Removed dead native Chown fallback; user-copy validation and legacy failure remain."
+        },
+        {
+          "reference": "kernel/src/main.rs:2233: kernel-global namespace: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+          "disposition": "Deleted the empty global namespace slot; no initializer remained."
+        },
+        {
+          "reference": "kernel/src/main.rs:2233: filesystem namespace construction: pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);",
+          "disposition": "Deleted the type reference and the unused KernelDisk backend wrapper; kernel block transport remains."
+        },
+        {
+          "reference": "kernel/src/memory/tmpfs.rs:41: filesystem backend construction: let mut fs = Tmpfs::with_limits(&[], TmpfsLimits::new(8192, 3))?;",
+          "disposition": "Deleted the kernel tmpfs construction and unused PMM allocator registration. Hosted quota, zero-fill and reclaim checks remain; native replacement not run."
+        },
+        {
+          "reference": "kernel/src/storage_partition_test.rs:2: kernel-global namespace: use crate::{KernelDisk, KERNEL_VFS};",
+          "disposition": "Deleted import in an unlinked historical partition fixture."
+        },
+        {
+          "reference": "kernel/src/storage_partition_test.rs:17: kernel-global namespace: let mut guard = KERNEL_VFS.lock();",
+          "disposition": "Deleted empty kernel namespace lock in an unlinked historical partition fixture."
+        },
+        {
+          "reference": "kernel/src/storage_partition_test.rs:71: filesystem backend construction: let fat = sunlight_fat::Fat32::mount(crate::KernelDisk::new(disk, false))",
+          "disposition": "Deleted historical FAT mount; service-owned authenticated attachment/reopen and bounded transport have independent coverage."
+        },
+        {
+          "reference": "kernel/src/storage_partition_test.rs:73: filesystem namespace construction: let mut remounted: Vfs<KernelDisk> = Vfs::new();",
+          "disposition": "Deleted historical secondary namespace construction; protected I/O exercises the existing authoritative namespace."
+        },
+        {
+          "reference": "kernel/src/storage_partition_test.rs:74: filesystem backend construction: remounted.mount_ramfs(\"/\", sunlight_fs::RamFs::new(sunlight_fs::INITRAMFS))?;",
+          "disposition": "Deleted historical RAMFS mount; required immutable bootstrap image and archive paths are unchanged."
+        }
+      ]
+    },
+    "no_growth": {
+      "before": "PASS",
+      "after": "PASS",
+      "additions": 0
+    }
+  },
+  "qualification": {
+    "release": {
+      "ordinary": "PASS",
+      "isolated": "PASS",
+      "service_loss": "PASS",
+      "compressed": "PASS",
+      "no_default_features": "PASS"
+    },
+    "hosted": {
+      "filesystem_and_ipc": "PASS",
+      "vfs_100": "PASS",
+      "registration_122": "PASS",
+      "parallel_descriptors_21": "PASS"
+    },
+    "protected_boot": {
+      "bios_2": "PASS",
+      "uefi_2": "PASS",
+      "closed_fat_images": "PASS",
+      "binding_loss_2": "PASS"
+    },
+    "persistent_kv_two_boot_recovery": "PASS",
+    "normal_guarded_boot": "PASS",
+    "compressed": {
+      "bios_2": "PASS",
+      "uefi_2": "PASS",
+      "historical_first_missing": "[SESSION-FOUNDATION] SERVICE_READY PASS",
+      "fix": "Read public account records from existing VFS handles so service admission does not depend on VFS issuing a file syscall back through the kernel."
+    },
+    "legacy_fixtures": {
+      "replacement": "PARTIAL",
+      "tmpfs_native": "NOT_RUN",
+      "partition_layout_native_restart": "NOT_RUN"
+    },
+    "production_integration": "NOT_RUN",
+    "prior_native_c_cpp": "PASS (94 cases at each of 1, 2 and 4 vCPUs; historical)",
+    "prior_broader_hosted_libc": "FAIL (historical; unresolved)"
+  }
+}

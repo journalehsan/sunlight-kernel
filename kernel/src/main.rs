@@ -61,10 +61,7 @@ static FIRMWARE_REQ: limine::request::FirmwareTypeRequest =
 static MP_REQ: limine::request::MpRequest = limine::request::MpRequest::new(0);
 /// SMBIOS entry-point discovery via Limine (firmware-neutral; prefers 3.x).
 static SMBIOS_REQ: limine::request::SmbiosRequest = limine::request::SmbiosRequest::new();
-// 1 MiB boot stack (Limine defaults to 64 KiB). `init_kernel_vfs` and the
-// FAT bootstrap keep multi-KiB filesystem objects on the stack before the
-// scheduler's per-process kernel stacks take over; overflowing the default
-// stack silently corrupts bootloader-reclaimable data (e.g. the memmap).
+// 1 MiB boot stack (Limine defaults to 64 KiB), before per-process stacks.
 #[used]
 static STACK_SIZE_REQ: limine::request::StackSizeRequest =
     limine::request::StackSizeRequest::new(1024 * 1024);
@@ -79,10 +76,8 @@ macro_rules! embedded_service_bytes {
 macro_rules! embedded_service_bytes {
     ($path:literal) => { b"" as &[u8] };
 }
-#[cfg(not(any(feature = "native_c_guest", feature = "boot_resources")))]
+#[cfg(not(feature = "boot_resources"))]
 const BOOT_INITRAMFS: &[sunlight_fs::RamEntry] = sunlight_fs::INITRAMFS;
-#[cfg(feature = "native_c_guest")]
-const BOOT_INITRAMFS: &[sunlight_fs::RamEntry] = native_c_guest::INITRAMFS;
 #[cfg(all(feature = "native_c_guest", feature = "boot_resources"))]
 compile_error!("boot_resources requires the ordinary bootstrap services");
 #[cfg(feature = "boot_resources")]
@@ -120,12 +115,12 @@ static SUNLIGHT_USB_MOUSE_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-usb-mouse");
 static DEVICED_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/deviced");
-#[cfg(not(any(feature = "vfs_c2e_candidate", feature = "boot_resources", feature = "vfs-n1j-test", all(debug_assertions, feature = "vfs_d1b_test"))))]
+#[cfg(not(any(feature = "native_c_guest", feature = "vfs_c2e_candidate", feature = "boot_resources", feature = "vfs-n1j-test", all(debug_assertions, feature = "vfs_d1b_test"))))]
 static VFS_SERVER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-vfs-server");
 #[cfg(all(feature = "boot_resources", not(feature = "vfs_c2e_candidate"), not(feature = "vfs-n1j-test"), not(all(debug_assertions, feature = "vfs_d1b_test"))))]
 static VFS_SERVER_ELF_BYTES: &[u8] = include_bytes!(env!("SUNLIGHT_BOOT_RESOURCE_VFS"));
-#[cfg(any(feature = "vfs_c2e_candidate", all(debug_assertions, feature = "vfs_d1b_test", not(feature = "vfs-n1j-test"))))]
+#[cfg(any(feature = "native_c_guest", feature = "vfs_c2e_candidate", all(debug_assertions, feature = "vfs_d1b_test", not(feature = "vfs-n1j-test"))))]
 static VFS_SERVER_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-vfs-server"));
 #[cfg(all(feature = "vfs-n1j-test", not(feature = "vfs_c2e_candidate")))]
 static VFS_SERVER_ELF_BYTES: &[u8] = include_bytes!(env!("SUNLIGHT_VFS_N1J_ELF"));
@@ -276,10 +271,10 @@ static SUNLIGHT_ACCOUNT_BROKER_ELF_BYTES: &[u8] =
     include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-account-broker"));
 static SUNLIGHT_TLS_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-tls");
-#[cfg(not(feature = "vfs_c2e_candidate"))]
+#[cfg(any(not(feature = "vfs_c2e_candidate"), feature = "native_c_guest"))]
 static SECRET_STORE_TEST_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/secret_store_test");
-#[cfg(feature = "vfs_c2e_candidate")]
+#[cfg(all(feature = "vfs_c2e_candidate", not(feature = "native_c_guest")))]
 static SECRET_STORE_TEST_ELF_BYTES: &[u8] =
     include_bytes!(concat!(env!("OUT_DIR"), "/secret_store_test"));
 static CERTIFICATECTL_ELF_BYTES: &[u8] =
@@ -509,8 +504,6 @@ static SUNLIGHT_CLIPMAN_ELF_BYTES: &[u8] =
 static EMOJI_PICKER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-emoji-picker");
 
-/// Virtual address in each user process at which the FAT32 share page is mapped.
-const FAT_SHARE_VADDR: u64 = sunlight_fat::FAT_SHARE_VADDR;
 const TTY_FB_VADDR: u64 = 0x0000_0002_0000_0000;
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
@@ -777,14 +770,11 @@ pub extern "C" fn _start() -> ! {
     }
 
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
-    let fat_share_phys = init_block_and_fat(hhdm_offset);
+    init_boot_block(hhdm_offset);
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     usb_storage::init(&mut vmm, hhdm_offset.as_u64());
 
     // 5.5. Bootstrap resource inventory
-    memory::tmpfs::init(hhdm_offset.as_u64());
-    #[cfg(feature = "tmpfs_test")]
-    memory::tmpfs::run_gate();
     #[cfg(feature = "boot_resources")]
     let module = boot_resources::Module::load(entries, hhdm_offset);
     #[cfg(feature = "boot_resources")]
@@ -794,7 +784,7 @@ pub extern "C" fn _start() -> ! {
     memory::accounting::set_ramfs_static_file_bytes(
         sunlight_fs::initramfs_static_file_data_bytes(boot_seed)
     );
-    #[cfg(not(feature = "boot_resources"))]
+    #[cfg(all(not(feature = "boot_resources"), feature = "vfs_c2i1_candidate"))]
     let boot_seed = BOOT_INITRAMFS;
 
     #[cfg(feature = "vfs_c2i1_candidate")]
@@ -803,7 +793,7 @@ pub extern "C" fn _start() -> ! {
         usb_storage::init(&mut vmm, hhdm_offset.as_u64());
     }
     #[cfg(feature = "vfs_c2i1_candidate")]
-    let fat_share_phys = init_block_and_fat(hhdm_offset);
+    init_boot_block(hhdm_offset);
     #[cfg(feature = "vfs_c2j3a_native_io_test")]
     serial_println!("[BOOT-IO] persistent kernel boot attachments=0");
 
@@ -1066,7 +1056,7 @@ pub extern "C" fn _start() -> ! {
     splash.set_progress(800); // 80%
     splash.redraw();
 
-    // 10. Spawn vfs_server (pid=3) with the FAT32 share page mapped
+    // 10. Spawn vfs_server (pid=3)
     serial_println!("[PROC] Spawning vfs_server (pid=3)...");
     splash.set_status("Loading vfs_server");
     splash.log("[PROC] Spawning vfs_server (pid=3)...");
@@ -1081,42 +1071,6 @@ pub extern "C" fn _start() -> ! {
         if let Some(entry) = entry {
             process::spawn::map_boot_user_stack(&mut vfs, &mut pmm, hhdm_offset)
                 .expect("vfs stack mapping failed");
-
-            // Map the FAT32 share page (read-only) at FAT_SHARE_VADDR in the vfs_server.
-            // Always mapped: zeroed page when no block device, populated when disk present.
-            // SAFETY: fat_share_phys is a page-aligned physical frame allocated by PMM.
-            {
-                let share_page = Page::from_start_address(VirtAddr::new(FAT_SHARE_VADDR))
-                    .expect("FAT_SHARE_VADDR is not page-aligned");
-                let share_frame =
-                    unsafe { PhysFrame::from_start_address_unchecked(fat_share_phys) };
-                let protection = process::region::RegionProtection::READ_ONLY;
-                let share_flags =
-                    process::address_space::AddressSpace::protection_to_pte_flags(protection)
-                        .expect("boot-share protection");
-                let region = process::region::MappingRegion::new(
-                    FAT_SHARE_VADDR,
-                    FAT_SHARE_VADDR + 4096,
-                    protection,
-                    process::region::MappingKind::BootSharedData,
-                    process::region::RegionPolicy::SYSTEM
-                        .union(process::region::RegionPolicy::OWNER_MANAGED),
-                    process::region::RegionBacking::Internal(1),
-                )
-                .expect("boot-share ledger range");
-                let reservation = vfs
-                    .address_space
-                    .preflight_region(region)
-                    .expect("boot-share ledger capacity");
-                unsafe {
-                    vfs.address_space
-                        .map_page(share_page, share_frame, share_flags, &mut pmm, hhdm_offset)
-                        .expect("vfs share mapping failed");
-                }
-                vfs.address_space
-                    .commit_region(reservation)
-                    .expect("boot-share ledger commit");
-            }
 
             #[cfg(feature = "boot_resources")]
             module.map_vfs(&mut vfs, &mut pmm, hhdm_offset);
@@ -2108,8 +2062,6 @@ pub extern "C" fn _start() -> ! {
     sched::enter_first_process()
 }
 
-/// The boot virtio-blk device, moved here after `init_block_and_fat` so the
-/// kernel VFS can keep reading the FAT volume after boot.
 #[cfg(feature = "sfs5a-test")]
 mod sfs5a_test;
 #[cfg(feature = "sfs5b1-test")]
@@ -2235,48 +2187,6 @@ impl sunlight_block::BlockDevice for KernelBlkDev {
     }
 }
 
-type DiskView = sunlight_block::PartitionBlockDevice<KernelBlkDev>;
-/// USB bypasses the write-back cache: every access checks current media readiness.
-pub enum KernelDisk {
-    Cached(alloc::boxed::Box<sunlight_block::CachedBlockDevice<DiskView, 16>>),
-    Usb(DiskView),
-}
-impl sunlight_block::BlockDevice for KernelDisk {
-    fn read_block(
-        &mut self,
-        lba: u64,
-        buf: &mut [u8; 512],
-    ) -> Result<(), sunlight_block::BlockError> {
-        match self {
-            Self::Cached(d) => d.read_block(lba, buf),
-            Self::Usb(d) => d.read_block(lba, buf),
-        }
-    }
-    fn write_block(&mut self, lba: u64, buf: &[u8; 512]) -> Result<(), sunlight_block::BlockError> {
-        match self {
-            Self::Cached(d) => d.write_block(lba, buf),
-            Self::Usb(d) => d.write_block(lba, buf),
-        }
-    }
-    fn flush(&mut self) -> Result<(), sunlight_block::BlockError> {
-        match self {
-            Self::Cached(d) => d.flush(),
-            Self::Usb(d) => d.flush(),
-        }
-    }
-    fn block_count(&self) -> u64 {
-        match self {
-            Self::Cached(d) => d.block_count(),
-            Self::Usb(d) => d.block_count(),
-        }
-    }
-}
-
-/// Kernel-global VFS (Phase 6.5 Step 3): ramfs `/` plus the FAT boot volume at
-/// `/boot` when a disk is present. Backs exec-from-VFS and the file syscalls.
-/// Lock order: never acquire SCHEDULER or PMM while holding this lock.
-pub static KERNEL_VFS: spin::Mutex<Option<sunlight_fs::Vfs<KernelDisk>>> = spin::Mutex::new(None);
-
 /// Kernel-owned active Ethernet backend (Phase 3.4 frame proxy).
 /// Only ring-0 can touch device registers; net_server (identified by
 /// process name in the syscall gate) exchanges raw Ethernet frames with it via
@@ -2302,7 +2212,7 @@ pub static GPU_DEVICE: spin::Mutex<Option<sunlight_virtio::VirtioGpu>> = spin::M
 /// "display_server". Boot Limine framebuffer remains the final fallback.
 pub static SVGA_DEVICE: spin::Mutex<Option<sunlight_virtio::VmwareSvga>> = spin::Mutex::new(None);
 
-/// BlockDevice adapter used during boot-time FAT probing.
+/// BlockDevice adapter used during boot-time partition discovery.
 struct VirtioBootDisk<'a> {
     blk: &'a mut sunlight_virtio::VirtioBlk,
     partition: Option<sunlight_block::registry::DeviceInfo>,
@@ -2315,7 +2225,7 @@ impl sunlight_block::BlockDevice for VirtioBootDisk<'_> {
         buf: &mut [u8; sunlight_block::BLOCK_SIZE],
     ) -> Result<(), sunlight_block::BlockError> {
         // SAFETY: blk was initialized with valid queue/req buffers, and the
-        // kernel is single-threaded during boot-time FAT access.
+        // kernel is single-threaded during boot-time partition discovery.
         unsafe { storage::read_virtio(self.blk, self.partition, false, lba, buf) }
     }
 
@@ -2344,13 +2254,6 @@ impl sunlight_block::BlockDevice for VirtioBootDisk<'_> {
     }
 }
 
-/// Initialize virtio-blk, read the FAT32 test files, and return the physical
-/// address of the share page.
-///
-/// Always returns a valid physical address (the share page is always allocated
-/// and mapped into vfs_server). The page is zeroed (magic=0) when no device
-/// was found; vfs_server checks the magic and skips the boot mount gracefully.
-///
 fn init_discovered_virtio(
     (bus, slot, function, io_base): (u8, u8, u8, u16),
     hhdm_offset: VirtAddr,
@@ -2446,25 +2349,21 @@ fn reserve_non_boot_virtio(boot: (u8, u8, u8, u16), hhdm: VirtAddr) {
     );
 }
 
-/// Logs [BLK] and [FAT] gate lines to the serial port.
 #[cfg_attr(all(feature = "vfs-n1h-test", not(feature = "vfs_c2b_test")), allow(unreachable_code))]
-fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
+fn init_boot_block(hhdm_offset: VirtAddr) {
     serial_println!("[BLK]  Scanning PCI...");
-    let share_phys = PMM.lock().alloc_frame().expect("fat share alloc");
-    let share_virt = hhdm_offset.as_u64() + share_phys.as_u64();
-    unsafe { (share_virt as *mut u8).write_bytes(0, 4096) };
     let Some(info) = (unsafe { sunlight_virtio::find_virtio_blk() }) else {
         serial_println!("[BLK]  No virtio-blk found — /boot will be unavailable");
         assert!(
             !cfg!(feature = "vfs_c2b_test") || cfg!(feature = "vfs_c2i1_candidate"),
             "C2B requires a separate boot device"
         );
-        return share_phys;
+        return;
     };
     #[cfg(all(feature = "vfs_c2b_test", not(feature = "vfs_c2i1_candidate")))]
     reserve_non_boot_virtio(info, hhdm_offset);
     let Some((blk, _queue_phys, _req_phys)) = init_discovered_virtio(info, hhdm_offset) else {
-        return share_phys;
+        return;
     };
 
     #[cfg(all(feature = "vfs-n1h-test", not(feature = "vfs_c2b_test")))]
@@ -2481,7 +2380,7 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         vfs_n1i_test::run(blk);
         #[cfg(not(feature = "vfs-n1i-test"))]
         vfs_n1h_test::run(blk);
-        return share_phys;
+        return;
     }
 
     #[cfg(feature = "sfs5b4-test")]
@@ -2508,13 +2407,13 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         None => {
             serial_println!("[BLK] zero-capacity disk or exhausted registry; no mount");
             VIRTIO_BLK.lock().0 = Some(blk);
-            return share_phys;
+            return;
         }
     };
     VIRTIO_DEVICE_ID.store(device_id, core::sync::atomic::Ordering::Release);
     let mut registered_disk = VIRTIO_BLK.lock();
     registered_disk.0 = Some(blk);
-    let mut blk = registered_disk.0.as_mut().expect("registered disk");
+    let blk = registered_disk.0.as_mut().expect("registered disk");
 
     serial_println!("[BLK]  Negotiated features");
     serial_println!("[BLK]  Queue initialized");
@@ -2534,14 +2433,14 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
             ::sunlight_ipc::HardwareFailureStage::DeviceInitialization,
             2,
         );
-        return share_phys;
+        return;
     }
     serial_println!("[BLK]  Read LBA 0 OK");
     let table = match storage::discover_virtio_partitions(blk, device_id) {
         Ok(table) => table,
         Err(error) => {
             serial_println!("[PART] rejected disk: {:?}", error);
-            return share_phys;
+            return;
         }
     };
     #[cfg(feature = "vfs_c2i1_candidate")]
@@ -2568,7 +2467,7 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         let disk = registered_disk.0.take().expect("registered boot disk");
         drop(registered_disk);
         vfs_n1j_test::install_configured_boot_parent(disk, _queue_phys, _req_phys, device_id);
-        return share_phys;
+        return;
     }
     let superfloppy = table.layout == sunlight_block::partition::Layout::Superfloppy;
     let selected = if superfloppy {
@@ -2580,37 +2479,20 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
             type_uuid: [0; 16],
         }
     } else {
-        let mut selected = None;
-        for p in table.partitions().iter().filter(|p| p.fat_candidate) {
-            #[cfg(feature = "vfs_c2i1_candidate")]
-            if persistent_boot_mount::claims_mnt() || persistent_boot_mount::fences_parent(device_id) {
-                break;
-            }
-            let view = sunlight_block::PartitionBlockDevice::new(
-                VirtioBootDisk {
-                    blk: &mut blk,
-                    partition: Some(storage::virtio_partition(device_id, p.start, p.blocks)
-                        .expect("registered FAT partition")),
-                },
-                p.start,
-                p.blocks,
-            )
-            .expect("validated partition");
-            if sunlight_fat::Fat32::mount(view).is_some() {
-                if selected.is_some() {
-                    serial_println!("[PART] ambiguous FAT32 volumes; refusing mount");
-                    return share_phys;
-                }
-                selected = Some(*p);
-            }
+        #[cfg(feature = "vfs_c2i1_candidate")]
+        if persistent_boot_mount::claims_mnt() || persistent_boot_mount::fences_parent(device_id) {
+            return;
         }
-        match selected {
-            Some(p) => p,
-            None => {
-                serial_println!("[PART] no eligible FAT32 volume");
-                return share_phys;
-            }
+        let mut candidates = table.partitions().iter().filter(|part| part.fat_candidate);
+        let Some(part) = candidates.next() else {
+            serial_println!("[PART] no eligible boot extent");
+            return;
+        };
+        if candidates.next().is_some() {
+            serial_println!("[PART] ambiguous boot extents; refusing implicit selection");
+            return;
         }
+        *part
     };
     serial_println!(
         "[PART] {:?} start={} blocks={}",
@@ -2651,74 +2533,11 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         0,
     );
 
-    // Mount FAT32 over the virtio-blk device through the BlockDevice trait.
-    let mut fat = match sunlight_fat::Fat32::mount(
-        sunlight_block::PartitionBlockDevice::new(
-            VirtioBootDisk {
-                blk: &mut blk,
-                partition: storage::virtio_partition(device_id, selected.start, selected.blocks),
-            },
-            selected.start,
-            selected.blocks,
-        )
-        .expect("validated partition"),
-    ) {
-        Some(f) => f,
-        None => {
-            serial_println!("[FAT]  FAT32 detection failed");
-            return share_phys;
-        }
-    };
-    serial_println!("[FAT]  FAT32 detected");
-
-    // Populate the boot share only for the historical boot/test volume. A
-    // SUNSTATE-labelled volume is reserved for writable `/state`.
-    // SAFETY: share_virt points to a valid writable physical frame (one page).
-    let share = unsafe { &mut *(share_virt as *mut sunlight_fat::FatSharePage) };
-    *share = sunlight_fat::FatSharePage::zeroed();
-
-    let mut count = 0u32;
-
-    // Read /HELLO.TXT from FAT32 root
-    if volume_kind == BLOCK_VOLUME_BOOT && count < sunlight_fat::share::MAX_SHARE_FILES as u32 {
-        let entry = &mut share.files[count as usize];
-        let src_path = b"/HELLO.TXT";
-        let path_len = src_path.len().min(48);
-        entry.path[..path_len].copy_from_slice(&src_path[..path_len]);
-        entry.path_len = path_len as u32;
-
-        if let Some(n) = fat.read_file(b"/HELLO.TXT", &mut entry.data) {
-            entry.data_len = n as u32;
-            count += 1;
-        }
-    }
-
-    // Read /BOOT/PHASE35.TXT from FAT32
-    if volume_kind == BLOCK_VOLUME_BOOT && count < sunlight_fat::share::MAX_SHARE_FILES as u32 {
-        let entry = &mut share.files[count as usize];
-        let src_path = b"/BOOT/PHASE35.TXT";
-        let path_len = src_path.len().min(48);
-        entry.path[..path_len].copy_from_slice(&src_path[..path_len]);
-        entry.path_len = path_len as u32;
-
-        if let Some(n) = fat.read_file(b"/BOOT/PHASE35.TXT", &mut entry.data) {
-            entry.data_len = n as u32;
-            count += 1;
-        }
-    }
-
-    drop(fat);
     if blk.outstanding().is_some() || blk.has_uncertain_io() {
-        *share = sunlight_fat::FatSharePage::zeroed();
-        serial_println!("[FAT]  bootstrap I/O unsettled; withholding FAT publication");
-        return share_phys;
+        serial_println!("[BLK] boot discovery I/O unsettled; withholding publication");
+        return;
     }
     *BLOCK_PARTITION.lock() = Some(selected);
-    share.count = count;
-    // Partitioned volumes belong only to the authoritative kernel VFS.
-    if superfloppy {
-        share.magic = sunlight_fat::SHARE_MAGIC;
-    }
 
     #[cfg(feature = "vfs_c2j3a_candidate")]
     if let Some(target) = protected_target {
@@ -2728,11 +2547,8 @@ fn init_block_and_fat(hhdm_offset: VirtAddr) -> PhysAddr {
         if let Some(extent) = extent {
             vfs_n1j_test::install_protected_boot(disk, _queue_phys, _req_phys, extent.id, target);
         }
-        return share_phys;
+        return;
     }
-    drop(registered_disk);
-
-    share_phys
 }
 
 mod storage;

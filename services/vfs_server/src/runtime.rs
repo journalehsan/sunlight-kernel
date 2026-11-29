@@ -778,12 +778,14 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 }
             }
             api::WRITE => {
-                match self.write_file(
-                    authenticated,
-                    request.caller,
-                    request.token,
-                    request.payload,
-                ) {
+                match self.file_entry_mut(authenticated).and_then(|entry| {
+                    entry.files.write_with_mode(
+                        request.caller,
+                        request.token,
+                        request.payload,
+                        request.arg0 & api::WRITE_APPEND != 0,
+                    ).map_err(Error::Filesystem)
+                }) {
                     Ok(written) => reply(0, written as u64, 0, &[]),
                     Err(error) => failed(&error),
                 }

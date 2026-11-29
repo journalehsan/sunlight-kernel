@@ -67,16 +67,12 @@ impl FileHandle {
     const PIPE_FLAG: u32 = 0x8000_0000;
     const PIPE_WRITE_FLAG: u32 = 0x4000_0000;
     const PIPE_INDEX_MASK: u32 = 0x3FFF_FFFF;
-    /// Marks a handle backed by the kernel VFS (only meaningful when the
-    /// pipe flag is clear; bits 0..30 carry the packed Vfs handle).
-    const VFS_FLAG: u32 = 0x4000_0000;
-    /// Marks a handle wired to a TTY tab's kernel stdin/stdout ring. Bits 0..8
-    /// carry the tab index. Both flags keep bit31 (pipe) and bit30 (vfs) clear
-    /// so `is_pipe`/`is_vfs` stay false for them (see process::tty_io).
+    /// Marks a handle wired to a TTY tab's kernel stdin/stdout ring.
+    /// Bits 0..8 carry the tab index.
     const TTY_STDIN_FLAG: u32 = 0x2000_0000;
     const TTY_STDOUT_FLAG: u32 = 0x1000_0000;
     /// Helios epoll instance handle. Bits 0..23 carry the epoll pool index.
-    /// Chosen so it does not collide with pipe/vfs/tty tag bits.
+    /// Chosen so it does not collide with pipe/tty tag bits.
     const EPOLL_FLAG: u32 = 0x0800_0000;
     const EPOLL_INDEX_MASK: u32 = 0x00FF_FFFF;
     const EVENTFD_FLAG: u32 = 0x0400_0000;
@@ -97,18 +93,6 @@ impl FileHandle {
 
     pub fn pipe_is_write(self) -> bool {
         (self.0 & Self::PIPE_WRITE_FLAG) != 0
-    }
-
-    pub fn vfs(packed: u32) -> Self {
-        Self(Self::VFS_FLAG | (packed & 0x3FFF_FFFF))
-    }
-
-    pub fn is_vfs(self) -> bool {
-        (self.0 & (Self::PIPE_FLAG | Self::VFS_FLAG)) == Self::VFS_FLAG
-    }
-
-    pub fn vfs_handle(self) -> u32 {
-        self.0 & 0x3FFF_FFFF
     }
 
     /// fd0 handle wired to tab `tab`'s kernel stdin ring.
@@ -141,7 +125,6 @@ impl FileHandle {
     pub fn is_epoll(self) -> bool {
         (self.0 & Self::EPOLL_FLAG) != 0
             && !self.is_pipe()
-            && !self.is_vfs()
             && !self.is_tty_stdin()
             && !self.is_tty_stdout()
     }
@@ -526,33 +509,33 @@ fn retain_description(id: DescriptionId) {
     item.refs += 1;
 }
 
-fn release_description(id: DescriptionId) -> bool {
-    try_release_description(id).expect("live description")
+fn release_description(id: DescriptionId) {
+    try_release_description(id).expect("live description");
 }
 
-fn try_release_description(id: DescriptionId) -> Option<bool> {
+fn try_release_description(id: DescriptionId) -> Option<()> {
     let mut pool = DESCRIPTIONS.lock();
     let slot = pool.get_mut(id.slot as usize)?;
     let row = slot.as_ref()?;
     if row.generation != id.generation || row.refs == 0 {
         return None;
     }
-    Some(release_description_row(slot))
+    release_description_row(slot);
+    Some(())
 }
 
-fn release_description_row(slot: &mut Option<OpenDescription>) -> bool {
+fn release_description_row(slot: &mut Option<OpenDescription>) {
     let item = slot.as_mut().expect("live description");
     assert_ne!(item.refs, 0);
     item.refs -= 1;
     if item.refs != 0 {
-        return false;
+        return;
     }
     if item.memfd.is_some() {
         MEMFD_RECLAIM.store(true, Ordering::Release);
     } else {
         *slot = None;
     }
-    true
 }
 
 /// Kernel-side identity of one service-owned description. Duplicates and fork
@@ -752,7 +735,7 @@ impl FdTable {
         (pool.iter().flatten().count(), pool.iter().flatten().map(|row| row.refs).sum())
     }
 
-    #[cfg(any(feature = "vfs_c2j3a_candidate",
+    #[cfg(any(feature = "vfs_c2j3a_candidate", feature = "native_c_guest",
         all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_c1e12_test"))))]
     pub(crate) fn service_description_counts() -> (usize, usize) {
         let pool = SERVICE_DESCRIPTIONS.lock();
@@ -865,11 +848,11 @@ impl FdTable {
             return Err(FdError::InvalidFd);
         }
         let mut entry = self.entries[fd as usize].take().ok_or(FdError::InvalidFd)?;
-        let last = release_description(entry.description);
+        release_description(entry.description);
         entry.release_backend = if entry.handle.is_service() {
             release_service(entry.handle)
         } else {
-            !entry.handle.is_vfs() || last
+            true
         };
         release_eventfd(entry.handle);
         Ok(entry)
@@ -888,7 +871,7 @@ impl FdTable {
                 .unwrap_or(false)
             {
                 handles[idx] = entry.take().and_then(|descriptor| {
-                    let last = release_description(descriptor.description);
+                    release_description(descriptor.description);
                     release_eventfd(descriptor.handle);
                     if descriptor.handle.is_service() {
                         // The exit/exec file-owner barrier owns the service
@@ -896,7 +879,7 @@ impl FdTable {
                         let _ = release_service(descriptor.handle);
                         None
                     } else {
-                        (!descriptor.handle.is_vfs() || last).then_some(descriptor.handle)
+                        Some(descriptor.handle)
                     }
                 });
             }
@@ -914,7 +897,7 @@ impl FdTable {
                 // description was retired by an earlier entry in this same
                 // table.  The alias no longer owns either the description or
                 // its backend, so consuming it is the complete cleanup action.
-                let Some(last) = try_release_description(descriptor.description) else {
+                let Some(()) = try_release_description(descriptor.description) else {
                     #[cfg(feature = "vfs_c1e2_test")]
                     crate::serial_println!(
                         "[VFS-C1E6B] stale descriptor alias consumed fd={}",
@@ -927,7 +910,7 @@ impl FdTable {
                     let _ = release_service(descriptor.handle);
                     None
                 } else {
-                    (!descriptor.handle.is_vfs() || last).then_some(descriptor.handle)
+                    Some(descriptor.handle)
                 }
             });
         }
@@ -944,13 +927,13 @@ impl FdTable {
             )
         };
         let mut table = Self::new_boxed();
-        let ordinary = table.open(FileHandle::vfs(101), CapRights::all(), 0).unwrap();
+        let ordinary = table.open(FileHandle(101), CapRights::all(), 0).unwrap();
         let ordinary_description = table.get(ordinary).unwrap().description;
         assert!(table.take(ordinary).unwrap().release_backend);
         assert!(DESCRIPTIONS.lock()[ordinary_description.slot as usize].is_none());
 
-        let handle = FileHandle::vfs(102);
-        let fd = table.open(handle, CapRights::all(), 0).unwrap();
+        let fd = table.open_service(102, 1, CapRights::all(), 0).unwrap();
+        let handle = table.get(fd).unwrap().handle;
         let description = table.get(fd).unwrap().description;
         let duplicate = table.dup(fd).unwrap();
         table.get_mut(fd).unwrap().set_offset(42);
@@ -960,8 +943,8 @@ impl FdTable {
         table.dup2(duplicate, 24).unwrap();
         let handles = table.take_all_handles();
         assert_eq!(handles[duplicate as usize], None);
-        assert_eq!(handles[24], Some(handle));
-        assert_eq!(handles.iter().flatten().filter(|&&h| h == handle).count(), 1);
+        assert_eq!(handles[24], None);
+        assert_ne!(service_description(handle.service_index()), Some((102, 1)));
         assert!(table.entries.iter().all(Option::is_none));
         assert!(DESCRIPTIONS.lock()[description.slot as usize].is_none());
         assert!(table.take_all_handles().iter().all(Option::is_none));
@@ -1263,7 +1246,7 @@ impl FdTable {
         let mut service_close = None;
         let displaced = self.entries[new_fd as usize].take().and_then(|descriptor| {
             release_eventfd(descriptor.handle);
-            let last = release_description(descriptor.description);
+            release_description(descriptor.description);
             if descriptor.handle.is_service() {
                 // Only the final kernel reference owns the service close. The
                 // caller sends it after the replacement descriptor is installed.
@@ -1273,7 +1256,7 @@ impl FdTable {
                 }
                 None
             } else {
-                (!descriptor.handle.is_vfs() || last).then_some(descriptor.handle)
+                Some(descriptor.handle)
             }
         });
         retain_eventfd(orig.handle);
@@ -1345,6 +1328,11 @@ impl FdTable {
         }
     }
 
+    #[cfg(feature = "vfs_c2e_candidate")]
+    pub(crate) fn matches_thread_snapshot(&self, source: &Self) -> bool {
+        self.entries == source.entries
+    }
+
     /// Must be called exactly once for a snapshot, immediately before insertion.
     pub(crate) fn retain_thread_snapshot(&self) {
         for entry in self.entries.iter().flatten() {
@@ -1384,9 +1372,9 @@ mod tests {
     const READ: CapRights = CapRights::new(CapRights::READ);
 
     #[test]
-    fn spawn_and_dup_share_vfs_position_and_final_close_ownership() {
+    fn spawn_and_dup_share_description_and_final_close_ownership() {
         let mut parent = FdTable::new();
-        let fd = parent.open(FileHandle::vfs(101), READ, 0).unwrap();
+        let fd = parent.open_service(101, 1, READ, 0).unwrap();
         parent.get_mut(fd).unwrap().set_offset(12);
         let source = *parent.get(fd).unwrap();
         let mut child = FdTable::new();
@@ -1403,17 +1391,15 @@ mod tests {
     }
 
     #[test]
-    fn cloexec_and_reaping_release_vfs_only_once() {
+    fn cloexec_and_reaping_release_service_only_once() {
         let mut table = FdTable::new();
-        let fd = table.open(FileHandle::vfs(102), READ, 0x0008_0000).unwrap();
+        let fd = table.open_service(102, 1, READ, 0x0008_0000).unwrap();
+        let index = table.get(fd).unwrap().handle.service_index();
         let duplicate = table.dup(fd).unwrap();
         assert_eq!(table.take_cloexec_handles()[fd as usize], None);
-        let handles = table.take_all_handles();
-        assert_eq!(handles[duplicate as usize], Some(FileHandle::vfs(102)));
-        assert_eq!(
-            handles.into_iter().flatten().filter(|h| h.is_vfs()).count(),
-            1
-        );
+        assert_eq!(service_description(index), Some((102, 1)));
+        assert_eq!(table.take_all_handles()[duplicate as usize], None);
+        assert_ne!(service_description(index), Some((102, 1)));
     }
 
     #[test]
@@ -1455,10 +1441,10 @@ mod tests {
     #[test]
     fn cloexec_handles_are_removed_without_touching_standard_streams() {
         let mut table = FdTable::new();
-        let cloexec = table.open(FileHandle::vfs(7), READ, 0x0008_0000).unwrap();
-        let normal = table.open(FileHandle::vfs(8), READ, 0).unwrap();
+        let cloexec = table.open(FileHandle(7), READ, 0x0008_0000).unwrap();
+        let normal = table.open(FileHandle(8), READ, 0).unwrap();
         let taken = table.take_cloexec_handles();
-        assert_eq!(taken[cloexec as usize], Some(FileHandle::vfs(7)));
+        assert_eq!(taken[cloexec as usize], Some(FileHandle(7)));
         assert!(table.get(cloexec).is_none());
         assert!(table.get(normal).is_some());
         assert!(table.get(0).is_some());
@@ -1485,23 +1471,23 @@ mod tests {
     #[test]
     fn dup_clears_cloexec_on_the_new_descriptor() {
         let mut table = FdTable::new();
-        let src = table.open(FileHandle::vfs(7), READ, 0x0008_0000).unwrap();
+        let src = table.open(FileHandle(7), READ, 0x0008_0000).unwrap();
         let dst = table.dup(src).unwrap();
         assert_eq!(table.get(src).unwrap().flags & 0x0008_0000, 0x0008_0000);
         assert_eq!(table.get(dst).unwrap().flags & 0x0008_0000, 0);
-        assert_eq!(table.get(dst).unwrap().handle, FileHandle::vfs(7));
+        assert_eq!(table.get(dst).unwrap().handle, FileHandle(7));
     }
 
     #[test]
     fn dup2_returns_displaced_handle_and_clears_cloexec() {
         let mut table = FdTable::new();
-        let old = table.open(FileHandle::vfs(7), READ, 0x0008_0000).unwrap();
-        let occupied = table.open(FileHandle::vfs(8), READ, 0).unwrap();
+        let old = table.open(FileHandle(7), READ, 0x0008_0000).unwrap();
+        let occupied = table.open(FileHandle(8), READ, 0).unwrap();
         let result = table.dup2(old, occupied).unwrap();
         assert_eq!(result.fd, occupied);
-        assert_eq!(result.displaced, Some(FileHandle::vfs(8)));
+        assert_eq!(result.displaced, Some(FileHandle(8)));
         assert_eq!(result.service_close, None);
-        assert_eq!(table.get(result.fd).unwrap().handle, FileHandle::vfs(7));
+        assert_eq!(table.get(result.fd).unwrap().handle, FileHandle(7));
         assert_eq!(table.get(result.fd).unwrap().flags & 0x0008_0000, 0);
         let same = table.dup2(old, old).unwrap();
         assert_eq!(same.fd, old);
@@ -1512,10 +1498,10 @@ mod tests {
     #[test]
     fn take_all_handles_empties_the_table() {
         let mut table = FdTable::new();
-        let _ = table.open(FileHandle::vfs(7), READ, 0).unwrap();
+        let _ = table.open(FileHandle(7), READ, 0).unwrap();
         let taken = table.take_all_handles();
         assert_eq!(taken[0], Some(FileHandle(0)));
-        assert_eq!(taken[3], Some(FileHandle::vfs(7)));
+        assert_eq!(taken[3], Some(FileHandle(7)));
         assert!(table.get(0).is_none());
         assert!(table.get(3).is_none());
     }
@@ -1536,15 +1522,15 @@ mod tests {
     #[test]
     fn dup3_rejects_same_fd_and_honours_cloexec() {
         let mut table = FdTable::new();
-        let old = table.open(FileHandle::vfs(7), READ, 0).unwrap();
+        let old = table.open(FileHandle(7), READ, 0).unwrap();
         assert_eq!(table.dup3(old, old, true), Err(FdError::InvalidFd));
 
-        let occupied = table.open(FileHandle::vfs(8), READ, 0).unwrap();
+        let occupied = table.open(FileHandle(8), READ, 0).unwrap();
         let result = table.dup3(old, occupied, true).unwrap();
         assert_eq!(result.fd, occupied);
-        assert_eq!(result.displaced, Some(FileHandle::vfs(8)));
+        assert_eq!(result.displaced, Some(FileHandle(8)));
         assert_eq!(result.service_close, None);
-        assert_eq!(table.get(result.fd).unwrap().handle, FileHandle::vfs(7));
+        assert_eq!(table.get(result.fd).unwrap().handle, FileHandle(7));
         assert_eq!(
             table.get(result.fd).unwrap().flags & 0x0008_0000,
             0x0008_0000
@@ -1567,7 +1553,7 @@ mod tests {
     #[test]
     fn dup2_displacing_the_final_service_reference_returns_its_close_token() {
         let mut table = FdTable::new();
-        let old = table.open(FileHandle::vfs(7), READ, 0).unwrap();
+        let old = table.open(FileHandle(7), READ, 0).unwrap();
         let service = table
             .open_service(77, 88, READ, 0)
             .expect("service descriptor");
@@ -1575,7 +1561,7 @@ mod tests {
         assert_eq!(result.fd, service);
         assert_eq!(result.displaced, None);
         assert_eq!(result.service_close, Some((77, 88)));
-        assert_eq!(table.get(service).unwrap().handle, FileHandle::vfs(7));
+        assert_eq!(table.get(service).unwrap().handle, FileHandle(7));
 
         // A second service descriptor sharing the row keeps the close deferred.
         let first = table.open_service(91, 92, READ, 0).unwrap();
@@ -1605,7 +1591,7 @@ mod tests {
         exiting.take(0).unwrap();
 
         let mut other = FdTable::new();
-        let replacement = other.open(FileHandle::vfs(101), READ, 0).unwrap();
+        let replacement = other.open(FileHandle(101), READ, 0).unwrap();
         other.get_mut(replacement).unwrap().set_offset(37);
         // Model another table recycling the retired slot. Select the live
         // slot explicitly so unrelated parallel tests cannot affect the setup.

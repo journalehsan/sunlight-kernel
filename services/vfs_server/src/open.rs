@@ -351,6 +351,16 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         Ok(count)
     }
     pub(crate) fn write(&self, owner: Caller, token: u64, input: &[u8]) -> Result<usize, FsError> {
+        self.write_with_mode(owner, token, input, false)
+    }
+
+    pub(crate) fn write_with_mode(
+        &self,
+        owner: Caller,
+        token: u64,
+        input: &[u8],
+        append: bool,
+    ) -> Result<usize, FsError> {
         let mut d = self.description(owner, token)?.lock();
         if d.file.directory {
             return Err(FsError::IsDir);
@@ -362,15 +372,22 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         if !d.access.write() {
             return Err(FsError::PermissionDenied);
         }
-        d.offset
-            .checked_add(input.len())
-            .ok_or(FsError::InvalidPath)?;
-        let count = d
-            .file
-            .filesystem
-            .lock()
-            .write(d.file.handle, d.offset, input)?;
-        d.offset += count;
+        if input.is_empty() {
+            return Ok(0);
+        }
+        let (offset, count) = {
+            let mut fs = d.file.filesystem.lock();
+            let offset = if append {
+                fs.fstat_handle(d.file.handle)?.size
+            } else {
+                d.offset
+            };
+            offset.checked_add(input.len()).ok_or(FsError::InvalidPath)?;
+            (offset, fs.write(d.file.handle, offset, input)?)
+        };
+        if count != 0 {
+            d.offset = offset + count;
+        }
         Ok(count)
     }
     pub(crate) fn stat(&self, owner: Caller, token: u64) -> Result<FileStat, FsError> {

@@ -65,7 +65,6 @@ pub(crate) enum FileOperation<'a> {
         access: u64,
         mode: u64,
     },
-    #[cfg(feature = "vfs_c2e_candidate")]
     PublishPrivate { token: u64, paths: &'a str, replace: bool },
     Read {
         token: u64,
@@ -75,6 +74,7 @@ pub(crate) enum FileOperation<'a> {
     Pread { token: u64, offset: u64, length: usize },
     Write {
         token: u64,
+        append: bool,
         payload: &'a [u8],
     },
     Seek {
@@ -107,7 +107,6 @@ impl FileOperation<'_> {
     fn private(&self) -> bool {
         match *self {
             Self::Open { access, .. } => access & api::OPEN_PRIVATE != 0,
-            #[cfg(feature = "vfs_c2e_candidate")]
             Self::PublishPrivate { .. } => true,
             _ => false,
         }
@@ -128,7 +127,6 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c1e2_test")]
             Self::InventoryStorage { index } => index,
             Self::Open { anchor, .. } => anchor,
-            #[cfg(feature = "vfs_c2e_candidate")]
             Self::PublishPrivate { token, .. } => token,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
             Self::Pread { token, .. } => token,
@@ -166,7 +164,6 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c1e2_test")]
             Self::UnmountStorage { .. } => api::UNMOUNT_STORAGE,
             Self::Open { .. } => api::OPEN,
-            #[cfg(feature = "vfs_c2e_candidate")]
             Self::PublishPrivate { .. } => api::PUBLISH_PRIVATE,
             Self::Read { .. } => api::READ,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
@@ -467,7 +464,6 @@ impl Runtime {
                     )),
                 )
             }
-            #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::PublishPrivate { token, paths, replace } => {
                 (api::PUBLISH_PRIVATE, *token, u64::from(*replace), 0, paths.as_bytes(), None)
             }
@@ -478,7 +474,9 @@ impl Runtime {
             FileOperation::Pread { token, offset, length } => {
                 (api::PREAD, *token, *offset, *length as u64, &[][..], None)
             }
-            FileOperation::Write { token, payload } => (api::WRITE, *token, 0, 0, *payload, None),
+            FileOperation::Write { token, append, payload } => (
+                api::WRITE, *token, if *append { api::WRITE_APPEND } else { 0 }, 0, *payload, None
+            ),
             FileOperation::Seek {
                 token,
                 whence,
@@ -515,7 +513,6 @@ impl Runtime {
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             FileOperation::MutateNamespace { .. } => (identity.uid, identity.gid),
             FileOperation::Open { .. } => (identity.uid, identity.gid),
-            #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::PublishPrivate { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } => (identity.uid, identity.gid),
@@ -1170,8 +1167,7 @@ impl Runtime {
 
 fn private_caller_authorized(idx: usize, sched: &Scheduler) -> bool {
     let process = &sched.processes[idx];
-    cfg!(feature = "vfs_c2e_candidate")
-        && !process.vfs_root_rebased
+    !process.vfs_root_rebased
         && !sched.processes[sched.shared_process_index(idx)].vfs_root_rebased
         && process.service_lookup_restrictions.is_some_and(|mask| {
             mask & sunlight_ipc::ServiceCapability::HostKeyAdmin.bit() != 0
@@ -1217,7 +1213,9 @@ pub(crate) fn file_call(
                 | api::UNMOUNT_STORAGE | api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN));
     let candidate_path = cfg!(feature = "vfs_c2e_candidate")
         && (operation.op() == api::OPEN || api::retained_path(operation.op()) || descriptor.is_some());
-    if !routed && !storage && !candidate_path && !api::mount_observation(operation.op()) {
+    if !routed && !storage && !candidate_path && !operation.private()
+        && descriptor.is_none() && !api::mount_observation(operation.op())
+    {
         return Err(Error::Identity);
     }
     if sched

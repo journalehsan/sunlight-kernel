@@ -2995,10 +2995,6 @@ impl Scheduler {
                 crate::process::unix_socket::release(handle.unix_socket_index());
             } else if handle.is_epoll() {
                 crate::process::epoll::free_instance(handle.epoll_index());
-            } else if handle.is_vfs() {
-                if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {
-                    let _ = vfs.close(sunlight_fs::vfs::FileHandle(handle.vfs_handle()));
-                }
             }
         }
 

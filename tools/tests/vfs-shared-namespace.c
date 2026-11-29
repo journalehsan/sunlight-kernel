@@ -71,6 +71,17 @@ static void expect(long directory, const char *path, const char *data, long leng
     long fd = open_file(directory, path, 0);
     CHECK(fd >= 0, status);
     volatile char *mapped = 0;
+#ifdef HELIOS
+    if (status == MAP_CHECK) {
+        char entries[128];
+        CHECK(call(217, -1, PTR(entries), sizeof(entries), 0) == -9, 119);
+        CHECK(call(217, fd, PTR(entries), sizeof(entries), 0) == -20, 120);
+        long proc = open_file(-100, "/proc", 0200000);
+        CHECK(proc >= 0, 121);
+        CHECK(call(217, proc, PTR(entries), sizeof(entries), 0) > 0, 122);
+        CHECK(call(CLOSE, proc, 0, 0, 0) == 0, 123);
+    }
+#endif
     if (status == MAP_CHECK) {
         long address = map_private(fd);
         CHECK(address > 0, 80);
@@ -122,9 +133,18 @@ __attribute__((used, noreturn)) void workload(long *stack)
     (void)stack;
     expect_mounts();
     char command;
+    unsigned char stat[144];
     long dir = open_file(-100, SHARED, 0200000);
     CHECK(dir >= 0, 40);
+    CHECK(call(258, dir, PTR("scratch"), 0700, 0) == 0, 100);
+    CHECK(call(262, dir, PTR("scratch"), PTR(stat), 0) == 0, 101);
+    CHECK((stat[25] & 0xf0) == 0x40, 102);
+    CHECK(call(262, -100, PTR("original"), PTR(stat), 0) == 0, 103);
+    CHECK(stat[48] == 6, 104);
     expect(-100, "original", "native", 6, 41);
+    CHECK(call(264, dir, PTR("original"), dir, PTR("scratch-file")) == 0, 105);
+    CHECK(call(263, dir, PTR("scratch-file"), 0, 0) == 0, 106);
+    CHECK(call(262, dir, PTR("scratch-file"), PTR(stat), 0) == -2, 107);
     put(dir, "original", "helios", 6, 45);
     put(-100, "second", "second", 6, 48);
     CHECK(call(WRITE, 1, PTR("R"), 1, 0) == 1, 51);
@@ -139,13 +159,39 @@ __attribute__((used, noreturn)) void workload(long *stack)
     CHECK(stack[0] == 2, 10);
     const char *phase = (const char *)stack[2];
     if (*phase == 'c') {
+        unsigned char stat[24];
+        unsigned char entries[80];
         CHECK(call(62, PTR(SHARED), 0755, 0, 0) == 0, 11);
+        CHECK(call(62, PTR(SHARED), 0755, 0, 0) < 0, 110);
+        CHECK(call(62, PTR(SHARED "/scratch-native"), 0700, 0, 0) == 0, 111);
         put(-100, SHARED "/original", "native", 6, 12);
-    } else {
-        CHECK(*phase == 'r', 15);
+        CHECK(call(61, PTR(SHARED "/original"), PTR(stat), 0, 0) == 0, 112);
+        CHECK(stat[0] == 6 && stat[18] == 1, 113);
+        CHECK(call(60, PTR(SHARED), PTR(entries), sizeof(entries), 0) == 1, 114);
+        CHECK(entries[64] > 0 && entries[64] <= 64, 115);
+        CHECK(call(148, PTR(SHARED), PTR(entries), sizeof(entries), 2) == 0, 119);
+        CHECK(call(149, PTR(SHARED "/scratch-native"), PTR(SHARED "/original"), 0, 0) < 0, 120);
+        CHECK(call(149, PTR(SHARED "/scratch-native"), PTR(SHARED "/scratch-native-renamed"), 0, 0) == 0, 116);
+        CHECK(call(65, PTR(SHARED "/scratch-file"), 0, 0, 0) < 0, 117);
+        CHECK(call(61, PTR(SHARED "/scratch-file"), PTR(stat), 0, 0) < 0, 118);
+    } else if (*phase == 'r') {
         expect(-100, "original", "helios", 6, 16);
         expect(-100, "second", "second", 6, 20);
         CHECK(call(66, PTR(SHARED), PTR(SHARED "-renamed"), 0, 0) == 0, 24);
+
+        CHECK(open_file(-100, "original", 02000000) == 3, 124);
+        CHECK(open_file(-100, "second", 0) == 4, 125);
+        char byte;
+        CHECK(call(READ, 4, PTR(&byte), 1, 0) == 1 && byte == 's', 126);
+        const char *const argv[] = {"/tmp/c2k3a-native", "exec", 0};
+        call(31, PTR(argv[0]), PTR(argv), 0, 0);
+        finish(127);
+    } else {
+        CHECK(*phase == 'e', 15);
+        char byte;
+        CHECK(call(READ, 3, PTR(&byte), 1, 0) < 0, 128);
+        CHECK(call(READ, 4, PTR(&byte), 1, 0) == 1 && byte == 'e', 129);
+        /* Exit with the surviving description installed. */
     }
 #endif
     finish(0);

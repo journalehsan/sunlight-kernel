@@ -1215,6 +1215,12 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
             }
             u64::from(crate::vfs_n1j_test::shutdown_inventory("fault fixture", true))
         }
+        #[cfg(feature = "vfs_boot_service_loss_test")]
+        0xf1d0 if !linux_compat && frame.rsi == 8 => {
+            let (rows, refs) = crate::process::fd_table::FdTable::service_description_counts();
+            crate::serial_println!("[BOOT-LOSS] before withdrawal descriptions={} refs={}", rows, refs);
+            u64::from((rows as u64, refs as u64) == (frame.rdi, frame.rdx))
+        }
         #[cfg(feature = "vfs_c2j3a_native_io_test")]
         0xf1d0 if !linux_compat && frame.rsi == 6 => {
             let mut sched = sched::SCHEDULER.lock();
@@ -1273,13 +1279,15 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
             let process = sched.current_shared_process();
             let entry = process.fd_table.get(frame.rdi as i32);
             let service = entry.is_some_and(|entry| entry.handle.is_service());
-            let legacy = entry.is_some_and(|entry| entry.handle.is_vfs());
+            let legacy = false;
             crate::serial_println!(
                 "[BOOT-IO] descriptor pid={} fd={} present={} service={} legacy={}",
                 process.pid, frame.rdi, entry.is_some(), service, legacy,
             );
             u64::from(match frame.rsi { 0 => entry.is_none(), 1 => service && !legacy, _ => false })
         }
+        #[cfg(feature = "native_c_guest")]
+        0xf1dc if !linux_compat => crate::native_c_guest::control(frame.rdi, frame.rsi, frame.rdx),
         87 => sys_get_entropy(),
         88 => sys_clock_gettime(frame),
         89 => crate::entropy::is_ready() as u64,
@@ -1514,25 +1522,11 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         && option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1")
         && original_linux_num == 91
     {
-        let (tid, handle) = sched::with_scheduler(|s| {
-            let process = s.current_process();
-            (
-                process.pid,
-                s.current_shared_process()
-                    .fd_table
-                    .get(original_args[0] as i32)
-                    .map(|fd| fd.handle),
-            )
-        });
-        let path = handle
-            .and_then(|h| h.is_vfs().then_some(h))
-            .and_then(|h| vfs_handle_path(sunlight_fs::vfs::FileHandle(h.vfs_handle())).ok());
         crate::serial_println!(
-            "[HELIOS-ABI-TRACE] fchmod tid={} fd={} mode={:#x} path={:?} result={:#x}",
-            tid,
+            "[HELIOS-ABI-TRACE] fchmod tid={} fd={} mode={:#x} result={:#x}",
+            sched::with_scheduler(|s| s.current_pid()),
             original_args[0],
             original_args[1],
-            path,
             result
         );
     }
@@ -1670,23 +1664,6 @@ const ERR_ENOTCONN: u64 = u64::MAX - 13;
 const ERR_EBUSY: u64 = u64::MAX - 14;
 const ERR_EEXIST: u64 = u64::MAX - 15;
 const ERR_EOPNOTSUPP: u64 = u64::MAX - 16;
-
-fn fs_error_raw(error: sunlight_fs::FsError) -> u64 {
-    match error {
-        sunlight_fs::FsError::NotFound => ERR_NOENT,
-        sunlight_fs::FsError::PermissionDenied | sunlight_fs::FsError::OperationNotPermitted => {
-            ERR_EACCES
-        }
-        sunlight_fs::FsError::BadHandle => ERR_EBADF,
-        sunlight_fs::FsError::InvalidPath => ERR_EINVAL,
-        sunlight_fs::FsError::IsDir => ERR_EISDIR,
-        sunlight_fs::FsError::NotDir => ERR_ENOTDIR,
-        sunlight_fs::FsError::Io => ERR_EIO,
-        sunlight_fs::FsError::NoSpace => ERR_ENOSPC,
-        sunlight_fs::FsError::NoMemory => ERR_ENOMEM,
-        _ => u64::MAX,
-    }
-}
 
 /// Resolve a userspace pathname against the calling process's current
 /// directory. The VFS accepts absolute paths only, while Linux file APIs also
@@ -3187,7 +3164,7 @@ fn thread_spawn(frame: &mut SyscallFrame, shared_descriptors: bool) -> u64 {
     }
 
     #[cfg(feature = "vfs_c2e_candidate")]
-    if shared_descriptors {
+    {
         let mut sched = crate::sched::SCHEDULER.lock();
         if let Some(result) = crate::ipc::vfs_registration::worker::resume(frame, &mut sched) {
             return retry_worker_publication(frame, result, u64::MAX - 1);
@@ -3362,11 +3339,14 @@ fn thread_spawn(frame: &mut SyscallFrame, shared_descriptors: bool) -> u64 {
         return u64::MAX - 1;
     }
     #[cfg(feature = "vfs_c2e_candidate")]
-    if shared_descriptors {
+    if shared_descriptors || (0..3).any(|fd| {
+        thread.fd_table.get(fd).is_some_and(|entry| entry.handle.is_service())
+    }) {
         use crate::ipc::vfs_registration::worker::{self, Launch};
         match worker::required(&sched) {
             Err(_) => return u64::MAX - 1,
-            Ok(false) => thread.vfs_shared_cwd_join_allowed = true,
+            Ok(false) if shared_descriptors => thread.vfs_shared_cwd_join_allowed = true,
+            Ok(false) => return u64::MAX - 1,
             Ok(true) => {
                 let Some(hhdm) = crate::HHDM_REQ.response().map(|response| VirtAddr::new(response.offset))
                 else {
@@ -4762,6 +4742,10 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
             Ok(child) => child,
             Err(_) => return u64::MAX,
         };
+    #[cfg(feature = "native_c_guest")]
+    crate::native_c_guest::configure_child(
+        &mut child, argv_bytes.get(1).is_some_and(|arg| arg.as_slice() == b"tty"),
+    );
     child.uid = uid;
     child.gid = gid;
     child.system_allocation = inherited_system_allocation;
@@ -4950,13 +4934,6 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
             child.vfs_file_routed = true;
         }
         let streams = core::array::from_fn(|fd| stdio_entries[fd].map(|entry| (stdio_fds[fd] as i32, entry)));
-        #[cfg(any(feature = "vfs_c2d_candidate", feature = "vfs_c2j3a_candidate"))]
-        if (cfg!(feature = "vfs_c2j3a_candidate") || child.vfs_file_routed)
-            && streams.iter().flatten().any(|(_, entry)| entry.handle.is_vfs())
-        {
-            unsafe { crate::process::spawn::rollback_initial_image(&mut child, &mut pmm, hhdm) };
-            return ERR_EBADF;
-        }
         trace.child_created_ns = now_ns();
         let path = match alloc::string::String::from_utf8(path_bytes) {
             Ok(path) => path,
@@ -6119,6 +6096,8 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
     } else {
         None
     };
+    #[cfg(not(any(feature = "vfs_c1e1_test", feature = "vfs_c2j2b_candidate")))]
+    drop(target);
     #[cfg(feature = "vfs_c2j2b_candidate")]
     let service_mount = if target.is_some() {
         let device = crate::storage::DEVICES.lock().get(frame.rsi);
@@ -6212,18 +6191,6 @@ fn sys_protected_boot_handoff(frame: &mut SyscallFrame) -> u64 {
     })
 }
 
-#[cfg(not(feature = "vfs_c2e_candidate"))]
-fn validate_secret_parent<D: sunlight_block::BlockDevice>(vfs: &mut sunlight_fs::Vfs<D>) -> bool {
-    matches!(
-        vfs.stat(PRIVATE_SECRET_DIR),
-        Ok(stat)
-            if stat.file_type == sunlight_fs::vfs::FileType::Directory
-                && stat.uid == 0
-                && stat.gid == 0
-                && stat.mode & 0o022 == 0
-    )
-}
-
 /// Syscall: open (40).
 /// rdi = pathname (user-space pointer), rsi = flags, rdx = creation mode
 fn sys_open(frame: &mut SyscallFrame) -> u64 {
@@ -6257,7 +6224,6 @@ fn downloads_route(path: &str) -> bool {
     sunlight_fs::path::service_downloads(path)
 }
 
-#[cfg(feature = "vfs_c2e_candidate")]
 fn downloads_route_valid(path: &str) -> bool {
     sunlight_fs::path::validate_absolute(path).is_ok()
         && !path.contains("//")
@@ -6312,7 +6278,6 @@ fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u6
         // This namespace is kernel virtual: no native VFS or service traversal.
         return procfs::native_result(procfs::open(frame, path, flags));
     }
-    #[cfg(feature = "vfs_c2e_candidate")]
     if private_secret_child(path) {
         use ::sunlight_ipc::vfs_rpc::file_transport as api;
         let linux = current_is_linux();
@@ -6361,60 +6326,19 @@ fn sys_secret_create(frame: &mut SyscallFrame) -> u64 {
     if frame.rsi as u16 != PRIVATE_SECRET_MODE || !has_host_key_admin() {
         return u64::MAX;
     }
-    #[cfg(feature = "vfs_c2e_candidate")]
-    {
-        use ::sunlight_ipc::vfs_rpc::file_transport as api;
-        if !downloads_route_valid(path) {
-            return u64::MAX;
-        }
-        service_file(
-            frame,
-            crate::ipc::FileOperation::Open {
-                anchor: 0, path, mode: u64::from(PRIVATE_SECRET_MODE),
-                access: api::OPEN_PRIVATE | api::ACCESS_WRITE | api::OPEN_CREATE | api::OPEN_EXCLUSIVE,
-            },
-            None, Some((api::ACCESS_WRITE, O_CLOEXEC as u32)),
-            |_, done| secret_service_result(done.errno, done.result0),
-        )
+    use ::sunlight_ipc::vfs_rpc::file_transport as api;
+    if !downloads_route_valid(path) {
+        return u64::MAX;
     }
-    #[cfg(not(feature = "vfs_c2e_candidate"))]
-    {
-        let (uid, gid, _) = current_fs_actor();
-        let handle = {
-            let mut guard = crate::KERNEL_VFS.lock();
-            let Some(vfs) = guard.as_mut() else {
-                return u64::MAX;
-            };
-            if !validate_secret_parent(vfs) {
-                return u64::MAX;
-            }
-            match vfs.create_private_file_exclusive(path, uid, gid, PRIVATE_SECRET_MODE) {
-                Ok(handle) => handle,
-                Err(sunlight_fs::FsError::AlreadyExists) => return u64::MAX - 1,
-                Err(_) => return u64::MAX,
-            }
-        };
-        let mut sched = crate::sched::SCHEDULER.lock();
-        let rights = crate::process::fd_table::CapRights::new(
-            crate::process::fd_table::CapRights::WRITE | crate::process::fd_table::CapRights::FSTAT,
-        );
-        match sched.current_shared_process_mut().fd_table.open(
-            crate::process::fd_table::FileHandle::vfs(handle.0),
-            rights,
-            O_CLOEXEC as u32,
-        ) {
-            Ok(fd) => fd as u64,
-            Err(_) => {
-                drop(sched);
-                if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {
-                    // No descriptor took ownership of the staging handle.
-                    let _ = vfs.close(handle);
-                    let _ = vfs.unlink(path);
-                }
-                u64::MAX
-            }
-        }
-    }
+    service_file(
+        frame,
+        crate::ipc::FileOperation::Open {
+            anchor: 0, path, mode: u64::from(PRIVATE_SECRET_MODE),
+            access: api::OPEN_PRIVATE | api::ACCESS_WRITE | api::OPEN_CREATE | api::OPEN_EXCLUSIVE,
+        },
+        None, Some((api::ACCESS_WRITE, O_CLOEXEC as u32)),
+        |_, done| secret_service_result(done.errno, done.result0),
+    )
 }
 
 /// Publish a private temp file. rdi=temporary path, rsi=destination path,
@@ -6439,58 +6363,31 @@ fn sys_secret_publish(frame: &mut SyscallFrame) -> u64 {
     if frame.rdx as u16 != PRIVATE_SECRET_MODE || frame.r10 > 1 || !has_host_key_admin() {
         return u64::MAX;
     }
-    #[cfg(feature = "vfs_c2e_candidate")]
+    use crate::process::fd_table::CapRights;
+    let Ok(fd) = i32::try_from(frame.r8) else { return u64::MAX };
+    let Some((token, authority, rights)) = service_fd(fd) else { return u64::MAX };
+    if !rights.contains(CapRights::new(CapRights::WRITE))
+        || !downloads_route_valid(temp) || !downloads_route_valid(destination)
     {
-        use crate::process::fd_table::CapRights;
-        let Ok(fd) = i32::try_from(frame.r8) else { return u64::MAX };
-        let Some((token, authority, rights)) = service_fd(fd) else { return u64::MAX };
-        if !rights.contains(CapRights::new(CapRights::WRITE))
-            || !downloads_route_valid(temp) || !downloads_route_valid(destination)
-        {
-            return u64::MAX;
-        }
-        let mut paths = alloc::string::String::new();
-        if paths.try_reserve_exact(temp.len() + 1 + destination.len()).is_err() {
-            return u64::MAX;
-        }
-        paths.push_str(temp);
-        paths.push('\0');
-        paths.push_str(destination);
-        service_file(
-            frame,
-            crate::ipc::FileOperation::PublishPrivate {
-                token, paths: &paths, replace: frame.r10 == 1,
-            },
-            Some(authority), None,
-            |_, done| secret_service_result(done.errno, done.result0),
-        )
+        return u64::MAX;
     }
-    #[cfg(not(feature = "vfs_c2e_candidate"))]
-    {
-        let (uid, gid, _) = current_fs_actor();
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return u64::MAX;
-        };
-        if !validate_secret_parent(vfs) {
-            return u64::MAX;
-        }
-        match vfs.publish_private(
-            temp,
-            destination,
-            uid,
-            gid,
-            PRIVATE_SECRET_MODE,
-            frame.r10 == 1,
-        ) {
-            Ok(()) => 0,
-            Err(sunlight_fs::FsError::AlreadyExists) => u64::MAX - 1,
-            Err(_) => u64::MAX,
-        }
+    let mut paths = alloc::string::String::new();
+    if paths.try_reserve_exact(temp.len() + 1 + destination.len()).is_err() {
+        return u64::MAX;
     }
+    paths.push_str(temp);
+    paths.push('\0');
+    paths.push_str(destination);
+    service_file(
+        frame,
+        crate::ipc::FileOperation::PublishPrivate {
+            token, paths: &paths, replace: frame.r10 == 1,
+        },
+        Some(authority), None,
+        |_, done| secret_service_result(done.errno, done.result0),
+    )
 }
 
-#[cfg(feature = "vfs_c2e_candidate")]
 fn secret_service_result(errno: u64, result: u64) -> u64 {
     match errno {
         0 => result,
@@ -6504,129 +6401,13 @@ fn sys_secret_remove_temp(frame: &mut SyscallFrame) -> u64 {
         Ok(bytes) => bytes,
         Err(error) => return user_memory_failure(error),
     };
-    // The empty path queries whether stage cleanup follows descriptor lifetime.
-    #[cfg(feature = "vfs_c2e_candidate")]
+    // Only the description owner can discard a stage. The empty-path query
+    // tells libc to keep the staging descriptor open through publication.
     if path_bytes.is_empty() && has_host_key_admin() {
-        return 1;
-    }
-    let path = match core::str::from_utf8(&path_bytes) {
-        Ok(path) if private_secret_temp(path) => path,
-        _ => return u64::MAX,
-    };
-    if !has_host_key_admin() {
-        return u64::MAX;
-    }
-    #[cfg(feature = "vfs_c2e_candidate")]
-    {
-        // A pathname alone cannot remove a live stage. Close and retirement
-        // settle the exact description, including abandoned provisional opens.
-        let _ = path;
+        1
+    } else {
         u64::MAX
     }
-    #[cfg(not(feature = "vfs_c2e_candidate"))]
-    {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return u64::MAX;
-        };
-        if !validate_secret_parent(vfs) {
-            return u64::MAX;
-        }
-        match vfs.unlink(path) {
-            Ok(()) => 0,
-            _ => u64::MAX,
-        }
-    }
-}
-
-/// Snapshot authority before taking VFS; no scheduler/IPC lock inside lookup.
-fn resolve_native_existing(
-    path: &str,
-    search_final: bool,
-) -> Result<sunlight_fs::vfs::ResolvedPath, u64> {
-    if path.is_empty() {
-        return Err(ERR_NOENT);
-    }
-    let (uid, gid, _) = current_fs_actor();
-    let cwd = crate::sched::with_scheduler(|s| s.current_shared_process().cwd.clone());
-    let host_key_admin = has_host_key_admin();
-    let trusted_kv = crate::sched::with_scheduler(|s| s.current_process().trusted_kv_service);
-    let result = resolve_legacy_existing(
-        &cwd,
-        path,
-        sunlight_fs::Credential { uid, gid },
-        host_key_admin,
-        trusted_kv,
-        LegacyLookup::Observe { search_final },
-    )?;
-    match result {
-        Some(sunlight_fs::vfs::LegacyCwd::Directory(resolved)) => Ok(resolved),
-        _ => unreachable!("observation returns its resolved path"),
-    }
-}
-
-enum LegacyLookup<'a> {
-    Observe { search_final: bool },
-    Chdir,
-    Commit(&'a mut dyn FnMut(alloc::string::String) -> Result<(), u64>),
-}
-
-fn resolve_legacy_existing(
-    cwd: &str,
-    path: &str,
-    credential: sunlight_fs::Credential,
-    host_key_admin: bool,
-    trusted_kv: bool,
-    lookup: LegacyLookup<'_>,
-) -> Result<Option<sunlight_fs::vfs::LegacyCwd>, u64> {
-    use sunlight_fs::{vfs::LegacyCwd, FsError};
-    let mut guard = crate::KERNEL_VFS.lock();
-    let vfs = guard.as_mut().ok_or(ERR_EIO)?;
-    let mut authorize = |name: &str| {
-        if (private_secret_child(name) && !host_key_admin)
-            || (name == "/var/lib/sunlight-kv/broker.store" && !trusted_kv)
-        {
-            Err(FsError::PermissionDenied)
-        } else {
-            Ok(())
-        }
-    };
-    let result = match lookup {
-        LegacyLookup::Chdir => vfs
-            .resolve_legacy_cwd(cwd, path, &credential, &mut authorize)
-            .map(Some),
-        LegacyLookup::Commit(commit) => {
-            match vfs.with_legacy_cwd(path, &credential, &mut authorize, commit) {
-                Ok(result) => return result.map(|()| None),
-                Err(error) => Err(error),
-            }
-        }
-        LegacyLookup::Observe { search_final } => vfs
-            .resolve_existing_authorized(cwd, path, &credential, &mut authorize)
-            .and_then(|resolved| {
-                let stat = &resolved.metadata.native;
-                if search_final {
-                    if stat.file_type != sunlight_fs::FileType::Directory {
-                        return Err(FsError::NotDir);
-                    }
-                    if !sunlight_fs::check_permission(
-                        stat,
-                        &credential,
-                        sunlight_fs::PermCheck::Execute,
-                    ) {
-                        return Err(FsError::PermissionDenied);
-                    }
-                }
-                Ok(Some(LegacyCwd::Directory(resolved)))
-            }),
-    };
-    result.map_err(|error| {
-        if error == FsError::InvalidPath {
-            ERR_ERANGE
-        } else {
-            fs_error_raw(error)
-        }
-    })
 }
 
 /// Linux x86-64 statfs from the caller's retained service namespace.
@@ -6720,71 +6501,11 @@ fn sys_resolve_path(frame: &mut SyscallFrame) -> u64 {
     if path.is_empty() {
         return ERR_NOENT;
     }
-    let resolved = match resolve_native_existing(path, frame.r10 & 1 != 0) {
-        Ok(value) => value,
-        Err(error) => return error,
-    };
-    let len = resolved.path.len();
-    if frame.rdx <= len as u64 {
-        return ERR_ERANGE;
-    }
-    // Allocation was reserved by VFS; append NUL after dropping the VFS lock.
-    let mut output = resolved.path.into_bytes();
-    if output.try_reserve_exact(1).is_err() {
-        return ERR_ENOMEM;
-    }
-    output.push(0);
-    match copy_to_user(frame.rsi, &output) {
-        Ok(()) => len as u64,
-        Err(error) => error,
-    }
+    ERR_EIO
 }
 
 fn sys_chdir(frame: &mut SyscallFrame) -> u64 {
     sys_service_directory_transition(frame, false)
-}
-
-fn service_to_native_chdir_error(errno: u64) -> u64 {
-    match errno {
-        12 => ERR_ENOMEM,
-        _ => ERR_EIO,
-    }
-}
-
-fn finish_legacy_chdir(
-    sched: &mut crate::sched::Scheduler,
-    waiter: usize,
-    path: &str,
-    commit: &mut crate::ipc::LegacyCwdCommit<'_>,
-) -> Result<(), u64> {
-    let caller = &sched.processes[waiter];
-    let credential = sunlight_fs::Credential {
-        uid: caller.uid,
-        gid: caller.gid,
-    };
-    let admin = caller
-        .service_lookup_restrictions
-        .is_some_and(|mask| mask & crate::ipc::ServiceCapability::HostKeyAdmin.bit() != 0);
-    let trusted_kv = caller.trusted_kv_service;
-    resolve_legacy_existing(
-        "/",
-        path,
-        credential,
-        admin,
-        trusted_kv,
-        LegacyLookup::Commit(&mut |path| {
-            commit(sched, path).map_err(service_to_native_chdir_error)
-        }),
-    )
-    .map(|_| ())
-    .map_err(|error| match error {
-        ERR_NOENT => 2,
-        ERR_ENOTDIR => 20,
-        ERR_EACCES => 13,
-        ERR_ENOMEM => 12,
-        ERR_ERANGE | ERR_EINVAL => 22,
-        _ => 5,
-    })
 }
 
 fn sys_service_directory_transition(frame: &mut SyscallFrame, root: bool) -> u64 {
@@ -6840,38 +6561,11 @@ fn sys_service_directory_transition(frame: &mut SyscallFrame, root: bool) -> u64
                     alloc::borrow::Cow::Borrowed(path),
                 ))
             } else {
-                crate::ipc::route_vfs_directory(&sched, idx, path, || {
-                    if cfg!(feature = "vfs_c2e_candidate")
-                        && crate::ipc::vfs_chdir_busy(idx, &sched)
-                    {
-                        return Err(ERR_EIO);
-                    }
-                    let caller = &sched.processes[idx];
-                    let credential = sunlight_fs::Credential {
-                        uid: caller.uid,
-                        gid: caller.gid,
-                    };
-                    let admin = caller.service_lookup_restrictions.is_some_and(|mask| {
-                        mask & crate::ipc::ServiceCapability::HostKeyAdmin.bit() != 0
-                    });
-                    resolve_legacy_existing(
-                        &sched.processes[owner].cwd,
-                        path,
-                        credential,
-                        admin,
-                        caller.trusted_kv_service,
-                        LegacyLookup::Chdir,
-                    )
-                    .map(|result| result.expect("cwd lookup returns a route"))
-                })
+                crate::ipc::route_vfs_directory(&sched, idx, path, || Err(ERR_EIO))
             };
             let (kind, path) = match route {
                 Ok(DirectoryRoute::Service(kind, path)) => (kind, path),
-                Ok(DirectoryRoute::Legacy(path)) => {
-                    sched.processes[owner].cwd = path;
-                    crate::ipc::vfs_registration::legacy_cwd_committed(owner, &mut sched);
-                    return 0;
-                }
+                Ok(DirectoryRoute::Legacy(_)) => return ERR_EIO,
                 Err(error) => return error,
             };
             let caps = crate::capability::CAP_BROKER.lock();
@@ -6924,61 +6618,6 @@ fn sys_getcwd(frame: &mut SyscallFrame) -> u64 {
         return error;
     }
     frame.rdi // return buf pointer per Linux getcwd ABI
-}
-
-fn current_fs_actor() -> (u32, u32, sunlight_fs::Actor<'static>) {
-    let sched = crate::sched::SCHEDULER.lock();
-    let p = sched.current_process();
-    let actor = if p.trusted_auth_broker {
-        sunlight_fs::Actor::Service {
-            name: "sunlight-uac",
-        }
-    } else if p.service_identity == ::sunlight_ipc::service_identity::STORAGE_MANAGER {
-        sunlight_fs::Actor::Service {
-            name: "sunlight-sm",
-        }
-    } else if p.trusted_kv_service {
-        sunlight_fs::Actor::Service {
-            name: "sunlight-kv",
-        }
-    } else {
-        match p.name_str() {
-            "sunlight-kv" => sunlight_fs::Actor::Unknown,
-            "wiseowl-memoryd" => sunlight_fs::Actor::Service {
-                name: "wiseowl-memoryd",
-            },
-            "wiseowl-memorydb" => sunlight_fs::Actor::Service {
-                name: "wiseowl-memorydb",
-            },
-            "wiseowl-indexd" => sunlight_fs::Actor::Service {
-                name: "wiseowl-indexd",
-            },
-            "wiseowl-braind" => sunlight_fs::Actor::Service {
-                name: "wiseowl-braind",
-            },
-            "sunlightd" => sunlight_fs::Actor::Service { name: "sunlightd" },
-            "sunlight-tls" => sunlight_fs::Actor::Service {
-                name: "sunlight-tls",
-            },
-
-            "capability-broker" => sunlight_fs::Actor::Service {
-                name: "capability-broker",
-            },
-            _ => sunlight_fs::Actor::User {
-                uid: p.uid,
-                name: username_for_uid(p.uid),
-            },
-        }
-    };
-    (p.uid, p.gid, actor)
-}
-
-fn username_for_uid(uid: u32) -> &'static str {
-    match uid {
-        0 => "root",
-        1000 => "user",
-        _ => "",
-    }
 }
 
 /// Copied regular-file continuation for explicitly selected callers. The kernel
@@ -7069,14 +6708,21 @@ fn current_is_linux() -> bool {
 /// Resolve the opaque token for a service-backed descriptor without exposing
 /// the backend handle. Returns the caller's rights for capability checks.
 fn service_fd(fd: i32) -> Option<(u64, ServiceFdAuthority, crate::process::fd_table::CapRights)> {
+    service_fd_with_status(fd).map(|(token, authority, rights, _)| (token, authority, rights))
+}
+
+fn service_fd_with_status(
+    fd: i32,
+) -> Option<(u64, ServiceFdAuthority, crate::process::fd_table::CapRights, u32)> {
     let sched = crate::sched::SCHEDULER.lock();
-    let entry = sched.current_shared_process().fd_table.get(fd)?;
+    let table = &sched.current_shared_process().fd_table;
+    let entry = table.get(fd)?;
     if !entry.handle.is_service() {
         return None;
     }
     let (token, epoch) = crate::process::fd_table::service_description(entry.handle.service_index())?;
     let caller = crate::ipc::vfs_process_identity(sched.current_process());
-    Some((token, (caller, epoch), entry.rights))
+    Some((token, (caller, epoch), entry.rights, table.status_flags(fd).unwrap_or(0)))
 }
 
 fn service_errno_raw(errno: u64, is_linux: bool) -> u64 {
@@ -7149,7 +6795,7 @@ fn service_open_at(
     use ::sunlight_ipc::vfs_rpc::file_transport as api;
     let parsed = if is_linux {
         sunlight_compat_linux::open_flags::parse(flags)
-    } else if flags & !(O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_DIRECTORY | O_CLOEXEC) == 0 {
+    } else if flags & !(O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY | O_CLOEXEC) == 0 {
         sunlight_compat_linux::open_flags::parse(flags)
     } else {
         return service_errno_raw(95, is_linux);
@@ -7157,9 +6803,9 @@ fn service_open_at(
     let Ok(parsed) = parsed else {
         return service_errno_raw(22, is_linux);
     };
-    if parsed.status & sunlight_compat_linux::abi::O_APPEND as u32 != 0
-        || (parsed.directory && (!cfg!(feature = "vfs_c2e_candidate")
-            || parsed.write || parsed.create || parsed.exclusive || parsed.truncate))
+    if parsed.directory && (!cfg!(feature = "vfs_c2e_candidate")
+            || parsed.write || parsed.create || parsed.exclusive || parsed.truncate
+            || parsed.status & O_APPEND as u32 != 0)
     {
         return service_errno_raw(95, is_linux);
     }
@@ -7466,7 +7112,7 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
         let mut sched = crate::sched::SCHEDULER.lock();
         let caps = crate::capability::CAP_BROKER.lock();
         let pid = sched.current_pid();
-        return match crate::ipc::vfs_chdir_finish(pid, frame.r8, &bytes, &mut sched, &caps, finish_legacy_chdir) {
+        return match crate::ipc::vfs_chdir_finish(pid, frame.r8, &bytes, &mut sched, &caps, |_, _, _, _| Err(5)) {
             Ok(()) => 0,
             Err(_) => u64::MAX,
         };
@@ -7785,10 +7431,6 @@ fn close_file_handle(handle: crate::process::fd_table::FileHandle) {
         crate::process::unix_socket::release(handle.unix_socket_index());
     } else if handle.is_epoll() {
         crate::process::epoll::free_instance(handle.epoll_index());
-    } else if handle.is_vfs() {
-        if let Some(vfs) = crate::KERNEL_VFS.lock().as_mut() {
-            let _ = vfs.close(sunlight_fs::vfs::FileHandle(handle.vfs_handle()));
-        }
     }
 }
 
@@ -8180,27 +7822,6 @@ fn sys_linux_openat(frame: &mut SyscallFrame) -> u64 {
     ))
 }
 
-fn linux_from_fs(error: sunlight_fs::FsError) -> u64 {
-    use sunlight_fs::FsError;
-    match error {
-        FsError::NotFound => linux_errno(sunlight_compat_linux::abi::ENOENT as u64),
-        FsError::AlreadyExists => linux_errno(sunlight_compat_linux::abi::EEXIST as u64),
-        FsError::NotDir => linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64),
-        FsError::IsDir => linux_errno(sunlight_compat_linux::abi::EISDIR as u64),
-        FsError::BadHandle => linux_errno(sunlight_compat_linux::abi::EBADF as u64),
-        FsError::PermissionDenied | FsError::OperationNotPermitted => {
-            linux_errno(sunlight_compat_linux::abi::EACCES as u64)
-        }
-        FsError::ReadOnlyFilesystem => linux_errno(sunlight_compat_linux::abi::EROFS as u64),
-        FsError::InvalidPath => linux_errno(sunlight_compat_linux::abi::EINVAL as u64),
-        FsError::TooManyOpenFiles => linux_errno(sunlight_compat_linux::abi::EMFILE as u64),
-        FsError::NoMemory => linux_errno(sunlight_compat_linux::abi::ENOMEM as u64),
-        FsError::NoSpace => linux_errno(28),
-        FsError::Unsupported => linux_errno(sunlight_compat_linux::abi::ENOSYS as u64),
-        _ => linux_errno(sunlight_compat_linux::abi::EIO as u64),
-    }
-}
-
 fn synthetic_ino(path: &str) -> u64 {
     let mut hash = 0xcbf29ce484222325u64;
     for byte in path.as_bytes() {
@@ -8214,6 +7835,10 @@ fn synthetic_ino(path: &str) -> u64 {
     }
 }
 
+/// Promote a service-returned native 24-byte fstat record to the Linux x86_64
+/// `struct stat` layout for compat callers. The native record already encodes
+/// the file-type bits in `mode`, so it maps directly; the inode has no path to
+/// hash, so the caller passes a stable per-description value.
 fn fill_linux_stat(stat: &sunlight_fs::vfs::FileStat, ino: u64) -> [u8; 144] {
     use sunlight_fs::vfs::FileType;
     let mut record = [0u8; 144];
@@ -8258,25 +7883,9 @@ fn fill_linux_stat_from_native(record: &[u8; 24], ino: u64) -> [u8; 144] {
     linux
 }
 
-fn vfs_handle_path(handle: sunlight_fs::vfs::FileHandle) -> Result<alloc::string::String, u64> {
-    let mut buf = [0u8; USER_PATH_MAX];
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return Err(linux_errno(sunlight_compat_linux::abi::EIO as u64));
-    };
-    match vfs.handle_path(handle, &mut buf) {
-        Ok(len) => core::str::from_utf8(&buf[..len])
-            .map(alloc::string::String::from)
-            .map_err(|_| linux_errno(sunlight_compat_linux::abi::EINVAL as u64)),
-        Err(error) => Err(linux_from_fs(error)),
-    }
-}
-
-/// Resolve Linux *at() path arguments against AT_FDCWD, an absolute path, or a
-/// directory file descriptor. Relative `dirfd` lookup uses the path captured
-/// when the directory was opened; it is not a live inode walk, so a renamed
-/// directory may fail. `.` and `..` segments are rejected to match native VFS
-/// path policy.
+/// Resolve absolute and cwd-relative paths and synthetic procfs directory
+/// descriptors. Service directory operations use their retained token before
+/// entering this pathname-only adapter.
 fn linux_resolve_at(dirfd: i32, path_ptr: u64) -> Result<alloc::string::String, u64> {
     linux_at_path(dirfd, path_ptr, false)
 }
@@ -8310,32 +7919,11 @@ fn linux_at_path(
         if retained_open {
             return Err(linux_errno(95));
         }
-        let vfs_handle = {
-            let sched = crate::sched::SCHEDULER.lock();
-            match sched.current_shared_process().fd_table.get(dirfd) {
-                None => return Err(linux_errno(sunlight_compat_linux::abi::EBADF as u64)),
-                Some(entry) if entry.handle.is_vfs() => entry.handle.vfs_handle(),
-                Some(_) => return Err(linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64)),
-            }
-        };
-        let handle = sunlight_fs::vfs::FileHandle(vfs_handle);
-        {
-            let mut guard = crate::KERNEL_VFS.lock();
-            let Some(vfs) = guard.as_mut() else {
-                return Err(linux_errno(sunlight_compat_linux::abi::EIO as u64));
-            };
-            match vfs.fstat_handle(handle) {
-                Ok(stat) if stat.file_type == sunlight_fs::vfs::FileType::Directory => {}
-                Ok(_) => return Err(linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64)),
-                Err(error) => return Err(linux_from_fs(error)),
-            }
-        }
-        let dir_path = vfs_handle_path(handle)?;
-        if dir_path == "/" {
-            alloc::format!("/{}", raw)
-        } else {
-            alloc::format!("{}/{}", dir_path, raw)
-        }
+        let sched = crate::sched::SCHEDULER.lock();
+        return Err(match sched.current_shared_process().fd_table.get(dirfd) {
+            Some(_) => linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64),
+            None => linux_errno(sunlight_compat_linux::abi::EBADF as u64),
+        });
     };
     if joined.len() > USER_PATH_MAX {
         return Err(linux_errno(sunlight_compat_linux::abi::ENAMETOOLONG as u64));
@@ -8493,108 +8081,18 @@ fn linux_positional_vfs_io(frame: &mut SyscallFrame, write: bool) -> u64 {
             return result;
         }
     }
-    let hhdm = VirtAddr::new(crate::HHDM_REQ.response().expect("no hhdm").offset);
-    let required = if write {
-        crate::process::fd_table::CapRights::WRITE
-    } else {
-        crate::process::fd_table::CapRights::READ
+    let sched = crate::sched::SCHEDULER.lock();
+    let result = match sched.current_shared_process().fd_table.get(fd) {
+        Some(entry) if entry.rights.contains(crate::process::fd_table::CapRights::new(
+            if write { crate::process::fd_table::CapRights::WRITE }
+            else { crate::process::fd_table::CapRights::READ }
+        )) => sunlight_compat_linux::abi::ESPIPE,
+        _ => sunlight_compat_linux::abi::EBADF,
     };
-    if sched
-        .current_shared_process()
-        .fd_table
-        .check_rights(fd, crate::process::fd_table::CapRights::new(required))
-        .is_err()
-    {
-        return linux_errno(sunlight_compat_linux::abi::EBADF as u64);
-    }
-    let Some(entry) = sched.current_shared_process().fd_table.get(fd).copied() else {
-        return linux_errno(sunlight_compat_linux::abi::EBADF as u64);
-    };
-    if !entry.handle.is_vfs() {
-        return linux_errno(sunlight_compat_linux::abi::ESPIPE as u64);
-    }
-    let vfs_handle = sunlight_fs::vfs::FileHandle(entry.handle.vfs_handle());
-    let io_size = count.min(4096);
-    let mut kernel_buf = [0u8; 4096];
-    if write {
-        if crate::memory::user::copy_from_process_bytes(
-            sched.current_process(),
-            hhdm,
-            buf_ptr,
-            &mut kernel_buf[..io_size],
-        )
-        .is_err()
-        {
-            return linux_errno(sunlight_compat_linux::abi::EFAULT as u64);
-        }
-    }
-    let append = sched
-        .current_shared_process()
-        .fd_table
-        .status_flags(fd)
-        .unwrap_or(0) as u64
-        & O_APPEND
-        != 0;
-    drop(sched);
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-    };
-    let result = if write {
-        let write_offset = if append {
-            match vfs.fstat_handle(vfs_handle) {
-                Ok(stat) => stat.size,
-                Err(error) => return linux_from_fs(error),
-            }
-        } else {
-            offset
-        };
-        vfs.write(vfs_handle, write_offset, &kernel_buf[..io_size])
-    } else {
-        vfs.read(vfs_handle, offset, &mut kernel_buf[..io_size])
-    };
-    let n = match result {
-        Ok(n) => n,
-        Err(error) => return linux_from_fs(error),
-    };
-    drop(guard);
-
-    if !write && n > 0 {
-        if crate::memory::user::copy_to_current(buf_ptr, &kernel_buf[..n]).is_err() {
-            return linux_errno(sunlight_compat_linux::abi::EFAULT as u64);
-        }
-    }
-    n as u64
+    linux_errno(result as u64)
 }
 
 fn sys_linux_getdents64(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_compat_linux::abi::{dirent64_reclen, DT_DIR, DT_REG};
-    use sunlight_fs::vfs::FileType;
-
-    fn append_dirent(
-        packed: &mut alloc::vec::Vec<u8>,
-        count: usize,
-        name: &[u8],
-        dtype: u8,
-        ino: u64,
-        index: usize,
-    ) -> Result<(), bool> {
-        let reclen = dirent64_reclen(name.len());
-        if packed.len() + reclen > count {
-            return Err(packed.is_empty());
-        }
-        let start = packed.len();
-        packed.resize(start + reclen, 0);
-        packed[start..start + 8].copy_from_slice(&ino.to_le_bytes());
-        packed[start + 8..start + 16].copy_from_slice(&((index + 1) as i64).to_le_bytes());
-        packed[start + 16..start + 18].copy_from_slice(&(reclen as u16).to_le_bytes());
-        packed[start + 18] = dtype;
-        packed[start + 19..start + 19 + name.len()].copy_from_slice(name);
-        packed[start + 19 + name.len()] = 0;
-        Ok(())
-    }
-
     let fd = frame.rdi as i32;
     let dirp = frame.rsi;
     let count = frame.rdx as usize;
@@ -8608,135 +8106,11 @@ fn sys_linux_getdents64(frame: &mut SyscallFrame) -> u64 {
     if let Some(result) = procfs::getdents(fd, dirp, count) {
         return result;
     }
-    let (vfs_handle, skip) = {
-        let sched = crate::sched::SCHEDULER.lock();
-        match sched.current_shared_process().fd_table.get(fd) {
-            Some(entry) if entry.handle.is_vfs() => {
-                (entry.handle.vfs_handle(), entry.current_offset())
-            }
-            Some(_) => return linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64),
-            None => return linux_errno(sunlight_compat_linux::abi::EBADF as u64),
-        }
-    };
-    let handle = sunlight_fs::vfs::FileHandle(vfs_handle);
-    let dir_path = match vfs_handle_path(handle) {
-        Ok(path) => path,
-        Err(error) => return error,
-    };
-    if option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1") {
-        use core::sync::atomic::{AtomicUsize, Ordering};
-        static TRACE_COUNT: AtomicUsize = AtomicUsize::new(0);
-        if TRACE_COUNT.fetch_add(1, Ordering::Relaxed) < 4 {
-            let tid = crate::sched::with_scheduler(|sched| sched.current_process().pid);
-            crate::serial_println!(
-                "[HELIOS-YAZI-DIRENT] getdents64 tid={} fd={} path={:?} count={} skip={}",
-                tid,
-                fd,
-                dir_path,
-                count,
-                skip
-            );
-        }
+    let sched = crate::sched::SCHEDULER.lock();
+    match sched.current_shared_process().fd_table.get(fd) {
+        Some(_) => linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64),
+        None => linux_errno(sunlight_compat_linux::abi::EBADF as u64),
     }
-    {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-        };
-        match vfs.fstat_handle(handle) {
-            Ok(stat) if stat.file_type == FileType::Directory => {}
-            Ok(_) => return linux_errno(sunlight_compat_linux::abi::ENOTDIR as u64),
-            Err(error) => return linux_from_fs(error),
-        }
-    }
-
-    let parent = if dir_path == "/" {
-        dir_path.clone()
-    } else {
-        match dir_path.rfind('/') {
-            Some(0) | None => alloc::string::String::from("/"),
-            Some(idx) => alloc::string::String::from(&dir_path[..idx]),
-        }
-    };
-    let mut packed = alloc::vec::Vec::new();
-    let mut consumed = 0usize;
-    let mut buffer_too_small = false;
-    for (index, (name, path)) in [
-        (b".".as_slice(), dir_path.as_str()),
-        (b"..", parent.as_str()),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        if index >= skip {
-            match append_dirent(&mut packed, count, name, DT_DIR, synthetic_ino(path), index) {
-                Ok(()) => consumed += 1,
-                Err(empty) => {
-                    buffer_too_small = empty;
-                    break;
-                }
-            }
-        }
-    }
-    if packed.len() < count && !buffer_too_small {
-        let mut index = 2usize;
-        {
-            let mut guard = crate::KERNEL_VFS.lock();
-            let Some(vfs) = guard.as_mut() else {
-                return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-            };
-            if let Err(error) = vfs.read_dir(&dir_path, &mut |entry| {
-                let entry_index = index;
-                index += 1;
-                if entry_index < skip {
-                    return true;
-                }
-                let dtype = match entry.file_type {
-                    FileType::Directory => DT_DIR,
-                    FileType::File => DT_REG,
-                };
-                let child = if dir_path == "/" {
-                    alloc::format!("/{}", entry.name())
-                } else {
-                    alloc::format!("{}/{}", dir_path, entry.name())
-                };
-                match append_dirent(
-                    &mut packed,
-                    count,
-                    entry.name_bytes(),
-                    dtype,
-                    synthetic_ino(&child),
-                    entry_index,
-                ) {
-                    Ok(()) => {
-                        consumed += 1;
-                        packed.len() < count
-                    }
-                    Err(empty) => {
-                        buffer_too_small = empty;
-                        false
-                    }
-                }
-            }) {
-                return linux_from_fs(error);
-            }
-        }
-    }
-    if buffer_too_small {
-        return linux_errno(sunlight_compat_linux::abi::EINVAL as u64);
-    }
-    if packed.is_empty() {
-        return 0;
-    }
-
-    if crate::memory::user::copy_to_current(dirp, &packed).is_err() {
-        return linux_errno(sunlight_compat_linux::abi::EFAULT as u64);
-    }
-    let mut sched = crate::sched::SCHEDULER.lock();
-    if let Some(entry) = sched.current_shared_process_mut().fd_table.get_mut(fd) {
-        entry.set_offset(skip + consumed);
-    }
-    packed.len() as u64
 }
 
 fn sys_linux_faccessat(frame: &mut SyscallFrame) -> u64 {
@@ -8756,49 +8130,7 @@ fn sys_linux_faccessat(frame: &mut SyscallFrame) -> u64 {
     if procfs::owns(&path) {
         return procfs::access(&path, mode);
     }
-    let (uid, gid, _) = current_fs_actor();
-    let stat = {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-        };
-        match vfs.stat(&path) {
-            Ok(stat) => stat,
-            Err(error) => return linux_from_fs(error),
-        }
-    };
-    if mode == sunlight_compat_linux::abi::F_OK {
-        return 0;
-    }
-    let cred = sunlight_fs::permission::Credential { uid, gid };
-    if mode & sunlight_compat_linux::abi::R_OK != 0
-        && !sunlight_fs::permission::check_permission(
-            &stat,
-            &cred,
-            sunlight_fs::permission::PermCheck::Read,
-        )
-    {
-        return linux_errno(sunlight_compat_linux::abi::EACCES as u64);
-    }
-    if mode & sunlight_compat_linux::abi::W_OK != 0
-        && !sunlight_fs::permission::check_permission(
-            &stat,
-            &cred,
-            sunlight_fs::permission::PermCheck::Write,
-        )
-    {
-        return linux_errno(sunlight_compat_linux::abi::EACCES as u64);
-    }
-    if mode & sunlight_compat_linux::abi::X_OK != 0
-        && !sunlight_fs::permission::check_permission(
-            &stat,
-            &cred,
-            sunlight_fs::permission::PermCheck::Execute,
-        )
-    {
-        return linux_errno(sunlight_compat_linux::abi::EACCES as u64);
-    }
-    0
+    linux_errno(5)
 }
 
 #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
@@ -9025,21 +8357,7 @@ fn sys_linux_mkdirat(frame: &mut SyscallFrame) -> u64 {
     if procfs::owns(&path) {
         return linux_errno(30);
     }
-    let mode = (frame.rdx as u16) & 0o777;
-    let (uid, gid, actor) = current_fs_actor();
-    let decision =
-        sunlight_fs::can_write(actor, &path, sunlight_fs::FsOperation::Mkdir, None, false);
-    if !decision.allowed {
-        return linux_errno(sunlight_compat_linux::abi::EACCES as u64);
-    }
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-    };
-    match vfs.mkdir(&path, uid, gid, sunlight_fs::vfs::mode::S_IFDIR | mode) {
-        Ok(()) => 0,
-        Err(error) => linux_from_fs(error),
-    }
+    linux_errno(5)
 }
 
 fn sys_linux_readlinkat(frame: &mut SyscallFrame) -> u64 {
@@ -9061,14 +8379,7 @@ fn sys_linux_readlinkat(frame: &mut SyscallFrame) -> u64 {
     if procfs::owns(&path) {
         return procfs::readlink(&path, buf_ptr, bufsiz as usize);
     }
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-    };
-    match vfs.stat(&path) {
-        Ok(_) => linux_errno(sunlight_compat_linux::abi::EINVAL as u64),
-        Err(error) => linux_from_fs(error),
-    }
+    linux_errno(5)
 }
 
 fn abandon_process_fds(sched: &mut crate::sched::Scheduler, fds: [i32; 2]) {
@@ -9191,13 +8502,8 @@ fn sys_native_pipe_poll(frame: &mut SyscallFrame) -> u64 {
                 if h.is_tty_stdin() {
                     tty_tab = Some(h.tty_tab() as usize);
                 }
-                let readiness = if h.is_vfs() {
-                    // Native VFS handles use synchronous regular-file I/O;
-                    // EOF is readable, and does not mean POLLHUP.
-                    crate::process::epoll::POLLIN | crate::process::epoll::POLLOUT
-                } else {
-                    crate::process::epoll::descriptor_events(fd, h, sched.current_shared_process())
-                };
+                let readiness =
+                    crate::process::epoll::descriptor_events(fd, h, sched.current_shared_process());
                 (readiness
                     & events
                     & (crate::process::epoll::POLLIN
@@ -10968,22 +10274,7 @@ fn sys_linux_renameat(frame: &mut SyscallFrame) -> u64 {
     if procfs::owns(&old) || procfs::owns(&new) {
         return linux_errno(30);
     }
-    let (_, _, actor) = current_fs_actor();
-    let old_decision =
-        sunlight_fs::can_write(actor, &old, sunlight_fs::FsOperation::Delete, None, false);
-    let new_decision =
-        sunlight_fs::can_write(actor, &new, sunlight_fs::FsOperation::Create, None, false);
-    if !old_decision.allowed || !new_decision.allowed {
-        return linux_errno(sunlight_compat_linux::abi::EACCES as u64);
-    }
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-    };
-    match vfs.rename(&old, &new) {
-        Ok(()) => 0,
-        Err(error) => linux_from_fs(error),
-    }
+    linux_errno(5)
 }
 
 fn sys_linux_unlinkat(frame: &mut SyscallFrame) -> u64 {
@@ -11014,20 +10305,7 @@ fn sys_linux_unlinkat(frame: &mut SyscallFrame) -> u64 {
     if procfs::owns(&path) {
         return linux_errno(30);
     }
-    let (_, _, actor) = current_fs_actor();
-    let decision =
-        sunlight_fs::can_write(actor, &path, sunlight_fs::FsOperation::Delete, None, false);
-    if !decision.allowed {
-        return linux_errno(sunlight_compat_linux::abi::EACCES as u64);
-    }
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-    };
-    match vfs.unlink(&path) {
-        Ok(()) => 0,
-        Err(error) => linux_from_fs(error),
-    }
+    linux_errno(5)
 }
 
 /// Linux newfstatat(2): the Rust standard library uses this for
@@ -11150,26 +10428,7 @@ fn sys_linux_newfstatat(frame: &mut SyscallFrame) -> u64 {
         return sys_service_stat(frame, path, true);
     }
 
-    let path = match resolved {
-        Ok(path) => path,
-        Err(error) => return error,
-    };
-    let stat = {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return linux_errno(sunlight_compat_linux::abi::EIO as u64);
-        };
-        match vfs.stat(path.as_str()) {
-            Ok(stat) => stat,
-            Err(error) => return linux_from_fs(error),
-        }
-    };
-
-    let record = fill_linux_stat(&stat, synthetic_ino(&path));
-    match copy_to_user(stat_ptr, &record) {
-        Ok(()) => 0,
-        Err(error) => error,
-    }
+    resolved.err().unwrap_or_else(|| linux_errno(5))
 }
 
 /// Relative CLOCK_REALTIME/CLOCK_MONOTONIC sleeps share the existing blocking
@@ -11902,15 +11161,14 @@ fn sys_linux_iov(frame: &mut SyscallFrame, read: bool) -> u64 {
 /// rdx = buffer length in bytes
 /// Record layout (repr(C), 80 bytes): name[64], name_len u8, file_type u8
 /// (1=file, 2=dir), pad[6], size u64. Returns the number of records written.
-fn sys_readdir(frame: &mut SyscallFrame, offset: usize) -> u64 {
-    use sunlight_fs::vfs::FileType;
+fn sys_readdir(frame: &mut SyscallFrame, _offset: usize) -> u64 {
     const RECORD: usize = 80;
 
     let path_bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
         Ok(bytes) => bytes,
         Err(error) => return user_memory_failure(error),
     };
-    let path = match core::str::from_utf8(&path_bytes) {
+    let _path = match core::str::from_utf8(&path_bytes) {
         Ok(s) => s,
         Err(_) => return u64::MAX,
     };
@@ -11923,11 +11181,11 @@ fn sys_readdir(frame: &mut SyscallFrame, offset: usize) -> u64 {
     }
 
     #[cfg(feature = "vfs_c2e_candidate")]
-    if file_open_routed() || (downloads_cwd() && !path.starts_with('/')) {
+    if file_open_routed() || (downloads_cwd() && !_path.starts_with('/')) {
         use ::sunlight_ipc::vfs_rpc::file_transport as api;
         let count = max_entries.min(api::IO_BYTES / RECORD);
         return service_file(
-            frame, crate::ipc::FileOperation::ReadDirectory { path, offset, count },
+            frame, crate::ipc::FileOperation::ReadDirectory { path: _path, offset: _offset, count },
             None, None, |frame, reply| {
                 if reply.errno != 0 {
                     return service_errno_raw(reply.errno, false);
@@ -11940,67 +11198,7 @@ fn sys_readdir(frame: &mut SyscallFrame, offset: usize) -> u64 {
         );
     }
 
-    let (uid, gid, _) = current_fs_actor();
-    let mut skipped = 0usize;
-    let mut records = alloc::vec::Vec::<[u8; RECORD]>::new();
-    if records.try_reserve(max_entries).is_err() {
-        return u64::MAX;
-    }
-    {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return u64::MAX;
-        };
-        let stat = match vfs.stat(path) {
-            Ok(stat) => stat,
-            Err(_) => return u64::MAX,
-        };
-        if !sunlight_fs::permission::check_permission(
-            &stat,
-            &sunlight_fs::permission::Credential { uid, gid },
-            sunlight_fs::permission::PermCheck::Read,
-        ) {
-            return ERR_EACCES;
-        }
-        if vfs
-            .read_dir(path, &mut |entry| {
-                if skipped < offset {
-                    skipped += 1;
-                    return true;
-                }
-                if records.len() >= max_entries {
-                    return false;
-                }
-                let mut record = [0u8; RECORD];
-                let name = entry.name_bytes();
-                let len = name.len().min(64);
-                record[..len].copy_from_slice(&name[..len]);
-                record[64] = len as u8;
-                record[65] = match entry.file_type {
-                    FileType::File => 1,
-                    FileType::Directory => 2,
-                };
-                record[72..80].copy_from_slice(&(entry.size as u64).to_le_bytes());
-                records.push(record);
-                true
-            })
-            .is_err()
-        {
-            return u64::MAX;
-        }
-    }
-    for (index, record) in records.iter().enumerate() {
-        let Some(address) = (index as u64)
-            .checked_mul(RECORD as u64)
-            .and_then(|offset| frame.rsi.checked_add(offset))
-        else {
-            return u64::MAX;
-        };
-        if let Err(error) = copy_to_user(address, record) {
-            return error;
-        }
-    }
-    records.len() as u64
+    u64::MAX
 }
 
 /// Syscall: StatPath (61)
@@ -12008,7 +11206,6 @@ fn sys_readdir(frame: &mut SyscallFrame, offset: usize) -> u64 {
 /// rsi = output buffer (24 bytes, repr(C)): size u64, uid u32, gid u32,
 ///       mode u16, file_type u8 (1=file, 2=dir), pad u8, nlinks u32.
 fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_fs::vfs::FileType;
 
     let path_bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
         Ok(bytes) => bytes,
@@ -12019,7 +11216,6 @@ fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
         Err(_) => return ERR_EINVAL,
     };
 
-    #[cfg(feature = "vfs_c2e_candidate")]
     {
         let absolute = resolve_current_path(path);
         if private_secret_child(&absolute) {
@@ -12052,31 +11248,7 @@ fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
         }
     }
 
-    let stat = {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return u64::MAX;
-        };
-        match vfs.stat(path) {
-            Ok(s) => s,
-            Err(error) => return fs_error_raw(error),
-        }
-    };
-
-    let mut record = [0u8; 24];
-    record[0..8].copy_from_slice(&(stat.size as u64).to_le_bytes());
-    record[8..12].copy_from_slice(&stat.uid.to_le_bytes());
-    record[12..16].copy_from_slice(&stat.gid.to_le_bytes());
-    record[16..18].copy_from_slice(&stat.mode.to_le_bytes());
-    record[18] = match stat.file_type {
-        FileType::File => 1,
-        FileType::Directory => 2,
-    };
-    record[20..24].copy_from_slice(&stat.nlinks.to_le_bytes());
-    if let Err(error) = copy_to_user(frame.rsi, &record) {
-        return error;
-    }
-    0
+    u64::MAX
 }
 
 /// Native StatPath uses the same owned request and guarded completion as the
@@ -12188,51 +11360,17 @@ fn sys_mkdir(frame: &mut SyscallFrame) -> u64 {
         Ok(bytes) => bytes,
         Err(error) => return user_memory_failure(error),
     };
-    let path = match core::str::from_utf8(&path_bytes) {
+    let _path = match core::str::from_utf8(&path_bytes) {
         Ok(s) => s,
         Err(_) => return ERR_EINVAL,
     };
-    let mode = frame.rsi as u16;
     #[cfg(feature = "vfs_c2e_candidate")]
     if let Some(result) = downloads_mutation(frame, ::sunlight_ipc::vfs_rpc::file_transport::MKDIR,
-        frame.rsi & 0o777, &resolve_current_path(path), None) {
+        frame.rsi & 0o777, &resolve_current_path(_path), None) {
         return result;
     }
 
-    let (uid, gid, actor) = current_fs_actor();
-    crate::serial_println!(
-        "[SUNLIGHT-FS] request actor={:?} op={:?} path={}",
-        actor,
-        sunlight_fs::FsOperation::Mkdir,
-        path
-    );
-    let decision =
-        sunlight_fs::can_write(actor, path, sunlight_fs::FsOperation::Mkdir, None, false);
-    crate::serial_println!(
-        "[SUNLIGHT-FS] decision actor={:?} op={:?} path={} result={} reason={:?} err={:?}",
-        actor,
-        sunlight_fs::FsOperation::Mkdir,
-        path,
-        if decision.allowed { "allow" } else { "deny" },
-        decision.reason,
-        decision.error
-    );
-    if !decision.allowed {
-        return fs_error_raw(
-            decision
-                .error
-                .unwrap_or(sunlight_fs::FsError::PermissionDenied),
-        );
-    }
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return u64::MAX;
-    };
-    match vfs.mkdir(path, uid, gid, sunlight_fs::vfs::mode::S_IFDIR | mode) {
-        Ok(()) => 0,
-        Err(error) => fs_error_raw(error),
-    }
+    ERR_EIO
 }
 
 /// Syscall: unlink (65) — remove a file.
@@ -12252,37 +11390,23 @@ fn sys_unlink(frame: &mut SyscallFrame) -> u64 {
         Err(_) => return u64::MAX,
     };
     let path_buf = resolve_current_path(raw_path);
-    let path = path_buf.as_str();
+    let _path = path_buf.as_str();
     #[cfg(feature = "vfs_c2e_candidate")]
     if let Some(result) = downloads_mutation(frame, ::sunlight_ipc::vfs_rpc::file_transport::UNLINK,
-        0, path, None) {
+        0, _path, None) {
         return result;
     }
 
-    let (_, _, actor) = current_fs_actor();
-    let decision =
-        sunlight_fs::can_write(actor, path, sunlight_fs::FsOperation::Delete, None, false);
-    if !decision.allowed {
-        return u64::MAX;
-    }
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return u64::MAX;
-    };
-    match vfs.unlink(path) {
-        Ok(()) => 0,
-        Err(_) => u64::MAX,
-    }
+    u64::MAX
 }
 
 /// Syscall: rename (66), or RenameNoReplace (149) for atomic collision checking.
 /// rdi = NUL-terminated old path, rsi = NUL-terminated new path
-fn sys_rename(frame: &mut SyscallFrame, no_replace: bool) -> u64 {
+fn sys_rename(frame: &mut SyscallFrame, _no_replace: bool) -> u64 {
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     if namespace_mutation_routed((-100, frame.rdi), Some((-100, frame.rsi))) {
         return service_namespace_mutation(frame, ::sunlight_ipc::vfs_rpc::file_transport::RENAME,
-            u64::from(no_replace), (-100, frame.rdi), Some((-100, frame.rsi)));
+            u64::from(_no_replace), (-100, frame.rdi), Some((-100, frame.rsi)));
     }
     let old_bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
         Ok(bytes) => bytes,
@@ -12302,86 +11426,21 @@ fn sys_rename(frame: &mut SyscallFrame, no_replace: bool) -> u64 {
     };
     let old_path_buf = resolve_current_path(old_raw);
     let new_path_buf = resolve_current_path(new_raw);
-    let old_path = old_path_buf.as_str();
-    let new_path = new_path_buf.as_str();
+    let _old_path = old_path_buf.as_str();
+    let _new_path = new_path_buf.as_str();
     #[cfg(feature = "vfs_c2e_candidate")]
     if let Some(result) = downloads_mutation(frame, ::sunlight_ipc::vfs_rpc::file_transport::RENAME,
-        u64::from(no_replace), old_path, Some(new_path)) {
+        u64::from(_no_replace), _old_path, Some(_new_path)) {
         return result;
     }
 
-    let (_, _, actor) = current_fs_actor();
-    // Require Delete permission on source and Create permission on destination.
-    let del_ok = sunlight_fs::can_write(
-        actor,
-        old_path,
-        sunlight_fs::FsOperation::Delete,
-        None,
-        false,
-    );
-    let cre_ok = sunlight_fs::can_write(
-        actor,
-        new_path,
-        sunlight_fs::FsOperation::Create,
-        None,
-        false,
-    );
-    if !del_ok.allowed || !cre_ok.allowed {
-        return u64::MAX;
-    }
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return u64::MAX;
-    };
-    let result = if no_replace {
-        vfs.rename_no_replace(old_path, new_path)
-    } else {
-        vfs.rename(old_path, new_path)
-    };
-    match result {
-        Ok(()) => 0,
-        Err(_) => u64::MAX,
-    }
+    u64::MAX
 }
 
 /// Syscall: FileReserve (150) — reserve backing storage for an open file.
 /// rdi = fd, rsi = expected final size. The visible file length is unchanged.
-fn sys_file_reserve(frame: &mut SyscallFrame) -> u64 {
-    let fd = frame.rdi as i32;
-    let size = match usize::try_from(frame.rsi) {
-        Ok(size) => size,
-        Err(_) => return ERR_ERANGE,
-    };
-    let entry = {
-        let sched = crate::sched::SCHEDULER.lock();
-        if sched
-            .current_shared_process()
-            .fd_table
-            .check_rights(
-                fd,
-                crate::process::fd_table::CapRights::new(
-                    crate::process::fd_table::CapRights::WRITE,
-                ),
-            )
-            .is_err()
-        {
-            return ERR_EBADF;
-        }
-        match sched.current_shared_process().fd_table.get(fd).copied() {
-            Some(entry) if entry.handle.is_vfs() => entry,
-            _ => return ERR_EBADF,
-        }
-    };
-    let handle = sunlight_fs::vfs::FileHandle(entry.handle.vfs_handle());
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return ERR_EIO;
-    };
-    match vfs.reserve(handle, size) {
-        Ok(()) => 0,
-        Err(error) => fs_error_raw(error),
-    }
+fn sys_file_reserve(_frame: &mut SyscallFrame) -> u64 {
+    ERR_EBADF
 }
 
 /// Syscall: FileSync (153) — force an open VFS file to stable media.
@@ -12404,35 +11463,7 @@ fn sys_file_sync(frame: &mut SyscallFrame) -> u64 {
             },
         );
     }
-    let entry = {
-        let sched = crate::sched::SCHEDULER.lock();
-        if sched
-            .current_shared_process()
-            .fd_table
-            .check_rights(
-                fd,
-                crate::process::fd_table::CapRights::new(
-                    crate::process::fd_table::CapRights::WRITE,
-                ),
-            )
-            .is_err()
-        {
-            return ERR_EBADF;
-        }
-        match sched.current_shared_process().fd_table.get(fd).copied() {
-            Some(entry) if entry.handle.is_vfs() => entry,
-            _ => return ERR_EBADF,
-        }
-    };
-    let handle = sunlight_fs::vfs::FileHandle(entry.handle.vfs_handle());
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return ERR_EIO;
-    };
-    match vfs.sync_file(handle) {
-        Ok(()) => 0,
-        Err(error) => fs_error_raw(error),
-    }
+    ERR_EBADF
 }
 
 /// Syscall: DirSync (154) — force directory namespace changes to stable media.
@@ -12441,150 +11472,36 @@ fn sys_dir_sync(frame: &mut SyscallFrame) -> u64 {
         Ok(bytes) => bytes,
         Err(error) => return user_memory_failure(error),
     };
-    let raw_path = match core::str::from_utf8(&path_bytes) {
-        Ok(path) => path,
-        Err(_) => return ERR_EINVAL,
-    };
-    let path_buf = resolve_current_path(raw_path);
-    let path = path_buf.as_str();
-    let (_, _, actor) = current_fs_actor();
-    let storage_admin = has_storage_admin();
-    let allowed =
-        sunlight_fs::can_write(actor, path, sunlight_fs::FsOperation::Write, None, false).allowed;
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return ERR_EIO;
-    };
-    if !allowed && !(storage_admin && vfs.is_runtime_path(path)) {
-        return ERR_EACCES;
+    if core::str::from_utf8(&path_bytes).is_err() {
+        return ERR_EINVAL;
     }
-    match vfs.sync_dir(path) {
-        Ok(()) => 0,
-        Err(error) => fs_error_raw(error),
-    }
+    ERR_EIO
 }
 
-/// Linux fchmod(2): change permissions on the object referenced by an open fd.
-/// Resolve its VFS handle without relying on the caller's pathname. Policy,
-/// ownership and the metadata change all run while the VFS lock is held.
 fn sys_linux_fchmod(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_compat_linux::abi;
-
-    let handle = {
-        let sched = crate::sched::SCHEDULER.lock();
-        match sched
-            .current_shared_process()
-            .fd_table
-            .get(frame.rdi as i32)
-        {
-            None => return linux_errno(abi::EBADF as u64),
-            Some(fd) if fd.handle.is_vfs() => fd.handle.vfs_handle(),
-            Some(_) => return linux_errno(abi::EINVAL as u64),
-        }
-    };
-    let (uid, _, actor) = current_fs_actor();
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return linux_errno(abi::EIO as u64);
-    };
-    let handle = sunlight_fs::vfs::FileHandle(handle);
-    let mut path_buf = [0u8; USER_PATH_MAX];
-    let len = match vfs.handle_path(handle, &mut path_buf) {
-        Ok(len) => len,
-        Err(error) => return linux_from_fs(error),
-    };
-    let path = match core::str::from_utf8(&path_buf[..len]) {
-        Ok(path) => path,
-        Err(_) => return linux_errno(abi::EINVAL as u64),
-    };
-    if !sunlight_fs::can_write(actor, path, sunlight_fs::FsOperation::Write, None, false).allowed {
-        return linux_errno(abi::EACCES as u64);
-    }
-    let stat = match vfs.fstat_handle(handle) {
-        Ok(stat) => stat,
-        Err(error) => return linux_from_fs(error),
-    };
-    if uid != 0 && stat.uid != uid {
-        return linux_errno(abi::EPERM as u64);
-    }
-    // The native VFS stores file type and permission bits in one mode field.
-    // Linux fchmod changes permissions only, retaining the existing type.
-    let mode = (stat.mode & 0o170000) | ((frame.rsi as u16) & 0o7777);
-    match vfs.chmod(path, mode) {
-        Ok(()) => 0,
-        Err(error) => linux_from_fs(error),
+    let sched = crate::sched::SCHEDULER.lock();
+    if sched.current_shared_process().fd_table.get(frame.rdi as i32).is_some() {
+        linux_errno(22)
+    } else {
+        linux_errno(9)
     }
 }
 
 /// Syscall: chmod (67) — change file mode.
 /// rdi = NUL-terminated path, rsi = mode (u16)
 fn sys_chmod(frame: &mut SyscallFrame) -> u64 {
-    let path_bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
-        Ok(bytes) => bytes,
-        Err(error) => return user_memory_failure(error),
-    };
-    let path = match core::str::from_utf8(&path_bytes) {
-        Ok(s) => s,
-        Err(_) => return u64::MAX,
-    };
-    let mode = frame.rsi as u16;
-
-    // Only owner or root can chmod — policy allows if write is allowed.
-    let (_, _, actor) = current_fs_actor();
-    let decision =
-        sunlight_fs::can_write(actor, path, sunlight_fs::FsOperation::Write, None, false);
-    if !decision.allowed {
-        return u64::MAX;
-    }
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return u64::MAX;
-    };
-    match vfs.chmod(path, mode) {
-        Ok(()) => 0,
-        Err(_) => u64::MAX,
+    match read_user_cstr(frame.rdi, USER_PATH_MAX) {
+        Ok(_) => u64::MAX,
+        Err(error) => user_memory_failure(error),
     }
 }
 
 /// Syscall: chown (68) — change file owner/group.
 /// rdi = NUL-terminated path, rsi = uid, rdx = gid
 fn sys_chown(frame: &mut SyscallFrame) -> u64 {
-    let path_bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
-        Ok(bytes) => bytes,
-        Err(error) => return user_memory_failure(error),
-    };
-    let path = match core::str::from_utf8(&path_bytes) {
-        Ok(s) => s,
-        Err(_) => return u64::MAX,
-    };
-    let uid = frame.rsi as u32;
-    let gid = frame.rdx as u32;
-    if matches!(
-        path,
-        "/etc/passwd"
-            | "/etc/group"
-            | "/etc/shadow"
-            | "/etc/.shadow-uac-new"
-            | "/etc/.group-uac-new"
-            | "/etc/.passwd-uac-new"
-    ) {
-        return u64::MAX;
-    }
-
-    // Only root can chown.
-    let (caller_uid, _, _) = current_fs_actor();
-    if caller_uid != 0 {
-        return u64::MAX;
-    }
-
-    let mut guard = crate::KERNEL_VFS.lock();
-    let Some(vfs) = guard.as_mut() else {
-        return u64::MAX;
-    };
-    match vfs.chown(path, uid, gid) {
-        Ok(()) => 0,
-        Err(_) => u64::MAX,
+    match read_user_cstr(frame.rdi, USER_PATH_MAX) {
+        Ok(_) => u64::MAX,
+        Err(error) => user_memory_failure(error),
     }
 }
 
@@ -12657,14 +11574,6 @@ fn sys_close(frame: &mut SyscallFrame) -> u64 {
     } else if handle.is_epoll() {
         close_file_handle(handle);
         0
-    } else if handle.is_vfs() {
-        match crate::KERNEL_VFS.lock().as_mut() {
-            Some(vfs) => match vfs.close(sunlight_fs::vfs::FileHandle(handle.vfs_handle())) {
-                Ok(()) => 0,
-                Err(error) => fs_error_raw(error),
-            },
-            None => ERR_EIO,
-        }
     } else {
         0
     }
@@ -12851,45 +11760,6 @@ fn sys_read_with_nonblocking(frame: &mut SyscallFrame, dontwait: bool) -> u64 {
                         crate::process::pipe::PipeResult::RightsPending => linux_errno(95),
                         crate::process::pipe::PipeResult::BrokenPipe => u64::MAX,
                     }
-                } else if fd_entry.handle.is_vfs() {
-                    let vfs_handle = sunlight_fs::vfs::FileHandle(fd_entry.handle.vfs_handle());
-                    let mut kernel_buf = [0u8; 4096];
-                    let to_read = count.min(4096);
-                    if fd_entry.current_offset().checked_add(to_read).is_none() {
-                        return ERR_EINVAL;
-                    }
-                    let read = {
-                        let mut guard = crate::KERNEL_VFS.lock();
-                        match guard.as_mut() {
-                            Some(vfs) => vfs.read(
-                                vfs_handle,
-                                fd_entry.current_offset(),
-                                &mut kernel_buf[..to_read],
-                            ),
-                            None => return ERR_EIO,
-                        }
-                    };
-                    match read {
-                        Ok(n) => {
-                            let is_linux = sched.current_process().is_linux_compat();
-                            if let Err(error) = crate::memory::user::copy_to_process_bytes(
-                                sched.current_process(),
-                                hhdm,
-                                frame.rsi,
-                                &kernel_buf[..n],
-                            ) {
-                                return user_memory_failure_for(is_linux, error);
-                            }
-                            if let Some(entry) =
-                                sched.current_shared_process_mut().fd_table.get_mut(fd)
-                            {
-                                // The overflow preflight above covers `n <= to_read`.
-                                entry.set_offset(fd_entry.current_offset() + n);
-                            }
-                            n as u64
-                        }
-                        Err(error) => fs_error_raw(error),
-                    }
                 } else if fd_entry.handle.is_tty_stdin() {
                     // fd0 wired to a TTY tab's kernel stdin ring. Drain locally —
                     // no IPC to tty_server, so no lock inversion with SCHEDULER.
@@ -13029,7 +11899,7 @@ fn sys_write_with_nonblocking(frame: &mut SyscallFrame, dontwait: bool) -> u64 {
         return 0;
     }
 
-    if let Some((token, authority, rights)) = service_fd(fd) {
+    if let Some((token, authority, rights, flags)) = service_fd_with_status(fd) {
         use ::sunlight_ipc::vfs_rpc::file_transport as api;
         if !rights.contains(crate::process::fd_table::CapRights::new(
             crate::process::fd_table::CapRights::WRITE,
@@ -13056,6 +11926,7 @@ fn sys_write_with_nonblocking(frame: &mut SyscallFrame, dontwait: bool) -> u64 {
             frame,
             crate::ipc::FileOperation::Write {
                 token,
+                append: flags & O_APPEND as u32 != 0,
                 payload: &buffer[..length],
             },
             Some(authority),
@@ -13190,65 +12061,6 @@ fn sys_write_with_nonblocking(frame: &mut SyscallFrame, dontwait: bool) -> u64 {
                         }
                         crate::process::pipe::PipeResult::Eof
                         | crate::process::pipe::PipeResult::RightsPending => u64::MAX,
-                    }
-                } else if fd_entry.handle.is_vfs() {
-                    let vfs_handle = sunlight_fs::vfs::FileHandle(fd_entry.handle.vfs_handle());
-                    let write_size = count.min(4096);
-                    let mut kernel_buf = [0u8; 4096];
-                    let is_linux = sched.current_process().is_linux_compat();
-                    if let Err(error) = crate::memory::user::copy_from_process_bytes(
-                        sched.current_process(),
-                        hhdm,
-                        frame.rsi,
-                        &mut kernel_buf[..write_size],
-                    ) {
-                        return user_memory_failure_for(is_linux, error);
-                    }
-                    let written = {
-                        let mut guard = crate::KERNEL_VFS.lock();
-                        match guard.as_mut() {
-                            Some(vfs) => {
-                                let offset = if sched
-                                    .current_shared_process()
-                                    .fd_table
-                                    .status_flags(fd)
-                                    .unwrap_or(0)
-                                    as u64
-                                    & O_APPEND
-                                    != 0
-                                {
-                                    match vfs.fstat_handle(vfs_handle) {
-                                        Ok(stat) => stat.size,
-                                        Err(_) => return u64::MAX,
-                                    }
-                                } else {
-                                    fd_entry.current_offset()
-                                };
-                                if offset.checked_add(write_size).is_none() {
-                                    return u64::MAX;
-                                }
-                                vfs.write(vfs_handle, offset, &kernel_buf[..write_size])
-                                    .map(|n| (offset, n))
-                            }
-                            None => return u64::MAX,
-                        }
-                    };
-                    match written {
-                        Ok((offset, n)) => {
-                            if let Some(entry) =
-                                sched.current_shared_process_mut().fd_table.get_mut(fd)
-                            {
-                                entry.set_offset(offset + n);
-                            }
-                            n as u64
-                        }
-                        Err(error) => {
-                            if is_linux {
-                                linux_from_fs(error)
-                            } else {
-                                fs_error_raw(error)
-                            }
-                        }
                     }
                 } else if fd_entry.handle.is_tty_stdout() {
                     // fd1 wired to a TTY tab's kernel stdout ring. tty_server
@@ -13393,7 +12205,6 @@ fn sys_write_with_nonblocking(frame: &mut SyscallFrame, dontwait: bool) -> u64 {
 /// Syscall: lseek (44)
 /// rdi = fd, rsi = offset (i64), rdx = whence (0=SET 1=CUR 2=END)
 fn sys_lseek(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_fs::vfs::FileHandle as VfsHandle;
 
     let fd = frame.rdi as i32;
     let offset = frame.rsi as i64;
@@ -13432,93 +12243,16 @@ fn sys_lseek(frame: &mut SyscallFrame) -> u64 {
         return procfs::native_result(result);
     }
 
-    // Copy the two values we need before releasing the borrow.
-    let is_linux = sched.current_process().is_linux_compat();
-    let (current_offset, vfs_handle) = match sched.current_shared_process().fd_table.get(fd) {
-        Some(e) if e.handle.is_vfs() => (e.current_offset(), e.handle.vfs_handle()),
-        Some(_) => {
-            return if is_linux {
-                linux_errno(sunlight_compat_linux::abi::ESPIPE as u64)
-            } else {
-                u64::MAX
-            };
-        }
-        None => {
-            return if is_linux {
-                linux_errno(sunlight_compat_linux::abi::EBADF as u64)
-            } else {
-                ERR_EBADF
-            };
-        }
-    };
-    match whence {
-        // SEEK_SET ─────────────────────────────────────────────────────────
-        0 => {
-            if offset < 0 {
-                return if is_linux {
-                    linux_errno(sunlight_compat_linux::abi::EINVAL as u64)
-                } else {
-                    u64::MAX
-                };
-            } // EINVAL
-            let new_off = offset as usize;
-            if let Some(e) = sched.current_shared_process_mut().fd_table.get_mut(fd) {
-                e.set_offset(new_off);
-            }
-            new_off as u64
-        }
-        // SEEK_CUR ─────────────────────────────────────────────────────────
-        1 => match (current_offset as i64).checked_add(offset) {
-            Some(v) if v >= 0 => {
-                let new_off = v as usize;
-                if let Some(e) = sched.current_shared_process_mut().fd_table.get_mut(fd) {
-                    e.set_offset(new_off);
-                }
-                new_off as u64
-            }
-            _ => {
-                if is_linux {
-                    linux_errno(sunlight_compat_linux::abi::EINVAL as u64)
-                } else {
-                    u64::MAX
-                }
-            }
-        },
-        // SEEK_END ─────────────────────────────────────────────────────────
-        // Must release SCHEDULER before taking KERNEL_VFS (lock-order rule).
-        2 => {
-            drop(sched);
+    unsupported_descriptor_io(&sched, fd)
+}
 
-            let file_size = {
-                let mut guard = crate::KERNEL_VFS.lock();
-                match guard.as_mut() {
-                    Some(vfs) => match vfs.fstat_handle(VfsHandle(vfs_handle)) {
-                        Ok(s) => s.size,
-                        Err(_) => return u64::MAX,
-                    },
-                    None => return u64::MAX,
-                }
-            };
-
-            match (file_size as i64).checked_add(offset) {
-                Some(v) if v >= 0 => {
-                    let new_off = v as usize;
-                    let mut sched2 = crate::sched::SCHEDULER.lock();
-                    if let Some(e) = sched2.current_shared_process_mut().fd_table.get_mut(fd) {
-                        e.set_offset(new_off);
-                    }
-                    new_off as u64
-                }
-                _ => u64::MAX, // EINVAL: negative resulting offset
-            }
-        }
-        _ => {
-            if is_linux {
-                linux_errno(sunlight_compat_linux::abi::EINVAL as u64)
-            } else {
-                u64::MAX
-            }
-        }
+fn unsupported_descriptor_io(sched: &crate::sched::Scheduler, fd: i32) -> u64 {
+    let linux = sched.current_process().is_linux_compat();
+    match sched.current_shared_process().fd_table.get(fd) {
+        Some(_) if linux => linux_errno(sunlight_compat_linux::abi::ESPIPE as u64),
+        Some(_) => u64::MAX,
+        None if linux => linux_errno(sunlight_compat_linux::abi::EBADF as u64),
+        None => ERR_EBADF,
     }
 }
 
@@ -13635,7 +12369,7 @@ fn linux_null_stat(buf: u64) -> u64 {
 }
 
 fn sys_fstat(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_fs::vfs::{FileHandle as VfsHandle, FileType};
+    use sunlight_fs::vfs::FileType;
 
     let fd = frame.rdi as i32;
     let buf_ptr = frame.rsi;
@@ -13685,72 +12419,7 @@ fn sys_fstat(frame: &mut SyscallFrame) -> u64 {
         );
     }
 
-    let is_linux = crate::sched::with_scheduler(|s| s.current_process().is_linux_compat());
-    // Read vfs_handle from fd table; release scheduler before taking VFS lock.
-    let vfs_handle = {
-        let sched = crate::sched::SCHEDULER.lock();
-        match sched.current_shared_process().fd_table.get(fd) {
-            Some(e) if e.handle.is_vfs() => e.handle.vfs_handle(),
-            Some(_) => {
-                return if is_linux {
-                    linux_errno(sunlight_compat_linux::abi::ESPIPE as u64)
-                } else {
-                    u64::MAX
-                };
-            }
-            None => return if is_linux { linux_errno(9) } else { ERR_EBADF },
-        }
-    };
-
-    let stat = {
-        let mut guard = crate::KERNEL_VFS.lock();
-        let Some(vfs) = guard.as_mut() else {
-            return u64::MAX;
-        };
-        match vfs.fstat_handle(VfsHandle(vfs_handle)) {
-            Ok(s) => s,
-            Err(error) => {
-                return if is_linux {
-                    linux_from_fs(error)
-                } else {
-                    fs_error_raw(error)
-                }
-            }
-        }
-    };
-
-    if is_linux {
-        let ino = match vfs_handle_path(VfsHandle(vfs_handle)) {
-            Ok(path) => synthetic_ino(&path),
-            Err(_) => {
-                let hashed = vfs_handle as u64;
-                if hashed == 0 {
-                    1
-                } else {
-                    hashed
-                }
-            }
-        };
-        let record = fill_linux_stat(&stat, ino);
-        if let Err(error) = copy_to_user(buf_ptr, &record) {
-            return error;
-        }
-    } else {
-        let mut record = [0u8; 24];
-        record[0..8].copy_from_slice(&(stat.size as u64).to_le_bytes());
-        record[8..12].copy_from_slice(&stat.uid.to_le_bytes());
-        record[12..16].copy_from_slice(&stat.gid.to_le_bytes());
-        record[16..18].copy_from_slice(&stat.mode.to_le_bytes());
-        record[18] = match stat.file_type {
-            FileType::File => 1,
-            FileType::Directory => 2,
-        };
-        record[20..24].copy_from_slice(&stat.nlinks.to_le_bytes());
-        if let Err(error) = copy_to_user(buf_ptr, &record) {
-            return error;
-        }
-    }
-    0
+    crate::sched::with_scheduler(|sched| unsupported_descriptor_io(sched, fd))
 }
 
 /// Syscall: fcntl (49)

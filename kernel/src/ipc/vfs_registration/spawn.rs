@@ -172,6 +172,32 @@ impl Runtime {
     ) -> Result<[u64; 3], IpcError> {
         #[cfg(all(not(test), feature = "vfs_c1a_candidate"))]
         if let Ok(Frame::Retain { request_id, .. }) = Frame::decode(input) {
+            if let Some(call) = self.spawns.iter().flatten().find(|call| {
+                call.worker && call.claim.registration == source.registration()
+                    && call.claim.request_id == request_id && !call.detached
+            }) {
+                let child = sched.pending_children.private(call.claim.child)
+                    .ok_or(IpcError::InvalidCapability)?;
+                let parent = sched.processes.iter()
+                    .find(|process| process_identity(process) == source.scope().caller)
+                    .ok_or(IpcError::InvalidCapability)?;
+                let mut tokens = [0; 3];
+                for (fd, output) in tokens.iter_mut().enumerate() {
+                    let Some(entry) = child.fd_table.get(fd as i32)
+                        .filter(|entry| entry.handle.is_service()) else { continue };
+                    if parent.fd_table.get(fd as i32) != Some(entry) {
+                        return Err(IpcError::InvalidCapability);
+                    }
+                    let (token, epoch) = crate::process::fd_table::service_description(
+                        entry.handle.service_index(),
+                    ).ok_or(IpcError::InvalidCapability)?;
+                    if epoch != source.registration().epoch {
+                        return Err(IpcError::InvalidCapability);
+                    }
+                    *output = token;
+                }
+                return Ok(tokens);
+            }
             if let Some(ordinary::Launch::Native {
                 streams, service_tokens, service_streams_derived, ..
             }) = self.spawns.iter_mut().flatten()
@@ -245,17 +271,6 @@ impl Runtime {
             .pending_children
             .private(child)
             .ok_or(Error::Identity)?;
-        #[cfg(all(not(test), feature = "vfs_c2j3a_candidate"))]
-        if let Some((fd, handle)) = (0..256).find_map(|fd| {
-            let entry = process.fd_table.get(fd)?;
-            entry.handle.is_vfs().then_some((fd, entry.handle.vfs_handle()))
-        }) {
-            crate::serial_println!(
-                "[VFS] refusing retained admission: parent={:?} child={:?} fd={} legacy_handle={}",
-                launch.parent, child, fd, handle
-            );
-            return Err(Error::Preparation);
-        }
         if process_identity(process) != caller(child)
             || process.cwd != source_process.cwd
             || (worker && (child.image_generation != source_process.address_space.identity().generation

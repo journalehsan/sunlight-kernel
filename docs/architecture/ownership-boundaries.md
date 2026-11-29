@@ -9,7 +9,7 @@ is deployed or verify boot behavior.
 | Subsystem | Kernel responsibilities | User-space responsibilities |
 | --- | --- | --- |
 | Core and service management | Scheduling, threads, virtual memory, interrupts, IPC transport, capability enforcement, and ELF loading. Boot starts `init`, `vfs_server`, and `tty_server` as ring-3 processes. | `init` runs name registration and starts base services. `sunlightd` supervises and activates daemons. [Kernel boot](../../kernel/src/main.rs#L937) · [Init](../../services/init/src/main.rs#L28) · [Service supervisor](../../services/sunlightd/src/supervisor.rs) |
-| VFS and filesystems | The default build no longer populates a mutable kernel namespace. The kernel provides authenticated transport and block leases. Legacy consumers and early FAT discovery/bootstrap reads remain in the strict inventory. | `vfs_server` owns the runtime namespace, persistent attachments and file descriptions in the coordinated default. [Service VFS](../../services/vfs_server/src/main.rs#L247) · [Cutover status](../filesystems/vfs-final-runtime-ownership-cutover.md) |
+| VFS and filesystems | The kernel starts immutable bootstrap images, validates block extents and provides authenticated transport and block leases. Legacy consumers and historical fixtures remain in the strict inventory. | `vfs_server` owns the runtime namespace, validates FAT during attachment and owns persistent file descriptions. [Bootstrap retirement](../filesystems/vfs-early-bootstrap-dependency-retirement.md) |
 | Networking | VirtIO-net and VMXNET3 initialization, DMA queues, and frame TX/RX. The kernel also owns Unix sockets, route netlink, and native IPv4 stream FD placeholders. The Helios socket handler accepts Unix streams and route netlink and rejects `AF_INET`. | `net_server` runs the `smoltcp` TCP/IP stack over the kernel frame interface. Native libc bridges IPv4 stream FDs to that service. `networkd` and `resolved` handle network configuration and resolution. [NICs](../../kernel/src/main.rs#L3195) · [Network stack](../../services/net_server/src/main.rs#L116) · [Libc bridge](../../sunlight-libc/src/net_bridge.rs) · [Helios sockets](../../kernel/src/arch/x86_64/syscall.rs#L10528) |
 | Block and USB | VirtIO block setup and transport. A kernel xHCI implementation drives USB mass storage and can reserve its controller against user-space access. | `vfs_server` can operate over leased block devices. `sunlight-usb-mouse` has a separate xHCI implementation using mapped MMIO and DMA. [VirtIO block](../../kernel/src/main.rs#L2347) · [Kernel USB storage](../../kernel/src/usb_storage.rs) · [User-space USB mouse](../../services/sunlight-usb-mouse/src/usb_mouse.rs) |
 | PS/2 and terminals | PS/2 initialization, interrupts, raw-byte routing, and per-tab TTY rings. | Keyboard and mouse services decode input. `tty_server` handles terminal behavior and `pty_server` brokers PTYs. [IRQ routing](../../kernel/src/arch/x86_64/interrupts.rs#L1514) · [TTY rings](../../kernel/src/process/tty_io.rs) · [Init](../../services/init/src/main.rs#L28) |
@@ -20,8 +20,9 @@ is deployed or verify boot behavior.
 ## Ownership checks for new work
 
 - **VFS runtime authority defaults to Ring 3.** Trace boot, native and Helios
-  syscalls, and existing FDs before changing routing. The strict ownership
-  guard still fails, and normal guarded boot remains blocked.
+  syscalls, and existing FDs before changing routing. The unchanged strict
+  ownership guard reports zero findings after
+  [C2K6E](../filesystems/vfs-final-residual-ownership-retirement.md).
   [VFS migration](../filesystems/userspace-vfs-migration.md)
 - **xHCI has two controller implementations.** Check both before changing USB
   controller setup, reset, enumeration, or DMA ownership. The kernel path

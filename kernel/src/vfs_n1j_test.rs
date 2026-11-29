@@ -137,9 +137,7 @@ pub(crate) fn check_pre_poweroff() -> bool {
     let tests = TEST.lock();
     let closed = BOOT_IO_CLOSE_ACKS.load(core::sync::atomic::Ordering::Relaxed);
     crate::serial_println!("[BOOT-IO] pre-poweroff acknowledged service closes={}", closed);
-    // One initial boot read, four coexistence descriptions, two post-withdrawal
-    // boot reads, and one Helios read.
-    let mut ready = tests.len() == 2 && closed == 16;
+    let mut ready = tests.len() == 2 && closed == 18;
     for test in tests.iter() {
         let snapshot = test.probe.authority.snapshot();
         let binding = test.binding.as_ref().expect("registered qualification parent");

@@ -1,0 +1,53 @@
+{
+  "milestone": "VFS-C2K6C2",
+  "status": "PASS",
+  "scope": "Native C/C++ regression acceptance; ordinary boot remains blocked",
+  "evidence_root": "target/vfs-c2k6c2",
+  "capture": {
+    "status": "PASS",
+    "suite": "Unchanged 94-case Native C/C++ suite, fresh source-built artifacts",
+    "runs": [
+      {"vcpus": 1, "passed": 94, "total": 94, "directory": "final-1", "exit": 0},
+      {"vcpus": 2, "passed": 94, "total": 94, "directory": "final-2", "exit": 0},
+      {"vcpus": 4, "passed": 94, "total": 94, "directory": "final-4", "exit": 0}
+    ],
+    "specified_payloads": "Exact stdout/stderr matches wherever the suite specifies expected bytes; both streams are archived for every case",
+    "exit_statuses": "All matched the suite expectations",
+    "per_case_service_descriptor_rows_after": 0,
+    "per_case_service_descriptor_refs_after": 0,
+    "acquisition_tmp_and_native_child_spawn": "PASS",
+    "corrected": ["stdio-full", "cpp-runtime", "cpp-runtime-native"]
+  },
+  "regression": {
+    "tmpfs_append": {"status": "PASS", "log": "server.log"},
+    "fat_append_and_remount": {"status": "PASS", "log": "server.log"},
+    "service": {"status": "PASS", "passed": 101, "log": "server.log"},
+    "filesystem_and_ipc": {"status": "PASS", "passed": 306, "log": "focused.log"},
+    "libc_focused": {"status": "PASS", "passed": 6, "logs": ["libc-pthread.log", "libc-unistd.log", "libc-write_all_tests.log"]},
+    "libc_broad": {"status": "FAIL", "logs": ["focused.log", "libc-serial.log"], "detail": "Parallel run reported allocator and dirent failures. Both broad runs were stopped after stalling in secret-store tests."},
+    "parallel_descriptors": {"status": "PASS", "passed": 21, "threads": 21, "log": "descriptors.log"},
+    "registration": {"status": "PASS", "passed": 122, "log": "host.log"},
+    "scheduler_and_lifecycle": {"status": "PASS", "log": "scheduler.log"},
+    "release_builds": {"status": "PASS", "builds": ["ordinary", "isolated", "compressed", "service-loss"], "log": "release/build-status.log"},
+    "no_default_features": {"status": "PASS", "log": "off.log"},
+    "feature_off_protected_staging": {"status": "PASS", "log": "staging/serial.log"},
+    "native_and_helios_stdio": {"status": "PASS", "log": "stdio.log"},
+    "shared_namespace_and_private_mmap": {"status": "PASS", "vcpus": 2, "log": "shared-2.log"},
+    "standalone_private_mmap_settlement": {"status": "NOT_RUN", "prior_evidence": "target/vfs-c2k6b/d2b-feature-off/verify.log"},
+    "native_sync": {"status": "PASS", "log": "shared-2/serial.log"},
+    "persistent_kv_recovery": {"status": "PASS", "log": "kv.log"},
+    "binding_loss": {"status": "PASS", "log": "loss.log"}
+  },
+  "ownership": {
+    "strict": {"status": "FAIL", "references": 16, "log": "guard-check.log"},
+    "no_growth": {"status": "PASS", "findings": 0, "log": "guard-no-growth.log"},
+    "normal_guarded_boot": "BLOCKED"
+  },
+  "prior_capture": {
+    "status": "PARTIAL",
+    "accepted_per_guest": 91,
+    "evidence_root": "target/vfs-c2k6c1",
+    "runs": ["capture-1-long", "capture-2-final", "capture-4-final"]
+  },
+  "intermediate_evidence": ["capture-launch.log", "capture-2", "matrix-1", "matrix-2", "matrix-4", "focused.log", "libc-serial.log"]
+}
