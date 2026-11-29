@@ -18,6 +18,7 @@ fn setup() -> (Runtime, Scheduler, AdmissionIdentity) {
         processes: alloc::vec![Process {
             pid: 3,
             trusted_vfs_service: true,
+            trusted_auth_broker: false,
             vfs_root_metadata: false,
             vfs_shared_cwd_join: None,
             vfs_shared_cwd_join_allowed: false,

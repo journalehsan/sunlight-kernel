@@ -1355,20 +1355,9 @@ fn unpack_kv_value(msg: &IpcMsg) -> Vec<u8> {
     if klen + vlen > (IPC_REGISTER_WORDS - 1) * 8 {
         return Vec::new();
     }
-    let mut v: Vec<u8> = Vec::new();
-    let mut rem = vlen;
-    let mut wi = 1usize + (klen + 7) / 8;
-    while rem > 0 && wi < IPC_REGISTER_WORDS {
-        for j in 0..8 {
-            if rem == 0 {
-                break;
-            }
-            v.push(((msg.words[wi] >> (j * 8)) & 0xff) as u8);
-            rem -= 1;
-        }
-        wi += 1;
-    }
-    v
+    (klen..klen + vlen)
+        .map(|offset| msg.words[1 + offset / 8].to_le_bytes()[offset % 8])
+        .collect()
 }
 
 #[cfg(feature = "sunlightos")]
@@ -1607,19 +1596,12 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                             if TRACE_KV {
                                 serial_println!("[KV] get key={} len={} hit", key, v.len());
                             }
-                            reply.label = KV_VALUE;
                             reply.words[0] = v.len() as u64;
-                            let mut bi = 0usize;
-                            let mut wi = 1usize;
-                            for &b in &v {
-                                if wi >= 8 {
-                                    break;
-                                }
-                                let shift = (bi % 8) * 8;
-                                reply.words[wi] |= (b as u64) << shift;
-                                bi += 1;
-                                if bi % 8 == 0 {
-                                    wi += 1;
+                            if v.len() <= (IPC_REGISTER_WORDS - 1) * 8 {
+                                reply.label = KV_VALUE;
+                                for (offset, &byte) in v.iter().enumerate() {
+                                    reply.words[1 + offset / 8] |=
+                                        u64::from(byte) << ((offset % 8) * 8);
                                 }
                             }
                         }

@@ -109,6 +109,9 @@ const DISPLAY_KEYBOARD_TIMEOUT_MS: u64 = 2000;
 const DISPLAY_ACTIVATION_TIMEOUT_MS: u64 = 2_000;
 const SHELL_IPC_TIMEOUT_MS: u64 = 1_000;
 const SHELL_SLOW_PATH_TIMEOUT_MS: u64 = 5_000;
+// Enter can wait for authenticated acquisition of a multi-megabyte ELF
+// before the shell can announce the foreground process.
+const SHELL_COMMAND_TIMEOUT_MS: u64 = 15_000;
 /// Session status queries must tolerate guest load (VMware, busy desktop). A
 /// short timeout here used to be treated as "session ended", which returned the
 /// user to Login while sessiond still held the live desktop session.
@@ -3076,7 +3079,9 @@ fn send_key_to_shell(
     // state, and Enter may synchronously parse and spawn a large ELF before
     // replying with FOREGROUND_STARTED. Both paths regularly exceed 200 ms on
     // one or two vCPUs during service startup, even though the shell is healthy.
-    let timeout_ms = if byte == 0 || byte == b'\n' || byte == b'\r' {
+    let timeout_ms = if matches!(byte, b'\n' | b'\r') {
+        SHELL_COMMAND_TIMEOUT_MS
+    } else if byte == 0 {
         SHELL_SLOW_PATH_TIMEOUT_MS
     } else {
         SHELL_IPC_TIMEOUT_MS

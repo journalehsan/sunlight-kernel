@@ -71,7 +71,7 @@ static void expect(long directory, const char *path, const char *data, long leng
     long fd = open_file(directory, path, 0);
     CHECK(fd >= 0, status);
     volatile char *mapped = 0;
-#ifdef HELIOS
+#if defined(HELIOS) && !defined(ORDINARY)
     if (status == MAP_CHECK) {
         char entries[128];
         CHECK(call(217, -1, PTR(entries), sizeof(entries), 0) == -9, 119);
@@ -108,28 +108,118 @@ static void expect_mounts(void)
     CHECK(call(137, PTR("/"), PTR(stat), 0, 0) == 0, 90);
     CHECK(stat[0] == 0x01021994 && stat[1] > 0 && stat[2] > 0
           && stat[3] <= stat[2] && stat[4] == stat[3], 91);
+#ifdef ORDINARY
+    CHECK(call(137, PTR("/mnt"), PTR(stat), 0, 0) == 0, 85);
+    CHECK(stat[0] == 0x4d44 && stat[2] > 0 && stat[3] <= stat[2], 93);
+    CHECK(call(137, PTR("/state"), PTR(stat), 0, 0) == 0, 94);
+#else
     CHECK(call(137, PTR("/boot/absent-c2k4b"), PTR(stat), 0, 0) == -2, 92);
     CHECK(call(137, PTR("/boot"), PTR(stat), 0, 0) == 0, 85);
+#endif
     CHECK(stat[0] == 0x4d44 && stat[2] > 0 && stat[3] <= stat[2], 86);
     long fd = open_file(-100, "/proc/self/mountinfo", 0);
     CHECK(fd >= 0, 87);
     char buffer[1024];
     long length = call(READ, fd, PTR(buffer), sizeof(buffer), 0);
     CHECK(length > 0, 88);
-    int found = 0;
-    for (long i = 0; i + 6 < length; ++i) {
-        if (buffer[i] == ' ' && buffer[i + 1] == '/' && buffer[i + 2] == 'b'
-            && buffer[i + 3] == 'o' && buffer[i + 4] == 'o' && buffer[i + 5] == 't'
-            && buffer[i + 6] == ' ')
-            found = 1;
+#ifdef ORDINARY
+    const char *targets[] = {" /mnt ", " /state "};
+#else
+    const char *targets[] = {" /boot "};
+#endif
+    for (unsigned int target = 0; target < sizeof(targets) / sizeof(targets[0]); ++target) {
+        int found = 0;
+        for (long i = 0; i < length; ++i) {
+            long j = 0;
+            while (targets[target][j] && i + j < length && buffer[i + j] == targets[target][j])
+                ++j;
+            if (!targets[target][j])
+                found = 1;
+        }
+        CHECK(found, 89);
     }
-    CHECK(found && call(CLOSE, fd, 0, 0, 0) == 0, 89);
+    CHECK(call(CLOSE, fd, 0, 0, 0) == 0, 95);
+}
+#endif
+
+#if defined(ORDINARY) && defined(HELIOS)
+static void expect_directory(const char *path, const char *expected, unsigned char type)
+{
+    unsigned char bytes[512];
+    long fd = open_file(-100, path, 0200000);
+    CHECK(fd >= 0, 124);
+    CHECK(call(217, fd, PTR(bytes), 1, 0) == -22, 125);
+    long duplicate = call(32, fd, 0, 0, 0);
+    CHECK(duplicate >= 0, 126);
+    unsigned long position = 0;
+    int found = 0;
+    for (;;) {
+        long size = call(217, (position & 1) ? fd : duplicate, PTR(bytes), sizeof(bytes), 0);
+        CHECK(size >= 0 && size <= (long)sizeof(bytes), 127);
+        if (!size)
+            break;
+        for (long offset = 0; offset < size;) {
+            const unsigned char *row = bytes + offset;
+            CHECK(size - offset >= 24, 128);
+            unsigned int length = row[16] | ((unsigned int)row[17] << 8);
+            CHECK(length >= 24 && !(length & 7) && length <= size - offset, 129);
+            unsigned long next = 0;
+            for (unsigned int index = 0; index < 8; ++index)
+                next |= (unsigned long)row[8 + index] << (8 * index);
+            CHECK(next == ++position, 130);
+            const char *name = (const char *)(row + 19);
+            unsigned int index = 0;
+            while (19 + index < length && expected[index] && expected[index] == name[index])
+                ++index;
+            if (19 + index < length && !expected[index] && !name[index]) {
+                CHECK(!found && row[18] == type, 131);
+                found = 1;
+            }
+            offset += length;
+        }
+    }
+    CHECK(found && call(217, fd, PTR(bytes), sizeof(bytes), 0) == 0, 132);
+    CHECK(call(CLOSE, duplicate, 0, 0, 0) == 0, 133);
+    CHECK(call(CLOSE, fd, 0, 0, 0) == 0, 134);
+    CHECK(call(217, fd, PTR(bytes), sizeof(bytes), 0) == -9, 135);
+    fd = open_file(-100, "/mnt/GO.TXT", 0);
+    CHECK(fd >= 0 && call(217, fd, PTR(bytes), sizeof(bytes), 0) == -20, 136);
+    CHECK(call(CLOSE, fd, 0, 0, 0) == 0, 137);
 }
 #endif
 
 __attribute__((used, noreturn)) void workload(long *stack)
 {
-#ifdef HELIOS
+#if defined(ORDINARY) && defined(HELIOS)
+    (void)stack;
+    expect_mounts();
+    expect_directory("/root", ".config", 4);
+    expect_directory("/mnt", "GO.TXT", 8);
+    expect(-100, "SHARED.TXT", "native+n", 8, MAP_CHECK);
+    put(-100, "SHARED.TXT", "native+n+h", 10, 45);
+    char command;
+    CHECK(call(READ, 0, PTR(&command), 1, 0) == 1 && command == 'G', 52);
+    CHECK(call(WRITE, 1, PTR("R"), 1, 0) == 1, 51);
+#elif defined(ORDINARY)
+    CHECK(stack[0] == 2, 10);
+    const char *phase = (const char *)stack[2];
+    if (*phase == 'c') {
+        put(-100, "SHARED.TXT", "native", 6, 12);
+        long fd = open_file(-100, "SHARED.TXT", 02001);
+        CHECK(fd >= 0, 70);
+        CHECK(call(44, fd, 0, 0, 0) == 0, 71);
+        CHECK(call(WRITE, fd, PTR("+n"), 2, 0) == 2, 72);
+        CHECK(call(153, fd, 0, 0, 0) == 0, 73);
+        CHECK(call(CLOSE, fd, 0, 0, 0) == 0, 74);
+        expect(-100, "SHARED.TXT", "native+n", 8, MAP_CHECK);
+        CHECK(call(WRITE, 1, PTR("native create PASS\n"), 19, 0) == 19, 75);
+    } else {
+        CHECK(*phase == 'v', 15);
+        expect(-100, "SHARED.TXT", "native+n+h", 10, MAP_CHECK);
+        expect(-100, "RESULT.TXT", "R", 1, 20);
+        CHECK(call(WRITE, 1, PTR("shared workload PASS\n"), 21, 0) == 21, 76);
+    }
+#elif defined(HELIOS)
     (void)stack;
     expect_mounts();
     char command;

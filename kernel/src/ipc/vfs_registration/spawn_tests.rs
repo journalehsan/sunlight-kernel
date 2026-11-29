@@ -236,6 +236,7 @@ fn reserve_in_image(sched: &mut Scheduler, pid: usize, image_generation: u64) ->
             alloc::boxed::Box::new(Process {
                 pid,
                 trusted_vfs_service: false,
+                trusted_auth_broker: false,
                 exiting: false,
                 vfs_root_metadata: false,
                 vfs_shared_cwd_join: None,

@@ -85,6 +85,8 @@ pub(crate) enum FileOperation<'a> {
     #[cfg(feature = "vfs_c2e_candidate")]
     ReadDirectory { path: &'a str, offset: usize, count: usize },
     #[cfg(feature = "vfs_c2e_candidate")]
+    ReadDirectoryFd { token: u64, length: usize },
+    #[cfg(feature = "vfs_c2e_candidate")]
     StatAt { token: u64, path: &'a str },
     Stat {
         token: u64,
@@ -133,6 +135,8 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::StatAt { token, .. } => token,
             #[cfg(feature = "vfs_c2e_candidate")]
+            Self::ReadDirectoryFd { token, .. } => token,
+            #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectory { .. } => 0,
             Self::Read { token, .. }
             | Self::Write { token, .. }
@@ -175,6 +179,8 @@ impl FileOperation<'_> {
             Self::StatAt { .. } => api::STAT_AT,
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectory { .. } => api::READ_DIRECTORY,
+            #[cfg(feature = "vfs_c2e_candidate")]
+            Self::ReadDirectoryFd { .. } => api::READ_DIRECTORY_FD,
             Self::Truncate { .. } => api::TRUNCATE,
             Self::Sync { .. } => api::SYNC,
             Self::Close { .. } => api::CLOSE,
@@ -469,6 +475,10 @@ impl Runtime {
             }
             FileOperation::Read { token, length } => {
                 (api::READ, *token, 0, *length as u64, &[][..], None)
+            }
+            #[cfg(feature = "vfs_c2e_candidate")]
+            FileOperation::ReadDirectoryFd { token, length } => {
+                (api::READ_DIRECTORY_FD, *token, 0, *length as u64, &[][..], None)
             }
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
             FileOperation::Pread { token, offset, length } => {

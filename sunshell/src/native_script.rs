@@ -186,8 +186,21 @@ impl Runtime for NativeRuntime {
         let _ = libc::close(libc::Fd(fd as u32));
     }
     fn directory(&mut self, name: &str, context: &ShellExecutionContext) -> Result<String, Error> {
-        resolve_directory(&context.cwd, name)
-            .ok_or_else(|| Error::new(1, "cd: directory unavailable or access denied"))
+        if name.is_empty() {
+            return Err(Error::new(1, "cd: directory required"));
+        }
+        let absolute;
+        let target = if name.starts_with('/') {
+            name
+        } else {
+            absolute = format!("{}/{}", context.cwd.trim_end_matches('/'), name);
+            &absolute
+        };
+        let mut old = [0u8; libc::MAX_PATH];
+        let length = libc::getcwd(&mut old).map_err(error)?;
+        let result = change_directory(target);
+        libc::chdir(&old[..length]).map_err(error)?;
+        result.map_err(error)
     }
 
     fn source(&mut self, name: &str, context: &ShellExecutionContext) -> Result<String, Error> {

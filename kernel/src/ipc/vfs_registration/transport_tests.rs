@@ -31,6 +31,7 @@ fn setup() -> (Runtime, Scheduler, CapabilityBroker, AdmissionIdentity) {
             Process {
                 pid: 3,
                 trusted_vfs_service: true,
+                trusted_auth_broker: false,
                 vfs_root_metadata: false,
                 vfs_shared_cwd_join: None,
                 vfs_shared_cwd_join_allowed: false,
@@ -55,6 +56,7 @@ fn setup() -> (Runtime, Scheduler, CapabilityBroker, AdmissionIdentity) {
             Process {
                 pid: 10,
                 trusted_vfs_service: false,
+                trusted_auth_broker: false,
                 vfs_root_metadata: false,
                 vfs_shared_cwd_join: None,
                 vfs_shared_cwd_join_allowed: false,
@@ -4153,6 +4155,7 @@ fn executable_source_selection_and_loader_input_through_copied_channel() {
         ("native-large", 0, 0o700, Some(Personality::Native)),
         ("linux", 3, 0o700, Some(Personality::Linux)),
         ("at-current-limit", 0, 0o700, Some(Personality::Native)),
+        ("btop-copy", 0, 0o700, Some(Personality::Linux)),
         ("tls-copy", 0, 0o700, Some(Personality::Native)),
         ("oversized", 0, 0o700, None),
         ("reserve-error", 0, 0o700, None),
@@ -4190,6 +4193,10 @@ fn executable_source_selection_and_loader_input_through_copied_channel() {
         bytes[112..120].copy_from_slice(&4096u64.to_le_bytes());
         if path == "truncated" {
             bytes.truncate(32);
+        }
+        if path == "btop-copy" {
+            bytes = include_bytes!("../../../../Btop.sunapp/Program/btop").to_vec();
+            assert!(bytes.len() > 2 * 1024 * 1024);
         }
         if path == "tls-copy" {
             let Some(artifact) = std::env::var_os("SUNLIGHT_EXEC_TEST_TLS") else {
@@ -4303,7 +4310,7 @@ fn executable_source_selection_and_loader_input_through_copied_channel() {
             let mut plans = Vec::new();
             plan_segments(&input, &header, 0x1000, 0x8000_0000_0000, &mut |plan| plans.push(*plan))
                 .unwrap();
-            if path == "tls-copy" {
+            if matches!(path, "tls-copy" | "btop-copy") {
                 assert!(plans.iter().any(|plan| plan.prot == sunlight_elf::SegmentProt::ReadExec));
             } else {
                 assert_eq!(plans.len(), 1);

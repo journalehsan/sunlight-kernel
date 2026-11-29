@@ -1,0 +1,229 @@
+{
+  "phase": "VFS-C2K7D",
+  "status": "PARTIAL",
+  "mandatory_acceptance": "FAIL",
+  "evidence_directory": "target/vfs-c2k7d",
+  "artifact_sha256": "artifact-sha256.log",
+  "protected_storage": {
+    "diagnosis": "PASS",
+    "dual_attachment": "BLOCKED",
+    "reason": "The first-parent selector and bootstrap handoff publish a single protected target. Trusted first-parent SUNSTATE selects /state instead of /boot. Generic fstab cannot authorize either protected FAT target.",
+    "decision": "Approve source identity and provenance rules for two independent protected sources, plus a bootstrap handoff and readiness contract for both."
+  },
+  "executable_acquisition": {
+    "status": "PASS",
+    "artifact": "Btop.sunapp/Program/btop",
+    "sha256": "6632acc21bb187f692df3fe09c13a36ce97fe5775698bcc937342603801cce29",
+    "bytes": 2754744,
+    "previous_limit": 2097152,
+    "new_limit": 3145728,
+    "kernel_buffer_slots": 1,
+    "ordinary_service_snapshot_slots": 1,
+    "btop_kernel_reservation_bytes": 2754744,
+    "btop_service_mapping_bytes": 2756608,
+    "btop_combined_backing_bytes": 5511352,
+    "maximum_combined_payload_bytes": 6291456,
+    "native_allocator_overhead_measurement": "NOT_RUN",
+    "native_low_memory_injection": "NOT_RUN",
+    "exact_host_snapshot_and_elf_plan": "PASS",
+    "host_evidence": "registration-btop.log"
+  },
+  "ownership": {
+    "strict_before": {
+      "status": "PASS",
+      "findings": 0,
+      "log": "strict-before.log"
+    },
+    "no_growth_before": {
+      "status": "PASS",
+      "additions": 0,
+      "log": "no-growth-before.log"
+    },
+    "strict_after": {
+      "status": "PASS",
+      "findings": 0,
+      "log": "strict-after.log"
+    },
+    "no_growth_after": {
+      "status": "PASS",
+      "additions": 0,
+      "log": "no-growth-after.log"
+    }
+  },
+  "integrated": {
+    "1_vcpu": {
+      "status": "PARTIAL",
+      "mandatory_acceptance": "FAIL",
+      "runner": "ordinary-1-confirm.log",
+      "serial": "ordinary-1-confirm/serial.log",
+      "guarded_boot_and_authenticated_login": "PASS",
+      "trusted_state": "PASS",
+      "protected_boot": "BLOCKED",
+      "ordinary_fstab_apply_and_automatic_mnt": "PASS",
+      "required_persistent_partuuid_entry": "NOT_RUN",
+      "persistent_kv": "PASS",
+      "independent_helios_application": "PASS",
+      "btop": {
+        "bundle_launch": "PASS",
+        "elf_acquisition": "PASS",
+        "elf_loading_and_execution": "PASS",
+        "pid": 40,
+        "actual_terminal_error_output": "PASS",
+        "dashboard_and_filesystem_telemetry": "FAIL",
+        "normal_termination": "FAIL",
+        "exit_code": 139,
+        "fault_rip": "0x60a4af",
+        "reason": "Service copied directory OPEN rejects /root/.config/btop/themes outside Downloads. Helios getdents64 lacks service-description enumeration.",
+        "terminal": "ordinary-1-confirm/command-failure-65306.ppm",
+        "settlement": "PASS"
+      },
+      "runner_exit_status": 1,
+      "shared_workload": {
+        "status": "PASS",
+        "native_creator_pid": 43,
+        "helios_updater_pid": 44,
+        "native_verifier_pid": 45,
+        "all_exit_codes": 0,
+        "mutable_executable_acquisition_after_btop": "PASS",
+        "shared_native_and_helios_file_io": "PASS",
+        "service_owned_stdio": "PASS",
+        "native_sync_and_append": "PASS",
+        "private_mappings": "PASS",
+        "authoritative_mountinfo_and_statfs": "PASS"
+      },
+      "manual_storage_publication_and_withdrawal": "PASS",
+      "orderly_shutdown": "PASS",
+      "qemu_exit_status": 0,
+      "final_inventory": {
+        "descriptions": 0,
+        "references": 0,
+        "leases": 0,
+        "committed_attachments": 0,
+        "pending_blocks": 0,
+        "pending_transport_requests": 0,
+        "pending_flushes": 0,
+        "dma_mapping_users": 0,
+        "unresolved_parents": 0,
+        "retained_dma_bytes_per_parent": {
+          "1": 20480,
+          "2": 20480
+        },
+        "reclaimed_dma_bytes_per_parent": {
+          "1": 0,
+          "2": 0
+        }
+      },
+      "closed_images": {
+        "integrity": "PASS",
+        "fsck_logs": [
+          "ordinary-1-confirm/state.fsck",
+          "ordinary-1-confirm/aux.fsck"
+        ],
+        "exact_auxiliary_seed_files": "PASS",
+        "exact_kv_records": {
+          "public:c2k7c": "integrated"
+        },
+        "broker_store_bytes": 0,
+        "exact_state_payloads": {
+          "users/0/SHARED.TXT": "native+n+h",
+          "users/0/RESULT.TXT": "R"
+        }
+      }
+    },
+    "2_vcpus": {
+      "status": "BLOCKED",
+      "execution": "NOT_RUN",
+      "reason": "Complete 1-vCPU acceptance is required first."
+    },
+    "4_vcpus": {
+      "status": "BLOCKED",
+      "execution": "NOT_RUN",
+      "reason": "Complete 1-vCPU acceptance is required first."
+    }
+  },
+  "regressions": {
+    "registration_and_lifecycle": {
+      "status": "PASS",
+      "tests": 122,
+      "log": "registration-btop.log"
+    },
+    "block_elf_fs_ipc_vfs": {
+      "status": "PASS",
+      "block": 70,
+      "elf": 14,
+      "filesystem": 130,
+      "ipc": 176,
+      "vfs_server": 99,
+      "log": "focused.log"
+    },
+    "vfs_runtime_features": {
+      "status": "PASS",
+      "tests": 101,
+      "log": "service-features.log"
+    },
+    "tty": {
+      "status": "PASS",
+      "tests": 45,
+      "log": "tty-tests.log"
+    },
+    "parallel_descriptors": {
+      "status": "PASS",
+      "tests": 21,
+      "threads": 21,
+      "log": "descriptors.log"
+    },
+    "ordinary_release": {
+      "status": "PASS",
+      "log": "ordinary-final-build.log"
+    },
+    "fat_virtio_and_compat_open": {
+      "status": "PASS",
+      "fat": 14,
+      "virtio": 33,
+      "compat_linux": 30,
+      "log": "storage-compat.log"
+    },
+    "isolated_release": {
+      "status": "PASS",
+      "log": "isolated-final-build.log"
+    },
+    "service_loss_release": {
+      "status": "PASS",
+      "log": "service-loss-final-build.log"
+    },
+    "no_default_features": {
+      "status": "PASS",
+      "log": "no-default-final.log"
+    }
+  },
+  "preserved_attempts": [
+    {
+      "status": "BLOCKED",
+      "reason": "Sandbox denied QMP socket bind",
+      "log": "ordinary-1/qemu.log"
+    },
+    {
+      "status": "FAIL",
+      "reason": "Five-second TTY foreground reply timed out, followed by a Btop runtime fault",
+      "log": "ordinary-1-retry.log",
+      "serial": "ordinary-1-retry/serial.log"
+    },
+    {
+      "status": "FAIL",
+      "reason": "Registration host model lacked auth-broker state",
+      "log": "registration.log"
+    },
+    {
+      "status": "FAIL",
+      "reason": "Registration fixture process initializers lacked the new host field",
+      "log": "registration-retry.log"
+    },
+    {
+      "status": "FAIL",
+      "reason": "Btop runtime directory error and delayed quit key carried into the shared workload command",
+      "log": "ordinary-1-final.log"
+    }
+  ],
+  "previous_evidence": "vfs-integrated-runtime-acceptance-results.json",
+  "source_baseline": "b5d97fa99"
+}

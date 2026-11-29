@@ -750,6 +750,16 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                     Err(error) => failed(&error),
                 }
             }
+            #[cfg(feature = "vfs-c2e-candidate")]
+            api::READ_DIRECTORY_FD => {
+                let entry = self.file_entry_mut(authenticated).ok()?;
+                match entry.files.read_directory(
+                    request.caller, request.token, request.arg1 as usize,
+                ) {
+                    Ok(rows) => reply(0, rows.len() as u64, 0, &rows),
+                    Err(error) => failed(&Error::Filesystem(error)),
+                }
+            }
             api::READ => {
                 let mut buffer = [0; api::IO_BYTES];
                 let count = request.arg1 as usize;

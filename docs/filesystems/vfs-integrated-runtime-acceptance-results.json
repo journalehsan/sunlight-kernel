@@ -1,0 +1,119 @@
+{
+  "phase": "VFS-C2K7C",
+  "source_baseline": "b5d97fa99",
+  "status": "PARTIAL",
+  "mandatory_acceptance": "FAIL",
+  "evidence_directory": "target/vfs-c2k7c",
+  "artifact_sha256": "artifact-sha256.log",
+  "ownership": {
+    "strict_before": {"status": "PASS", "findings": 0, "log": "strict-before.log"},
+    "no_growth_before": {"status": "PASS", "additions": 0, "log": "no-growth-before.log"},
+    "strict_after": {"status": "PASS", "findings": 0, "log": "strict-after.log"},
+    "no_growth_after": {"status": "PASS", "additions": 0, "log": "no-growth-after.log"}
+  },
+  "integrated": {
+    "1_vcpu": {
+      "status": "PARTIAL",
+      "mandatory_acceptance": "FAIL",
+      "runner": "user-state-1.log",
+      "runner_exit_status": 1,
+      "serial": "user-state-1/serial.log",
+      "authoritative_root": "PASS",
+      "authoritative_and_inherited_cwd": "PASS",
+      "ordinary_authenticated_session": "PASS",
+      "ordinary_base_services": "PASS",
+      "protected_boot_attachment": "FAIL",
+      "trusted_state_attachment": "PASS",
+      "default_fstab_and_auxiliary_mount_before_base_services": "PASS",
+      "required_persistent_partuuid_fstab_entry": "NOT_RUN",
+      "persistent_sunlight_kv_startup": "PASS",
+      "persistent_kv_operations": "PASS",
+      "independent_helios_application": "PASS",
+      "shared_native_helios_workload": {
+        "status": "PASS",
+        "native_creator_pid": 42,
+        "helios_updater_pid": 43,
+        "native_verifier_pid": 44,
+        "all_exit_statuses": 0,
+        "mutable_filesystem_executable_acquisition": "PASS",
+        "bidirectional_mutation": "PASS",
+        "service_owned_stdio": "PASS",
+        "native_sync_and_append": "PASS",
+        "private_file_backed_mappings": "PASS",
+        "mountinfo_and_statfs": "PASS"
+      },
+      "btop": {
+        "status": "FAIL",
+        "execution": "NOT_RUN",
+        "bundle_elf_bytes": 2754744,
+        "executable_snapshot_limit_bytes": 2097152,
+        "bundle_command_screen": "user-state-1/command-failure-65306.ppm",
+        "direct_path_screen": "user-state-1/command-failure-66539.ppm"
+      },
+      "storagectl_manual_attach_and_withdraw": "PASS",
+      "settlement_and_acpi_s5": "PASS",
+      "qemu_exit_status": 0,
+      "final_inventory": {
+        "description_rows": 0,
+        "references": 0,
+        "active_leases": 0,
+        "committed_attachments": 0,
+        "pending_blocks": 0,
+        "transport_pending_parents": 0,
+        "flush_pending_parents": 0,
+        "dma_mapping_users": 0,
+        "unresolved_parents": 0,
+        "retained_dma_bytes_per_parent": {"1": 20480, "2": 20480},
+        "reclaimed_dma_bytes_per_parent": {"1": 0, "2": 0},
+        "retained_dma_bytes": 40960,
+        "reclaimed_dma_bytes": 0
+      },
+      "closed_images": {
+        "integrity": "PASS",
+        "fsck_logs": ["user-state-1/state.fsck", "user-state-1/aux.fsck"],
+        "synthetic_kv_records": {"status": "PASS", "expected": {"public:c2k7c": "integrated"}},
+        "broker_store": {"status": "PASS", "expected_bytes": 0},
+        "auxiliary_seed_files": "PASS",
+        "shared_payloads": {
+          "status": "PASS",
+          "volume": "state",
+          "expected": {"users/0/SHARED.TXT": "native+n+h", "users/0/RESULT.TXT": "R"}
+        }
+      }
+    },
+    "2_vcpus": {"status": "BLOCKED", "execution": "NOT_RUN", "reason": "1-vCPU acceptance did not pass"},
+    "4_vcpus": {"status": "BLOCKED", "execution": "NOT_RUN", "reason": "1-vCPU acceptance did not pass"}
+  },
+  "regression": {
+    "login_screen_shutdown": {"status": "PASS", "runner": "login-screen-regression.log", "serial": "login-screen-regression/serial.log"},
+    "authenticated_shell_shutdown": {"status": "PASS", "serial": "runtime-1/serial.log"},
+    "capability": {"status": "PASS", "passed": 125, "log": "runtime-capability.log"},
+    "tty_uac_ipc_kv": {"status": "PASS", "tty": 45, "uac": 18, "ipc": 176, "kv": 27, "log": "runtime-focused.log"},
+    "sunshell_hosted": {"status": "PASS", "passed": 55, "log": "runtime-sunshell-tests.log"},
+    "parallel_descriptors": {"status": "PASS", "passed": 21, "threads": 21, "log": "runtime-descriptors.log"},
+    "ordinary_release": {"status": "PASS", "log": "runtime-ordinary-build.log"},
+    "isolated_release": {"status": "PASS", "log": "runtime-isolated-build.log"},
+    "service_loss_release": {"status": "PASS", "log": "runtime-service-loss-build.log"},
+    "no_default_features": {"status": "PASS", "log": "runtime-no-default.log"},
+    "freestanding_kvctl_build": {"status": "PASS", "log": "kvctl-build.log"},
+    "freestanding_sunshell_build": {"status": "PASS", "log": "sunshell-build.log"}
+  },
+  "preserved_attempts": [
+    {"status": "BLOCKED", "run": "baseline-1", "first_failure": "Sandbox denied the QMP bind", "log": "baseline-1/qemu.log"},
+    {"status": "FAIL", "run": "baseline-1-retry", "first_failure": "No KV command foreground exit", "log": "baseline-1-retry.log"},
+    {"status": "FAIL", "run": "diagnostic-1", "first_failure": "SunShell command lookup for sunlight-kvctl", "screen": "diagnostic-1/command-failure.ppm"},
+    {"status": "FAIL", "run": "session-1", "first_failure": "Corrupt inline PUT payload and empty GET output", "readback": "session-1/synthetic-record.txt", "log": "session-1.log"},
+    {"status": "FAIL", "run": "workload-1", "first_failure": "Btop terminal bundle lookup", "log": "workload-1.log"},
+    {"status": "FAIL", "run": "runtime-1", "first_failure": "Btop terminal bundle lookup", "log": "runtime-1.log"},
+    {"status": "FAIL", "run": "acceptance-1", "first_failure": "Btop terminal bundle lookup", "log": "acceptance-1.log"}
+  ],
+  "separate_gates": {
+    "tmpfs_fixture_port": "NOT_RUN",
+    "superfloppy_mbr_gpt_partition_fixture_port": "NOT_RUN",
+    "fresh_native_c_cpp_matrix": "NOT_RUN",
+    "broader_hosted_libc": {"status": "NOT_RUN", "prior_status": "FAIL"},
+    "isolated_private_mapping_and_mount_observation": "NOT_RUN",
+    "historical_ledger": "vfs-final-production-qualification-results.json",
+    "c2k7b": "vfs-ordinary-login-shutdown-closure-results.json"
+  }
+}

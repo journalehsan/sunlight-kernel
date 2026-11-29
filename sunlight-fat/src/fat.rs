@@ -476,11 +476,20 @@ impl<D: BlockDevice> Fat32<D> {
         if !stat.is_dir {
             return None;
         }
-        self.walk_dir(stat.first_cluster, &mut |entry| {
+        self.read_dir_cluster(stat.first_cluster, &mut |name, dir, size, _| f(name, dir, size))
+    }
+
+    pub fn read_dir_cluster(
+        &mut self,
+        cluster: u32,
+        f: &mut dyn FnMut(&[u8], bool, u32, (u64, u16)) -> bool,
+    ) -> Option<()> {
+        self.walk_dir(cluster, &mut |entry| {
             f(
                 &entry.display_name[..entry.display_len as usize],
                 entry.attr & ATTR_DIRECTORY != 0,
                 entry.size,
+                (entry.short_location.lba, entry.short_location.offset),
             )
         })
     }

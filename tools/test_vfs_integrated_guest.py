@@ -12,11 +12,43 @@ import time
 from test_vfs_persistent_kv import verify_records
 
 
+def seed_workload(work, image, setup):
+    for name, flags in (("NATIVE.ELF", []), ("HELIOS.ELF", ["-DHELIOS"])):
+        path = work / name
+        setup("cc", "-Wall", "-Wextra", "-Werror", "-Os", "-nostdlib", "-static",
+              "-no-pie", "-fno-stack-protector", "-Wl,--build-id=none", "-DORDINARY",
+              *flags, "tools/tests/vfs-shared-namespace.c", "-o", str(path))
+        if flags:
+            setup("bash", "tools/stamp_helios_elf.sh", str(path))
+        setup("mcopy", "-i", str(image), str(path), f"::{name}")
+
+    payloads = {
+        "GO.TXT": b"G",
+        "RUN.SH": (
+            b"mkdir /state/users/0 || exit 11\n"
+            b"cd /state/users/0 || exit 15\n"
+            b"echo native create\n"
+            b"/mnt/NATIVE.ELF create || exit $?\n"
+            b"echo helios update\n"
+            b"/mnt/HELIOS.ELF < /mnt/GO.TXT > RESULT.TXT || exit $?\n"
+            b"echo native readback\n"
+            b"/mnt/NATIVE.ELF verify || exit $?\n"
+        ),
+    }
+    for name, payload in payloads.items():
+        path = work / name
+        path.write_bytes(payload)
+        setup("mcopy", "-i", str(image), str(path), f"::{name}")
+    return payloads | {name: (work / name).read_bytes() for name in ("NATIVE.ELF", "HELIOS.ELF")}
+
+
 def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
     work.mkdir()
     iso = work / "guest.iso"
     drives = []
     images = {}
+    integrated = not (poweroff_only or login_shutdown_only)
+    failures = []
     with (work / "setup.log").open("wb") as log:
         def setup(*command):
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -29,6 +61,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
             setup("mkfs.fat", "-F", "32", "-n", label, "-C", str(image), "65536")
             drives += ["-drive", f"file={image},format=raw,if=none,id={name},cache=writeback",
                        "-device", f"virtio-blk-pci,drive={name},disable-modern=on,addr={slot:#x}"]
+        if integrated:
+            seeded = seed_workload(work, images["aux"], setup)
 
     serial = work / "serial.log"
     monitor = work / "qmp.sock"
@@ -57,11 +91,14 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
             wait(r"\[SESSION-FOUNDATION\] SERVICE_READY PASS")
             wait(r"\[UAC\] Registered as 'uac'")
             wait(r"\[VFS-RPC\] authenticated registration status OK")
+            wait(rf"Per-core work-stealing scheduler: {cpus} online core\(s\)")
             wait(r"\[SUNLIGHT-KV\] Registered as 'sunlight-kv'")
             namespace = wait(r"\[init\] VFS namespace ready before service spawn")
+            state = wait(r"\[VFS-C2J1A-NATIVE\] committed parent=1 lease=\d+")
+            auxiliary = wait(r"\[FSTAB\] automatic VirtIO mounted runtime=2 /mnt")
             mounts = wait(r"\[FSTAB\] boot apply complete")
             services = wait(r"\[init\] base service spawn pass complete")
-            if not namespace.start() < mounts.start() < services.start():
+            if not namespace.start() < state.start() < auxiliary.start() < mounts.start() < services.start():
                 raise RuntimeError("Boot admission markers are out of order")
             with socket.socket(socket.AF_UNIX) as connection:
                 connection.settimeout(5)
@@ -91,14 +128,71 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                             key(keys.get(character, "shift-" + character.lower()
                                          if character.isupper() else character))
 
-                    def command(value, expected=None):
+                    def command(value, expected=None, quit_key=None):
                         offset = len(read())
+                        foreground = None
+                        def foreground_exit():
+                            return foreground and re.search(
+                                rf"\[SCHED\] process_mark_finished pid={foreground} [^\n]+",
+                                read()[offset:],
+                            )
+
+                        print(f"Running {value}", flush=True)
                         type_text(value + "\n")
-                        match = wait(r"\[TTY\]  exit: " + re.escape(value) + r" -> (\d+)", offset=offset)
-                        if match[1] != "0":
-                            raise RuntimeError(f"{value}: exit {match[1]}")
-                        if expected:
-                            wait(r"\[TTY\]  cmd: " + re.escape(value) + r" -> .*" + expected, offset=offset)
+                        try:
+                            if quit_key:
+                                foreground = wait(r"\[EXEC\] " + re.escape(value) + r" fg pid=(\d+)",
+                                                  offset=offset)[1]
+                                time.sleep(3)
+                                request("screendump", filename=str(work / "btop.ppm"))
+                                if not foreground_exit():
+                                    key(quit_key)
+                            prefix = re.escape(value) + r" -> "
+                            match = wait(r"\[TTY\]  exit: " + prefix + r"(\d+)", offset=offset)
+                            output = re.search(r"\[TTY\]  cmd: " + prefix + r"(.*)", read()[offset:])
+                            if match[1] != "0":
+                                raise RuntimeError(f"{value}: exit {match[1]}: "
+                                                   f"{output[1] if output else '<no output>'}")
+                            if expected and (not output or not re.search(expected, output[1])):
+                                raise RuntimeError(f"{value}: expected {expected!r}, got "
+                                                   f"{output[1] if output else None!r}")
+                        except RuntimeError as error:
+                            if guest.poll() is None:
+                                request("screendump", filename=str(work / f"command-failure-{offset}.ppm"))
+                            if exit_event := foreground_exit():
+                                raise RuntimeError(f"{value}: runtime exit: {exit_event[0]}") from error
+                            raise
+                        print(f"Passed {value}", flush=True)
+                        return output[1] if output else ""
+
+                    def inspect_mounts():
+                        return command("storagectl mounts", r"protected=1 /state")
+
+                    def protected_boot():
+                        if "protected=1 /boot" not in inspect_mounts():
+                            raise RuntimeError("Ordinary namespace lacks a protected /boot attachment")
+
+                    def manual_storage():
+                        mount = re.search(r"mount=(\d+) device=2 protected=0 /mnt", inspect_mounts())
+                        if not mount:
+                            raise RuntimeError("No ordinary auxiliary attachment at /mnt")
+                        command(f"storagectl unmount {mount[1]}")
+                        command("storagectl mount 2 /mnt")
+                        remount = re.search(r"mount=(\d+) device=2 protected=0 /mnt", inspect_mounts())
+                        if not remount or remount[1] == mount[1]:
+                            raise RuntimeError("Manual attachment did not publish a new mount")
+                        command(f"storagectl unmount {remount[1]}")
+                        if " /mnt" in inspect_mounts():
+                            raise RuntimeError("Manual attachment survived withdrawal")
+
+                    def check(name, run_check):
+                        try:
+                            run_check()
+                        except RuntimeError as error:
+                            failures.append(name)
+                            print(f"FAIL {name}: {error}", flush=True)
+                        else:
+                            print(f"PASS {name}", flush=True)
 
                     request("qmp_capabilities")
                     time.sleep(4)
@@ -116,24 +210,38 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                         request("screendump", filename=str(work / "login-after.ppm"))
                         wait(r"\[TTY\]  Login success: root")
                         wait(r"\[TTY-IPC\] shell cap lookup succeeded")
-                        if not login_shutdown_only:
-                            command("sunlight-kvctl put public:c2k7a integrated")
-                            command("sunlight-kvctl get public:c2k7a", "integrated")
-                            command("/bin/hello-linux")
+                        if integrated:
+                            def kv():
+                                command("sunlight-kvctl put public:c2k7c integrated", r"^OK\\n$")
+                                command("sunlight-kvctl get public:c2k7c", r"^integrated\\n$")
+
+                            check("persistent KV", kv)
+                            check("independent Helios", lambda: command(
+                                "/bin/hello-linux", "Hello from Linux musl on SunlightOS!"))
+                            check("authenticated Btop", lambda: command("btop", quit_key="q"))
+                            check("shared workload", lambda: command("/bin/sh /mnt/RUN.SH", "shared workload PASS"))
+                            check("protected boot attachment", protected_boot)
+                            check("StorageCtl attach and withdraw", manual_storage)
                         type_text("shutdown\n")
             if guest.wait(timeout=30):
                 raise RuntimeError("Guest exited unsuccessfully")
-            wait(r"\[VFS-SHUTDOWN\] settlement confirmed before ACPI S5")
-            wait(r"\[ACPI\] Shutdown:")
-            wait(r"\[VFS-SHUTDOWN\] pre-S5 descriptions=0 refs=0")
+            census = wait(r"\[VFS-SHUTDOWN\] pre-S5 descriptions=0 refs=0")
+            settled = wait(r"\[VFS-SHUTDOWN\] settlement confirmed before ACPI S5")
+            s5 = wait(r"\[ACPI\] Shutdown:")
+            if not census.start() < settled.start() < s5.start():
+                raise RuntimeError("ACPI S5 preceded final filesystem settlement")
+            inventory = read()[census.end():settled.start()]
             parents = re.findall(
                 r"\[VFS-SHUTDOWN\] pre-S5 parent=(\d+) status=Vacant committed=None "
                 r"active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some\(0\) "
                 r"flush_pending=false retained_data=0 unresolved=false "
-                r"retained_dma=(\d+) reclaimed_dma=(\d+)", read()
+                r"retained_dma=(\d+) reclaimed_dma=(\d+)", inventory
             )
-            if sorted(parents) != [("1", "20480", "0"), ("2", "20480", "0")]:
+            if (inventory.count("[VFS-SHUTDOWN] pre-S5 parent=") != len(parents)
+                    or sorted(parents) != [("1", "20480", "0"), ("2", "20480", "0")]):
                 raise RuntimeError(f"Unexpected final parent inventory: {parents}")
+            print("Confirmed ACPI S5, zero unresolved obligations, 40960 DMA bytes retained, "
+                  "0 reclaimed", flush=True)
         finally:
             if guest.poll() is None:
                 guest.terminate()
@@ -152,8 +260,24 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
     elif login_shutdown_only:
         print("Authenticated shell, orderly shutdown and closed FAT checks passed")
     else:
-        verify_records(images["state"], "kv.store", [(b"public:c2k7a", b"integrated")])
-        print("Authenticated session, KV payload, and closed FAT checks passed")
+        verify_records(images["state"], "kv.store", [(b"public:c2k7c", b"integrated")],
+                       key_prefix=b"public:c2k7c")
+        verify_records(images["state"], "broker.store", [])
+        print("Exact closed state KV payload and FAT checks passed", flush=True)
+        expected_state = {
+            "SHARED.TXT": b"native+n+h",
+            "RESULT.TXT": b"R",
+        }
+        for volume, prefix, expected_files in (("aux", "", seeded), ("state", "users/0/", expected_state)):
+            for name, expected in expected_files.items():
+                result = subprocess.run(["mtype", "-i", str(images[volume]), f"::{prefix}{name}"],
+                                        capture_output=True)
+                if result.returncode or result.stdout != expected:
+                    failures.append(f"closed {volume} payload {prefix}{name}")
+                else:
+                    print(f"Exact closed {volume} payload {prefix}{name} passed", flush=True)
+        if failures:
+            raise RuntimeError(", ".join(failures))
 
 
 if __name__ == "__main__":

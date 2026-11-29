@@ -4120,6 +4120,58 @@ application workload and SMP matrix remain **NOT_RUN** in this stage.
 See the [closure report](vfs-ordinary-login-shutdown-closure.md) and
 [results](vfs-ordinary-login-shutdown-closure-results.json).
 
+### VFS-C2K7C integrated ordinary runtime acceptance
+
+**PARTIAL** on one vCPU. The ordinary authenticated shell retains its
+Ring-3 namespace and ran the shared Native and Helios workload with
+private mappings, authoritative mount observations and persistent KV.
+The same startup-to-S5 path settled both disposable volumes.
+StorageCtl qualified manual attachment and withdrawal through its existing
+root-only grant. The mandatory gate remains open while the protected
+boot attachment and authenticated Btop execution are unresolved. The
+2- and 4-vCPU workloads are **BLOCKED** until the 1-vCPU gate passes.
+See the [acceptance report](vfs-integrated-runtime-acceptance.md) and
+[results ledger](vfs-integrated-runtime-acceptance-results.json).
+
+### VFS-C2K7D protected boot and executable acceptance
+
+**PARTIAL** on one vCPU. The existing authenticated acquisition path
+now admits the actual 2,754,744-byte Btop ELF within a 3 MiB per-copy
+bound. The bundle launched and the Linux loader published its process.
+Dashboard and normal exit remain **FAIL** because the copied directory
+open rejects Btop's ordinary theme directory. Retained directory
+enumeration through Helios would need separate qualification.
+
+The protected first-parent contract assigns either trusted `/state` or
+protected read-only `/boot` to the selected FAT superfloppy. The mandatory
+dual-attachment gate remains **BLOCKED** pending an approved source
+identity and publication contract for both protected mounts. Repeat the
+1-vCPU workload after both open gates close, then run the same fixture at
+2 and 4 vCPUs. Both unchanged guards pass. See the
+[acceptance closure](vfs-integrated-acceptance-closure.md) and
+[results ledger](vfs-integrated-acceptance-closure-results.json).
+
+### VFS-C2K7E dual protected storage and Btop runtime
+
+**PARTIAL.** Ordinary copied directory OPEN uses the retained Ring 3
+namespace outside Downloads and passes host checks. Linux enumeration of
+those descriptions and actual Btop dashboard and normal exit remain open.
+Simultaneous protected publication is **BLOCKED** on trusted parent and
+extent bindings; the existing single-target policy is unchanged. Require
+complete one-vCPU acceptance before running two and four vCPUs. See the
+[closure record](vfs-dual-protected-storage-btop-closure.md) and
+[results ledger](vfs-dual-protected-storage-btop-closure-results.json).
+
+### VFS-C2K7E1 Helios directory enumeration and Btop recovery
+
+**PARTIAL.** Helios enumerates retained service directory descriptions on
+ordinary tmpfs and FAT. The unchanged Btop bundle launches, renders its
+dashboard and exits zero after `q`. Btop-specific filesystem telemetry and
+theme operation tracing remain open. Shutdown settlement and closed FAT
+checks passed. Dual protected storage remains **BLOCKED**.
+See the [qualification report](vfs-helios-directory-enumeration-btop-recovery.md)
+and [results ledger](vfs-helios-directory-enumeration-btop-recovery-results.json).
+
 ### VFS-D3: ZRAM independence and private mappings
 
 Keep ZRAM swap-out, compression, decompression, page-table updates and

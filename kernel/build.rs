@@ -585,6 +585,7 @@ fn main() {
         println!("cargo:rerun-if-changed=../services/secret_store_test");
         println!("cargo:rerun-if-changed=../sunlight-libc/src");
         println!("cargo:rerun-if-changed=../services/vfs_server");
+        println!("cargo:rerun-if-changed=../ipc/src/vfs_rpc/file_transport.rs");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
         let mut features = String::from("vfs-c2e-candidate");
         if env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some() {

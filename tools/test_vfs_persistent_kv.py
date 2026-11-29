@@ -8,7 +8,7 @@ import subprocess
 import zlib
 
 
-def verify_records(image, name, expected):
+def verify_records(image, name, expected, *, key_prefix=None):
     data = subprocess.check_output(["mtype", "-i", str(image), f"::sunlight-kv/{name}"])
     records = []
     while data:
@@ -16,7 +16,9 @@ def verify_records(image, name, expected):
         end = 24 + key + value + acl
         assert (magic, version, flags) == (0xABCD1234, 1, 1)
         assert end <= len(data) and acl and zlib.crc32(data[24:end]) == crc
-        records.append((data[24:24 + key], data[24 + key:24 + key + value]))
+        record_key = data[24:24 + key]
+        if key_prefix is None or record_key.startswith(key_prefix):
+            records.append((record_key, data[24 + key:24 + key + value]))
         data = data[end:]
     assert records == expected, name
 

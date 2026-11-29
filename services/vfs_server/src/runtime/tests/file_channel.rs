@@ -393,6 +393,92 @@ fn copied_downloads_mutations_require_a_live_directory_description() {
     assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
 }
 
+#[cfg(all(feature = "vfs-c2e-candidate", feature = "vfs-c2i1-candidate"))]
+#[test]
+fn ordinary_copied_directory_open_resolves_outside_downloads() {
+    let mut fs: sunlight_fs::Vfs = sunlight_fs::Vfs::new();
+    fs.mount_tmpfs("/", Tmpfs::new(&[])).unwrap();
+    fs.mkdir("/config", 0, 0, 0o755).unwrap();
+    let namespace = DirectoryNamespace::mounted(fs).unwrap();
+    let mut rt = Runtime::<2, 4, 2>::new();
+    rt.bind(registration()).unwrap();
+    rt.install(registration(), scope(), &namespace, "/", "/").unwrap();
+    acquire(&mut rt, registration(), scope(), 1);
+    let baseline = namespace.shared().lock().open_handle_count();
+    let mut channel = Channel { current: None, replies: 0 };
+    let flags = api::ACCESS_READ | api::OPEN_DIRECTORY;
+    assert_eq!(drive(&mut rt, &mut channel, request(
+        api::OPEN, 0, flags, 0, b"/config/missing",
+    )).errno, 2);
+    let opened = drive(&mut rt, &mut channel, request(
+        api::OPEN, 0, flags, 0, b"/config",
+    ));
+    assert_eq!(opened.errno, 0);
+    assert_eq!(drive(&mut rt, &mut channel, io(
+        api::CLOSE, opened.result0, 0, 0, b"",
+    )).errno, 0);
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
+}
+
+#[cfg(all(feature = "vfs-c2e-candidate", feature = "vfs-c2i1-candidate"))]
+#[test]
+fn copied_directory_cursor_survives_rename_and_is_shared_by_duplicates() {
+    let mut fs: sunlight_fs::Vfs = sunlight_fs::Vfs::new();
+    fs.mount_tmpfs("/", Tmpfs::new(&[])).unwrap();
+    fs.mkdir("/listing", 0, 0, 0o755).unwrap();
+    let name = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab";
+    let file_path = alloc::format!("/listing/{name}");
+    let handle = fs.create_file(&file_path, 0, 0, 0o644).unwrap();
+    fs.close(handle).unwrap();
+    fs.mkdir("/listing/sub", 0, 0, 0o755).unwrap();
+    let namespace = DirectoryNamespace::mounted(fs).unwrap();
+    let mut runtime = Runtime::<2, 4, 2>::new();
+    runtime.bind(registration()).unwrap();
+    runtime.install(registration(), scope(), &namespace, "/", "/").unwrap();
+    acquire(&mut runtime, registration(), scope(), 1);
+    let baseline = namespace.shared().lock().open_handle_count();
+    let mut channel = Channel { current: None, replies: 0 };
+    let mut call = |request| drive(&mut runtime, &mut channel, request);
+    let flags = api::ACCESS_READ | api::OPEN_DIRECTORY;
+    let opened = call(request(api::OPEN, 0, flags, 0, b"/listing"));
+    assert_eq!(opened.errno, 0);
+    let token = opened.result0;
+    let duplicate = call(io(api::DUP, token, 0, 0, b"")).result0;
+    namespace.shared().lock().rename("/listing", "/moved").unwrap();
+    namespace.shared().lock().mkdir("/listing", 0, 0, 0o755).unwrap();
+    let read = |token, budget| io(api::READ_DIRECTORY_FD, token, 0, budget, b"");
+    assert_eq!(call(read(token, 23)).errno, 22);
+    let expected = [(name.as_bytes(), 1), (b"sub".as_slice(), 2)];
+    for (index, (name, kind)) in expected.into_iter().enumerate() {
+        let result = call(read(
+            if index == 0 { duplicate } else { token },
+            api::directory_record_len(name.len()) as u64,
+        ));
+        assert_eq!(result.errno, 0);
+        let row = api::directory_records(&result.payload).next().unwrap().unwrap();
+        assert_ne!(row[..8], [0; 8]);
+        assert_eq!(row[8..16], ((index + 1) as u64).to_le_bytes());
+        assert_eq!(row[18], kind);
+        assert_eq!(&row[20..20 + name.len()], name);
+    }
+    for descriptor in [token, duplicate] {
+        let end = call(read(descriptor, 4096));
+        assert_eq!((end.errno, end.result0), (0, 0));
+        assert_eq!(call(io(api::CLOSE, descriptor, 0, 0, b"")).errno, 0);
+        assert_eq!(call(read(descriptor, 4096)).errno, 9);
+    }
+    let empty = call(request(api::OPEN, 0, flags, 0, b"/listing")).result0;
+    let end = call(read(empty, 4096));
+    assert_eq!((end.errno, end.result0), (0, 0));
+    assert_eq!(call(io(api::CLOSE, empty, 0, 0, b"")).errno, 0);
+    let regular = call(request(api::OPEN, 0, api::ACCESS_READ, 0,
+        b"/moved/sub/../abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab"));
+    assert_eq!(regular.errno, 0);
+    assert_eq!(call(read(regular.result0, 4096)).errno, 20);
+    assert_eq!(call(io(api::CLOSE, regular.result0, 0, 0, b"")).errno, 0);
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
+}
+
 #[test]
 fn boot_root_seed_precedes_registration_and_writable_service_publication() {
     use crate::boot_root::{read_seed_file, BootRoot};

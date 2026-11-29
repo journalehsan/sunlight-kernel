@@ -251,16 +251,59 @@ impl<D: BlockDevice> FatFs<D> {
     }
 
     fn intern(&mut self, location: (u64, u16)) -> Result<u64, FsError> {
+        Self::intern_location(&mut self.identities, &mut self.next_identity, location)
+    }
+
+    fn intern_location(
+        identities: &mut BTreeMap<(u64, u16), u64>,
+        next_identity: &mut u64,
+        location: (u64, u16),
+    ) -> Result<u64, FsError> {
         if location == (0, 0) {
             return Ok(0);
         }
-        if let Some(&id) = self.identities.get(&location) {
+        if let Some(&id) = identities.get(&location) {
             return Ok(id);
         }
-        let id = self.next_identity;
-        self.next_identity = id.checked_add(1).ok_or(FsError::Busy)?;
-        self.identities.insert(location, id);
+        let id = *next_identity;
+        *next_identity = id.checked_add(1).ok_or(FsError::Busy)?;
+        identities.insert(location, id);
         Ok(id)
+    }
+
+    fn read_dir_handle(
+        &mut self,
+        handle: FileHandle,
+        skip: &mut usize,
+        visit: &mut dyn FnMut(u64, &[u8], FileType) -> bool,
+    ) -> Result<(), FsError> {
+        let open = self.authenticated_open(handle)?;
+        if !open.is_dir {
+            return Err(FsError::NotDir);
+        }
+        if !self.stable_objects {
+            return Err(FsError::Unsupported);
+        }
+        let identities = &mut self.identities;
+        let next_identity = &mut self.next_identity;
+        let mut result = Ok(());
+        self.fat.read_dir_cluster(open.first_cluster, &mut |name, is_dir, _, location| {
+            if matches!(name, b"." | b"..") {
+                return true;
+            }
+            if *skip != 0 {
+                *skip -= 1;
+                return true;
+            }
+            match Self::intern_location(identities, next_identity, location) {
+                Ok(id) => visit(id, name, if is_dir { FileType::Directory } else { FileType::File }),
+                Err(error) => {
+                    result = Err(error);
+                    false
+                }
+            }
+        }).ok_or(FsError::Io)?;
+        result
     }
 
     fn canonical_location(&mut self, path: &str, output: &mut [u8]) -> Result<(usize, (u64, u16)), FsError> {
@@ -1689,6 +1732,27 @@ impl<D: BlockDevice> Vfs<D> {
             Err(error) => return Err(error),
         }
         Ok((fs, old_local, new_local))
+    }
+
+    pub fn read_dir_handle(
+        &mut self,
+        handle: FileHandle,
+        mut skip: usize,
+        visit: &mut dyn FnMut(u64, &[u8], FileType) -> bool,
+    ) -> Result<(), FsError> {
+        let (index, local) = self.unpack_handle(handle)?;
+        let mount = self.mounts[index].as_mut().ok_or(FsError::BadHandle)?;
+        match &mut mount.fs {
+            FsNode::Ram(fs) => fs.read_dir_handle(local, &mut |id, name, kind, _| {
+                if skip != 0 {
+                    skip -= 1;
+                    true
+                } else {
+                    visit(id, name, kind)
+                }
+            }),
+            FsNode::Fat(fs) => fs.read_dir_handle(local, &mut skip, visit),
+        }
     }
 
     pub fn read_dir(

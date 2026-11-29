@@ -89,7 +89,7 @@ pub mod sched {
     impl AddressSpace { pub fn identity(&self) -> &Self { self } }
     #[derive(Clone)]
     pub struct Process {
-        pub pid: usize, pub trusted_vfs_service: bool, pub exiting: bool,
+        pub pid: usize, pub trusted_vfs_service: bool, pub trusted_auth_broker: bool, pub exiting: bool,
         pub vfs_shared_cwd_join_allowed: bool,
         #[cfg(test)]
         pub(crate) vfs_shared_cwd_join: Option<crate::ipc::vfs_registration::SharedCwdJoin>,
@@ -147,7 +147,7 @@ mod ipc {
         use crate::capability::CapabilityBroker;
         use crate::sched::{AddressSpace, Foreground, Process, Scheduler};
         let mut sched = Scheduler { global_tick: 0, pending_children: crate::process::pending_state::Pending::new(), processes: vec![Process {
-            pid: 3, trusted_vfs_service: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
+            pid: 3, trusted_vfs_service: false, trusted_auth_broker: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
             vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false, shared_owner: None,
             state: crate::sched::ProcessState::Running, pending_call: None,
             ipc_reply_target: None, ipc_endpoint: None, service_lookup_restrictions: None, uid: 0, gid: 0,
@@ -174,7 +174,7 @@ mod ipc {
         assert_eq!(vfs_registration::register(3, 8, &sched, &caps), Ok(()));
         assert_eq!(vfs_registration::register(3, 8, &sched, &caps), Ok(()));
         sched.processes.push(Process {
-            pid: 4, trusted_vfs_service: true, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
+            pid: 4, trusted_vfs_service: true, trusted_auth_broker: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
             vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false, shared_owner: None,
             state: crate::sched::ProcessState::Running, pending_call: None,
             ipc_reply_target: None, ipc_endpoint: None, service_lookup_restrictions: None, uid: 0, gid: 0,
@@ -198,7 +198,7 @@ mod ipc {
         // A normal caller needs no trusted service role. Its credentials come
         // from process records, independently of the service's credentials.
         sched.processes.push(Process {
-            pid: 10, trusted_vfs_service: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
+            pid: 10, trusted_vfs_service: false, trusted_auth_broker: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
             vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false, shared_owner: None,
             state: crate::sched::ProcessState::Running, pending_call: None,
             ipc_reply_target: None, ipc_endpoint: None, service_lookup_restrictions: None, uid: 1001, gid: 1002,

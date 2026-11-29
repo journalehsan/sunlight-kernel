@@ -4467,7 +4467,10 @@ fn executable_bytes(
         return match result {
             Ok(Some(bytes)) => Ok(Cow::Owned(bytes)),
             Ok(None) => Err(ExecutableSourceError::Service(source.park(frame))),
-            Err(()) => Err(ExecutableSourceError::Service(u64::MAX)),
+            Err(()) => {
+                crate::serial_println!("[EXEC] authenticated source acquisition failed: {}", path);
+                Err(ExecutableSourceError::Service(u64::MAX))
+            }
         };
     }
     #[cfg(not(feature = "vfs_c2j3a_candidate"))]
@@ -4915,8 +4918,9 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
         #[cfg(not(feature = "vfs_c1a_candidate"))]
         { child.account_membership = Some(reference); }
         child.restrict_account_member_roles();
-        // Authenticated descendants retain the parent's permitted lookup set.
-        child.service_lookup_restrictions = sched.current_process().service_lookup_restrictions;
+        // Preserve the restricted session profile and the root-only grant
+        // already derived for this embedded control tool.
+        child.service_lookup_restrictions = service_lookup_restrictions;
     }
 
     #[cfg(feature = "vfs_c1a_candidate")]
@@ -6795,7 +6799,9 @@ fn service_open_at(
     use ::sunlight_ipc::vfs_rpc::file_transport as api;
     let parsed = if is_linux {
         sunlight_compat_linux::open_flags::parse(flags)
-    } else if flags & !(O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY | O_CLOEXEC) == 0 {
+    // The service namespace has no symlink objects. Preserve NOFOLLOW in the
+    // descriptor status as on the copied Linux path.
+    } else if flags & !(O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW) == 0 {
         sunlight_compat_linux::open_flags::parse(flags)
     } else {
         return service_errno_raw(95, is_linux);
@@ -8105,6 +8111,46 @@ fn sys_linux_getdents64(frame: &mut SyscallFrame) -> u64 {
 
     if let Some(result) = procfs::getdents(fd, dirp, count) {
         return result;
+    }
+    #[cfg(feature = "vfs_c2e_candidate")]
+    if let Some((token, authority, rights)) = service_fd(fd) {
+        use crate::process::fd_table::CapRights;
+        use ::sunlight_ipc::vfs_rpc::file_transport::{directory_records, IO_BYTES};
+
+        if !rights.contains(CapRights::new(CapRights::READ)) {
+            return linux_errno(9);
+        }
+        let length = count.min(IO_BYTES);
+        if crate::memory::user::validate_current_write(dirp, length).is_err() {
+            return linux_errno(14);
+        }
+        return service_file(
+            frame, crate::ipc::FileOperation::ReadDirectoryFd { token, length },
+            Some(authority), None, |frame, completion| {
+                if completion.errno != 0 {
+                    return linux_errno(completion.errno);
+                }
+                if completion.payload.len() > length {
+                    return linux_errno(5);
+                }
+                let mut position = 0;
+                for record in directory_records(&completion.payload) {
+                    let Some(record) = record else {
+                        return linux_errno(5);
+                    };
+                    let mut row = [0u8; 280];
+                    row[..18].copy_from_slice(&record[..18]);
+                    row[18] = if record[18] == 1 { 8 } else { 4 };
+                    let name_len = usize::from(record[19]);
+                    row[19..19 + name_len].copy_from_slice(&record[20..20 + name_len]);
+                    if copy_to_user(frame.rsi + position, &row[..record.len()]).is_err() {
+                        return if position == 0 { linux_errno(14) } else { position };
+                    }
+                    position += record.len() as u64;
+                }
+                position
+            },
+        );
     }
     let sched = crate::sched::SCHEDULER.lock();
     match sched.current_shared_process().fd_table.get(fd) {

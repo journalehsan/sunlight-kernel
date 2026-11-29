@@ -54,6 +54,11 @@ pub(crate) fn stage(
         unsafe { crate::process::spawn::rollback_initial_image(&mut child, pmm, hhdm) };
         return Err(SpawnError::NamespaceUnavailable);
     }
+    // Strip embedded-image roles before publication installs the child's
+    // retained namespace. The role reset also clears VFS root metadata.
+    if matches!(&launch, Launch::Capability { attachment: Some(_), .. }) {
+        child.restrict_account_member_roles();
+    }
     if let Launch::Native { streams, service_tokens, .. } = &mut launch {
         let installed = (|| {
             for (fd, stream) in streams.iter().enumerate() {
@@ -266,7 +271,6 @@ pub(crate) fn resume(
                         .expect("session validated under the same guards");
                     let child = &mut sched.processes[slot];
                     child.account_membership = Some(reference);
-                    child.restrict_account_member_roles();
                     if *vortex {
                         child.service_identity = sunlight_ipc::service_identity::VORTEX_SHELL;
                     }

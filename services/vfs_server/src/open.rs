@@ -222,6 +222,53 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         Ok(description.file.handle)
     }
 
+    #[cfg(feature = "vfs-c2e-candidate")]
+    pub(crate) fn read_directory(
+        &self, owner: Caller, token: u64, budget: usize,
+    ) -> Result<alloc::vec::Vec<u8>, FsError> {
+        use sunlight_ipc::vfs_rpc::file_transport::directory_record_len;
+
+        let mut description = self.description(owner, token)?.lock();
+        if !description.file.directory {
+            return Err(FsError::NotDir);
+        }
+        if !description.access.read() {
+            return Err(FsError::BadHandle);
+        }
+        let mut rows = alloc::vec::Vec::new();
+        rows.try_reserve_exact(budget).map_err(|_| FsError::NoMemory)?;
+        let mut next = description.offset;
+        let mut too_small = false;
+        description.file.filesystem.lock().read_dir_handle(
+            description.file.handle, next, &mut |inode, name, kind| {
+                let length = directory_record_len(name.len());
+                if rows.len() + length > budget {
+                    too_small = rows.is_empty();
+                    return false;
+                }
+                next += 1;
+                let start = rows.len();
+                rows.resize(start + length, 0);
+                let row = &mut rows[start..];
+                row[..8].copy_from_slice(&inode.to_le_bytes());
+                row[8..16].copy_from_slice(&(next as u64).to_le_bytes());
+                row[16..18].copy_from_slice(&(length as u16).to_le_bytes());
+                row[18] = match kind {
+                    sunlight_fs::FileType::File => 1,
+                    sunlight_fs::FileType::Directory => 2,
+                };
+                row[19] = name.len() as u8;
+                row[20..20 + name.len()].copy_from_slice(name);
+                true
+            },
+        )?;
+        if too_small {
+            return Err(FsError::InvalidPath);
+        }
+        description.offset = next;
+        Ok(rows)
+    }
+
     pub(crate) fn duplicate(&mut self, owner: Caller, token: u64) -> Result<u64, FsError> {
         let index = self.index(owner, token)?;
         let description = Arc::clone(&self.entries[index].as_ref().unwrap().description);

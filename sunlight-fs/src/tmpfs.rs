@@ -865,22 +865,9 @@ impl FileSystem for Tmpfs {
                 return Err(FsError::NotDir);
             }
         }
-        for idx in 0..self.all_entry_count() {
-            let Some(entry_path) = self.entry_path(idx) else {
-                continue;
-            };
-            let Some(name) = direct_child_name(entry_path, path) else {
-                continue;
-            };
-            let entry = if self.is_dir(idx) {
-                VfsDirEntry::from_bytes(name.as_bytes(), FileType::Directory, 0)
-            } else {
-                VfsDirEntry::from_bytes(name.as_bytes(), FileType::File, self.entry_data_len(idx))
-            };
-            if !f(&entry) {
-                break;
-            }
-        }
+        self.visit_directory(path, &mut |_, name, kind, size| {
+            f(&VfsDirEntry::from_bytes(name, kind, size))
+        });
         Ok(())
     }
 
@@ -893,6 +880,46 @@ impl FileSystem for Tmpfs {
         }
         buf[..bytes.len()].copy_from_slice(bytes);
         Ok(bytes.len())
+    }
+}
+
+impl Tmpfs {
+    pub(crate) fn read_dir_handle(
+        &self,
+        handle: FileHandle,
+        visit: &mut dyn FnMut(u64, &[u8], FileType, usize) -> bool,
+    ) -> Result<(), FsError> {
+        let index = self.handle_entry_idx(handle)?;
+        if !self.is_dir(index) {
+            return Err(FsError::NotDir);
+        }
+        if let Some(path) = self.entry_path(index) {
+            self.visit_directory(path, visit);
+        }
+        Ok(())
+    }
+
+    fn visit_directory(
+        &self,
+        path: &str,
+        visit: &mut dyn FnMut(u64, &[u8], FileType, usize) -> bool,
+    ) {
+        for idx in 0..self.all_entry_count() {
+            let Some(entry_path) = self.entry_path(idx) else {
+                continue;
+            };
+            let Some(name) = direct_child_name(entry_path, path) else {
+                continue;
+            };
+            let (kind, size) = if self.is_dir(idx) {
+                (FileType::Directory, 0)
+            } else {
+                (FileType::File, self.entry_data_len(idx))
+            };
+            if !visit(self.inode_id(idx), name.as_bytes(), kind, size) {
+                break;
+            }
+        }
     }
 }
 

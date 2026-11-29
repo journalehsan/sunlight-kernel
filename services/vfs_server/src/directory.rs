@@ -356,7 +356,11 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                 let downloads_only_executable = executable && !cfg!(all(
                     feature = "vfs-c2e-candidate", feature = "vfs-c2i1-candidate"
                 ));
-                if self.downloads_cwd || directory_open || downloads_only_executable || anchor.is_some() {
+                if self.downloads_cwd
+                    || (directory_open && !cfg!(feature = "vfs-c2i1-candidate"))
+                    || downloads_only_executable
+                    || anchor.is_some()
+                {
                     namespace.check_downloads_beneath(self.root, cwd, path, caller)?;
                 }
                 if directory_open {

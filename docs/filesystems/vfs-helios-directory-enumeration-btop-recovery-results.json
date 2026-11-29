@@ -1,0 +1,38 @@
+{
+  "milestone": "VFS-C2K7E1",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k7e1",
+  "ownership": {
+    "strict_before_and_after": {"status": "PASS", "findings": 0},
+    "no_growth_before_and_after": {"status": "PASS", "additions": 0}
+  },
+  "hosted": {
+    "service": {"status": "PASS", "tests": 104, "log": "service-final.log"},
+    "registration_and_lifecycle": {"status": "PASS", "tests": 122, "log": "reg-1.log"},
+    "linux_abi_ipc_fs_fat": {"status": "PASS", "tests": 350, "log": "reg-2.log"},
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "threads": 21, "log": "descriptors.log"}
+  },
+  "builds": {
+    "ordinary_release": {"status": "PASS", "log": "ordinary-final.log"},
+    "trusted_state_release": {"status": "PASS", "log": "trusted-build.log"},
+    "isolated_io_release": {"status": "PASS", "log": "isolated.log"},
+    "service_loss_release": {"status": "PASS", "log": "service-loss.log"},
+    "no_default_features": {"status": "PASS", "log": "reg-3.log"}
+  },
+  "guest": {
+    "log": "guest-trusted.log",
+    "serial": "guest-trusted/serial.log",
+    "authenticated_login_and_persistent_kv": "PASS",
+    "helios_tmpfs_and_fat_directory_enumeration": "PASS",
+    "shared_namespace_private_mappings_mountinfo_and_statfs": "PASS",
+    "directory_enumeration_during_service_binding_loss": "NOT_RUN",
+    "btop_launch_dashboard_and_normal_exit": "PASS",
+    "btop_dashboard": "guest-trusted/btop.png",
+    "btop_theme_directory_correlated_trace": "NOT_RUN",
+    "btop_filesystem_capacity_display": "FAIL",
+    "btop_exact_acquisition_census": "NOT_RUN",
+    "shutdown_and_independent_closed_fat_payloads": "PASS",
+    "dual_protected_storage": "BLOCKED",
+    "two_and_four_vcpu_acceptance": "NOT_RUN"
+  }
+}

@@ -178,23 +178,18 @@ fn unpack_kv_key(msg: &IpcMsg) -> String {
 }
 
 #[cfg(feature = "sunlightos")]
-fn unpack_kv_value(msg: &IpcMsg) -> heapless::Vec<u8, 64> {
-    let klen = (msg.words[0] & 0xffff) as usize;
-    let vlen = ((msg.words[0] >> 16) & 0xffff) as usize;
-    let mut v: heapless::Vec<u8, 64> = heapless::Vec::new();
-    let mut rem = vlen;
-    let mut wi = 1usize + (klen + 7) / 8;
-    while rem > 0 && wi < IPC_REGISTER_WORDS {
-        for j in 0..8 {
-            if rem == 0 {
-                break;
-            }
-            let _ = v.push(((msg.words[wi] >> (j * 8)) & 0xff) as u8);
-            rem -= 1;
-        }
-        wi += 1;
+fn unpack_kv_value(msg: &IpcMsg) -> Option<heapless::Vec<u8, { (IPC_REGISTER_WORDS - 1) * 8 }>> {
+    let length = usize::try_from(msg.words[0]).ok()?;
+    if length > (IPC_REGISTER_WORDS - 1) * 8 {
+        return None;
     }
-    v
+    let mut value = heapless::Vec::new();
+    for offset in 0..length {
+        value
+            .push(msg.words[1 + offset / 8].to_le_bytes()[offset % 8])
+            .ok()?;
+    }
+    Some(value)
 }
 
 #[cfg(feature = "sunlightos")]
@@ -444,7 +439,10 @@ pub extern "C" fn _start(argc: u64, argv: *const *const u8, _envp: *const *const
                 sunlight_libc::exit(1);
             } else if reply.label == KV_VALUE {
                 // Unpack value from reply and print (prefer utf8)
-                let v = unpack_kv_value(&reply);
+                let Some(v) = unpack_kv_value(&reply) else {
+                    println!("ERROR: invalid inline value length");
+                    sunlight_libc::exit(1);
+                };
                 match core::str::from_utf8(&v) {
                     Ok(s) => println!("{}", s),
                     Err(_) => println!("<binary:{} bytes>", v.len()),

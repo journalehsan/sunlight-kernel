@@ -42,7 +42,34 @@ pub const PUBLISH_PRIVATE: u64 = 23;
 pub const READ_DIRECTORY: u64 = 24;
 pub const SETTLE_SHUTDOWN: u64 = 25;
 pub const SYNC: u64 = 26;
+pub const READ_DIRECTORY_FD: u64 = 27;
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
+
+pub fn directory_record_len(name_len: usize) -> usize {
+    (20 + name_len + 7) & !7
+}
+
+pub fn directory_records(payload: &[u8]) -> impl Iterator<Item = Option<&[u8]>> {
+    let mut remaining = payload;
+    core::iter::from_fn(move || {
+        if remaining.is_empty() {
+            return None;
+        }
+        let row = remaining.get(19).and_then(|length| {
+            let length = usize::from(*length);
+            let size = directory_record_len(length);
+            let row = remaining.get(..size)?;
+            (length != 0
+                && matches!(row[18], 1 | 2)
+                && row[16..18] == (size as u16).to_le_bytes()
+                && !row[20..20 + length].iter().any(|byte| matches!(*byte, 0 | b'/'))
+                && row[20 + length..].iter().all(|byte| *byte == 0))
+                .then_some(row)
+        });
+        remaining = row.map_or(&[], |row| &remaining[row.len()..]);
+        Some(row)
+    })
+}
 
 pub const PRIVATE_DIRECTORY: &str = "/etc/sunlight";
 pub const PRIVATE_MODE: u16 = 0o600;
@@ -96,7 +123,7 @@ pub const EMPTY: u64 = 1;
 /// the range alone.
 fn is_file_op(op: u64) -> bool {
     (OPEN..=TRANSFER).contains(&op)
-        || matches!(op, PREAD | SYNC | PUBLISH_PRIVATE | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
+        || matches!(op, PREAD | SYNC | READ_DIRECTORY_FD | PUBLISH_PRIVATE | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
             | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN) || retained_path(op)
 }
 
@@ -117,7 +144,9 @@ pub const OPEN_EXECUTABLE: u64 = 128;
 /// Kernel-attested HostKeyAdmin, carried exclusively on the copied channel.
 pub const OPEN_PRIVATE: u64 = 256;
 pub const OPEN_TRUSTED_KV: u64 = 512;
-pub const MAX_EXECUTABLE_BYTES: usize = 2 * 1024 * 1024;
+// One retained service snapshot and one kernel loader input can coexist.
+// Both allocate on demand, so this bounds the two payloads to 6 MiB total.
+pub const MAX_EXECUTABLE_BYTES: usize = 3 * 1024 * 1024;
 pub const OPEN_ACCESS: u64 = ACCESS_READ | ACCESS_WRITE;
 pub const WRITE_APPEND: u64 = 1;
 
@@ -386,10 +415,10 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Path);
             }
         }
-        READ => {
+        READ | READ_DIRECTORY_FD => {
             if request.token == 0
                 || request.arg0 != 0
-                || request.arg1 == 0
+                || (request.op == READ && request.arg1 == 0)
                 || request.arg1 > IO_BYTES as u64
                 || request.length != 0
                 || request.namespace_id != 0
@@ -671,10 +700,12 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
-        READ | PREAD => {
+        READ | PREAD | READ_DIRECTORY_FD => {
             if reply.result0 as usize != reply.length
                 || reply.result1 != 0
                 || reply.length > IO_BYTES
+                || (reply.op == READ_DIRECTORY_FD
+                    && directory_records(reply.payload).any(|record| record.is_none()))
             {
                 return Err(ProtocolError::Encoding);
             }

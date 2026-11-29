@@ -295,6 +295,7 @@ mod sunlight {
         fg_pids: alloc::vec::Vec<u64>,
         builtin_status: core::cell::Cell<u8>,
         script_io: Option<[i32; 3]>,
+        key_reply: Option<u64>,
     }
 
     impl Shell {
@@ -320,6 +321,7 @@ mod sunlight {
                 fg_pids: alloc::vec::Vec::new(),
                 builtin_status: core::cell::Cell::new(0),
                 script_io: None,
+                key_reply: None,
             }
         }
 
@@ -1312,12 +1314,9 @@ mod sunlight {
             } else {
                 self.env.get("HOME").unwrap_or("/")
             };
-            let Some(next) = resolve_directory(&self.cwd, target) else {
+            let Ok(next) = change_directory(target) else {
                 return self.builtin_failure(b"cd: directory unavailable or access denied\n");
             };
-            if sunlight_libc::chdir(next.as_bytes()).is_err() {
-                return self.builtin_failure(b"cd: directory unavailable or access denied\n");
-            }
 
             self.env.set("OLDPWD", &self.cwd);
             self.cwd = next;
@@ -2551,9 +2550,17 @@ mod sunlight {
             b""
         }
 
-        fn cmd_shutdown(&self) {
+        fn cmd_shutdown(&mut self) {
             debug_log("[TTY]  cmd: shutdown -> Requesting orderly shutdown");
-            sunlight_ipc::ipc_reply(pack_output(b""));
+            let reply = pack_output(b"");
+            if let Some(token) = self.key_reply.take() {
+                if sunlight_ipc::ipc_complete_deferred_reply(token, reply).is_err() {
+                    self.builtin_status.set(1);
+                    return;
+                }
+            } else {
+                sunlight_ipc::ipc_reply(reply);
+            }
             let result = unsafe { sunlight_libc::sys::syscall1(80, 0) };
             debug_log("[TTY] shutdown settlement rejected");
             self.builtin_status.set(u8::from(result != 0));
@@ -2801,19 +2808,12 @@ mod sunlight {
     }
 
     // Preserve components and whitespace until the authoritative VFS walk.
-    fn resolve_directory(cwd: &str, target: &str) -> Option<alloc::string::String> {
-        if target.is_empty() {
-            return None;
-        }
-        let input = if target.starts_with('/') {
-            alloc::string::String::from(target)
-        } else {
-            alloc::format!("{}/{}", cwd.trim_end_matches('/'), target)
-        };
+    fn change_directory(target: &str) -> Result<alloc::string::String, sunlight_libc::Errno> {
+        sunlight_libc::chdir(target.as_bytes())?;
         let mut output = [0u8; sunlight_libc::MAX_PATH];
-        let n = sunlight_libc::resolve_directory_path(input.as_bytes(), &mut output).ok()?;
-        let canonical = core::str::from_utf8(&output[..n]).ok()?;
-        Some(alloc::string::String::from(canonical))
+        let n = sunlight_libc::getcwd(&mut output)?;
+        let canonical = core::str::from_utf8(&output[..n]).map_err(|_| sunlight_libc::Errno::Failed)?;
+        Ok(alloc::string::String::from(canonical))
     }
 
     fn normalize_path(cwd: &str, path: &str) -> Option<alloc::string::String> {
@@ -4290,6 +4290,14 @@ mod sunlight {
             }
 
             // Kbd event
+            let deferred_key = msg.label == KBD_LABEL
+                && matches!(msg.words[0] as u8, b'\n' | b'\r');
+            if deferred_key {
+                // TTY waits for our foreground or output reply. Retain that
+                // obligation separately while command I/O uses copied VFS.
+                shell.key_reply = sunlight_ipc::ipc_defer_reply().ok();
+            }
+            let deferred_key = shell.key_reply.is_some();
             let reply = if msg.label == KBD_LABEL {
                 debug_ipc_msg("[SSHL-IPC] handling KBD_LABEL", &msg);
                 let byte = msg.words[0] as u8;
@@ -4372,7 +4380,14 @@ mod sunlight {
                 IpcMsg::with_label(0)
             };
             debug_ipc_msg("[SSHL-IPC] replying", &reply);
-            msg = ipc_reply_and_wait(ep, reply);
+            msg = if deferred_key {
+                if let Some(token) = shell.key_reply.take() {
+                    let _ = sunlight_ipc::ipc_complete_deferred_reply(token, reply);
+                }
+                ipc_recv(ep)
+            } else {
+                ipc_reply_and_wait(ep, reply)
+            };
             debug_ipc_msg("[SSHL-IPC] after reply_wait", &msg);
         }
     }
