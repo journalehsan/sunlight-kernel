@@ -1,0 +1,61 @@
+{
+  "milestone": "VFS-C2J3B",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-orderly-shutdown-settlement",
+  "native_virtio": {
+    "status": "PASS",
+    "normal": "run-4",
+    "delayed_acknowledgement": "run-3",
+    "service_close_acknowledgements": 8,
+    "protected_writable_open": "EACCES",
+    "protected_boot_lease": "Vacant before S5",
+    "nonboot_lease": "Vacant before S5",
+    "closed_images": {
+      "boot_fsck": "PASS",
+      "boot_byte_identity": "PASS",
+      "nonboot_fsck": "PASS",
+      "nonboot_exact_payload_delta": "PASS"
+    },
+    "inventory_columns": ["before", "pre_s5"],
+    "inventory": {
+      "open_service_descriptions": [0, 0],
+      "open_service_references": [0, 0],
+      "committed_attachments": [2, 0],
+      "active_leases": [2, 0],
+      "pending_block_requests": [0, 0],
+      "mapping_users": [0, 0],
+      "pending_flushes": [0, 0],
+      "parents_with_unresolved_ownership": [2, 0],
+      "retained_dma_bytes": [40960, 40960],
+      "reclaimed_dma_bytes": [0, 0]
+    }
+  },
+  "failed_attempts": [
+    {"log": "native-build.log", "status": "FAIL", "reason": "Missing argument at an existing withdrawal call site."},
+    {"log": "run-1.log", "status": "FAIL", "reason": "Non-boot fixture PCI selector absent; ordinary mount returned ENOENT."},
+    {"log": "run-2.log", "status": "FAIL", "reason": "Both lease releases logged; no service acknowledgement or S5 before timeout."}
+  ],
+  "host": {
+    "filesystem_storage_ipc_service": {"status": "PASS", "tests": 487, "log": "host-final.log"},
+    "virtio": {"status": "PASS", "tests": 33, "log": "virtio.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "descriptor_parallel": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"}
+  },
+  "ownership_gates": {
+    "strict": {"status": "FAIL", "references": 71, "before": "before-check.log", "after": "after-check.log"},
+    "no_growth": {"status": "FAIL", "additions": 4, "before": "before-no-growth.log", "after": "after-no-growth.log"},
+    "identical_sites_excluding_line_numbers": true,
+    "historical_sites": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"]
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "native_usb_shutdown_and_reset_regression": "NOT_RUN",
+  "native_c1e10_c1e12_regressions": "NOT_RUN",
+  "publication_failure_compensation": "NOT_RUN",
+  "unexpected_service_loss": "NOT_RUN",
+  "guarded_ordinary_boot": "BLOCKED",
+  "historical_c2c_checksum": "BLOCKED"
+}

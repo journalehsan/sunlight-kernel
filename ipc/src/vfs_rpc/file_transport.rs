@@ -38,6 +38,7 @@ pub const STAT_AT: u64 = 22;
 /// Publish the exact staging description named by the caller's token.
 pub const PUBLISH_PRIVATE: u64 = 23;
 pub const READ_DIRECTORY: u64 = 24;
+pub const SETTLE_SHUTDOWN: u64 = 25;
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub const PRIVATE_DIRECTORY: &str = "/etc/sunlight";
@@ -83,7 +84,7 @@ pub const EMPTY: u64 = 1;
 fn is_file_op(op: u64) -> bool {
     (OPEN..=TRANSFER).contains(&op)
         || matches!(op, PREAD | PUBLISH_PRIVATE | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
-            | INVENTORY_STORAGE | UNMOUNT_STORAGE) || retained_path(op)
+            | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN) || retained_path(op)
 }
 
 pub const HEADER_WORDS: usize = 22;
@@ -235,12 +236,13 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         return Err(ProtocolError::Encoding);
     }
     match request.op {
-        UNMOUNT_STORAGE | INVENTORY_STORAGE => {
+        UNMOUNT_STORAGE | INVENTORY_STORAGE | SETTLE_SHUTDOWN => {
             if request.arg0 != 0 || request.arg1 != 0 || request.length != 0
                 || request.namespace_id != 0 || request.namespace_generation != 0
                 || request.receipt_id != 0 || request.receipt_generation != 0
                 || (request.op == UNMOUNT_STORAGE
                     && request.token & crate::storage::SERVICE_MOUNT_BIT == 0)
+                || (request.op == SETTLE_SHUTDOWN && request.token != 0)
             {
                 return Err(ProtocolError::Encoding);
             }
@@ -630,7 +632,7 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
                 _ => return Err(ProtocolError::Encoding),
             }
         }
-        ABORT_STORAGE | UNMOUNT_STORAGE => {
+        ABORT_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN => {
             if reply.result0 != 0 || reply.result1 != 0 || reply.length != 0 {
                 return Err(ProtocolError::Encoding);
             }

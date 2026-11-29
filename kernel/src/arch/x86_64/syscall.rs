@@ -1196,7 +1196,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         74 => sys_sigreturn(frame),
         75 => sys_secret_publish(frame),
         76 => sys_secret_remove_temp(frame),
-        80 => sys_powerctl(frame.rdi),
+        80 => sys_powerctl(frame),
         81 => sys_get_time_utc(),
         86 => sys_monotonic_ms(),
         #[cfg(all(debug_assertions, feature = "fastlane_measurement_test"))]
@@ -1204,6 +1204,17 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         168 => sys_storage_ctl(frame),
         #[cfg(feature = "vfs_c2j3a_candidate")]
         ::sunlight_ipc::storage::PROTECTED_BOOT_HANDOFF_SYSCALL => sys_protected_boot_handoff(frame),
+        #[cfg(any(feature = "vfs_boot_publication_failure_test", feature = "vfs_boot_service_loss_test"))]
+        0xf1d0 if !linux_compat && frame.rsi == 3 => {
+            if !crate::sched::with_scheduler(|sched| {
+                sched.supervision.is_bootstrap(crate::sched::Scheduler::supervision_identity(
+                    sched.current_process(),
+                ))
+            }) {
+                return ERR_EACCES;
+            }
+            u64::from(crate::vfs_n1j_test::shutdown_inventory("fault fixture", true))
+        }
         #[cfg(feature = "vfs_c2j3a_native_io_test")]
         0xf1d0 if !linux_compat && frame.rsi == 2 => {
             let bootstrap = crate::sched::with_scheduler(|sched| {
@@ -16652,9 +16663,30 @@ fn map_usb_mouse_pages(
 
 /// Syscall: powerctl (80)
 /// Power management: shutdown (0) or reboot (1)
-fn sys_powerctl(command: u64) -> u64 {
+fn sys_powerctl(frame: &mut SyscallFrame) -> u64 {
+    let command = frame.rdi;
     match command {
         0 => {
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            if crate::vfs_n1j_test::orderly_shutdown_required() {
+                crate::vfs_n1j_test::begin_shutdown();
+                return service_file(
+                    frame,
+                    crate::ipc::FileOperation::SettleShutdown,
+                    None,
+                    None,
+                    |_, completion| {
+                        if completion.errno != 0 {
+                            return (-(completion.errno as i64)) as u64;
+                        }
+                        if !crate::vfs_n1j_test::shutdown_inventory("pre-S5", true) {
+                            return (-5i64) as u64;
+                        }
+                        crate::serial_println!("[VFS-SHUTDOWN] settlement confirmed before ACPI S5");
+                        crate::arch::x86_64::acpi::shutdown();
+                    },
+                );
+            }
             crate::serial_println!("[SYSCALL] shutdown requested");
             crate::arch::x86_64::acpi::shutdown();
         }

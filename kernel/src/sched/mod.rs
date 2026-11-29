@@ -2132,11 +2132,7 @@ impl Scheduler {
                 }
                 return idle_rsp;
             }
-            let stack_top = unsafe {
-                core::ptr::addr_of!(CORE_IDLE_STACKS[cpu_id][crate::process::KERNEL_STACK_SIZE - 1])
-                    as u64
-                    + 1
-            };
+            let stack_top = core_idle_stack_top(cpu_id);
             let rsp = build_kernel_idle_frame(stack_top);
             self.set_core_idle_context_rsp(cpu_id, rsp);
             unsafe {
@@ -4322,8 +4318,23 @@ fn build_kernel_idle_frame(stack_top: u64) -> u64 {
     frame_base
 }
 
-static mut CORE_IDLE_STACKS: [[u8; crate::process::KERNEL_STACK_SIZE]; MAX_CORES] =
-    [[0; crate::process::KERNEL_STACK_SIZE]; MAX_CORES];
+/// Per-core static idle stacks.
+///
+/// The 16-byte alignment is a correctness requirement, not an optimisation.
+/// `core_idle_entry` is entered through an `iretq` frame built at
+/// `stack_top - 8`, so the x86-64 SysV ABI contract (`rsp % 16 == 8` on entry
+/// to a function) holds only when `stack_top` is 16-byte aligned. With a
+/// misaligned top, every `format_args!` `rt::Argument` array materialised on
+/// the idle stack landed at an odd address; `core::fmt::Arguments::as_str()`
+/// tests the low bit of that pointer to detect the static-string
+/// representation, so it misclassified a placeholder template as a plain
+/// string and `write_str` dumped `.rodata` (observed as a spurious
+/// "KERNEL PANIC" fragment in the serial log).
+#[repr(align(16))]
+struct CoreIdleStacks([[u8; crate::process::KERNEL_STACK_SIZE]; MAX_CORES]);
+
+static mut CORE_IDLE_STACKS: CoreIdleStacks =
+    CoreIdleStacks([[0; crate::process::KERNEL_STACK_SIZE]; MAX_CORES]);
 
 /// Top-of-stack address of the per-core static idle kernel stack for `cpu_id`.
 ///
@@ -4341,17 +4352,22 @@ pub(crate) fn core_idle_stack_top(cpu_id: usize) -> u64 {
     assert!(cpu_id < MAX_CORES, "invalid logical idle stack owner");
     let cpu = cpu_id;
     unsafe {
-        core::ptr::addr_of!(CORE_IDLE_STACKS[cpu][crate::process::KERNEL_STACK_SIZE - 1]) as u64 + 1
+        let top =
+            core::ptr::addr_of!(CORE_IDLE_STACKS.0[cpu][crate::process::KERNEL_STACK_SIZE - 1])
+                as u64
+                + 1;
+        // The kernel is entered with `rsp = top - 8` via `iretq`, so the SysV
+        // ABI requires `top % 16 == 0`. Enforced here (and by
+        // `CoreIdleStacks`'s 16-byte alignment) so a misaligned idle stack
+        // cannot silently reintroduce the `fmt::Arguments::as_str` misread.
+        assert!(top % 16 == 0, "idle stack top must be 16-byte aligned");
+        top
     }
 }
 
 fn init_core_idle_contexts(online: usize) {
     for core_id in 0..online.min(MAX_CORES) {
-        let stack_top = unsafe {
-            core::ptr::addr_of!(CORE_IDLE_STACKS[core_id][crate::process::KERNEL_STACK_SIZE - 1])
-                as u64
-                + 1
-        };
+        let stack_top = core_idle_stack_top(core_id);
         let idle_rsp = build_kernel_idle_frame(stack_top);
         CORE_STATES[core_id].lock().idle_context_rsp = idle_rsp;
     }

@@ -59,6 +59,8 @@ pub(crate) enum FileOperation<'a> {
     InventoryStorage { index: u64 },
     #[cfg(feature = "vfs_c1e2_test")]
     UnmountStorage { token: u64 },
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    SettleShutdown,
     Open {
         anchor: u64,
         path: &'a str,
@@ -112,6 +114,8 @@ impl FileOperation<'_> {
 
     fn token(&self) -> u64 {
         match *self {
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            Self::SettleShutdown => 0,
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::ObserveMount { .. } => 0,
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
@@ -144,6 +148,8 @@ impl FileOperation<'_> {
 
     fn op(&self) -> u64 {
         match self {
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            Self::SettleShutdown => api::SETTLE_SHUTDOWN,
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
             Self::ObserveMount { path: None } => api::MOUNTINFO,
             #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
@@ -370,6 +376,15 @@ impl Runtime {
         if self.registry.active() != Some(identity.registration) {
             return Err(Error::NotReady);
         }
+        #[cfg(feature = "vfs_c2j3a_candidate")]
+        if crate::vfs_n1j_test::shutdown_started() {
+            match operation.op() {
+                api::SETTLE_SHUTDOWN if self.file_publications.iter().all(Option::is_none)
+                    && crate::process::fd_table::FdTable::service_description_counts() == (0, 0) => {}
+                api::ABORT_STORAGE | api::CLOSE => {}
+                _ => return Err(Error::Busy),
+            }
+        }
         let idx = sched
             .processes
             .iter()
@@ -435,6 +450,8 @@ impl Runtime {
             FileOperation::UnmountStorage { token } => {
                 (api::UNMOUNT_STORAGE, *token, 0, 0, &[][..], None)
             }
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            FileOperation::SettleShutdown => (api::SETTLE_SHUTDOWN, 0, 0, 0, &[][..], None),
             FileOperation::Open { anchor, path, access, mode } => {
                 let receipt = receipt.ok_or(Error::NotReady)?;
                 (
@@ -1179,7 +1196,7 @@ pub(crate) fn file_call(
     let storage = (cfg!(feature = "vfs_c1e1_test") && operation.op() == api::PREPARE_STORAGE)
         || (cfg!(feature = "vfs_c1e2_test")
             && matches!(operation.op(), api::ABORT_STORAGE | api::PUBLISH_STORAGE
-                | api::UNMOUNT_STORAGE | api::INVENTORY_STORAGE));
+                | api::UNMOUNT_STORAGE | api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN));
     let candidate_path = cfg!(feature = "vfs_c2e_candidate")
         && (operation.op() == api::OPEN || api::retained_path(operation.op()) || descriptor.is_some());
     if !routed && !storage && !candidate_path {
@@ -1204,7 +1221,9 @@ pub(crate) fn file_call(
         return Err(Error::Identity);
     }
     #[cfg(feature = "vfs_c1e1_test")]
-    if storage && op != api::INVENTORY_STORAGE && !storage_caller_live(sched, caller, op) {
+    if storage && !matches!(op, api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN)
+        && !storage_caller_live(sched, caller, op)
+    {
         return Err(Error::Identity);
     }
     {

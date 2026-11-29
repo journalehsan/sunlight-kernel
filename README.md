@@ -47,8 +47,9 @@ WiseOwl working together.
 
 ## Philosophy
 
-- **Microkernel by design.** The kernel stays compact. Services, drivers, and
-  filesystems run in user space with clear capability boundaries.
+- **Microkernel by design.** Keep privileged mechanisms in the kernel and
+  move service logic, drivers, and filesystems into user space where the
+  available interfaces allow it.
 - **Small focused tools.** Each component does one job well. The shell is a
   shell. A service manager manages services. Calendar is a calendar.
 - **Shared local state.** sunlight-kv provides lightweight persistent storage
@@ -65,9 +66,35 @@ WiseOwl working together.
 
 ## Architecture
 
-- **Microkernel (Ring 0):** Scheduler, IPC bus, memory manager, and capability broker.
-- **User-space (Ring 3):** Drivers, filesystems, networking, and services.
-- **Helios Subsystem:** Linux binary compatibility — translates Linux syscalls to IPC messages.
+- **Kernel (ring 0)** handles scheduling, memory, IPC, and capabilities. It also
+  retains some hardware drivers and legacy VFS paths.
+- **User space (ring 3)** hosts system services, the TCP/IP stack, and drivers
+  including audio and USB mouse.
+- **Helios** runs Linux applications in ring 3 with Linux syscall handling in
+  the kernel. Service-backed operations use IPC where a route exists.
+
+See the [ownership boundaries](docs/architecture/ownership-boundaries.md) for
+the current split and the build profiles that affect VFS ownership.
+
+## Kernel Minimalism and Ownership Boundaries
+
+SunlightOS is a service-oriented microkernel operating system. Keeping the kernel small is an architectural requirement, not an optional optimization.
+
+- Read [`docs/architecture/ownership-boundaries.md`](docs/architecture/ownership-boundaries.md) before implementing subsystem changes.
+- Keep mechanisms in Ring 0 and policies in Ring 3 whenever possible.
+- Never introduce a second authoritative owner of existing subsystem state.
+- Never bypass an existing userspace service merely because a direct kernel implementation is easier or faster to develop.
+- Bootstrap mechanisms must not silently become permanent runtime implementations.
+- The existence of a userspace service does not prove that its responsibilities are actually handled in userspace.
+- Prefer extending existing IPC contracts over introducing new kernel-resident implementations.
+- Kernel growth must have an explicit architectural justification.
+- Performance alone is not sufficient justification for moving a userspace subsystem into the kernel. Measure first, optimize IPC second.
+- Document any ownership boundary changes and add regression tests to prevent architectural drift.
+
+We plan to make the kernel more compact by moving service responsibilities into
+Ring 3 and retiring legacy kernel paths once their replacements are verified.
+
+When in doubt, preserve the microkernel architecture rather than choosing the shortest implementation path.
 
 ## Milestone
 

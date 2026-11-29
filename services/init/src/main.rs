@@ -323,7 +323,7 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
         #[cfg(feature = "zram-pressure-test")]
         run_zram_pressure(ep, &mut registry);
         #[cfg(feature = "vfs-protected-boot")]
-        let boot = sunlight_ipc::storage::mount_fat32(0, 0, |op, value, pointer| {
+        let handoff = |op, value, pointer| {
             let result = unsafe { sunlight_libc::sys::syscall3(
                 sunlight_ipc::storage::PROTECTED_BOOT_HANDOFF_SYSCALL, op, value, pointer,
             ) } as i64;
@@ -331,7 +331,30 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
                 error if error < 0 => Err(error),
                 result => Ok(result as u64),
             }
-        });
+        };
+        #[cfg(feature = "vfs-boot-publication-failure")]
+        {
+            use sunlight_ipc::storage as api;
+            for _ in 0..2 {
+                assert_eq!(handoff(api::MOUNT_FAT32, 0, 0), Err(-5));
+            }
+            let receipt = handoff(api::MOUNT_FAT32, 0, 0).expect("protected preparation");
+            assert_eq!(handoff(api::ABORT_PREPARATION, receipt, 0), Ok(0));
+            let stale = handoff(api::PUBLISH_PREPARATION, receipt, 0);
+            assert!(stale.is_err());
+            debug_log("[BOOT-FAILURE] compensated preparation; stale publication rejected");
+            assert_eq!(api::mount_fat32(0, 0, handoff), Err(-116));
+            let ordinary = sunlight_libc::spawn(
+                b"/bin/cat", &[b"cat", b"--protected-boot-io", b"unpublished"], None,
+            );
+            assert_eq!(ordinary, Err(sunlight_libc::Errno::Failed));
+            debug_log("[BOOT-FAILURE] ordinary launch admission rejected");
+            qualify_fault_inventory();
+        }
+        #[cfg(all(feature = "vfs-protected-boot", not(feature = "vfs-boot-publication-failure")))]
+        let boot = sunlight_ipc::storage::mount_fat32(0, 0, handoff);
+        #[cfg(feature = "vfs-boot-publication-failure")]
+        let boot: Result<(), i64> = Err(-5);
         #[cfg(feature = "vfs-protected-boot")]
         if boot.is_err() {
             debug_log("[VFS-C2J3A] protected FAT publication failed");
@@ -1331,6 +1354,11 @@ fn qualify_protected_boot_io() -> ! {
     assert_eq!((other.1, other.2), (2, 0));
     assert_ne!(other.0 & api::SERVICE_MOUNT_BIT, 0);
     assert_ne!(boot.0, other.0);
+    #[cfg(feature = "vfs-boot-service-loss")]
+    {
+        probe(b"service-loss");
+        qualify_fault_inventory();
+    }
     probe(b"coexist");
     assert_eq!(mount(b"/boot"), Some(boot));
 
@@ -1349,5 +1377,23 @@ fn qualify_protected_boot_io() -> ! {
     debug_log("[BOOT-IO] Helios stat openat read seek close PASS");
     assert_eq!(unsafe { sunlight_libc::sys::syscall2(0xf1d0, 0, 2) }, 1);
     debug_log("[BOOT-IO] all consumer acknowledgements complete");
+    child(b"/bin/storagectl", &[b"storagectl", b"mount", b"2", b"/mnt"], 0);
+    assert_eq!(mount(b"/mnt").map(|row| (row.1, row.2)), Some((2, 0)));
     sunlight_libc::power::shutdown();
+}
+
+#[cfg(any(feature = "vfs-boot-publication-failure", feature = "vfs-boot-service-loss"))]
+fn qualify_fault_inventory() -> ! {
+    let deadline = sunlight_ipc::monotonic_millis() + 5000;
+    loop {
+        if unsafe { sunlight_libc::sys::syscall2(0xf1d0, 0, 3) } == 1 {
+            break;
+        }
+        assert!(sunlight_ipc::monotonic_millis() < deadline);
+        sunlight_libc::yield_now();
+    }
+    debug_log("[BOOT-FAULT] zero unresolved ownership");
+    loop {
+        sunlight_libc::yield_now();
+    }
 }

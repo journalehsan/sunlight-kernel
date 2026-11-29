@@ -8,6 +8,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import time
 
 from vfs_native_multi_virtio import configure_implicit
 
@@ -25,9 +26,25 @@ MARKERS = (
     "[BOOT-IO] pre-poweroff service_descriptions=0 refs=0",
     "[BOOT-IO] pre-poweroff acknowledged service closes=8",
     "[BOOT-IO] all consumer acknowledgements complete",
-    "[SYSCALL] shutdown requested",
-    "[ACPI] Shutdown:",
 )
+PANIC_MARKERS = ("panicked at ", "Stop code: KERNEL_PANIC")
+
+
+def verify_service_loss(serial):
+    if (any(marker in serial for marker in PANIC_MARKERS)
+            or "[BOOT-IO] persistent kernel boot attachments=0" not in serial
+            or "[BOOT-LOSS] retiring VFS with two live descriptions" not in serial
+            or serial.count("[BOOT-LOSS] stale read and new open rejected") != 2
+            or "[BOOT-LOSS] descriptions closed" not in serial
+            or "[VFS-SHUTDOWN] fault fixture descriptions=0 refs=0" not in serial):
+        raise RuntimeError("missing live service-loss evidence or kernel panic")
+    for parent in (1, 2):
+        if (f"committed parent={parent}" not in serial
+                or f"[VFS-SHUTDOWN] fault fixture parent={parent} status=Vacant committed=None "
+                   "active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) "
+                   "flush_pending=false retained_data=0 unresolved=false retained_dma=20480 "
+                   "reclaimed_dma=0" not in serial):
+            raise RuntimeError(f"parent {parent}: missing independent fault settlement")
 
 
 def prepare(work, name, files):
@@ -74,6 +91,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=pathlib.Path)
     parser.add_argument("work", type=pathlib.Path)
+    parser.add_argument("--delayed", action="store_true")
+    parser.add_argument("--fault", choices=("publication", "service-loss"))
     args = parser.parse_args()
     work = args.work
     work.mkdir()
@@ -97,17 +116,76 @@ def main():
         drives += ["-drive", f"file={image},format=raw,if=none,id={name},cache=writeback",
                    "-device", f"virtio-blk-pci,drive={name},disable-modern=on,addr={slot:#x}"]
     with (work / "qemu.log").open("wb") as log:
-        subprocess.run([
+        command = [
             "qemu-system-x86_64", "-m", "2048M", "-smp", "1", "-cpu", "max",
             "-display", "none", "-no-reboot", "-nic", "none", "-boot", "d",
             "-cdrom", str(iso), "-serial", f"file:{work / 'serial.log'}", *drives,
-        ], stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
+        ]
+        if args.fault:
+            with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as guest:
+                try:
+                    deadline = time.monotonic() + 90
+                    serial_path = work / "serial.log"
+                    serial = ""
+                    while guest.poll() is None and time.monotonic() < deadline:
+                        if serial_path.exists():
+                            serial = serial_path.read_text(errors="replace")
+                            if any(marker in serial for marker in (
+                                "[BOOT-FAULT] zero unresolved ownership", *PANIC_MARKERS,
+                            )):
+                                break
+                        time.sleep(0.25)
+                finally:
+                    if guest.poll() is None:
+                        guest.terminate()
+                        guest.wait(timeout=10)
+        else:
+            subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
     serial = (work / "serial.log").read_text(errors="replace")
+    if args.fault:
+        verify(work, "boot", boot_files)
+        verify(work, "other", other_files)
+        if "[ACPI] Shutdown:" in serial or "[BOOT-FAULT] zero unresolved ownership" not in serial:
+            raise RuntimeError("missing fault settlement evidence or unexpected S5")
+        if args.fault == "publication":
+            if ("[BOOT-FAILURE] compensated preparation; stale publication rejected" not in serial
+                    or "[BOOT-FAILURE] ordinary launch admission rejected" not in serial
+                    or "committed parent=1" in serial):
+                raise RuntimeError("missing protected publication compensation evidence")
+        else:
+            verify_service_loss(serial)
+        print("PASS: guest fault markers, settlement and both closed images")
+        return
     position = 0
-    for marker in MARKERS:
+    shutdown_markers = (
+        "[VFS-SHUTDOWN] before descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] synchronized lease=",
+        "[VFS-SHUTDOWN] released lease=",
+        "[VFS-SHUTDOWN] synchronized lease=",
+        "[VFS-SHUTDOWN] released lease=",
+        "[VFS-SHUTDOWN] service settlement complete",
+        *(("[VFS-SHUTDOWN] acknowledgement held",
+           "[VFS-SHUTDOWN] acknowledgement released") if args.delayed else ()),
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] settlement confirmed before ACPI S5",
+        "[ACPI] Shutdown:",
+    )
+    for marker in MARKERS + shutdown_markers:
         position = serial.index(marker, position) + len(marker)
 
-    before_poweroff = serial.split("[SYSCALL] shutdown requested", 1)[0]
+    if serial.index("[ACPI] Shutdown:") < serial.index(shutdown_markers[-2]):
+        raise RuntimeError("ACPI S5 preceded confirmed settlement")
+    for parent in (1, 2):
+        expected = (
+            f"[VFS-SHUTDOWN] pre-S5 parent={parent} status=Vacant committed=None "
+            "active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) "
+            "flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+        )
+        if expected not in serial:
+            raise RuntimeError(f"parent {parent}: missing settled inventory")
+        if f"[VFS-SHUTDOWN] before parent={parent} status=Active committed=Some(" not in serial:
+            raise RuntimeError(f"parent {parent}: missing committed attachment at start")
+    before_poweroff = serial.split("[VFS-SHUTDOWN] before descriptions=", 1)[0]
     installed = re.findall(r"installed service description pid=(\d+) linux=(true|false) fd=\d+ epoch=(\d+)",
                            before_poweroff)
     closed = re.findall(r"service close acknowledged pid=(\d+) epoch=(\d+) errno=0\b",

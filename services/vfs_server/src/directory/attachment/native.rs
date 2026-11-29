@@ -560,6 +560,12 @@ fn settle(lease: &Lease) -> Result<(), Error> {
 }
 
 #[cfg(feature = "vfs-c1e2-test")]
+fn log_shutdown_progress(event: &str, lease: u64) {
+    let message = alloc::format!("[VFS-SHUTDOWN] {event} lease={lease}");
+    unsafe { sunlight_libc::sys::syscall2(99, message.as_ptr() as u64, message.len() as u64) };
+}
+
+#[cfg(feature = "vfs-c1e2-test")]
 #[derive(Default)]
 pub struct RetainedStorage {
     retained: alloc::vec::Vec<(sunlight_ipc::vfs_rpc::lifecycle::Caller, u64, u64, Ready)>,
@@ -596,14 +602,24 @@ impl RetainedStorage {
         namespace: &DirectoryNamespace<Device>,
         epoch: u64,
         token: u64,
+        shutdown: bool,
     ) -> Result<(), u64> {
         let id = sunlight_ipc::storage::local_mount_id(epoch, token).ok_or(116u64)?;
         let owner = namespace.attachment_owner().map_err(storage_errno)?;
-        let mut work = owner.lock().prepare_device_withdrawal(id)
-            .map_err(|error| storage_errno(error.into()))?;
+        let mut work = {
+            let mut owner = owner.lock();
+            if shutdown {
+                owner.prepare_shutdown_withdrawal(id)
+            } else {
+                owner.prepare_device_withdrawal(id)
+            }
+        }.map_err(|error| storage_errno(error.into()))?;
         let lease = work.device().lease.clone();
         let withdrawal = (|| {
             work.synchronize()?;
+            if shutdown {
+                log_shutdown_progress("synchronized", lease.0);
+            }
             #[cfg(feature = "vfs-c2j1a-native-test")]
             fixture_lease_log("synchronized", lease.0);
             lease.control(0x106)?;
@@ -613,6 +629,9 @@ impl RetainedStorage {
             if released.is_ok() {
                 assert_eq!(call(0x10d, 0, 0, lease.0), u64::MAX);
                 fixture_lease_log("stale lease rejected", lease.0);
+            }
+            if shutdown && released.is_ok() {
+                log_shutdown_progress("released", lease.0);
             }
             released
         })();
@@ -643,7 +662,7 @@ impl RetainedStorage {
         let request = api::Request::decode(bytes).ok()?;
         if request.registration != registration
             || !matches!(request.op, api::PREPARE_STORAGE | api::ABORT_STORAGE | api::PUBLISH_STORAGE
-                | api::INVENTORY_STORAGE | api::UNMOUNT_STORAGE)
+                | api::INVENTORY_STORAGE | api::UNMOUNT_STORAGE | api::SETTLE_SHUTDOWN)
         {
             return None;
         }
@@ -678,8 +697,39 @@ impl RetainedStorage {
                 log("[VFS-C1E5] ordinary mount inventory reached runtime owner");
             }
             api::UNMOUNT_STORAGE => {
-                if let Err(errno) = Self::unmount(namespace, registration.epoch, request.token) {
+                if let Err(errno) = Self::unmount(namespace, registration.epoch, request.token, false) {
                     reply.errno = errno;
+                }
+            }
+            api::SETTLE_SHUTDOWN => {
+                let result = (|| {
+                    if !retained.is_empty() {
+                        return Err(16);
+                    }
+                    let owner = namespace.attachment_owner().map_err(storage_errno)?;
+                    loop {
+                        let Some(id) = owner.lock().next_shutdown_attachment() else {
+                            break;
+                        };
+                        let token = sunlight_ipc::storage::service_mount_id(registration.epoch, id)
+                            .ok_or(75u64)?;
+                        Self::unmount(namespace, registration.epoch, token, true)?;
+                    }
+                    Ok(())
+                })();
+                if let Err(errno) = result {
+                    reply.errno = errno;
+                    log_shutdown_progress("failed", errno);
+                } else {
+                    log("[VFS-SHUTDOWN] service settlement complete");
+                    #[cfg(feature = "vfs-shutdown-delay-test")]
+                    {
+                        log("[VFS-SHUTDOWN] acknowledgement held");
+                        for _ in 0..32 {
+                            sunlight_libc::yield_now();
+                        }
+                        log("[VFS-SHUTDOWN] acknowledgement released");
+                    }
                 }
             }
             api::ABORT_STORAGE => {
@@ -700,6 +750,11 @@ impl RetainedStorage {
                         let Ready { reservation, backend, lease } = ready;
                         let mut backend = Some(backend);
                         let installed = (|| {
+                            #[cfg(feature = "vfs-boot-publication-failure")]
+                            if reservation.protected_boot {
+                                log("[BOOT-FAILURE] rejected before committed insertion");
+                                return Err(Error::Stale);
+                            }
                             service_mount_id(registration.epoch, 256).ok_or(Error::Stale)?;
                             if call(0x10b, 0, 0, lease.0) != 0 {
                                 return Err(Error::Stale);
@@ -800,7 +855,7 @@ impl RetainedStorage {
             let (_, _, _, ready) = retained.swap_remove(index);
             abort_ready(ready, log).expect("unacknowledged preparation settlement");
         } else if reply.op == api::PUBLISH_STORAGE && reply.errno == 0 {
-            if Self::unmount(namespace, registration.epoch, reply.result0).is_err() {
+            if Self::unmount(namespace, registration.epoch, reply.result0, false).is_err() {
                 log("[VFS-C1E10] compensation uncertain; retiring runtime owner");
                 sunlight_ipc::ProcessExit::exit(1);
             }
@@ -836,6 +891,17 @@ fn prepare_retained(
 ) -> Result<Ready, Error> {
     let target = core::str::from_utf8(request.payload).map_err(|_| Error::Stale)?;
     let protected_boot = request.arg1 == sunlight_ipc::storage::PROTECTED_BOOT_ATTACHMENT;
+    #[cfg(feature = "vfs-boot-publication-failure")]
+    let attempt = {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+        static PREPARES: AtomicUsize = AtomicUsize::new(0);
+        if protected_boot { Some(PREPARES.fetch_add(1, Ordering::Relaxed)) } else { None }
+    };
+    #[cfg(feature = "vfs-boot-publication-failure")]
+    if attempt == Some(0) {
+        log("[BOOT-FAILURE] rejected before lease acquisition");
+        return Err(Error::Stale);
+    }
     let reservation = namespace.reserve_device_attachment(target, protected_boot)?;
     let generation = call(0x10a, request.request_id, 0, request.registration.epoch);
     if generation == u64::MAX {
@@ -855,7 +921,15 @@ fn prepare_retained(
         }
         log(&alloc::format!("[VFS-C2J1A-NATIVE] extent boundary reads and writes rejected lease={generation}"));
     }
-    let prepared = stage_reserved(reservation, lease.clone()).and_then(|mut ready| {
+    let stage = || {
+        #[cfg(feature = "vfs-boot-publication-failure")]
+        if attempt == Some(1) {
+            log("[BOOT-FAILURE] rejected after lease acquisition");
+            return Err(Error::Stale);
+        }
+        stage_reserved(reservation, lease.clone())
+    };
+    let prepared = stage().and_then(|mut ready| {
         if cfg!(feature = "vfs-c2i1-candidate") {
             if protected_boot && target == "/state"
                 && matches!(ready.backend.stat("/users"), Err(FsError::NotFound))

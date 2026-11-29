@@ -83,6 +83,26 @@ fn protected_fat_publication_preserves_access_and_rejects_withdrawal() {
 }
 
 #[test]
+fn protected_shutdown_requires_close_and_successful_sync_before_withdrawal() {
+    let (mut vfs, disk) = fixture();
+    let backend = FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());
+    let id = vfs.publish_retained_device("/mnt", 42, true, || backend).unwrap();
+    let file = vfs.open("/mnt/HELLO.TXT").unwrap();
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::PermissionDenied));
+    assert_eq!(vfs.prepare_shutdown_withdrawal(id).err(), Some(FsError::Busy));
+    vfs.close(file).unwrap();
+    let mut work = vfs.prepare_shutdown_withdrawal(id).unwrap();
+    disk.fail_sync.set(true);
+    assert_eq!(work.synchronize(), Err(FsError::Io));
+    assert_eq!(vfs.finish_device_withdrawal(&work), Err(FsError::Busy));
+    assert_eq!(vfs.next_shutdown_attachment(), Some(id));
+    disk.fail_sync.set(false);
+    work.synchronize().unwrap();
+    vfs.finish_device_withdrawal(&work).unwrap();
+    assert_eq!(vfs.next_shutdown_attachment(), None);
+}
+
+#[test]
 fn attached_fat_keeps_renamed_roots_and_descendants() {
     let (mut vfs, disk) = fixture();
     let backend = || FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());

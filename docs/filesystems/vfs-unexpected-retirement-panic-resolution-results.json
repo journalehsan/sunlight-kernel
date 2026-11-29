@@ -1,0 +1,398 @@
+{
+ "milestone": "VFS-C2J3C1",
+ "status": "PASS",
+ "scope": "Native unexpected VFS service-loss retirement (multi-parent) now completes without a kernel panic; both physical parents settle independently.",
+ "evidence_root": "target/vfs-unexpected-retirement-panic-resolution",
+ "nothing_committed": true,
+ "baseline_replay": {
+  "status": "FAIL",
+  "serial": "original-reproduction/serial.log",
+  "reason": "Corrupted settlement output; no terminal ownership inventory."
+ },
+ "tightened_harness": {
+  "status": "PASS",
+  "five_source_built_traces_accepted": true,
+  "missing_either_parent_rejected": true,
+  "original_reproduction_rejected": true,
+  "additional_guest": {
+   "kind": "Saved corrected ELF with fresh disk fixtures",
+   "serial": "harness-verification-run/serial.log",
+   "per_parent_settlement": "PASS",
+   "closed_image_fat_and_payload_verification": "PASS"
+  }
+ },
+ "root_cause": {
+  "location": "kernel/src/sched/mod.rs: core_idle_stack_top / build_kernel_idle_frame / CORE_IDLE_STACKS",
+  "summary": "The per-core static idle stacks had alignment 1, so core_idle_stack_top() produced an odd stack top. build_kernel_idle_frame enters core_idle_entry via iretq with rsp = top - 8, violating the x86-64 SysV ABI (rsp % 16 == 8 at a function entry). On the misaligned idle stack every format_args! rt::Argument array landed at an odd address; fmt::Arguments::as_str() tests the low bit of that pointer to detect the static-string representation, so it misclassified a placeholder-bearing Arguments as a plain &str and the core::fmt fast path dumped .rodata from the template pointer.",
+  "mechanism": [
+   "Arguments is { template: NonNull<u8>, args: NonNull<rt::Argument> }.",
+   "as_str() returns Some(str::from_raw_parts(template, args >> 1)) iff (args & 1) == 1 (core/src/fmt/mod.rs).",
+   "With an odd idle-stack Argument array, as_str() false-positives and write_str() emits template[..args>>1] bytes.",
+   "The dumped .rodata contained the literal format strings of the VFS-C1E2 line and of panic/alloc_error, so the serial trace falsely looked like \"KERNEL PANIC / Out of memory\"."
+  ],
+  "object_identity": "settle_retired -> settle_parent (per Qualification) -> Probe::barrier -> confirm/verify; corruption occurred on the per-core idle stack CORE_IDLE_STACKS[cpu], not on any heap or process kernel stack.",
+  "retirement_state": "Both committed attachments (parent 1 boot, parent 2 /mnt) had a retired image lease with image_retired set and lease status Vacant; the panic interrupted formatting of the C1E2 settlement print, not the settlement itself.",
+  "measured_idle_stack": {
+   "rsp_at_settle_parent_entry_before_fix": "0xffffffff917f0261 (odd)",
+   "rsp_after_fix": "0xffffffff917f1268 (rsp % 16 == 8)",
+   "max_depth_bytes": 1848,
+   "stack_size_bytes": 32768,
+   "stack_overflow": false
+  },
+  "historical_corrections_reviewed": {
+   "C1E6A": "Post-probe retirement: bulk exit cleanup consumed the retired alias. Not the current cause.",
+   "C1E6B": "Ownership<64>::new materialised a 6.5 KiB temporary below the kernel stack during VFS registration. Same class (large temporary / stack layout) but a different mechanism.",
+   "C2H": "Descriptor incarnation corrections; unchanged and re-verified by the 21 descriptor tests."
+  }
+ },
+ "correction": {
+  "file": "kernel/src/sched/mod.rs",
+  "changes": [
+   "CORE_IDLE_STACKS is now CoreIdleStacks([[u8; KERNEL_STACK_SIZE]; MAX_CORES]) with #[repr(align(16))].",
+   "core_idle_stack_top() is the single authority for the idle stack top and asserts top % 16 == 0.",
+   "init_core_idle_contexts() and Scheduler::pick_next() both call core_idle_stack_top()."
+  ],
+  "preserved": [
+   "incarnation-aware descriptor retirement",
+   "exact reference accounting",
+   "independent physical parent ownership",
+   "authenticated service epoch validation",
+   "confirmed transport settlement",
+   "protected boot authorization",
+   "fail-closed pathname and descriptor behaviour",
+   "32 KiB kernel stack (KERNEL_STACK_SIZE unchanged)"
+  ],
+  "not_done": [
+   "panic suppression",
+   "weakened ownership assertions",
+   "unconditional cleanup",
+   "stack-size increase",
+   "new retirement framework"
+  ],
+  "artifact_sha256": "f2933a3d85ab23067e598c78c88ecdb1333c3a86deff753839e09b48fcf811b1"
+ },
+ "native_acceptance": {
+  "environment": "single vCPU, 2 GiB, single-vCPU qualification environment",
+  "build": "SUNLIGHT_VFS_C2B_PCI=00:0b.0 cargo build --package sunlight-kernel --release --features vfs_boot_service_loss_test",
+  "harness": "python3 tools/test_vfs_protected_boot_io.py <elf> <dir> --fault service-loss",
+  "source_built_fresh": true,
+  "runs": {
+   "run-1": {
+    "serial": "service-loss-run-1/serial.log",
+    "committed_parent_1": true,
+    "committed_parent_2": true,
+    "stale_read_and_new_open_rejected": 2,
+    "descriptions_closed": true,
+    "zero_unresolved_ownership": true,
+    "acpi_s5": 0,
+    "kernel_panic_fragments": 0,
+    "boot_image_hash_unchanged": true,
+    "boot_image_sha256": "1fa3d4e051546e36be36a5268593bb218abb63e09e8c300d10ea82d7c943b677",
+    "per_parent": {
+     "2": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     },
+     "1": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     }
+    }
+   },
+   "run-2": {
+    "serial": "service-loss-run-2/serial.log",
+    "committed_parent_1": true,
+    "committed_parent_2": true,
+    "stale_read_and_new_open_rejected": 2,
+    "descriptions_closed": true,
+    "zero_unresolved_ownership": true,
+    "acpi_s5": 0,
+    "kernel_panic_fragments": 0,
+    "boot_image_hash_unchanged": true,
+    "boot_image_sha256": "e6215289a67b0c0143ed4c362cd5ded238f71db43d96ee58d7182960758dc84f",
+    "per_parent": {
+     "2": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     },
+     "1": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     }
+    }
+   },
+   "run-3": {
+    "serial": "service-loss-run-3/serial.log",
+    "committed_parent_1": true,
+    "committed_parent_2": true,
+    "stale_read_and_new_open_rejected": 2,
+    "descriptions_closed": true,
+    "zero_unresolved_ownership": true,
+    "acpi_s5": 0,
+    "kernel_panic_fragments": 0,
+    "boot_image_hash_unchanged": true,
+    "boot_image_sha256": "4ac39a10871d1cb359e877c9183f2190826d21c079f8140518054b1fcc47a0fc",
+    "per_parent": {
+     "2": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     },
+     "1": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     }
+    }
+   },
+   "run-4": {
+    "serial": "service-loss-run-4/serial.log",
+    "committed_parent_1": true,
+    "committed_parent_2": true,
+    "stale_read_and_new_open_rejected": 2,
+    "descriptions_closed": true,
+    "zero_unresolved_ownership": true,
+    "acpi_s5": 0,
+    "kernel_panic_fragments": 0,
+    "boot_image_hash_unchanged": true,
+    "boot_image_sha256": "8ff0b331fda293f90029f9f2192b160f437cbef93a2bfde51612b9803b9e1859",
+    "per_parent": {
+     "2": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     },
+     "1": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     }
+    }
+   },
+   "run-5": {
+    "serial": "service-loss-run-5/serial.log",
+    "committed_parent_1": true,
+    "committed_parent_2": true,
+    "stale_read_and_new_open_rejected": 2,
+    "descriptions_closed": true,
+    "zero_unresolved_ownership": true,
+    "acpi_s5": 0,
+    "kernel_panic_fragments": 0,
+    "boot_image_hash_unchanged": true,
+    "boot_image_sha256": "f1c40901f25909076c015f2878461ff3cde1529a43e5190d009b8cbd252f2135",
+    "per_parent": {
+     "2": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     },
+     "1": {
+      "status": "Vacant",
+      "committed": "None",
+      "active_lease": "false",
+      "pending_blocks": 0,
+      "transport_pending": "false",
+      "mapping_users": "Some(0)",
+      "flush_pending": "false",
+      "retained_data": 0,
+      "unresolved": "false",
+      "retained_dma": 20480,
+      "reclaimed_dma": 0
+     }
+    }
+   }
+  },
+  "all_runs_pass": true
+ },
+ "per_parent_accounting": {
+  "active_leases": 0,
+  "committed_attachments": 0,
+  "outstanding_requests": 0,
+  "mapping_users": 0,
+  "pending_flushes": 0,
+  "unresolved_ownership": 0,
+  "retained_transport_buffers_bytes_per_parent": 20480,
+  "reclaimed_dma_bytes": 0,
+  "note": "The 20 KiB per-parent transport allocation (4 queue pages + 1 request page) is the retained, permanently pinned device DMA that the isolated fixture does not tear down. It is a device allocation, not an outstanding lease obligation; it matches the orderly-shutdown fixture."
+ },
+ "regressions": {
+  "publication_failure_4_cases": {
+   "status": "PASS",
+   "log": "publication-failure/serial.log",
+   "boundaries": [
+    "rejected before lease acquisition",
+    "rejected after lease acquisition",
+    "compensated preparation; stale publication rejected",
+    "rejected before committed insertion"
+   ],
+   "ordinary_launch": "rejected"
+  },
+  "orderly_shutdown_normal": {
+   "status": "PASS",
+   "log": "orderly-normal/serial.log"
+  },
+  "orderly_shutdown_delayed": {
+   "status": "PASS",
+   "log": "orderly-delayed/serial.log"
+  },
+  "native_and_helios_protected_boot_io": {
+   "status": "PASS",
+   "log": "orderly-normal/serial.log"
+  },
+  "independent_multi_parent_storage_ownership": {
+   "status": "PASS",
+   "runs": "service-loss-run-1..5 + orderly-normal"
+  },
+  "c2h_descriptor_incarnation": {
+   "status": "PASS",
+   "tests": 21,
+   "log": "descriptor.log"
+  },
+  "c1e6a_c1e6b_retirement_and_stack": {
+   "status": "PASS",
+   "note": "covered by --c1e12 replay + descriptor suite; kernel stack unchanged"
+  },
+  "filesystem_storage_ipc_service": {
+   "status": "PASS",
+   "tests": 487,
+   "log": "host.log"
+  },
+  "virtio": {
+   "status": "PASS",
+   "tests": 33,
+   "log": "virtio.log"
+  },
+  "registration": {
+   "status": "PASS",
+   "tests": 121,
+   "log": "registration.log"
+  },
+  "descriptor_parallel": {
+   "status": "PASS",
+   "tests": 21,
+   "threads": 8,
+   "log": "descriptor.log"
+  },
+  "release_builds": {
+   "production": "PASS",
+   "candidate": "PASS",
+   "candidate_compressed_resources": "PASS"
+  },
+  "c1e10_c1e12_saved_elf_replay": {
+   "status": "PASS",
+   "runs": 6,
+   "fsinfo": [
+    "populated",
+    "unknown"
+   ],
+   "kind": "saved-image replay"
+  },
+  "native_busy_shutdown_retry": "NOT_RUN",
+  "usb_shutdown_and_reset": "NOT_RUN"
+ },
+ "ownership_guards": {
+  "strict": {
+   "status": "FAIL",
+   "references": 71,
+   "log": "after-check.log",
+   "before_log": "before-check.log",
+   "changed": false
+  },
+  "no_growth": {
+   "status": "FAIL",
+   "additions": 4,
+   "log": "after-no-growth.log",
+   "before_log": "before-no-growth.log",
+   "changed": false
+  },
+  "identical_sites_excluding_line_numbers": true,
+  "historical_sites": [
+   "storage::mount",
+   "linux_procfs::mountinfo_snapshot",
+   "sys_linux_statfs",
+   "process::mmap::sys_mmap"
+  ]
+ },
+ "guarded_ordinary_boot": "BLOCKED",
+ "historical_c2c_checksum": "BLOCKED",
+ "failures_preserved": [
+  "target/vfs-protected-boot-failure-closure/service-loss-run-3",
+  "target/vfs-protected-boot-failure-closure/service-loss-run-4"
+ ]
+}

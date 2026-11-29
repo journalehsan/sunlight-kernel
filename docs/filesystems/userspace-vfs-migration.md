@@ -3778,6 +3778,51 @@ settlement remain **NOT_RUN**. Guarded boot and the historical C2C checksum
 remain **BLOCKED**. [Native I/O report](vfs-native-protected-boot-io.md) ·
 [Results](vfs-native-protected-boot-io-results.json)
 
+VFS-C2J3A-Native-Settlement is **PARTIAL** after source audit and focused
+host regressions. The protected post-install rejection path relies on exact
+service retirement, while the supported ACPI power syscall omits ownership
+settlement. Native failure compensation, authenticated service loss and a
+corrected shutdown trace still require separate guest runs before runtime
+FAT constructor retirement.
+[Settlement audit](vfs-protected-boot-settlement.md) ·
+[Results](vfs-protected-boot-settlement-results.json)
+
+VFS-C2J3B connects the opt-in candidate's supported orderly power syscall to
+authenticated VFS settlement. Native VirtIO shutdown now proves that both
+committed attachments synchronize and both leases become vacant before S5,
+including with a delayed VFS acknowledgement. Production ownership cutover,
+native USB shutdown, and fault qualification remain separate gates.
+[Shutdown settlement](vfs-orderly-shutdown-settlement.md) ·
+[Results](vfs-orderly-shutdown-settlement-results.json)
+
+VFS-C2J3C is **PARTIAL**. The native protected publication rejection cases
+compensated three leases and kept ordinary launch closed. Native loss of the
+shared service denied stale reads and new opens, but a retirement panic left
+settlement unconfirmed. Both closed images passed read-only FAT checks and
+byte comparison. Global constructor retirement remains pending.
+[Failure closure](vfs-protected-boot-failure-closure.md) ·
+[Results](vfs-protected-boot-failure-closure-results.json)
+
+VFS-C2J3C1 resolves that retirement panic: the per-core static idle stacks were
+declared with alignment 1, so the idle stack top could be odd and the
+`format_args!` placeholder array landed at an unaligned address that made
+`Arguments::as_str` misread the C1E2 settlement line. A single
+`#[repr(align(16))]` `CoreIdleStacks` wrapper with `core_idle_stack_top` as the
+sole alignment-checked authority corrects it without changing the 32 KiB
+`KERNEL_STACK_SIZE`, suppressing the panic or weakening any ownership
+assertion. Five fresh source-built single-vCPU, 2 GiB guest runs now retire the
+authenticated service, reject stale reads and new opens, keep ordinary
+admission closed with no FAT fallback, settle both committed physical parents
+independently and reach `[BOOT-FAULT] zero unresolved ownership` with no
+`[ACPI] Shutdown:`. The fault harness now requires separate settled inventories
+for both parents and zero descriptor references; it also passed a fresh guest
+boot of the saved corrected ELF. The wider milestone is **PARTIAL** because both
+unchanged ownership guards still fail and guarded ordinary boot and the
+historical C2C checksum remain **BLOCKED**; native busy-admission retry and USB
+shutdown stay **NOT_RUN**.
+[Panic resolution](vfs-unexpected-retirement-panic-resolution.md) ·
+[Results](vfs-unexpected-retirement-panic-resolution-results.json)
+
 The remaining cutover must qualify the protected and shared-worker paths in guarded native
 boot, install authoritative root and cwd admission for remaining ordinary
 callers, publish the remaining exclusive persistent mounts and runtime

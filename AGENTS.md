@@ -3,15 +3,34 @@
 ## Project Structure & Module Organization
 
 SunlightOS is a Rust workspace for a small OS kernel and supporting crates.
-The root `Cargo.toml` lists four members: `kernel/`, `ipc/`, `drivers/`, and
-`compat-linux/`. Kernel code lives in `kernel/src/`, with architecture-specific
+The root `Cargo.toml` lists the workspace members. Kernel code lives in
+`kernel/src/`, with architecture-specific
 x86_64 code under `kernel/src/arch/x86_64/`, memory management under
 `kernel/src/memory/`, and scheduler code under `kernel/src/sched/`. Shared IPC
-types belong in `ipc/src/`; driver framework code belongs in `drivers/src/`;
-Linux compatibility work belongs in `compat-linux/src/`. Wise Owl cognitive
+types belong in `ipc/src/`. The `drivers/` crate is a stub. Active drivers
+live in the kernel, shared crates, and user-space services. Helios code spans
+`compat-linux/` and kernel syscall and process code. Wise Owl cognitive
 services live in `wiseowl-memory/`, `wiseowl-memorydb/`, `wiseowl-index/`, and
 `wiseowl-brain/`. Build and boot helper scripts are in `tools/`, and bootloader
 configuration is in `limine.cfg`.
+
+## Kernel and User-Space Ownership
+
+Read the [ownership boundaries](docs/architecture/ownership-boundaries.md)
+before changing syscall routing, drivers, filesystems, networking, or service
+startup. Trace the normal entry point through dispatch to the code that owns
+the live state. Check ordinary builds and relevant feature-gated paths.
+
+- Extend the existing user-space owner for service behavior, protocol logic,
+  and policy. Reuse its IPC interface or extend it when needed.
+- Keep kernel additions scoped to the privileged operation or mechanism that
+  requires ring 0. For a new kernel responsibility, document the reason and
+  the interface exposed to the user-space owner.
+- Avoid adding a parallel kernel implementation or a silent kernel fallback
+  for a service-owned operation. During a migration, identify which build
+  enables each path, who owns the state, and when the legacy path can be retired.
+- Update the ownership inventory when the change moves a responsibility across
+  the boundary.
 
 ## Build, Test, and Development Commands
 

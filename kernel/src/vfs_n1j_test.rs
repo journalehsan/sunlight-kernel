@@ -71,6 +71,59 @@ struct Qualification {
 
 static TEST: Mutex<Vec<Qualification>> = Mutex::new(Vec::new());
 
+#[cfg(feature = "vfs_c2j3a_candidate")]
+static SHUTDOWN_STARTED: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn shutdown_started() -> bool {
+    SHUTDOWN_STARTED.load(core::sync::atomic::Ordering::Acquire)
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn orderly_shutdown_required() -> bool {
+    shutdown_started() || !TEST.lock().is_empty()
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn begin_shutdown() {
+    if !SHUTDOWN_STARTED.swap(true, core::sync::atomic::Ordering::AcqRel) {
+        shutdown_inventory("before", false);
+    }
+}
+
+#[cfg(feature = "vfs_c2j3a_candidate")]
+pub(crate) fn shutdown_inventory(boundary: &str, require_settled: bool) -> bool {
+    let (rows, refs) = crate::process::fd_table::FdTable::service_description_counts();
+    crate::serial_println!("[VFS-SHUTDOWN] {boundary} descriptions={rows} refs={refs}");
+    let tests = TEST.lock();
+    let mut settled = rows == 0 && refs == 0;
+    for test in tests.iter() {
+        let snapshot = test.probe.authority.snapshot();
+        let committed = test.binding.as_ref().and_then(|binding| binding.committed_generation);
+        let obligations = test.binding.as_ref().is_some_and(|binding| {
+            binding.storage.is_some() || binding.active.is_some() || binding.pending.is_some()
+                || binding.settled.is_some() || binding.retirement.is_some()
+        });
+        let (pending, mappings, retained) = if let Some(disk) = test.probe.device.as_ref() {
+            (disk.outstanding().is_some(), disk.mapping_users(), (QUEUE_PAGES + 1) * 4096)
+        } else {
+            (false, None, crate::usb_xhci::DMA_PAGES * 4096)
+        };
+        let idle = test.transport_idle() && !pending
+            && (mappings == Some(0) || test.is_usb());
+        crate::serial_println!(
+            "[VFS-SHUTDOWN] {boundary} parent={} status={:?} committed={committed:?} active_lease={} pending_blocks={} transport_pending={pending} mapping_users={mappings:?} flush_pending={} retained_data={} unresolved={obligations} retained_dma={retained} reclaimed_dma=0",
+            test.physical.id, snapshot.status, snapshot.lease.is_some(), snapshot.outstanding,
+            snapshot.flush_pending, snapshot.retained_data,
+        );
+        settled &= committed.is_none() && !obligations && snapshot.status == Status::Vacant
+            && snapshot.outstanding == 0 && snapshot.retained_data == 0
+            && !snapshot.flush_pending && idle;
+    }
+    !require_settled || settled
+}
+
 #[cfg(feature = "vfs_c2j3a_native_io_test")]
 static BOOT_IO_CLOSE_ACKS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 

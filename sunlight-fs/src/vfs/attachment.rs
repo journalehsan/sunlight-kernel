@@ -213,8 +213,26 @@ impl<D: BlockDevice> Vfs<D> {
     }
 
     pub fn prepare_device_withdrawal(&mut self, id: u64) -> Result<DeviceWithdrawal<D>, FsError> {
+        self.prepare_device_retirement(id, false)
+    }
+
+    pub fn prepare_shutdown_withdrawal(&mut self, id: u64) -> Result<DeviceWithdrawal<D>, FsError> {
+        self.prepare_device_retirement(id, true)
+    }
+
+    pub fn next_shutdown_attachment(&self) -> Option<u64> {
+        self.mounts.iter().flatten().find_map(|mount| {
+            mount.device_attachment.as_ref().map(|_| u64::from(mount.tag) + 1)
+        })
+    }
+
+    fn prepare_device_retirement(
+        &mut self,
+        id: u64,
+        shutdown: bool,
+    ) -> Result<DeviceWithdrawal<D>, FsError> {
         let index = self.device_attachment_index(id)?;
-        if self.mounts[index].as_ref().unwrap().protected {
+        if self.mounts[index].as_ref().unwrap().protected && !shutdown {
             return Err(FsError::PermissionDenied);
         }
         if matches!(

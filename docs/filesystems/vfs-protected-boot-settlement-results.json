@@ -1,0 +1,39 @@
+{
+  "milestone": "VFS-C2J3A-Native-Settlement",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-protected-boot-settlement",
+  "runtime_code_changed": false,
+  "native": {
+    "publication_failure_compensation": "NOT_RUN",
+    "authenticated_service_loss": "NOT_RUN",
+    "shutdown_settlement": "NOT_RUN",
+    "current_shutdown_source_contract": "FAIL",
+    "guest_poweroff_and_closed_images": "NOT_RUN",
+    "prior_io_baseline": "vfs-native-protected-boot-io-results.json"
+  },
+  "host": {
+    "status": "PASS",
+    "storage_filesystem_ipc_service": {"passed": 486, "log": "host.log"},
+    "virtio": {"passed": 33, "log": "virtio.log"},
+    "registration": {"passed": 121, "log": "registration.log"},
+    "descriptors": {"passed": 21, "threads": 8, "log": "descriptor.log"}
+  },
+  "release_builds": {
+    "production": {"status": "PASS", "log": "release-production.log"},
+    "candidate": {"status": "PASS", "log": "release-candidate.log"},
+    "candidate_compressed_resources": {"status": "PASS", "log": "release-compressed.log"}
+  },
+  "ownership_gates": {
+    "strict": {"status": "FAIL", "references": 71, "before": "before-check.log", "after": "after-check.log"},
+    "no_growth": {"status": "FAIL", "additions": 4, "before": "before-no-growth.log", "after": "after-no-growth.log"},
+    "identical_inventories": true,
+    "historical_sites": [
+      "storage::mount",
+      "linux_procfs::mountinfo_snapshot",
+      "sys_linux_statfs",
+      "process::mmap::sys_mmap"
+    ]
+  },
+  "guarded_ordinary_boot": "BLOCKED",
+  "historical_c2c_checksum": "BLOCKED"
+}

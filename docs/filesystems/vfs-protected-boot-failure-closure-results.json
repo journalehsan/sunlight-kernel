@@ -1,0 +1,53 @@
+{
+  "milestone": "VFS-C2J3C",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-protected-boot-failure-closure",
+  "publication": {
+    "status": "PASS",
+    "run": "publication-run-4",
+    "boundaries": ["pre-lease rejection", "post-acquisition preparation failure", "stale receipt after abort", "pre-insertion publication failure"],
+    "released_leases": [1, 2, 3],
+    "unresolved_obligations": 0,
+    "ordinary_launch": "rejected",
+    "post_insertion_rejected_acknowledgement": "NOT_RUN",
+    "closed_image_fsck": "PASS",
+    "protected_image_byte_identity": "PASS"
+  },
+  "service_loss": {
+    "status": "FAIL",
+    "runs": ["service-loss-run-3", "service-loss-run-4"],
+    "caller_rejection_and_description_close": "PASS",
+    "settlement": "uncertain after kernel panic during retirement",
+    "closed_image_fsck": "PASS",
+    "protected_image_byte_identity": "PASS",
+    "replacement_service_denial": "NOT_RUN",
+    "live_block_and_mapping_users": "NOT_RUN"
+  },
+  "earlier_attempts": {
+    "publication-build.log": "FAIL: init does not link alloc",
+    "publication-run-1": "PASS: only explicit abort and stale receipt",
+    "publication-run-2": "PASS: transaction boundaries; bootstrap open was insufficient for ordinary admission",
+    "publication-run-3": "FAIL: probe expected ordinary launch to succeed",
+    "service-loss-run-1": "FAIL: missing non-boot PCI selector",
+    "service-loss-run-2": "FAIL: bootstrap init could not open a routed service description"
+  },
+  "regressions": {
+    "filesystem_storage_ipc_service": {"status": "PASS", "tests": 487, "log": "host.log"},
+    "virtio": {"status": "PASS", "tests": 33, "log": "virtio.log"},
+    "registration": {"status": "PASS", "tests": 121, "log": "registration.log"},
+    "descriptor_parallel": {"status": "PASS", "tests": 21, "threads": 8, "log": "descriptor.log"},
+    "release_builds": {"production": "PASS", "candidate": "PASS", "candidate_compressed_resources": "PASS"},
+    "c1e10_c1e12_saved_elf_replay": {"status": "PASS", "fsinfo": ["populated", "unknown"], "runs": 6},
+    "orderly_virtio_saved_elf_replay": {"normal": "PASS", "delayed": "PASS"},
+    "native_busy_shutdown_retry": "NOT_RUN",
+    "usb_shutdown_and_reset": "NOT_RUN"
+  },
+  "ownership_guards": {
+    "strict": {"status": "FAIL", "references": 71},
+    "no_growth": {"status": "FAIL", "additions": 4},
+    "identical_sites_excluding_line_numbers": true,
+    "historical_sites": ["storage::mount", "linux_procfs::mountinfo_snapshot", "sys_linux_statfs", "process::mmap::sys_mmap"]
+  },
+  "guarded_ordinary_boot": "BLOCKED",
+  "historical_c2c_checksum": "BLOCKED"
+}

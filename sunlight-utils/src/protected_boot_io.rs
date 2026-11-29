@@ -87,6 +87,27 @@ pub fn run(phase: &[u8]) {
             verify(BOOT_WRITE, BOOT_SEED);
             debug_log("[BOOT-IO] boot readback after nonboot withdrawal PASS");
         }
+        b"unpublished" => {
+            assert!(open(INPUT).is_err());
+            debug_log("[BOOT-FAILURE] ordinary boot open rejected");
+        }
+        b"service-loss" => {
+            let files = [INPUT, OTHER].map(|path| open(path).expect("live service description"));
+            for fd in files {
+                assert_eq!(unsafe {
+                    sunlight_libc::sys::syscall2(DESCRIPTOR_CHECKPOINT, fd.0 as u64, 1)
+                }, 1);
+            }
+            debug_log("[BOOT-LOSS] retiring VFS with two live descriptions");
+            sunlight_libc::kill(3, 9).expect("retire fixture VFS process");
+            for (fd, path) in files.into_iter().zip([INPUT, OTHER]) {
+                assert!(read(fd, &mut [0; 1]).is_err());
+                assert!(open(path).is_err());
+                debug_log("[BOOT-LOSS] stale read and new open rejected");
+                close(fd).expect("drop retired description");
+            }
+            debug_log("[BOOT-LOSS] descriptions closed");
+        }
         _ => panic!("unknown protected boot fixture phase"),
     }
 }

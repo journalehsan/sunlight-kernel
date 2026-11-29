@@ -579,6 +579,12 @@ fn main() {
         println!("cargo:rerun-if-changed=../services/vfs_server");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
         let mut features = String::from("vfs-c2e-candidate");
+        if env::var_os("CARGO_FEATURE_VFS_SHUTDOWN_DELAY_TEST").is_some() {
+            features.push_str(",vfs-shutdown-delay-test");
+        }
+        if env::var_os("CARGO_FEATURE_VFS_BOOT_PUBLICATION_FAILURE_TEST").is_some() {
+            features.push_str(",vfs-boot-publication-failure");
+        }
         if env::var_os("CARGO_FEATURE_VFS_C2I1_CANDIDATE").is_some() {
             features.push_str(",vfs-c2i1-candidate");
         }
@@ -706,7 +712,11 @@ fn main() {
                 package: "sunlight-init",
                 output: "sunlight-init",
                 rustflags: service_rustflags,
-                args: &["--release", "--features", if native_io {
+                args: &["--release", "--features", if env::var_os("CARGO_FEATURE_VFS_BOOT_PUBLICATION_FAILURE_TEST").is_some() {
+                    "vfs-boot-publication-failure"
+                } else if env::var_os("CARGO_FEATURE_VFS_BOOT_SERVICE_LOSS_TEST").is_some() {
+                    "vfs-boot-service-loss"
+                } else if native_io {
                     "vfs-protected-boot-io"
                 } else {
                     "vfs-protected-boot"
