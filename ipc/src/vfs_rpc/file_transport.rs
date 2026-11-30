@@ -146,8 +146,8 @@ pub const OPEN_EXECUTABLE: u64 = 128;
 pub const OPEN_PRIVATE: u64 = 256;
 pub const OPEN_TRUSTED_KV: u64 = 512;
 // One retained service snapshot and one kernel loader input can coexist.
-// Both allocate on demand, so this bounds the two payloads to 6 MiB total.
-pub const MAX_EXECUTABLE_BYTES: usize = 3 * 1024 * 1024;
+// Both allocate on demand; together their payloads occupy at most 2164 pages.
+pub const MAX_EXECUTABLE_BYTES: usize = 1082 * 4096;
 pub const OPEN_ACCESS: u64 = ACCESS_READ | ACCESS_WRITE;
 pub const WRITE_APPEND: u64 = 1;
 
@@ -345,7 +345,7 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         }
         RESOLVE_PATH => {
             let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
-            if request.token != 0 || request.arg0 > 1 || request.arg1 != 0
+            if request.token != 0 || request.arg0 > 1 || request.arg1 & !5 != 0
                 || request.namespace_id == 0 || request.namespace_generation == 0
                 || request.receipt_id == 0 || request.receipt_generation == 0
                 || path.is_empty() || path.len() > super::MAX_PATH_BYTES || path.as_bytes().contains(&0)

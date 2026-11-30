@@ -1,31 +1,15 @@
 {
   "state_schema": 2,
   "version_algorithm": "weighted-v1",
-  "last_known_weighted_lines": 1239435.4,
-  "accumulated_patch": 9902,
-  "last_version": "0.2.9902-alpha.2",
-  "last_total_raw_lines": 875816,
-  "last_total_weighted_lines": 1239399.5,
-  "last_canonical_epoch": 1796002804,
+  "last_known_weighted_lines": 1239935.4,
+  "accumulated_patch": 9907,
+  "last_version": "0.2.9907-alpha.2",
+  "last_total_raw_lines": 876007,
+  "last_total_weighted_lines": 1239856.3000000003,
+  "last_canonical_epoch": 1796011797,
   "minor_offset_major": 0,
   "minor_offset": 1,
   "history": [
-    {
-      "timestamp": "2026-11-08T15:18:35+00:00",
-      "canonical_source": "HEAD",
-      "version": "0.2.6841-alpha.2",
-      "major": 0,
-      "minor": 2,
-      "patch": 6841,
-      "prerelease": "alpha.2",
-      "release_name": null,
-      "months_total": 5,
-      "months_in_cycle": 5,
-      "total_raw_lines": 528475,
-      "total_weighted_lines": 933249.3000000003,
-      "new_weighted_lines": -86.09999999962747,
-      "patch_increment": 0
-    },
     {
       "timestamp": "2026-11-08T15:18:35+00:00",
       "canonical_source": "HEAD",
@@ -809,6 +793,22 @@
       "total_weighted_lines": 1239399.5,
       "new_weighted_lines": 764.1000000000931,
       "patch_increment": 8
+    },
+    {
+      "timestamp": "2026-11-30T04:09:57+00:00",
+      "canonical_source": "HEAD",
+      "version": "0.2.9907-alpha.2",
+      "major": 0,
+      "minor": 2,
+      "patch": 9907,
+      "prerelease": "alpha.2",
+      "release_name": null,
+      "months_total": 5,
+      "months_in_cycle": 5,
+      "total_raw_lines": 876007,
+      "total_weighted_lines": 1239856.3000000003,
+      "new_weighted_lines": 420.90000000037253,
+      "patch_increment": 5
     }
   ]
 }

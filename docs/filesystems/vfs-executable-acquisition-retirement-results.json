@@ -1,0 +1,86 @@
+{
+  "stage": "VFS-C2K8D1",
+  "status": "PARTIAL",
+  "runtime_changed": false,
+  "historical_trace": "target/vfs-c2k8d/retirement-1-retry/serial.log",
+  "diagnostic_image": "target/vfs-c2k8d/retirement-census.elf",
+  "diagnostic_patch": "target/vfs-c2k8d/retirement-census.patch",
+  "retirement_during_copy": {
+    "status": "PARTIAL",
+    "fault": "Service exits after the confirmed 4096-byte prefix read, before OPEN reply",
+    "registration": {"epoch": 1, "pid": 3, "incarnation": 50, "vm_generation": 25},
+    "common": {
+      "acquisition_refusal": "PASS",
+      "no_child_publication": "PASS",
+      "service_user_frames_reaped": 22645,
+      "service_page_tables_reaped": 52,
+      "remaining_vfs_owned_frames": 0,
+      "descriptions": 0,
+      "references": 0,
+      "per_parent_pending_blocks": 0,
+      "per_parent_transport_pending": false,
+      "per_parent_pending_flush_at_census": false,
+      "per_parent_retained_data": 0,
+      "per_parent_mapping_users": 0,
+      "per_parent_dma_retained_bytes": 20480,
+      "per_parent_dma_reclaimed_bytes": 0,
+      "authenticated_shutdown_reply": false,
+      "safe_shutdown_rejection": "PASS",
+      "orderly_s5": "BLOCKED",
+      "closed_fat_checks_after_host_teardown": "PASS"
+    },
+    "parents": [{"id": 1, "disk": "state", "generation": 1}, {"id": 2, "disk": "aux", "generation": 2}],
+    "runs": [
+      {"vcpus": 1, "transport_settlement": "FAIL", "both_phases": "Retiring", "committed_generations": [1, 2], "quarantine": "PASS", "directory": "target/vfs-c2k8d1/copy-1-native"},
+      {"vcpus": 2, "transport_settlement": "PASS", "both_phases": "Vacant", "committed_generations": [], "directory": "target/vfs-c2k8d1/copy-2"},
+      {"vcpus": 4, "transport_settlement": "PASS", "both_phases": "Vacant", "committed_generations": [], "directory": "target/vfs-c2k8d1/copy-4"}
+    ],
+    "initial_sandbox_replay": {"status": "BLOCKED", "reason": "Local QMP bind denied", "directory": "target/vfs-c2k8d1/copy-1"},
+    "smp_harness": {"status": "FAIL", "reason": "Harness expected Retiring after loss; both leases reached Vacant. Guest results and offline FAT checks adjudicated separately."}
+  },
+  "other_service_loss_stages": {
+    "snapshot_allocation": "NOT_RUN",
+    "snapshot_completed_before_delivery": "NOT_RUN",
+    "acquisition_cancellation": "NOT_RUN"
+  },
+  "compatbench_4_vcpu": {
+    "acquisition": "PASS",
+    "report_recovery": "PASS",
+    "benchmark_scoring": "PARTIAL",
+    "clock_step_ns": 10000000,
+    "ipc_fork_errno": 38,
+    "runs": [
+      {
+        "argv": ["/mnt/bench", "/mnt/fixture", "fat32", "2", "5", "5000000", "500000", "64", "32", "/state/users/0/report"],
+        "exit": 0,
+        "last_workload_marker": "COMPATBENCH_JSON; report recovered from closed state FAT",
+        "serial": "target/vfs-c2k8d/final-4/serial.log",
+        "report": "target/vfs-c2k8d1/full-4-report.json",
+        "workloads": {"cpu": "FAIL", "filesystem": "FAIL", "syscall": "PASS", "ipc": "BLOCKED"}
+      },
+      {
+        "argv": ["/mnt/bench", "/mnt/fixture", "fat32", "2", "5", "5000", "500", "2", "2", "/state/users/0/report"],
+        "exit": 0,
+        "last_workload_marker": "COMPATBENCH_JSON; report recovered from closed state FAT",
+        "serial": "target/vfs-c2k8d/final-4-short/serial.log",
+        "report": "target/vfs-c2k8d1/short-4-report.json",
+        "workloads": {"cpu": "FAIL", "filesystem": "FAIL", "syscall": "FAIL", "ipc": "BLOCKED"}
+      },
+      {
+        "argv": ["/mnt/bench"],
+        "exit": 1,
+        "output": "COMPATBENCH_ERROR usage:",
+        "serial": "target/vfs-c2k8d/final-4-acquire/serial.log",
+        "workload": "NOT_RUN"
+      }
+    ]
+  },
+  "regression": {
+    "unchanged_ownership_guards": {"status": "PASS", "logs": "target/vfs-c2k8d1/{strict,no-growth}-{before,after}.log"},
+    "preserved_deadline_evidence": {"status": "PASS", "serial": "target/vfs-c2k8d/trace-after/serial.log", "open_deadline_ms": 5000, "observed_open_ms": 180, "snapshot_copy_ms": 170, "leased_sector_reads": 2805},
+    "per_copy_bytes": 3145728,
+    "aggregate_payload_bytes": 6291456,
+    "new_host_suites_and_builds": "NOT_RUN",
+    "prior_qualification_preserved": ["C2K7F", "C2K8C5"]
+  }
+}

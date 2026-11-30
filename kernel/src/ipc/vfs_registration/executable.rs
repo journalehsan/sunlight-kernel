@@ -108,6 +108,10 @@ impl Source {
             else {
                 return Ok(None);
             };
+            #[cfg(not(test))]
+            if reply.errno != 0 {
+                crate::serial_println!("[EXEC] OPEN_EXECUTABLE errno={} path={}", reply.errno, self.path);
+            }
             if reply.errno != 0
                 || reply.registration_epoch != epoch
                 || reply.result0 == 0
@@ -126,6 +130,8 @@ impl Source {
                 .try_reserve_exact(self.size)
                 .map_err(|_| file::Error::Capacity)?;
             self.buffer_slot = Some(slot);
+            #[cfg(not(test))]
+            crate::serial_println!("[EXEC] snapshot={} loader_capacity={} path={}", self.size, self.bytes.capacity(), self.path);
         }
         while self.bytes.len() < self.size {
             let length = (self.size - self.bytes.len()).min(api::IO_BYTES);
@@ -140,6 +146,10 @@ impl Source {
             else {
                 return Ok(None);
             };
+            #[cfg(not(test))]
+            if reply.errno != 0 {
+                crate::serial_println!("[EXEC] executable PREAD offset={} errno={} path={}", self.bytes.len(), reply.errno, self.path);
+            }
             if reply.errno != 0
                 || reply.registration_epoch != epoch
                 || reply.result0 != length as u64

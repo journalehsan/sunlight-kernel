@@ -1,0 +1,214 @@
+{
+  "date": "2026-11-30",
+  "status": "BLOCKED",
+  "source_head": "057ac15604b09bdc1e8780875e6b6fdf66665d1d",
+  "artifact": {
+    "version": "2.56.1",
+    "bytes": 4429976,
+    "sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+    "historical_sha256_match": true,
+    "recipe": "tools/build_helios_git.sh",
+    "build_log": "target/helios-git-post-vfs/git-rebuild.log"
+  },
+  "runtime": {
+    "build": "cargo build --locked --release -p sunlight-kernel --features helios-git",
+    "kernel_sha256": "ddccd06e63f39c2ed2fcd9346dda36db91153e732681a34d3c88d6db3a3d24a6",
+    "vfs_sha256": "e18d27eba03868f71e30d855ff47a8c5adad4b847341a05ee430b8f44dc27dec",
+    "iso_sha256": "e29f8ccb762a7684b6b6390463c06465ee5fc0a6ce62cf4d08ffb485f219c8a5",
+    "ipc_park_experiment": false,
+    "ipc_lookup_experiment": false,
+    "guest": "QEMU 11.1.3 KVM, two vCPUs, 4096 MiB, no disk or NIC, authenticated root TTY"
+  },
+  "guards": {
+    "check": {
+      "before": 0,
+      "after": 0
+    },
+    "no_growth": {
+      "before": 0,
+      "after": 0
+    }
+  },
+  "commands": [
+    {
+      "command": "/bin/git --version",
+      "status": "FAIL",
+      "exit_status": null,
+      "stdout": null,
+      "stderr": null,
+      "shell_diagnostic": "sshl: cannot execute /bin/git",
+      "failure": "Authenticated executable acquisition; no Git process created",
+      "evidence": "target/helios-git-post-vfs/run3/version.ppm"
+    },
+    {
+      "command": "/bin/git --no-pager help -a",
+      "status": "FAIL",
+      "exit_status": null,
+      "stdout": null,
+      "stderr": null,
+      "shell_diagnostic": "sshl: cannot execute /bin/git",
+      "failure": "Authenticated executable acquisition; no Git process created",
+      "evidence": "target/helios-git-post-vfs/run3/help.ppm"
+    },
+    {
+      "command": "/bin/git -c init.defaultBranch=main init /tmp/gbase",
+      "status": "FAIL",
+      "exit_status": null,
+      "stdout": null,
+      "stderr": null,
+      "shell_diagnostic": "sshl: cannot execute /bin/git",
+      "failure": "Authenticated executable acquisition; no Git process created",
+      "evidence": "target/helios-git-post-vfs/run3/init.ppm"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase status --porcelain",
+      "status": "FAIL",
+      "exit_status": null,
+      "stdout": null,
+      "stderr": null,
+      "shell_diagnostic": "sshl: cannot execute /bin/git",
+      "failure": "Authenticated executable acquisition; no Git process created",
+      "evidence": "target/helios-git-post-vfs/run3/status.ppm"
+    },
+    {
+      "command": "stat /bin/git",
+      "status": "PASS",
+      "exit_status": 0,
+      "stdout_tty": "File: /bin/git; size 4429976; mode 0755; uid/gid 0"
+    },
+    {
+      "command": "stat /tmp",
+      "status": "PASS",
+      "exit_status": 0,
+      "stdout_tty": "File: /tmp; directory; mode 1777"
+    },
+    {
+      "command": "mkdir /tmp/native-check",
+      "status": "PASS",
+      "exit_status": 0,
+      "stdout_tty": ""
+    },
+    {
+      "command": "ls -a /tmp/native-check",
+      "status": "PASS",
+      "exit_status": 0,
+      "stdout_tty": ""
+    },
+    {
+      "command": "ls -a /tmp/gbase",
+      "status": "FAIL",
+      "exit_status": 1,
+      "stdout_tty": "ls: cannot access /tmp/gbase"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase config user.name Fixture",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase config user.email fixture@example.invalid",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase config user.name",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase config user.email",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase add tracked.txt",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase status --porcelain",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase diff --cached",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase commit -m first",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase log -1 --oneline",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase show HEAD:tracked.txt",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase diff",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase add tracked.txt",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase commit -m second",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase branch side",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase switch side",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase rev-parse HEAD",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase ls-files --stage",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase fsck --full",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "echo baseline > /tmp/gbase/tracked.txt",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "cat /tmp/gbase/tracked.txt",
+      "status": "NOT_RUN"
+    },
+    {
+      "command": "echo modified > /tmp/gbase/tracked.txt",
+      "status": "NOT_RUN"
+    }
+  ],
+  "repository": {
+    "status": "BLOCKED",
+    "path": "/tmp/gbase",
+    "objects_verified": [],
+    "commits_completed": 0
+  },
+  "fat": {
+    "status": "NOT_RUN"
+  },
+  "performance": {
+    "status": "NOT_RUN",
+    "git_commands_completed": 0
+  },
+  "shutdown": {
+    "status": "PARTIAL",
+    "detail": "Orderly guest shutdown requested and S5 write observed; harness terminated QEMU"
+  },
+  "evidence": {
+    "serial": "target/helios-git-post-vfs/run3/serial.log",
+    "replay": "target/helios-git-post-vfs/diagnose-stat.py",
+    "kernel_build": "target/helios-git-post-vfs/kernel-build.log",
+    "prior_runs": [
+      "target/helios-git-post-vfs/run1",
+      "target/helios-git-post-vfs/run2"
+    ]
+  }
+}

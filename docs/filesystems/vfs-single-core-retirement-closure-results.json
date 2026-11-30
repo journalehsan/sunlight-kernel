@@ -1,0 +1,160 @@
+{
+  "stage": "VFS-C2K8D2",
+  "status": "PARTIAL",
+  "runtime_changed": false,
+  "diagnostic": {
+    "status": "PASS",
+    "elf": "target/vfs-c2k8d2/diagnostic.elf",
+    "sha256": "5cd518fef518b35265a8a33d6e58d901f3611d7fc025953592864091bf93a5f5",
+    "patch": "target/vfs-c2k8d2/diagnostic.patch",
+    "build_log": "target/vfs-c2k8d2/diagnostic-build.log"
+  },
+  "diagnosis": {
+    "status": "PASS",
+    "up": "Exact proof delivered to both parents; no eligible worker entry, retirement flush submission or receipt before host teardown",
+    "extended_up_trace": "target/vfs-c2k8d2/extended-1/serial.log",
+    "extra_wait_before_shutdown_seconds": 45,
+    "idle_opportunity_cause": "Unresolved beyond idle-only dispatch; no CPU-count lease restriction",
+    "initial_copy_smp_harness": {
+      "status": "FAIL",
+      "reason": "Receipt count included pre-retirement flushes; raw post-proof traces and independent read-only FAT checks adjudicated separately"
+    }
+  },
+  "common": {
+    "acquisition_refusal": "PASS",
+    "no_child_publication": "PASS",
+    "service_user_frames_reaped": 22646,
+    "service_page_tables_reaped": 52,
+    "remaining_service_frames": 0,
+    "descriptions": 0,
+    "references": 0,
+    "pending_requests_per_parent": 0,
+    "dma_mapping_users_per_parent": 0,
+    "pending_flushes_at_census_per_parent": 0,
+    "retained_transport_bytes_per_parent": 0,
+    "retained_dma_bytes_per_parent": 20480,
+    "reclaimed_dma_bytes_per_parent": 0,
+    "shutdown_rejection": "PASS",
+    "orderly_s5": "BLOCKED",
+    "closed_image_fat": "PASS",
+    "closed_image_count": 18,
+    "closed_image_logs": "{directory}/{state,aux}.independent.fsck"
+  },
+  "runs": [
+    {
+      "stage": "allocation",
+      "vcpus": 1,
+      "transport": "FAIL",
+      "retention": "PASS",
+      "worker_cpu": null,
+      "covering_generation_by_parent": {},
+      "directory": "target/vfs-c2k8d2/allocation-1"
+    },
+    {
+      "stage": "allocation",
+      "vcpus": 2,
+      "transport": "PASS",
+      "retention": "PASS",
+      "worker_cpu": 1,
+      "covering_generation_by_parent": {
+        "1": 1303,
+        "2": 1024
+      },
+      "directory": "target/vfs-c2k8d2/allocation-2"
+    },
+    {
+      "stage": "allocation",
+      "vcpus": 4,
+      "transport": "PASS",
+      "retention": "PASS",
+      "worker_cpu": 1,
+      "covering_generation_by_parent": {
+        "1": 1303,
+        "2": 1024
+      },
+      "directory": "target/vfs-c2k8d2/allocation-4"
+    },
+    {
+      "stage": "copy",
+      "vcpus": 1,
+      "transport": "FAIL",
+      "retention": "PASS",
+      "worker_cpu": null,
+      "covering_generation_by_parent": {},
+      "directory": "target/vfs-c2k8d2/copy-1"
+    },
+    {
+      "stage": "copy",
+      "vcpus": 2,
+      "transport": "PASS",
+      "retention": "PASS",
+      "worker_cpu": 1,
+      "covering_generation_by_parent": {
+        "1": 1303,
+        "2": 1042
+      },
+      "directory": "target/vfs-c2k8d2/copy-2"
+    },
+    {
+      "stage": "copy",
+      "vcpus": 4,
+      "transport": "PASS",
+      "retention": "PASS",
+      "worker_cpu": 1,
+      "covering_generation_by_parent": {
+        "1": 1303,
+        "2": 1042
+      },
+      "directory": "target/vfs-c2k8d2/copy-4"
+    },
+    {
+      "stage": "complete",
+      "vcpus": 1,
+      "transport": "FAIL",
+      "retention": "PASS",
+      "worker_cpu": null,
+      "covering_generation_by_parent": {},
+      "directory": "target/vfs-c2k8d2/complete-1"
+    },
+    {
+      "stage": "complete",
+      "vcpus": 2,
+      "transport": "PASS",
+      "retention": "PASS",
+      "worker_cpu": 1,
+      "covering_generation_by_parent": {
+        "1": 1303,
+        "2": 3829
+      },
+      "directory": "target/vfs-c2k8d2/complete-2"
+    },
+    {
+      "stage": "complete",
+      "vcpus": 4,
+      "transport": "PASS",
+      "retention": "PASS",
+      "worker_cpu": 0,
+      "covering_generation_by_parent": {
+        "1": 1303,
+        "2": 3829
+      },
+      "directory": "target/vfs-c2k8d2/complete-4"
+    }
+  ],
+  "cancellation_fault": "NOT_RUN",
+  "acquisition": {
+    "status": "PASS",
+    "historical_results": "vfs-executable-acquisition-retirement-results.json",
+    "open_ms": 180,
+    "deadline_ms": 5000,
+    "per_copy_bytes": 3145728,
+    "aggregate_bytes": 6291456,
+    "compatbench_4_vcpu_report_runs_passed": 2,
+    "benchmark_scoring": "PARTIAL"
+  },
+  "regression": {
+    "ownership_guards": "PASS",
+    "logs": "target/vfs-c2k8d2/{strict,no-growth}-{before,after}.log",
+    "full_runtime_change_matrix": "NOT_RUN"
+  }
+}

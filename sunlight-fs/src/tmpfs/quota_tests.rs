@@ -6,6 +6,77 @@ fn bounded(bytes: usize, inodes: usize) -> Tmpfs {
 }
 
 #[test]
+fn two_large_files_settle_across_repeated_inode_lifetimes() {
+    const FILE_PAGES: usize = 4096;
+    let mut fs = bounded(2 * FILE_PAGES * PAGE_SIZE, 4);
+    let baseline = testutil::live_frames();
+    let sample = |fs: &Tmpfs, cycle, phase, data_pages, metadata_pages, handles| {
+        let live_data = fs.usage().0 / PAGE_SIZE;
+        let live_metadata = fs.limits.as_ref().unwrap().metadata_pages();
+        let live_frames = testutil::live_frames() - baseline;
+        let live_handles = fs.handles.iter().flatten().count();
+        std::println!(
+            "cycle={cycle} phase={phase} data={live_data} metadata={live_metadata} frames={live_frames} handles={live_handles}"
+        );
+        assert_eq!(
+            (live_data, live_metadata, live_handles),
+            (data_pages, metadata_pages, handles)
+        );
+        assert_eq!(live_frames, data_pages + metadata_pages);
+    };
+    let mut expected = [0; PAGE_SIZE];
+    let mut actual = [0; PAGE_SIZE];
+    for cycle in 0..2 {
+        sample(&fs, cycle, "baseline", 0, 0, 0);
+        let first = fs.create_file_exclusive("/first", 0, 0, 0o600).unwrap();
+        assert_eq!(fs.write(first, 0, &expected), Ok(PAGE_SIZE));
+        sample(&fs, cycle, "first", 1, 1, 1);
+        let second = fs.create_file_exclusive("/second", 0, 0, 0o600).unwrap();
+        for (file, marker) in [(first, 0x57), (second, 0xac)] {
+            for page in 0..FILE_PAGES {
+                expected.fill(marker ^ cycle);
+                expected[..2].copy_from_slice(&(page as u16).to_le_bytes());
+                assert_eq!(fs.write(file, page * PAGE_SIZE, &expected), Ok(PAGE_SIZE));
+            }
+        }
+        sample(&fs, cycle, "peak", 8192, 34, 2);
+        for (file, marker) in [(first, 0x57), (second, 0xac)] {
+            for page in 0..FILE_PAGES {
+                expected.fill(marker ^ cycle);
+                expected[..2].copy_from_slice(&(page as u16).to_le_bytes());
+                assert_eq!(fs.read(file, page * PAGE_SIZE, &mut actual), Ok(PAGE_SIZE));
+                assert_eq!(actual, expected);
+            }
+        }
+        let inode = fs
+            .dynamic
+            .entries
+            .iter_mut()
+            .find(|entry| entry.path == b"/first")
+            .unwrap();
+        inode.data.truncate_to(2048 * PAGE_SIZE).unwrap();
+        sample(&fs, cycle, "partial_truncation", 6144, 26, 2);
+        fs.truncate(first).unwrap();
+        sample(&fs, cycle, "complete_truncation", 4096, 17, 2);
+        fs.unlink("/first").unwrap();
+        fs.close(first).unwrap();
+        fs.unlink("/second").unwrap();
+        assert_eq!(fs.open("/second"), Err(FsError::NotFound));
+        assert_eq!(
+            fs.read(second, (FILE_PAGES - 1) * PAGE_SIZE, &mut actual),
+            Ok(PAGE_SIZE)
+        );
+        assert_eq!(actual, expected);
+        sample(&fs, cycle, "retained_after_unlink", 4096, 17, 1);
+        fs.close(second).unwrap();
+        sample(&fs, cycle, "final_close", 0, 0, 0);
+        assert_eq!(fs.usage(), (0, 1));
+        assert!(fs.dynamic.entries.is_empty());
+        sample(&fs, cycle, "settled", 0, 0, 0);
+    }
+}
+
+#[test]
 fn open_unlink_retains_inode_until_last_close() {
     let baseline = testutil::live_frames();
     let mut fs = bounded(2 * PAGE_SIZE, 4);

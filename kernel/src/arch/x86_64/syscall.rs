@@ -1086,7 +1086,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
             0
         }
     };
-    let linux_special = linux_compat && num >= 1000;
+    let linux_special = linux_compat && (num >= 1000 || num == 40);
 
     #[cfg(feature = "vfs_c2e_candidate")]
     executable_source::abandon_if_different_syscall(num, _entry_pid, entry_cpu);
@@ -1460,7 +1460,11 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         1032 => sys_linux_pread64(frame),
         1033 => sys_linux_pwrite64(frame),
         1034 => sys_linux_getdents64(frame),
-        1035 => sys_linux_faccessat(frame),
+        1035 => {
+            let result = sys_linux_faccessat(frame);
+            [frame.rdi, frame.rsi, frame.rdx, frame.r10, frame.r8, frame.r9] = original_args;
+            result
+        }
         1036 => {
             let result = sys_linux_mkdirat(frame);
             [frame.rdi, frame.rsi, frame.rdx, frame.r10, frame.r8, frame.r9] = original_args;
@@ -6264,7 +6268,7 @@ fn sys_open(frame: &mut SyscallFrame) -> u64 {
     };
     let raw = match core::str::from_utf8(&path_bytes) {
         Ok(s) => s,
-        Err(_) => return ERR_EINVAL,
+        Err(_) => return service_errno_raw(22, current_is_linux()),
     };
     let (flags, mode) = (frame.rsi, frame.rdx);
     if file_open_routed() || (downloads_cwd() && !raw.starts_with('/')) {
@@ -6298,15 +6302,16 @@ fn downloads_route_valid(path: &str) -> bool {
 }
 
 fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u64) -> u64 {
+    let linux = current_is_linux();
     if path == crate::process::mmap::SHARED_PAGE_PATH {
         use crate::process::fd_table::{CapRights, FileHandle};
         let allowed_flags = O_ACCMODE | O_CLOEXEC;
         if flags & !allowed_flags != 0 || flags & O_ACCMODE != 0 && flags & O_ACCMODE != 2 {
-            return ERR_EINVAL;
+            return service_errno_raw(22, linux);
         }
         let mut sched = crate::sched::SCHEDULER.lock();
         if sched.current_process().uid != 0 {
-            return ERR_EACCES;
+            return service_errno_raw(13, linux);
         }
         let mut rights = CapRights::READ | CapRights::MMAP_R;
         if flags & O_ACCMODE == 2 {
@@ -6314,12 +6319,12 @@ fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u6
         }
         return sched.current_shared_process_mut().fd_table
             .open(FileHandle::SHARED_PAGE, CapRights::new(rights), flags as u32)
-            .map_or(if current_is_linux() { linux_errno(24) } else { u64::MAX }, |fd| fd as u64);
+            .map_or(if linux { linux_errno(24) } else { u64::MAX }, |fd| fd as u64);
     }
     if path == "/dev/null" && current_is_linux() {
         use crate::process::fd_table::{CapRights, FileHandle};
         let Ok(open) = sunlight_compat_linux::open_flags::parse(flags) else {
-            return ERR_EINVAL;
+            return linux_errno(22);
         };
         if open.directory {
             return linux_errno(20);
@@ -6340,7 +6345,7 @@ fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u6
     }
     if procfs::owns(path) && current_is_linux() {
         // This namespace is kernel virtual: no native VFS or service traversal.
-        return procfs::native_result(procfs::open(frame, path, flags));
+        return procfs::open(frame, path, flags);
     }
     if private_secret_child(path) {
         use ::sunlight_ipc::vfs_rpc::file_transport as api;
@@ -6367,7 +6372,7 @@ fn open_resolved_path(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u6
     #[cfg(feature = "vfs_c2e_candidate")]
     if downloads_route(path) {
         if !downloads_route_valid(path) {
-            return ERR_EINVAL;
+            return service_errno_raw(22, linux);
         }
         return service_open(frame, path, flags, mode, current_is_linux());
     }
@@ -6568,7 +6573,7 @@ fn sys_resolve_path(frame: &mut SyscallFrame) -> u64 {
     #[cfg(feature = "vfs_c2e_candidate")]
     if file_open_routed() || (downloads_cwd() && !path.starts_with('/')) {
         return service_file(
-            frame, crate::ipc::FileOperation::ResolvePath { path, directory: frame.r10 != 0 },
+            frame, crate::ipc::FileOperation::ResolvePath { path, directory: frame.r10 != 0, access_mode: 0 },
             None, None, |frame, mut done| {
                 if done.errno != 0 {
                     return service_errno_raw(done.errno, false);
@@ -7886,9 +7891,9 @@ fn sys_linux_openat(frame: &mut SyscallFrame) -> u64 {
             )) {
                 return linux_errno(13);
             }
-            return sunlight_compat_linux::abi::from_native_result(service_open_at(
+            return service_open_at(
                 frame, path, frame.rdx, frame.r10, true, Some((token, authority)),
-            ));
+            );
         }
     }
     let path = match linux_at_path(
@@ -7899,12 +7904,12 @@ fn sys_linux_openat(frame: &mut SyscallFrame) -> u64 {
         Err(error) => return error,
     };
     let (flags, mode) = (frame.rdx, frame.r10);
-    sunlight_compat_linux::abi::from_native_result(open_resolved_path(
+    open_resolved_path(
         frame,
         path.as_str(),
         flags,
         mode,
-    ))
+    )
 }
 
 fn synthetic_ino(path: &str) -> u64 {
@@ -8254,6 +8259,18 @@ fn sys_linux_faccessat(frame: &mut SyscallFrame) -> u64 {
     };
     if procfs::owns(&path) {
         return procfs::access(&path, mode);
+    }
+    #[cfg(feature = "vfs_c2e_candidate")]
+    if mode & !5 == 0 && file_open_routed() {
+        let raw = match linux_at_path(dirfd, frame.rsi, true) {
+            Ok(path) => path,
+            Err(error) => return error,
+        };
+        return service_file(
+            frame,
+            crate::ipc::FileOperation::ResolvePath { path: &raw, directory: false, access_mode: mode as u8 },
+            None, None, |_, completion| linux_errno(completion.errno),
+        );
     }
     linux_errno(5)
 }

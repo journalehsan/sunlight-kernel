@@ -546,6 +546,12 @@ fn boot_root_seed_precedes_registration_and_writable_service_publication() {
 
     let stat = shared.lock().stat("/tmp/c2i-test").unwrap();
     assert_eq!((stat.uid, stat.gid, stat.size), (42, 43, 4));
+    assert_eq!(drive(&mut runtime, &mut channel,
+        as_user(api::RESOLVE_PATH, 0, 0, b"c2i-test")).errno, 0);
+    assert_eq!(drive(&mut runtime, &mut channel,
+        as_user(api::RESOLVE_PATH, 0, 4, b"c2i-test")).errno, 13);
+    assert_eq!(drive(&mut runtime, &mut channel,
+        as_user(api::RESOLVE_PATH, 0, 4, b"/etc/gitconfig")).errno, 2);
     let read_only = runtime
         .open_file(r, receipt, "c2i-test", OWNER, Access::Read, || true)
         .unwrap();

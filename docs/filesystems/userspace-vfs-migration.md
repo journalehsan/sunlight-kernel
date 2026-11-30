@@ -4306,3 +4306,108 @@ readback, including 32 MiB simultaneously live in both orders. Full
 qualification is partial: complete the phase resource census before the
 2/4-vCPU matrix, native concurrent and injected failures, acquisition with
 large live files, and retirement with live data and metadata slots.
+
+## VFS-C2K8C4 page-backed metadata lifecycle
+
+[C2K8C4](vfs-page-backed-metadata-lifecycle.md) is **PARTIAL**. The current
+ordinary image passed the four single-cycle 1-vCPU growth cases and
+authenticated executable acquisition with 32 MiB live in both mixed
+orders. The separate concurrent Native and Helios workload passed two
+cycles. The existing service-loss fixture retired the VFS with live tmpfs
+pages and the post-reap PMM census counted zero frames owned by the VFS
+PID. The guest census recorded all eight data and metadata checkpoints
+and exact pool and mapping settlement. Copied request tables were sampled
+throughout. Hosted rollback passed. At the end of C2K8C4, the Native
+allocation failure prerequisite blocked the 2- and 4-vCPU matrix. See the
+[results ledger](vfs-page-backed-metadata-lifecycle-results.json) for
+resource samples, retirement status and remaining checks. FAT executable
+OPEN timeout and storage latency attribution remain separately pending.
+
+## VFS-C2K8C5 native allocation lifecycle acceptance
+
+**PASS** for Native rollback and all 12 matched workload cells at 1, 2
+and 4 vCPUs. Each cell passed full independent readback, authenticated
+executable acquisition at peak, two concurrent Native and Helios
+allocation cycles, reclamation, orderly S5 and closed FAT verification.
+
+Native rollback passes at 1 vCPU for index metadata, data after metadata
+preparation, index growth after a provisional append, and page pool chunk
+mapping failure. The test-only build uses the existing Ring-3 allocator
+and copied file transport. The ordinary kernel and embedded VFS reproduce
+the C2K8C4 binaries byte for byte. The VFS heap, kernel region ledger,
+page pool chunk size and executable acquisition limits are unchanged.
+Both ownership guards, focused and parallel descriptor tests, all three
+release variants and the no-default-features check passed.
+
+The VFS resource and IPC settlement evidence covers its pool slots,
+regions, owned frames, descriptions, copied requests, process IPC state
+and owned endpoint queues. The supplemental rollback observations also
+cover best-effort PID references across IPC shards and remote namespace
+delivery state. Broad IPC accounting remains **PARTIAL**.
+
+The C2K7F single-protected-`/state` runtime and C2K8C4 live-file
+retirement results retain their **PASS**. FAT executable OPEN timeout
+and storage latency attribution remain separately pending. STACK-2 and
+D3 fault restoration remain **NOT_RUN**.
+[C2K8C5 report](vfs-page-backed-metadata-native-acceptance.md) ·
+[Results ledger](vfs-page-backed-metadata-native-acceptance-results.json)
+
+## VFS-C2K8D bounded executable acquisition
+
+The reproduced FAT executable OPEN timeout is corrected for the original
+717,672-byte Compatbench ELF. VFS now reads each bounded snapshot in one
+pass under the existing namespace lock. In the paired 1-vCPU diagnostic
+guests, leased-sector reads fell from 126,355 to 2,805 and copy time fell
+from 7.95 guest seconds to 170 ms. Ring 3 retains filesystem authority,
+and the existing authenticated transfer, loader and five-second OPEN
+deadline remain in use.
+
+Ordinary guarded guests passed Native and Helios acquisition at 1, 2 and
+4 vCPUs with orderly S5 and closed FAT checks. Direct FAT Compatbench
+reports were recovered at 1 and 2 vCPUs. The 4-vCPU guest verified
+acquisition and the usage exit separately from an incomplete benchmark
+run. Caller cancellation and injected allocation failure allowed reuse.
+Overall C2K8D qualification is **PARTIAL**. The in-flight service
+retirement diagnostic failed closed but left both physical parents in
+`Retiring`, and the shutdown guard refused S5. C2K7F and C2K8C5 retain
+their previous **PASS**.
+General OPEN/CLOSE performance and storage latency attribution remain
+pending. STACK-2 and D3 fault restoration remain **NOT_RUN**.
+[C2K8D report](vfs-bounded-executable-acquisition.md) ·
+[Results ledger](vfs-bounded-executable-acquisition-results.json)
+
+## VFS-C2K8D1 executable acquisition retirement
+
+**PARTIAL.** Fresh copy-stage service loss refused publication and reclaimed
+VFS memory at 1, 2 and 4 vCPUs. UP retained both committed leases with
+unconfirmed retirement barriers. SMP confirmed both transport barriers and
+cleared the bindings. S5 remained blocked at all CPU counts because the dead
+Ring-3 owner could not acknowledge `SettleShutdown`. Keep that guard and
+the retained DMA accounting. Safe recovery without the owner needs a
+separately justified policy; no runtime change was made.
+
+The closed 4-vCPU state images contain both Compatbench workload reports;
+the separate usage exit proves acquisition only. Timing scores remain
+partial. Service exit during allocation, after a complete snapshot before
+delivery, and during cancellation remain **NOT_RUN**. The prior C2K7F
+and C2K8C5 qualification and the C2K8D snapshot limits remain in effect.
+[C2K8D1 report](vfs-executable-acquisition-retirement.md) ·
+[Results ledger](vfs-executable-acquisition-retirement-results.json)
+
+## VFS-C2K8D2 single-core transport retirement
+
+**PARTIAL.** In fresh allocation, prefix-copy and completed-snapshot
+fault runs, both UP bindings received the exact retired image proof, but
+neither entered the idle-only barrier worker before teardown. Both SMP
+parents submitted FLUSH, consumed typed receipts and reached Vacant.
+UP retention, exact VFS memory cleanup, acquisition refusal and safe
+shutdown rejection passed. The independent closed-image FAT checks
+passed after host teardown. Orderly S5 remains **BLOCKED** without the
+Ring-3 `SettleShutdown` acknowledgement. Cancellation-stage service loss
+is **NOT_RUN**. No runtime correction was retained.
+
+Authenticated acquisition retains its prior qualification and existing
+limits. Both 4-vCPU Compatbench workload executions produced reports;
+benchmark scoring remains **PARTIAL**.
+[C2K8D2 report](vfs-single-core-retirement-closure.md) ·
+[Results ledger](vfs-single-core-retirement-closure-results.json)

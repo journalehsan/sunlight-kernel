@@ -85,7 +85,7 @@ pub(crate) enum FileOperation<'a> {
     #[cfg(feature = "vfs_c2e_candidate")]
     ReadDirectory { path: &'a str, offset: usize, count: usize },
     #[cfg(feature = "vfs_c2e_candidate")]
-    ResolvePath { path: &'a str, directory: bool },
+    ResolvePath { path: &'a str, directory: bool, access_mode: u8 },
     #[cfg(feature = "vfs_c2e_candidate")]
     ReadDirectoryFd { token: u64, length: usize },
     #[cfg(feature = "vfs_c2e_candidate")]
@@ -497,9 +497,9 @@ impl Runtime {
                 offset,
             } => (api::SEEK, *token, *whence, *offset as u64, &[][..], None),
             #[cfg(feature = "vfs_c2e_candidate")]
-            FileOperation::ResolvePath { path, directory } => {
+            FileOperation::ResolvePath { path, directory, access_mode } => {
                 let receipt = receipt.ok_or(Error::NotReady)?;
-                (api::RESOLVE_PATH, 0, u64::from(*directory), 0, path.as_bytes(),
+                (api::RESOLVE_PATH, 0, u64::from(*directory), u64::from(*access_mode), path.as_bytes(),
                     Some((receipt.scope().namespace_id, receipt.scope().namespace_generation,
                         receipt.request_id(), receipt.generation())))
             }
@@ -575,8 +575,8 @@ impl Runtime {
             let mut path = alloc::vec::Vec::new();
             path.try_reserve_exact(payload.len()).map_err(|_| Error::Capacity)?;
             path.extend_from_slice(payload);
-            let page_count = if op == api::READ_DIRECTORY { arg1 } else { 0 };
-            Some((receipt.ok_or(Error::NotReady)?, path, [arg0, page_count]))
+            let second = if matches!(op, api::READ_DIRECTORY | api::RESOLVE_PATH) { arg1 } else { 0 };
+            Some((receipt.ok_or(Error::NotReady)?, path, [arg0, second]))
         } else {
             None
         };
@@ -1294,7 +1294,7 @@ pub(crate) fn file_call(
                     Some((*path, [*offset as u64, *count as u64]))
                 }
                 #[cfg(feature = "vfs_c2e_candidate")]
-                FileOperation::ResolvePath { path, directory } => Some((*path, [u64::from(*directory), 0])),
+                FileOperation::ResolvePath { path, directory, access_mode } => Some((*path, [u64::from(*directory), u64::from(*access_mode)])),
                 #[cfg(feature = "vfs_c2e_candidate")]
                 FileOperation::StatAt { path, .. } => Some((*path, [0, 0])),
                 _ => None,

@@ -700,7 +700,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 if request.op == api::RESOLVE_PATH {
                     return match entry.policy.resolve_path(
                         authenticated, receipt, path, Credential { uid: request.uid, gid: request.gid },
-                        request.arg0 != 0,
+                        request.arg0 != 0, request.arg1 as u8,
                     ) {
                         Ok(path) => reply(0, path.len() as u64, 0, &path),
                         Err(error) => failed(&error),

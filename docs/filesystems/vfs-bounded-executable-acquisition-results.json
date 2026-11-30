@@ -1,0 +1,753 @@
+{
+  "schema": 1,
+  "milestone": "VFS-C2K8D",
+  "status": "PARTIAL",
+  "verdicts": {
+    "PASS": "The named check met its stated criteria.",
+    "PARTIAL": "Some, but not all, required evidence was captured.",
+    "FAIL": "The named run missed a measured requirement.",
+    "BLOCKED": "A prerequisite prevented the check.",
+    "NOT_RUN": "No execution of the named test was attempted."
+  },
+  "provenance": {
+    "git_head": "057ac15604b09bdc1e8780875e6b6fdf66665d1d",
+    "working_tree": "Existing uncommitted repository state plus the snapshot change.",
+    "rustc": "rustc 1.98.0-nightly (8954863c8 2026-06-05)",
+    "qemu": "QEMU emulator version 11.1.3",
+    "ordinary_kernel": {
+      "path": "target/vfs-c2k8d/ordinary.elf",
+      "bytes": 297005472,
+      "sha256": "ba68e9565db48af74632a7f57367370639461d8d61fce9bf978da1f0ed82e0b4"
+    },
+    "ordinary_build_timestamp_utc": "2026-11-30T17:02:10Z",
+    "ordinary_rebuild_byte_identical": true,
+    "embedded_vfs": {
+      "offset_bytes": 36557992,
+      "bytes": 89141912,
+      "sha256": "6f76d8c2667ceda3e14f5b3858b89cefb8197319622332b0c05d158b0582d114"
+    },
+    "ordinary_build_command": "SUNLIGHT_TRUST_LEGACY_STATE=1 cargo build --offline --locked -p sunlight-kernel --release --features native_document_viewer",
+    "benchmark_host_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+    "benchmark_source": "target/vfs-c2k8b/acquisition-trusted/bench.readback"
+  },
+  "snapshot": {
+    "status": "PARTIAL",
+    "payload_bytes": 717672,
+    "bytes_per_cluster": 512,
+    "sector_size": 512,
+    "mapping_pages": 176,
+    "kernel_pread_chunk_bytes": 4096,
+    "request_deadline_ticks": 500,
+    "per_copy_limit_bytes": 3145728,
+    "aggregate_payload_limit_bytes": 6291456,
+    "independent_device_processing_and_scheduler_wait_split": "NOT_RUN",
+    "baseline": {
+      "status": "FAIL",
+      "directory": "target/vfs-c2k8d/baseline-1",
+      "kernel_sha256": "1e44cc842e7665c5df90944fe30231ca5176785190c3f7958151674f83786a86",
+      "acquisition_failure": true,
+      "orderly_s5": false
+    },
+    "before": {
+      "status": "FAIL",
+      "kernel_sha256": "3661dd316ef38cc5ac78333c7f58aaa272024613ee98b570a50786100b62834a",
+      "serial": "target/vfs-c2k8d/trace-before/serial.log",
+      "request_id": 93,
+      "enqueue_tick": 1417,
+      "dequeue_ms": 14180,
+      "allocate_entry_ms": 14180,
+      "copy_entry_ms": 14180,
+      "copy_exit_ms": 22130,
+      "copy_elapsed_ms": 7950,
+      "reply_attempt_complete_ms": 22150,
+      "reply_accepted": false,
+      "expire_tick": 1917,
+      "sector_reads": 126355,
+      "sector_bytes": 64693760,
+      "leased_read_elapsed_tsc_cycles": 19516924204,
+      "copy_elapsed_tsc_cycles": 19884751579,
+      "boot_calibrated_tsc_hz": 2500289315,
+      "orderly_s5": true,
+      "closed_fat_checks": "PASS",
+      "subsequent_fat_launch": "PASS"
+    },
+    "after": {
+      "status": "PASS",
+      "kernel_sha256": "56a5f6588f819a0f08e6a6fa425b6565452b8ba7d14b82b98843f7be402ce26a",
+      "serial": "target/vfs-c2k8d/trace-after/serial.log",
+      "request_id": 93,
+      "enqueue_tick": 1448,
+      "dequeue_ms": 14490,
+      "allocate_entry_ms": 14490,
+      "copy_entry_ms": 14490,
+      "copy_exit_ms": 14660,
+      "copy_elapsed_ms": 170,
+      "reply_attempt_complete_ms": 14660,
+      "reply_accepted": true,
+      "expire_tick": null,
+      "sector_reads": 2805,
+      "sector_bytes": 1436160,
+      "leased_read_elapsed_tsc_cycles": 380965683,
+      "copy_elapsed_tsc_cycles": 393306999,
+      "boot_calibrated_tsc_hz": 2480604795,
+      "orderly_s5": true,
+      "closed_fat_checks": "PASS",
+      "subsequent_fat_launch": "PASS"
+    }
+  },
+  "ordinary_runs": {
+    "accept-1": {
+      "status": "FAIL",
+      "directory": "target/vfs-c2k8d/accept-1",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": false,
+        "helios_near_limit_launches": 2,
+        "native_tmpfs": false,
+        "helios_tmpfs": false,
+        "concurrent_rejection_and_reuse": false,
+        "benchmark_published": true,
+        "oversize_refused": false
+      },
+      "session_errors": {
+        "chmod 755 /tmp/NATIVE.ELF": "Missing guest evidence: \\[TTY\\]  exit: chmod\\ 755\\ /tmp/NATIVE\\.ELF -> (\\d+); QEMU status=None",
+        "chmod 755 /tmp/HELIOS.ELF": "Missing guest evidence: \\[TTY\\]  exit: chmod\\ 755\\ /tmp/HELIOS\\.ELF -> (\\d+); QEMU status=None",
+        "/bin/sh /mnt/inmem.sh": "/bin/sh /mnt/inmem.sh: exit 126: sshl: spawn failed (Failed)\\n"
+      },
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "PASS",
+      "benchmark_report": {
+        "architecture": "x86_64",
+        "binary_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+        "filesystem": "fat32",
+        "fixture": "/mnt/fixture",
+        "observed_clock_step_ns": 10000000,
+        "sample_count": 5,
+        "schema": 1,
+        "warmups": 2,
+        "workloads": {
+          "cpu": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 5000000,
+            "samples_ns": [
+              30000000
+            ],
+            "status": "failed"
+          },
+          "filesystem": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 64,
+            "samples_ns": [
+              650000000
+            ],
+            "status": "failed"
+          },
+          "ipc": {
+            "error": {
+              "errno": 38,
+              "message": "Function not implemented (os error 38)",
+              "operation": "fork"
+            },
+            "ops_per_batch": 32,
+            "samples_ns": [],
+            "status": "unsupported"
+          },
+          "syscall": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 500000,
+            "samples_ns": [
+              680000000
+            ],
+            "status": "failed"
+          }
+        }
+      },
+      "orderly_s5": true,
+      "closed_fat_checks_present": true,
+      "final_inventory": [
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+      ]
+    },
+    "accept-1-retry": {
+      "status": "FAIL",
+      "directory": "target/vfs-c2k8d/accept-1-retry",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": true,
+        "helios_near_limit_launches": 2,
+        "native_tmpfs": false,
+        "helios_tmpfs": false,
+        "concurrent_rejection_and_reuse": false,
+        "benchmark_published": true,
+        "oversize_refused": true
+      },
+      "session_errors": {
+        "/bin/sh /mnt/limit.sh": "/bin/sh /mnt/limit.sh: expected 'size rejection and reuse PASS', got 'sshl: spawn failed (Failed)\\\\n/ 4096 16384 16381 16381\\\\n/mnt 512 129022 109139 109139\\\\n/state 512 129022 129009 129009\\\\n9223372041149743106 9223372041149743105 0:2 / /root/Downloads rw - tmpfs tmpfs rw\\\\n92233720411497431'",
+        "/bin/chmod 755 /tmp/NATIVE.ELF": "Missing guest evidence: \\[TTY\\]  exit: /bin/chmod\\ 755\\ /tmp/NATIVE\\.ELF -> (\\d+); QEMU status=None",
+        "/bin/chmod 755 /tmp/HELIOS.ELF": "Missing guest evidence: \\[TTY\\]  exit: /bin/chmod\\ 755\\ /tmp/HELIOS\\.ELF -> (\\d+); QEMU status=None",
+        "/bin/sh /mnt/inmem.sh": "/bin/sh /mnt/inmem.sh: exit 126: sshl: spawn failed (Failed)\\n"
+      },
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "PASS",
+      "benchmark_report": {
+        "architecture": "x86_64",
+        "binary_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+        "filesystem": "fat32",
+        "fixture": "/mnt/fixture",
+        "observed_clock_step_ns": 10000000,
+        "sample_count": 5,
+        "schema": 1,
+        "warmups": 2,
+        "workloads": {
+          "cpu": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 5000000,
+            "samples_ns": [
+              40000000
+            ],
+            "status": "failed"
+          },
+          "filesystem": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 64,
+            "samples_ns": [
+              660000000
+            ],
+            "status": "failed"
+          },
+          "ipc": {
+            "error": {
+              "errno": 38,
+              "message": "Function not implemented (os error 38)",
+              "operation": "fork"
+            },
+            "ops_per_batch": 32,
+            "samples_ns": [],
+            "status": "unsupported"
+          },
+          "syscall": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 500000,
+            "samples_ns": [
+              790000000
+            ],
+            "status": "failed"
+          }
+        }
+      },
+      "orderly_s5": true,
+      "closed_fat_checks_present": true,
+      "final_inventory": [
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+      ]
+    },
+    "matrix-1": {
+      "status": "FAIL",
+      "directory": "target/vfs-c2k8d/matrix-1",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": true,
+        "helios_near_limit_launches": 2,
+        "native_tmpfs": false,
+        "helios_tmpfs": false,
+        "concurrent_rejection_and_reuse": true,
+        "benchmark_published": true,
+        "oversize_refused": true
+      },
+      "session_errors": {
+        "/bin/sh /mnt/inmem.sh": "/bin/sh /mnt/inmem.sh: exit 73: <empty>"
+      },
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "PASS",
+      "benchmark_report": {
+        "architecture": "x86_64",
+        "binary_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+        "filesystem": "fat32",
+        "fixture": "/mnt/fixture",
+        "observed_clock_step_ns": 10000000,
+        "sample_count": 5,
+        "schema": 1,
+        "warmups": 2,
+        "workloads": {
+          "cpu": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 5000000,
+            "samples_ns": [
+              30000000
+            ],
+            "status": "failed"
+          },
+          "filesystem": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 64,
+            "samples_ns": [
+              650000000
+            ],
+            "status": "failed"
+          },
+          "ipc": {
+            "error": {
+              "errno": 38,
+              "message": "Function not implemented (os error 38)",
+              "operation": "fork"
+            },
+            "ops_per_batch": 32,
+            "samples_ns": [],
+            "status": "unsupported"
+          },
+          "syscall": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 500000,
+            "samples_ns": [
+              640000000
+            ],
+            "status": "failed"
+          }
+        }
+      },
+      "orderly_s5": true,
+      "closed_fat_checks_present": true,
+      "final_inventory": [
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+      ]
+    },
+    "final-1": {
+      "status": "PASS",
+      "directory": "target/vfs-c2k8d/final-1",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": true,
+        "helios_near_limit_launches": 2,
+        "native_tmpfs": true,
+        "helios_tmpfs": true,
+        "concurrent_rejection_and_reuse": true,
+        "benchmark_published": true,
+        "oversize_refused": true
+      },
+      "session_errors": {},
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "PASS",
+      "benchmark_report": {
+        "architecture": "x86_64",
+        "binary_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+        "filesystem": "fat32",
+        "fixture": "/mnt/fixture",
+        "observed_clock_step_ns": 10000000,
+        "sample_count": 5,
+        "schema": 1,
+        "warmups": 2,
+        "workloads": {
+          "cpu": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 5000000,
+            "samples_ns": [
+              20000000
+            ],
+            "status": "failed"
+          },
+          "filesystem": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 64,
+            "samples_ns": [
+              640000000
+            ],
+            "status": "failed"
+          },
+          "ipc": {
+            "error": {
+              "errno": 38,
+              "message": "Function not implemented (os error 38)",
+              "operation": "fork"
+            },
+            "ops_per_batch": 32,
+            "samples_ns": [],
+            "status": "unsupported"
+          },
+          "syscall": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 500000,
+            "samples_ns": [
+              640000000
+            ],
+            "status": "failed"
+          }
+        }
+      },
+      "orderly_s5": true,
+      "closed_fat_checks_present": true,
+      "final_inventory": [
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+      ]
+    },
+    "final-2": {
+      "status": "PASS",
+      "directory": "target/vfs-c2k8d/final-2",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": true,
+        "helios_near_limit_launches": 2,
+        "native_tmpfs": true,
+        "helios_tmpfs": true,
+        "concurrent_rejection_and_reuse": true,
+        "benchmark_published": true,
+        "oversize_refused": true
+      },
+      "session_errors": {},
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "PASS",
+      "benchmark_report": {
+        "architecture": "x86_64",
+        "binary_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+        "filesystem": "fat32",
+        "fixture": "/mnt/fixture",
+        "observed_clock_step_ns": 10000000,
+        "sample_count": 5,
+        "schema": 1,
+        "warmups": 2,
+        "workloads": {
+          "cpu": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 5000000,
+            "samples_ns": [
+              30000000
+            ],
+            "status": "failed"
+          },
+          "filesystem": {
+            "error": {
+              "errno": null,
+              "message": "too short for clock resolution; increase batch size in both guests",
+              "operation": "batch duration"
+            },
+            "ops_per_batch": 64,
+            "samples_ns": [
+              130000000
+            ],
+            "status": "failed"
+          },
+          "ipc": {
+            "error": {
+              "errno": 38,
+              "message": "Function not implemented (os error 38)",
+              "operation": "fork"
+            },
+            "ops_per_batch": 32,
+            "samples_ns": [],
+            "status": "unsupported"
+          },
+          "syscall": {
+            "iqr_ns_op": 920.0,
+            "median_ns_op": 5320.0,
+            "ops_per_batch": 500000,
+            "samples_ns": [
+              2150000000,
+              2830000000,
+              2660000000,
+              2360000000,
+              2820000000
+            ],
+            "status": "ok"
+          }
+        }
+      },
+      "orderly_s5": true,
+      "closed_fat_checks_present": true,
+      "final_inventory": [
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+      ]
+    },
+    "final-4": {
+      "status": "FAIL",
+      "directory": "target/vfs-c2k8d/final-4",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": false,
+        "helios_near_limit_launches": 0,
+        "native_tmpfs": false,
+        "helios_tmpfs": false,
+        "concurrent_rejection_and_reuse": false,
+        "benchmark_published": true,
+        "oversize_refused": false
+      },
+      "session_errors": null,
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "FAIL",
+      "benchmark_report": null,
+      "orderly_s5": false,
+      "closed_fat_checks_present": true,
+      "final_inventory": []
+    },
+    "final-4-short": {
+      "status": "FAIL",
+      "directory": "target/vfs-c2k8d/final-4-short",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": false,
+        "helios_near_limit_launches": 1,
+        "native_tmpfs": false,
+        "helios_tmpfs": false,
+        "concurrent_rejection_and_reuse": false,
+        "benchmark_published": true,
+        "oversize_refused": false
+      },
+      "session_errors": null,
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "FAIL",
+      "benchmark_report": null,
+      "orderly_s5": false,
+      "closed_fat_checks_present": true,
+      "final_inventory": []
+    },
+    "final-4-acquire": {
+      "status": "PASS",
+      "directory": "target/vfs-c2k8d/final-4-acquire",
+      "acquisition_observations": {
+        "native_fat": true,
+        "helios_fat": true,
+        "native_near_limit": true,
+        "helios_near_limit_launches": 2,
+        "native_tmpfs": true,
+        "helios_tmpfs": true,
+        "concurrent_rejection_and_reuse": true,
+        "benchmark_published": true,
+        "oversize_refused": true
+      },
+      "session_errors": {},
+      "benchmark_acquisition": "PASS",
+      "benchmark_report_recovery": "NOT_RUN",
+      "benchmark_report": null,
+      "orderly_s5": true,
+      "closed_fat_checks_present": true,
+      "final_inventory": [
+        "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+        "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+      ]
+    }
+  },
+  "cancel_in_flight": {
+    "status": "PASS",
+    "run": "target/vfs-c2k8d/cancel-1",
+    "request_id": 98,
+    "dequeue_ms": 11730,
+    "copy_start_ms": 11730,
+    "worker_signal": "SIGKILL",
+    "worker_terminal_code": 137,
+    "copy_end_and_refused_reply_ms": 12130,
+    "reply_accepted": false,
+    "retry_request_id": 104,
+    "retry_reply_accepted": true,
+    "same_elf_subsequent_acquisition": "PASS",
+    "orderly_s5": "PASS",
+    "closed_fat_checks": "PASS"
+  },
+  "service_retirement_in_flight": {
+    "status": "FAIL",
+    "run": "target/vfs-c2k8d/retirement-1-retry",
+    "initial_run": "target/vfs-c2k8d/retirement-1",
+    "kernel": {
+      "path": "target/vfs-c2k8d/retirement-census.elf",
+      "bytes": 297005472,
+      "sha256": "37815bdf86fa8dd578b4df91c4bf7a71dcae3852177d9c04a1888e25211685a5"
+    },
+    "copied_bytes_before_exit": 4096,
+    "acquisition_refused_without_child": "PASS",
+    "service_owned_frames_after_reap": 0,
+    "descriptions": 0,
+    "references": 0,
+    "parents_retiring_with_active_lease": 2,
+    "parent_inventory": [
+      "[VFS-SHUTDOWN] retirement-census parent=2 status=Retiring committed=Some(2) active_lease=true pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=true retained_dma=20480 reclaimed_dma=0",
+      "[VFS-SHUTDOWN] retirement-census parent=1 status=Retiring committed=Some(1) active_lease=true pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=true retained_dma=20480 reclaimed_dma=0"
+    ],
+    "same_guest_subsequent_acquisition": "BLOCKED",
+    "orderly_s5": "BLOCKED",
+    "closed_fat_checks": "PASS"
+  },
+  "allocation_fault": {
+    "status": "PASS",
+    "run": "target/vfs-c2k8d/allocation-1",
+    "kernel": {
+      "path": "target/vfs-c2k8d/allocation-diagnostic.elf",
+      "bytes": 296968608,
+      "sha256": "cb2d3c0b95a6f7a177779af137a991d3dbbcf3483e9ecc2bba26e395d74f652d"
+    },
+    "fault": "One injected ENOMEM at snapshot mapping entry after the snapshot slot was acquired.",
+    "pre_and_failed": {
+      "backend_handles": 4,
+      "vfs_regions": 6,
+      "vfs_frames": 22460,
+      "kernel_descriptions": 0,
+      "kernel_references": 0
+    },
+    "successful_retry_peak": {
+      "backend_handles": 5,
+      "vfs_regions": 7,
+      "vfs_frames": 22636
+    },
+    "same_elf_subsequent_acquisition": "PASS",
+    "orderly_s5": "PASS",
+    "closed_fat_checks": "PASS"
+  },
+  "remaining_evidence": {
+    "live_fat_namespace_change_during_acquisition": "NOT_RUN",
+    "guest_physical_allocator_failure_inside_eager_mapping": "NOT_RUN",
+    "guest_exact_per_acquisition_pmm_slot_and_mapping_census": "NOT_RUN",
+    "host_cancel_reserve_failure_namespace_mutation_and_retirement": "PASS",
+    "general_open_close_optimization": "NOT_RUN",
+    "stack_2": "NOT_RUN",
+    "d3_fault_restoration": "NOT_RUN"
+  },
+  "regression": {
+    "guards": {
+      "strict-before": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/strict-before.log"
+      },
+      "no-growth-before": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/no-growth-before.log"
+      },
+      "strict-after": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/strict-after.log"
+      },
+      "no-growth-after": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/no-growth-after.log"
+      }
+    },
+    "host": {
+      "fat_and_filesystem": {
+        "status": "PASS",
+        "passed": [
+          14,
+          133
+        ],
+        "log": "target/vfs-c2k8d/fs.log"
+      },
+      "vfs_with_authenticated_features": {
+        "status": "PASS",
+        "passed": [
+          104
+        ],
+        "log": "target/vfs-c2k8d/vfs-ordinary-features.log"
+      },
+      "allocator_and_dirent": {
+        "status": "PASS",
+        "passed": [
+          10
+        ],
+        "log": "target/vfs-c2k8d/allocator.log"
+      },
+      "kernel_library": {
+        "status": "PASS",
+        "passed": [
+          226
+        ],
+        "log": "target/vfs-c2k8d/kernel.log"
+      },
+      "copied_channel_and_lifecycle": {
+        "status": "PASS",
+        "passed": [
+          122
+        ],
+        "log": "target/vfs-c2k8d/registration.log"
+      },
+      "parallel_descriptors": {
+        "status": "PASS",
+        "passed": [
+          21
+        ],
+        "log": "target/vfs-c2k8d/descriptors.log"
+      }
+    },
+    "builds": {
+      "ordinary-build": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/ordinary-build.log"
+      },
+      "isolated-build": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/isolated-build.log"
+      },
+      "service-loss-build": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/service-loss-build.log"
+      },
+      "no-default": {
+        "status": "PASS",
+        "log": "target/vfs-c2k8d/no-default.log"
+      }
+    }
+  }
+}

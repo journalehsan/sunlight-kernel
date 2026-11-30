@@ -1,0 +1,217 @@
+{
+  "milestone": "HELIOS-GIT-02",
+  "status": "PARTIAL",
+  "date": "2026-11-30",
+  "artifacts": "target/helios-git-02",
+  "run": "run5",
+  "vcpus": 1,
+  "authenticated_login": "PASS",
+  "build_features": [
+    "helios-git",
+    "native_document_viewer"
+  ],
+  "trust_legacy_state": true,
+  "embedded_provenance": {
+    "iso_kernel_byte_comparison": "PASS",
+    "kernel_sha256": "dd723c65e73a70b68fdae79080be209c7c60decdb7125a9b2f9b78074fe89756",
+    "iso_sha256": "e31e3126d6d2a61fb6495ba8bcf741d3f4a70d7e70b8c0cd79b548102998eaf1",
+    "vfs_sha256": "a453079b5d815306658958d13b3fa6d9a5066436081706d9f57559e8cd78ae09",
+    "vfs_offset": 36567608,
+    "git_offset_in_vfs": 44674130,
+    "guest_git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d"
+  },
+  "commands": {
+    "/mnt/hash /bin/git": {
+      "tty_preview": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d\\n",
+      "exit": 0
+    },
+    "/bin/git --version": {
+      "tty_preview": "git version 2.56.1\\n",
+      "exit": 0
+    },
+    "/bin/git --no-pager help -a": {
+      "tty_preview": "See 'git help <command>' to read about a specific subcommand\\n\\nMain Porcelain Commands\\n   add                     Add file contents to the index\\n   am                      Apply a series of patches from a mailb",
+      "exit": 0
+    },
+    "/bin/git init /tmp/gbase": {
+      "tty_preview": "warning: templates not found in /usr/share/git-core/templates\\nerror: chmod on /tmp/gbase/.git/config.lock failed: Function not implemented\\nfatal: could not set 'core.filemode' to 'false'\\n",
+      "exit": 128
+    },
+    "/bin/git --no-pager -C /tmp/gbase status --porcelain": {
+      "tty_preview": "fatal: not a git repository (or any of the parent directories): .git\\n",
+      "exit": 128
+    },
+    "ls -a /tmp/gbase": {
+      "tty_preview": ".git/\\n",
+      "exit": 0
+    },
+    "stat /tmp/gbase/.git": {
+      "tty_preview": "  File: /tmp/gbase/.git\\n  Size: 0\\n  Type: directory\\n  Mode: 0o777  Uid: 0  Gid: 0\\n",
+      "exit": 0
+    },
+    "cat /tmp/gbase/.git/HEAD": {
+      "tty_preview": "cat: cannot open /tmp/gbase/.git/HEAD\\n",
+      "exit": 1
+    },
+    "/mnt/git --version": {
+      "tty_preview": "git version 2.56.1\\n",
+      "exit": 0
+    },
+    "/mnt/bench": {
+      "tty_preview": "COMPATBENCH_ERROR usage: compatbench FILE FILESYSTEM WARMUPS SAMPLES CPU_OPS SYSCALL_OPS FILESYSTEM_OPS IPC_OPS [REPORT]\\n",
+      "exit": 1
+    },
+    "/mnt/install": {
+      "tty_preview": "<empty>",
+      "exit": 0
+    },
+    "/tmp/HELIOS.ELF observe": {
+      "tty_preview": "/ 4096 16384 16374 16374\\n/mnt 512 129022 110192 110192\\n/state 512 129022 129014 129014\\n9223372041149743106 9223372041149743105 0:2 / /root/Downloads rw - tmpfs tmpfs rw\\n9223372041149743107 9223372041149743105 240:",
+      "exit": 0
+    },
+    "/mnt/namespace": {
+      "tty_preview": "<empty>",
+      "exit": 0
+    },
+    "stat /tmp/helios-cwd": {
+      "tty_preview": "  File: /tmp/helios-cwd\\n  Size: 0\\n  Type: directory\\n  Mode: 0o755  Uid: 0  Gid: 0\\n",
+      "exit": 0
+    },
+    "/bin/sh /mnt/inmem.sh": {
+      "tty_preview": "<empty>",
+      "exit": 12
+    },
+    "sunlight-kvctl put public:c2k7c integrated": {
+      "tty_preview": "OK\\n",
+      "exit": 0
+    },
+    "sunlight-kvctl get public:c2k7c": {
+      "tty_preview": "integrated\\n",
+      "exit": 0
+    },
+    "/bin/hello-linux": {
+      "tty_preview": "Hello from Linux musl on SunlightOS!\\nHelios compat layer is working.\\n",
+      "exit": 0
+    },
+    "/bin/sh /mnt/RUN.SH": {
+      "tty_preview": "native create\\nnative create PASS\\nhelios update\\nnative readback\\nshared workload PASS\\n",
+      "exit": 0
+    },
+    "/mnt/HELIOS.ELF observe": {
+      "tty_preview": "/ 4096 16384 16374 16374\\n/mnt 512 129022 110192 110192\\n/state 512 129022 129011 129011\\n9223372041149743106 9223372041149743105 0:2 / /root/Downloads rw - tmpfs tmpfs rw\\n9223372041149743107 9223372041149743105 240:",
+      "exit": 0
+    },
+    "/bin/sh /mnt/BTOP.SH": {
+      "tty_preview": "mkdir: cannot create directory /root/.config\\n\\r[########################################] 100%\\r[########################################] 100%\\nuse_fstab = False\\nonly_physical = False\\nshow_io_stat = False\\n",
+      "exit": 0
+    },
+    "btop": {
+      "tty_preview": "\\x1b[?1049h\\x1b[?25l\\x1b[?1002h\\x1b[?1015h\\x1b[?1006h\\x1b[?2026h\\x1b[0m\\x1b[38;2;204;204;204m\\x1b[48;2;0;0;0m\\x1b[38;2;85;109;89m\\x1b[1;1f\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x80\\x",
+      "exit": 0
+    },
+    "storagectl mounts": {
+      "tty_preview": "mount=9223372041149743107 device=1 protected=1 /state\\n",
+      "exit": 0
+    },
+    "storagectl unmount 9223372041149743108": {
+      "tty_preview": "<empty>",
+      "exit": 0
+    },
+    "storagectl mount 2 /mnt": {
+      "tty_preview": "<empty>",
+      "exit": 0
+    },
+    "storagectl unmount 9223372041149743116": {
+      "tty_preview": "<empty>",
+      "exit": 0
+    },
+    "shutdown": {
+      "tty_preview": "Requesting orderly shutdown"
+    }
+  },
+  "git": {
+    "version": "PASS",
+    "help_a": "PASS",
+    "init": "FAIL",
+    "status_porcelain": "FAIL",
+    "reaped_pids": [
+      38,
+      39,
+      40,
+      41
+    ],
+    "repository": "BLOCKED",
+    "first_fatal_operation": "Linux chmod syscall 90 on /tmp/gbase/.git/config.lock, mode 0666, ENOSYS",
+    "historical_mkdir_chdir": "PASS",
+    "native_list_stat": "PASS",
+    "head_readback": "FAIL",
+    "network": "NOT_RUN"
+  },
+  "acquisition": {
+    "status": "PASS",
+    "git_bytes": 4429976,
+    "loader_vec_capacity": 4429976,
+    "snapshot_mmap_bytes": 4429976,
+    "service_pages": 1082,
+    "page_bytes": 4096,
+    "service_page_bytes": 4431872,
+    "per_copy_limit": 4431872,
+    "aggregate_payload_limit": 8863744,
+    "service_slots": 1,
+    "loader_slots": 1,
+    "heap_bytes": 262144,
+    "frame_and_allocator_overhead_peak": "NOT_RUN",
+    "oversized_bytes": 4431873,
+    "refused_errno": 12,
+    "subsequent_fat_git": "PASS",
+    "deadline_seconds": 5,
+    "live_slot_settlement": "Subsequent successful OPEN and reserve, zero descriptions and references pre-S5. No independent post-S5 heap census."
+  },
+  "regressions": {
+    "native_tmpfs": "PASS: native-readback read-only fixture after run5 write fixture exited 12",
+    "helios_tmpfs": "PASS",
+    "native_and_helios_fat": "PASS: shared namespace fixture",
+    "btop": "PASS",
+    "kv": "PASS",
+    "compatbench": "PASS: original ELF published; usage exit 1; performance workload NOT_RUN",
+    "fat_git": "PASS",
+    "shutdown": "PASS",
+    "closed_state_and_aux_fsck": "PASS",
+    "closed_image_exact_payloads": "PASS",
+    "final_inventory": [
+      "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+      "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+      "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0"
+    ]
+  },
+  "validation": {
+    "guards_before": {
+      "strict": 0,
+      "growth": 0
+    },
+    "guards_after": {
+      "strict": 0,
+      "growth": 0
+    },
+    "ordinary_release": "PASS",
+    "isolated_io_release": "PASS",
+    "service_loss_release": "PASS",
+    "no_default_features": "PASS",
+    "tests_passed": {
+      "fat": 14,
+      "filesystem": 133,
+      "kernel_library": 226,
+      "vfs": 104,
+      "allocator_directory": 10,
+      "transport_lifecycle": 122,
+      "parallel_descriptors": 21
+    },
+    "extra_all_libc": "PARTIAL: two unrelated secret-store tests stalled; run stopped"
+  },
+  "historical": {
+    "C2K7F": "unchanged",
+    "C2K8C5": "unchanged",
+    "UP_retirement": "pending",
+    "storage_performance": "pending"
+  }
+}

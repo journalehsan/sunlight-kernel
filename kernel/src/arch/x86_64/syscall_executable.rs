@@ -143,7 +143,9 @@ impl Acquisition {
                 self.buffer_slot = source.buffer_slot.take();
             }
         }
-        Some(result.map_err(|_| ()))
+        Some(result.map_err(|error| {
+            crate::serial_println!("[EXEC] authenticated acquisition error={:?}", error);
+        }))
     }
 
     pub(super) fn park(&mut self, frame: &mut SyscallFrame) -> u64 {

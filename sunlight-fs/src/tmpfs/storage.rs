@@ -300,9 +300,27 @@ mod tests {
                 assert_eq!(limits.used_bytes(), boundary);
                 assert_eq!(limits.metadata_pages(), 1);
                 assert_eq!(live_frames(), baseline + SEGMENT_ENTRIES + 1);
-                let mut retained = [0; 1];
-                assert_eq!(inode.read_at(boundary - 1, &mut retained), Ok(1));
-                assert_eq!(&retained, b"x");
+                let mut page = [0xff; PAGE_SIZE];
+                for offset in (0..boundary).step_by(PAGE_SIZE) {
+                    assert_eq!(inode.read_at(offset, &mut page), Ok(PAGE_SIZE));
+                    assert!(page[..PAGE_SIZE - 1].iter().all(|&byte| byte == 0));
+                    assert_eq!(
+                        page[PAGE_SIZE - 1],
+                        if offset + PAGE_SIZE == boundary { b'x' } else { 0 }
+                    );
+                }
+                assert_eq!(inode.write_at(boundary + PAGE_SIZE, b"y", &limits), Ok(1));
+                assert_eq!(inode.size(), boundary + PAGE_SIZE + 1);
+                assert_eq!(limits.used_bytes(), boundary + 2 * PAGE_SIZE);
+                assert_eq!(limits.metadata_pages(), 2);
+                assert_eq!(live_frames(), baseline + SEGMENT_ENTRIES + 4);
+                let mut appended = [0; 1];
+                assert_eq!(inode.read_at(boundary + PAGE_SIZE, &mut appended), Ok(1));
+                assert_eq!(&appended, b"y");
+                inode.truncate_to(boundary).unwrap();
+                assert_eq!(limits.used_bytes(), boundary);
+                assert_eq!(limits.metadata_pages(), 1);
+                assert_eq!(live_frames(), baseline + SEGMENT_ENTRIES + 1);
             }
             assert_eq!(inode.write_at(boundary + 1, b"y", &limits), Ok(1));
             let mut output = [0xff; 3];

@@ -47,7 +47,7 @@ fn mutations_keep_retained_directory_and_unlinked_file_identity() {
 fn mkdir_publishes_under_retained_anchors_and_preserves_permissions() {
     let (mut fs, root, cwd) = fixture();
     let observer = fs.open("/jail").unwrap();
-    let allow = |_: &Vfs<_>, _: &str| Ok(());
+    let allow = |_: &mut Vfs<_>, _: &str| Ok(());
     assert_eq!(
         fs.mkdir_beneath(root, cwd, "new/child", OWNER, 0o750, allow),
         Err(FsError::NotFound)

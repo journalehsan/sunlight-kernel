@@ -630,7 +630,7 @@ impl<const P: usize, const L: usize, Device: BlockDevice> Policy<P, L, Device> {
     #[cfg(feature = "vfs-c2e-candidate")]
     pub(crate) fn resolve_path(
         &self, authenticated: Registration, receipt: Receipt, path: &str,
-        caller: sunlight_fs::Credential, directory: bool,
+        caller: sunlight_fs::Credential, directory: bool, access_mode: u8,
     ) -> Result<alloc::vec::Vec<u8>, Error> {
         if self.retired || authenticated != self.registration
             || !self.bindings.iter().flatten().any(|binding| binding.scope == receipt.scope())
@@ -638,7 +638,7 @@ impl<const P: usize, const L: usize, Device: BlockDevice> Policy<P, L, Device> {
             return Err(Error::Scope);
         }
         self.leases.get(authenticated, receipt).map_err(|_| Error::Scope)?
-            .resolve_path(path, caller, directory).map_err(Error::Filesystem)
+            .resolve_path(path, caller, directory, access_mode).map_err(Error::Filesystem)
     }
 
     #[cfg(feature = "vfs-c2e-candidate")]

@@ -296,7 +296,7 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
 
     #[cfg(feature = "vfs-c2e-candidate")]
     pub(crate) fn resolve_path(
-        &self, path: &str, caller: sunlight_fs::Credential, directory: bool,
+        &self, path: &str, caller: sunlight_fs::Credential, directory: bool, access_mode: u8,
     ) -> Result<alloc::vec::Vec<u8>, FsError> {
         let Backend::Mounted(fs) = &self.filesystem else {
             return Err(FsError::Unsupported);
@@ -304,6 +304,15 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
         let mut fs = fs.lock();
         if self.downloads_cwd {
             fs.check_downloads_beneath(self.root, self.directory, path, caller)?;
+        }
+        if access_mode != 0 {
+            let stat = fs.stat_beneath(self.root, self.directory, path, caller)?.stat;
+            if (access_mode & 4 != 0 && !sunlight_fs::check_permission(&stat, &caller, sunlight_fs::PermCheck::Read))
+                || (access_mode & 1 != 0 && ((stat.file_type == FileType::File && stat.mode & 0o111 == 0)
+                    || !sunlight_fs::check_permission(&stat, &caller, sunlight_fs::PermCheck::Execute)))
+            {
+                return Err(FsError::PermissionDenied);
+            }
         }
         fs.canonical_path_beneath(self.root, self.directory, path, caller, directory)
     }
@@ -367,12 +376,8 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                 if trusted_kv && (!state_log(path) || !namespace.is_trusted_state_path(path)) {
                     return Err(FsError::PermissionDenied);
                 }
-                let downloads_only_executable = executable && !cfg!(all(
-                    feature = "vfs-c2e-candidate", feature = "vfs-c2i1-candidate"
-                ));
                 if self.downloads_cwd
                     || (directory_open && !cfg!(feature = "vfs-c2i1-candidate"))
-                    || downloads_only_executable
                     || anchor.is_some()
                 {
                     namespace.check_downloads_beneath(self.root, cwd, path, caller)?;
@@ -455,14 +460,11 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                         }
                         let mut snapshot =
                             crate::open::Snapshot::allocate(stat.size, &self.executable_slot)?;
-                        for (index, chunk) in snapshot.as_mut_slice()
-                            .chunks_mut(sunlight_ipc::vfs_rpc::file_transport::IO_BYTES)
-                            .enumerate()
-                        {
-                            let offset = index * sunlight_ipc::vfs_rpc::file_transport::IO_BYTES;
-                            if namespace.read(handle, offset, chunk)? != chunk.len() {
-                                return Err(FsError::Io);
-                            }
+                        // The snapshot is local to VFS. Read under the namespace lock
+                        // in one pass so FAT follows the cluster chain only once.
+                        let bytes = snapshot.as_mut_slice();
+                        if namespace.read(handle, 0, bytes)? != bytes.len() {
+                            return Err(FsError::Io);
                         }
                         Ok((snapshot, stat))
                     })();

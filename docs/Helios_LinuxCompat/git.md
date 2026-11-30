@@ -1,5 +1,13 @@
 # Git through Helios
 
+**Current local compatibility milestone:** [HELIOS-GIT-02](../apps/helios-git-executable-acquisition.md)
+qualifies authenticated launch, version and help at one vCPU. Git creates and
+enters the tmpfs work tree; Native tools see its partial `.git` directory.
+Init now stops on Linux pathname chmod of `.git/config.lock` (ENOSYS).
+Next qualify an authenticated, owner-checked VFS mode change, lock publication,
+HEAD creation and porcelain status before expanding the workload. The earlier
+baseline below is historical.
+
 This is an opt-in boot image port. The image exposes upstream Git as
 `/bin/git` through the standard Linux ELF launch path. It adds no SunShell
 dispatch rules or new grants. It is not yet a SunApp.
