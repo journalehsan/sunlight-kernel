@@ -139,6 +139,8 @@ pub const SYS_WAIT4: u64 = 61;
 pub const SYS_KILL: u64 = 62;
 pub const SYS_UNAME: u64 = 63;
 pub const SYS_FCNTL: u64 = 72;
+pub const SYS_FSYNC: u64 = 74;
+pub const SYS_FDATASYNC: u64 = 75;
 pub const SYS_GETCWD: u64 = 79;
 pub const SYS_CHDIR: u64 = 80;
 pub const SYS_RENAME: u64 = 82;
@@ -280,6 +282,7 @@ pub const SHIM_SENDMSG: i64 = -60;
 pub const SHIM_FTRUNCATE: i64 = -61;
 pub const SHIM_MEMFD_CREATE: i64 = -62;
 pub const SHIM_RECVMSG: i64 = -63;
+pub const SHIM_FSYNC: i64 = -64;
 
 pub const MAP_PRIVATE: u64 = 0x02;
 pub const MAP_FIXED: u64 = 0x10;

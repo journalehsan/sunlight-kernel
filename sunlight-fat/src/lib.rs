@@ -222,4 +222,57 @@ mod tests {
             .expect("published head");
         assert_eq!(&out[..count], b"committed");
     }
+
+    #[test]
+    fn modification_time_tracks_mutations_and_survives_remount() {
+        use core::sync::atomic::{AtomicU64, Ordering};
+
+        const START: u64 = 1_796_083_200_000_000_000;
+        const BUCKET: u64 = 2_000_000_000;
+        static TIME: AtomicU64 = AtomicU64::new(START);
+        let mut image = FatImageBuilder::new(1).build();
+        let dir = b"/SUB";
+        let file = b"/SUB/FILE";
+        let other = b"/SUB/OTHER";
+        let renamed = b"/SUB/RENAMED";
+        {
+            let mut fat = Fat32::mount(MemDisk::new(&mut image))
+                .unwrap()
+                .with_clock(|| TIME.load(Ordering::Relaxed));
+            fat.mkdir_path(dir).unwrap();
+            assert_eq!(fat.stat_path(dir).unwrap().mtime_ns, START);
+            TIME.store(START + BUCKET + 17, Ordering::Relaxed);
+            fat.create_file_path(file).unwrap();
+            fat.write_path(file, 0, b"one").unwrap();
+            fat.write_path(file, 0, b"two").unwrap();
+            assert_eq!(fat.stat_path(dir).unwrap().mtime_ns, START + BUCKET);
+            assert_eq!(fat.stat_path(file).unwrap().mtime_ns, START + BUCKET);
+            TIME.store(START + 2 * BUCKET, Ordering::Relaxed);
+            fat.write_path(file, 0, b"six").unwrap();
+            assert_eq!(fat.stat_path(file).unwrap().mtime_ns, START + 2 * BUCKET);
+            TIME.store(START + 3 * BUCKET, Ordering::Relaxed);
+            fat.truncate_path(file).unwrap();
+            assert_eq!(fat.stat_path(file).unwrap().mtime_ns, START + 3 * BUCKET);
+            fat.write_path(file, 0, b"new").unwrap();
+            fat.create_file_path(other).unwrap();
+            TIME.store(START + 4 * BUCKET, Ordering::Relaxed);
+            fat.rename_path(file, renamed).unwrap();
+            assert_eq!(fat.stat_path(dir).unwrap().mtime_ns, START + 4 * BUCKET);
+            TIME.store(START + 5 * BUCKET, Ordering::Relaxed);
+            fat.rename_path(renamed, other).unwrap();
+            TIME.store(START + 6 * BUCKET, Ordering::Relaxed);
+            fat.create_file_path(file).unwrap();
+            TIME.store(START + 7 * BUCKET, Ordering::Relaxed);
+            fat.unlink_path(file).unwrap();
+            fat.sync().unwrap();
+        }
+        let mut fat = Fat32::mount(MemDisk::new(&mut image)).unwrap();
+        assert_eq!(fat.stat_path(dir).unwrap().mtime_ns, START + 7 * BUCKET);
+        assert_eq!(fat.stat_path(other).unwrap().mtime_ns, START + 3 * BUCKET);
+        let mut bytes = [0; 3];
+        assert_eq!(fat.read_file(other, &mut bytes).unwrap(), 3);
+        assert_eq!(&bytes, b"new");
+        assert!(fat.stat_path(file).is_none());
+        assert!(fat.stat_path(renamed).is_none());
+    }
 }

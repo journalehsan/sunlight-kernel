@@ -305,9 +305,15 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         }
         PREPARE_STORAGE => {
             let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
-            if request.token == 0 || request.arg0 != 0
-                || (request.arg1 != 0 && (request.arg1 != crate::storage::PROTECTED_BOOT_ATTACHMENT
-                    || !matches!(path, "/boot" | "/state" | "/mnt")))
+            let valid_policy = match request.arg1 {
+                0 => request.arg0 == 0,
+                crate::storage::PROTECTED_BOOT_ATTACHMENT => request.arg0 == 0
+                    && matches!(path, "/boot" | "/state" | "/mnt"),
+                crate::storage::PRIVATE_USER_DATA_ATTACHMENT => request.arg0 <= u32::MAX as u64
+                    && path.strip_prefix("/mnt/").is_some_and(|child| !child.is_empty()),
+                _ => false,
+            };
+            if request.token == 0 || !valid_policy
                 || path.len() != request.length || path.len() >= crate::storage::TARGET_MAX
                 || !path.starts_with('/') || path.as_bytes().contains(&0)
                 || request.namespace_id != 0 || request.namespace_generation != 0
@@ -943,6 +949,17 @@ mod tests {
             length: b"/mnt/other".len(),
             ..request
         }.encode().is_err());
+        let private = Request {
+            arg1: crate::storage::PRIVATE_USER_DATA_ATTACHMENT,
+            arg0: 1001,
+            payload: b"/mnt/work",
+            length: b"/mnt/work".len(),
+            ..request
+        };
+        assert_eq!(Request::decode(&private.encode().unwrap()), Ok(private));
+        assert!(Request { arg0: u64::from(u32::MAX) + 1, ..private }.encode().is_err());
+        assert!(Request { uid: 1001, ..private }.encode().is_err());
+        assert!(Request { arg1: 0, ..private }.encode().is_err());
         let reply = Reply {
             registration: request.registration,
             caller: request.caller,

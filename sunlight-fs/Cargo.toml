@@ -687,6 +687,7 @@ edition = "2021"
 [features]
 vfs-c2c-fixture = []
 vfs-c2j1b-fixture = []
+vfs-user-data-fixture = []
 attachment-transactions = []
 boot-resources = ["dep:lz4_flex"]
 helios-git = []

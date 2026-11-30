@@ -17,6 +17,8 @@ struct Entry {
     uuid: [u8; 16],
     #[cfg(target_os = "none")]
     target: String,
+    #[cfg(target_os = "none")]
+    user_data_uid: Option<u32>,
     optional: bool,
 }
 
@@ -39,6 +41,7 @@ pub(crate) fn configure(seed: &[RamEntry]) {
         Some(Entry {
             uuid: fstab::parse_partuuid(entry.device)?,
             target: String::from(entry.mountpoint),
+            user_data_uid: fstab::user_data_uid(&entry),
             optional: fstab::optional(&entry),
         })
     });
@@ -321,6 +324,28 @@ pub(crate) fn permits_target(source: u64, path: &str) -> bool {
         Ok(None) => manual_source(&registry, _physical.id) == Some(source),
         Err(_) => false,
     }
+}
+
+#[cfg(target_os = "none")]
+pub(crate) fn user_data_owner(source: u64, path: &str) -> Result<Option<u32>, ()> {
+    let policy = POLICY.lock();
+    let policy = policy.as_ref().ok_or(())?;
+    let registry = crate::storage::DEVICES.lock();
+    let (_, extent) = registry.resolve_extent(source).ok_or(())?;
+    for entry in policy.entries.iter().flatten() {
+        let Some(uid) = entry.user_data_uid else { continue };
+        if entry.target != path && entry.uuid != extent.uuid {
+            continue;
+        }
+        if entry.target != path || entry.uuid != extent.uuid || extent.parent == 0
+            || fstab::resolve_uuid(entry.uuid, devices(&registry).map(|row| (row.id, row.uuid)))
+                != Ok(source)
+        {
+            return Err(());
+        }
+        return Ok(Some(uid));
+    }
+    Ok(None)
 }
 
 // /mnt is the single implicit target. A configured table claims the subtree,

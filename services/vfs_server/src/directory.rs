@@ -504,6 +504,9 @@ fn authorize_write<D: BlockDevice>(
     op: sunlight_fs::FsOperation,
     storage_admin: bool,
 ) -> Result<(), FsError> {
+    if let Some(uid) = fs.private_user_data_owner(path) {
+        return if uid == caller.uid { Ok(()) } else { Err(FsError::PermissionDenied) };
+    }
     let mut name = "";
     if caller.uid != 0 {
         if let Some((component, _)) = path.strip_prefix("/home/").and_then(|rest| rest.split_once('/')) {

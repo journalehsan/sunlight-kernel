@@ -118,6 +118,9 @@ impl<D: BlockDevice> Vfs<D> {
         if caller.uid != 0 && caller.uid != metadata.stat.uid {
             return Err(FsError::OperationNotPermitted);
         }
+        if self.private_user_data_owner(path).is_some() {
+            return self.chmod(path, mode);
+        }
         let mode = if caller.uid != 0 && caller.gid != metadata.stat.gid {
             mode & !0o2000
         } else {
@@ -440,12 +443,16 @@ impl<D: BlockDevice> Vfs<D> {
                 if metadata.stat.file_type != FileType::File {
                     return Err(FsError::IsDir);
                 }
+                let private = self.private_user_data_owner(resolved.as_str()).is_some();
+                if private && (options.write || options.truncate) && metadata.stat.mode & 0o200 == 0 {
+                    return Err(FsError::ReadOnlyFilesystem);
+                }
                 if (options.read && !check_permission(&metadata.stat, &caller, PermCheck::Read))
                     || (options.write && !check_permission(&metadata.stat, &caller, PermCheck::Write))
                 {
                     return Err(FsError::PermissionDenied);
                 }
-                if options.truncate || (options.write && self.is_protected_boot_path(resolved.as_str())) {
+                if options.truncate || (options.write && (private || self.is_protected_boot_path(resolved.as_str()))) {
                     authorize(self, resolved.as_str())?;
                 }
                 self.open(resolved.as_str())?
@@ -604,6 +611,7 @@ impl<D: BlockDevice> Vfs<D> {
         if !beneath(root_path.as_str(), current.as_str()) {
             return Err(FsError::PermissionDenied);
         }
+        self.check_private_user_data(current.as_str(), caller)?;
         for component in path.split('/').filter(|part| !part.is_empty()) {
             let start = component.as_ptr() as usize - path.as_ptr() as usize;
             let parent = stat_parent(self, current.as_str(), &path[start..])?;
@@ -625,6 +633,7 @@ impl<D: BlockDevice> Vfs<D> {
                         current.append("/")?;
                     }
                     current.append(name)?;
+                    self.check_private_user_data(current.as_str(), caller)?;
                     self.canonicalize_fat(&mut current)?;
                 }
             }

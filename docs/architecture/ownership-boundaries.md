@@ -45,6 +45,16 @@ keeps the two KV logs and their access policy in Ring 3. The kernel supplies
 embedded-image identity and file continuation transport; VFS owns the file
 descriptions and trusted FAT attachment.
 
+The [private user-data attachment](../apps/helios-git-authorized-user-storage.md)
+uses the same management capability, GPT extent validation, authenticated
+prepare/publish transaction and lease lifecycle as other StorageCtl mounts.
+The boot configuration supplies the PARTUUID, target and UID. The kernel
+binds those values to the authenticated request and admitted lease.
+`vfs_server` owns publication, UID checks, effective FAT permissions and
+withdrawal. The private policy lives on the committed backend and ends
+with that incarnation. Protected boot and trusted state use their
+existing authorization paths.
+
 The [coordinated caller candidate](../filesystems/vfs-ordinary-caller-routing-retirement.md)
 sets ordinary file and stat routing when the kernel publishes a child with
 an authenticated retained namespace. VFS owns pathname resolution,

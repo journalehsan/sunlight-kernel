@@ -210,6 +210,8 @@ struct FatOpen {
     revoked: bool,
     first_cluster: u32,
     size: u32,
+    mtime_ns: u64,
+    read_only: bool,
     generation: u32,
     is_dir: bool,
     path_len: u8,
@@ -224,6 +226,7 @@ struct FatOpen {
 pub struct FatFs<D: BlockDevice> {
     fat: Fat32<D>,
     user_storage: bool,
+    private_owner: Option<u32>,
     poisoned: bool,
     handles: [Option<FatOpen>; FAT_MAX_HANDLES],
     generations: [u32; FAT_MAX_HANDLES],
@@ -243,6 +246,7 @@ impl<D: BlockDevice> FatFs<D> {
         Self {
             fat,
             user_storage: false,
+            private_owner: None,
             poisoned: false,
             handles: [None; FAT_MAX_HANDLES],
             generations: [0; FAT_MAX_HANDLES],
@@ -436,6 +440,8 @@ impl<D: BlockDevice> FatFs<D> {
         let stat = self.fat.stat_path(path).ok_or(FsError::Io)?;
         open.first_cluster = stat.first_cluster;
         open.size = stat.size;
+        open.mtime_ns = stat.mtime_ns;
+        open.read_only = stat.read_only;
         Ok(open)
     }
 
@@ -451,7 +457,16 @@ impl<D: BlockDevice> FatFs<D> {
         }
     }
 
-    fn user_metadata(&self, path: &str, mut stat: FileStat) -> FileStat {
+    fn user_metadata(&self, path: &str, read_only: bool, mut stat: FileStat) -> FileStat {
+        if let Some(uid) = self.private_owner {
+            stat.uid = uid;
+            stat.gid = uid;
+            stat.mode = if stat.file_type == FileType::Directory { 0o700 } else { 0o600 };
+            if read_only {
+                stat.mode &= !0o200;
+            }
+            return stat;
+        }
         if self.user_storage {
             if path.split('/').nth(1).is_some_and(|part| part.eq_ignore_ascii_case("sunlight-kv")) {
                 stat.uid = 0;
@@ -480,6 +495,15 @@ impl<D: BlockDevice> FatFs<D> {
             }
         }
         stat
+    }
+
+    fn check_private_writable(&mut self, path: &[u8]) -> Result<(), FsError> {
+        if self.private_owner.is_some()
+            && self.fat.stat_path(path).is_some_and(|stat| stat.read_only)
+        {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
+        Ok(())
     }
 }
 
@@ -523,6 +547,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     revoked: false,
                     first_cluster: stat.first_cluster,
                     size: stat.size,
+                    mtime_ns: stat.mtime_ns,
+                    read_only: stat.read_only,
                     generation,
                     is_dir: stat.is_dir,
                     path_len: len as u8,
@@ -544,6 +570,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         match self.open(path) {
             Ok(handle) => Ok(handle),
             Err(FsError::NotFound) => {
+                self.check_private_writable(parent_path(path)?.as_bytes())?;
                 let result = self.fat.create_file_path(path.as_bytes());
                 self.mutation(result)?;
                 self.open(path)
@@ -564,6 +591,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         if self.fat.stat_path(path.as_bytes()).is_some() {
             return Err(FsError::AlreadyExists);
         }
+        self.check_private_writable(parent_path(path)?.as_bytes())?;
         let result = self.fat.create_file_path(path.as_bytes());
         self.mutation(result)?;
         self.open(path)
@@ -586,6 +614,9 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
 
     fn write(&mut self, handle: FileHandle, offset: usize, buf: &[u8]) -> Result<usize, FsError> {
         let open = self.authenticated_open(handle)?;
+        if self.private_owner.is_some() && open.read_only {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if open.is_dir {
             return Err(FsError::IsDir);
         }
@@ -606,6 +637,9 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
 
     fn truncate(&mut self, handle: FileHandle) -> Result<(), FsError> {
         let open = self.authenticated_open(handle)?;
+        if self.private_owner.is_some() && open.read_only {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if open.is_dir {
             return Err(FsError::IsDir);
         }
@@ -665,6 +699,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
             .map_err(|_| FsError::InvalidPath)?;
         Ok(self.user_metadata(
             path,
+            open.read_only,
             if open.is_dir {
                 FileStat {
                     file_type: FileType::Directory,
@@ -673,7 +708,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::DIR_755,
                     nlinks: 2,
-                    mtime_ns: 0,
+                    mtime_ns: open.mtime_ns,
                     ctime_ns: 0,
                 }
             } else {
@@ -684,7 +719,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::FILE_755,
                     nlinks: 1,
-                    mtime_ns: 0,
+                    mtime_ns: open.mtime_ns,
                     ctime_ns: 0,
                 }
             },
@@ -700,6 +735,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
             .ok_or(FsError::NotFound)?;
         Ok(self.user_metadata(
             path,
+            stat.read_only,
             if stat.is_dir {
                 FileStat {
                     file_type: FileType::Directory,
@@ -708,7 +744,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::DIR_755,
                     nlinks: 2,
-                    mtime_ns: 0,
+                    mtime_ns: stat.mtime_ns,
                     ctime_ns: 0,
                 }
             } else {
@@ -719,7 +755,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::FILE_755,
                     nlinks: 1,
-                    mtime_ns: 0,
+                    mtime_ns: stat.mtime_ns,
                     ctime_ns: 0,
                 }
             },
@@ -732,11 +768,15 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         if self.fat.stat_path(path.as_bytes()).is_some() {
             return Err(FsError::AlreadyExists);
         }
+        self.check_private_writable(parent_path(path)?.as_bytes())?;
         let result = self.fat.mkdir_path(path.as_bytes());
         self.mutation(result)
     }
 
-    fn chmod(&mut self, _path: &str, _mode: u16) -> Result<(), FsError> {
+    fn chmod(&mut self, path: &str, mode: u16) -> Result<(), FsError> {
+        if self.private_owner.is_some() && self.stat(path)?.mode == mode {
+            return Ok(());
+        }
         Err(FsError::Unsupported)
     }
 
@@ -747,6 +787,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
     fn unlink(&mut self, path: &str) -> Result<(), FsError> {
         self.ensure_healthy()?;
         path::validate_absolute(path)?;
+        self.check_private_writable(path.as_bytes())?;
+        self.check_private_writable(parent_path(path)?.as_bytes())?;
         if self.stable_objects {
             let (_, location) = self.canonical_location(path, &mut [0; 128])?;
             if self.pinned(location) {
@@ -775,6 +817,10 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         self.ensure_healthy()?;
         path::validate_absolute(old)?;
         path::validate_absolute(new)?;
+        self.check_private_writable(old.as_bytes())?;
+        self.check_private_writable(new.as_bytes())?;
+        self.check_private_writable(parent_path(old)?.as_bytes())?;
+        self.check_private_writable(parent_path(new)?.as_bytes())?;
         if self.stable_objects {
             return self.rename_stable(old, new);
         }
@@ -1298,6 +1344,21 @@ impl<D: BlockDevice> Vfs<D> {
         self.resolve_mount(path).ok().and_then(|(index, _)| self.mounts[index].as_ref())
             .is_some_and(|mount| mount.protected && mount.source != 0 && mount.path == "/state"
                 && matches!(&mount.fs, FsNode::Fat(_)))
+    }
+
+    pub fn private_user_data_owner(&self, path: &str) -> Option<u32> {
+        let (index, _) = self.resolve_mount(path).ok()?;
+        match &self.mounts[index].as_ref()?.fs {
+            FsNode::Fat(fs) => fs.private_owner,
+            _ => None,
+        }
+    }
+
+    fn check_private_user_data(&self, path: &str, caller: crate::Credential) -> Result<(), FsError> {
+        if self.private_user_data_owner(path).is_some_and(|uid| uid != caller.uid) {
+            return Err(FsError::PermissionDenied);
+        }
+        Ok(())
     }
 
     /// Resolve a previously authorized mount incarnation without another

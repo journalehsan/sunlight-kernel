@@ -1,0 +1,68 @@
+{
+  "milestone": "HELIOS-GIT-10",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-git-10",
+  "fixture": {
+    "cpus": 1,
+    "partuuid": "6b2415af-29be-4cc1-82f1-1429296fb041",
+    "mount": "/mnt/work",
+    "uid": 0,
+    "access": "read-write",
+    "git_version": "2.56.1",
+    "git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d"
+  },
+  "authorization": {
+    "configured_publication": {"status": "PASS", "evidence": "guest3/boot1/serial.log"},
+    "ordinary_raw_mount_denial": {"status": "PASS", "evidence": "guest3/boot1/commands.json", "personality": "Native"},
+    "foreign_uid_and_uid_0_for_nonroot_grant": {"status": "PASS", "scope": "host VFS tests", "evidence": "libraries.log"},
+    "foreign_uid_guest": {"status": "NOT_RUN"},
+    "malformed_grant_wire_and_fstab": {"status": "PASS", "evidence": "libraries.log"},
+    "stale_mount_incarnation": {"status": "PASS", "scope": "host VFS withdraw/republication test", "evidence": "libraries.log"},
+    "stale_mount_incarnation_guest": {"status": "PARTIAL", "reason": "withdrawal succeeded; guest shell did not report execution of the remount or stale-handle check", "evidence": "grant-controls-retry.log"},
+    "mismatched_target_guest": {"status": "PASS", "evidence": "grant-controls-final/commands.json"},
+    "mismatched_device_guest": {"status": "NOT_RUN"},
+    "trusted_state_chmod_restriction": {"status": "PASS", "evidence": "ordinary-final-tcg/chmod.log"}
+  },
+  "private_storage": {
+    "native": {"status": "PASS", "evidence": "guest3/boot1/commands.json"},
+    "helios": {"status": "PASS", "evidence": "guest3/boot1/commands.json"},
+    "chmod_exact_and_unsupported": {"status": "PASS"},
+    "fat_read_only_attribute": {"status": "PASS"},
+    "fsync_and_fdatasync": {"status": "PASS", "scope": "Native fsync, Helios fsync and fdatasync on writable descriptions"},
+    "timestamp_closed_readback": {"status": "PASS", "evidence": "guest3/boot1/closed-timestamps.json"},
+    "gpt_and_closed_fat": {"status": "PASS", "evidence": "guest3/boot1/{gpt,aux}.fsck"},
+    "settlement": {"status": "PASS", "descriptions": 0, "references": 0, "unresolved": 0, "retained_dma_bytes": 40960, "reclaimed_dma_bytes": 0}
+  },
+  "git": {
+    "initialization": {"status": "PASS", "evidence": "guest3/boot1/commands.json"},
+    "author_config_add_and_status": {"status": "PASS", "evidence": "guest3/boot1/commands.json"},
+    "staged_diff_and_initial_commit": {"status": "PASS", "evidence": "guest4/boot1/commands.json"},
+    "chmod_trace": {
+      "evidence": ["guest3/boot1/chmod.log", "guest4/boot1/chmod.log"],
+      "requests": [
+        {"path": "/mnt/work/repo/.git/config", "raw_mode": "0100700", "effective_mode": "0600", "result": -95, "count": 1},
+        {"path": "/mnt/work/repo/.git/config.lock", "raw_mode": "0600", "effective_mode": "0600", "result": 0, "count": 7}
+      ],
+      "additional_observed_path_chmod_on_commit": 0
+    },
+    "head": "cbb1a19870d8751b66afb7bc76668b9057610a85",
+    "branch": "main",
+    "host_strict_fsck": {"status": "PASS", "evidence": ["guest4/boot1/git-fsck.log", "guest4/boot2/git-fsck.log"]},
+    "reboot": {"status": "PASS", "evidence": "guest4/boot2/commands.json", "verified": ["HEAD", "main ref", "author", "index", "working tree bytes", "clean status", "generic file contents", "generic file timestamps", "orderly settlement", "closed FAT integrity"]},
+    "automatic_maintenance": {"status": "BLOCKED", "reason": "fork unavailable; commit exited zero"},
+    "persistent_branch_switching_and_same_size_edits": {"status": "NOT_RUN"},
+    "crash_durability": {"status": "NOT_RUN"},
+    "network": {"status": "NOT_RUN"}
+  },
+  "regressions": {
+    "both_ownership_guards_before_and_after": {"status": "PASS", "references": 0, "new_references": 0},
+    "focused": {"status": "PASS", "compat_linux": 32, "fat": 16, "filesystem": 138, "ipc": 176, "coordinated_vfs_service": 104, "registration_and_lifecycle": 123},
+    "parallel_descriptors": {"status": "PASS", "tests": 21},
+    "release_builds": {"status": "PASS", "builds": ["ordinary", "native-io", "service-loss"], "evidence": "matrix-final.txt"},
+    "no_default_features": {"status": "PASS", "evidence": "matrix-final.txt"},
+    "ordinary_login_persistent_kv_shared_native_helios_btop_and_shutdown": {"status": "PASS", "evidence": "ordinary-final-tcg.log"},
+    "protected_boot_io_runner": {"status": "PARTIAL", "reason": "protected I/O denial, byte-identical boot FAT and final settlement observed; the full runner rejected its shutdown or descriptor census", "evidence": "protected-boot-busy/serial.log"},
+    "service_loss_runtime": {"status": "FAIL", "reason": "Helios new openat after VFS withdrawal failed probe assertion (exit 74); Native pathname and stale read denial observed", "evidence": "protected-service-loss/serial.log"},
+    "tmpfs_git_fresh": {"status": "PARTIAL", "reason": "full sequence stopped at the rapid timestamp probe (exit 4); the shorter retry hit a storage transport settlement panic", "evidence": ["tmpfs/serial.log", "tmpfs-short/serial.log"]}
+  }
+}

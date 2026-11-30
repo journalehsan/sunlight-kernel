@@ -154,8 +154,11 @@ static SUNLIGHT_UTILS_ELF_BYTES: &[u8] =
 static SUNLIGHT_UTILS_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-utils"));
 static LSBLK_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/lsblk");
+#[cfg(not(feature = "vfs_c2i1_candidate"))]
 static STORAGECTL_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/storagectl");
+#[cfg(feature = "vfs_c2i1_candidate")]
+static STORAGECTL_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/storagectl"));
 static SUNLIGHT_ECHO_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/echo");
 #[cfg(feature = "vfs_c2j3a_native_io_test")]

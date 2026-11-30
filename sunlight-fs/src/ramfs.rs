@@ -707,6 +707,8 @@ pub static INITRAMFS: &[RamEntry] = &[
         include_bytes!("../../target/git-helios/git"),
     ),
     RamEntry::dir("/mnt", 0, 0, mode::DIR_755),
+    #[cfg(feature = "vfs-user-data-fixture")]
+    RamEntry::dir("/mnt/work", 0, 0, mode::DIR_755),
     RamEntry::file("/bin/lsblk", 0, 0, mode::FILE_755, b"#!/kernel/lsblk\n"),
     RamEntry::file("/bin/storagectl", 0, 0, mode::FILE_755, b"#!/kernel/storagectl\n"),
     // The kernel only supplies this fixture alias in an explicit runtime test image.

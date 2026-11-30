@@ -1,0 +1,99 @@
+{
+  "milestone": "HELIOS-GIT-09",
+  "status": "BLOCKED",
+  "blocker": "The existing authenticated mount contract does not delegate an unprotected persistent workspace to an ordinary UID.",
+  "runtime_changes": false,
+  "proposed_policy": {
+    "status": "BLOCKED",
+    "decision": "Define an opt-in single-UID grant for a dedicated unprotected FAT mount, bound to the configured PARTUUID, target and live mount incarnation by the Ring-3 owner.",
+    "chmod": "Authorize first; accept an exact effective-mode match without a disk write. Reject unrepresentable transitions. No FAT permission transition is currently implemented."
+  },
+  "inputs": {
+    "kernel": "target/helios-git-08/release-trusted.elf",
+    "kernel_sha256": "36f631c091ddeaf3a204a05e24e6d649fdf7ab35c0399b311bfaf94f0809425a",
+    "git_version": "2.56.1",
+    "git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+    "guest": "fresh authenticated UID 0, TCG, one vCPU",
+    "harness": "tools/test_helios_git_user_workspace.py"
+  },
+  "admission": {
+    "ordinary_git_init": {"status": "FAIL", "path": "/mnt/g9", "exit": 128, "errno": "EROFS"},
+    "linux_mkdir_and_exclusive_create": {"status": "PASS", "results": [-30, -30], "expected": "ordinary caller denied"},
+    "linux_existing_rdwr_open": {"status": "PASS", "result": 4, "scope": "observed existing mode-based admission"},
+    "native_helios_stat": {
+      "status": "PASS",
+      "regular_file_path_and_descriptor_mode_octal": "0100755",
+      "directory_mode_octal": "040755"
+    },
+    "trusted_state_git_init": {"status": "FAIL", "path": "/state/users/0/g9", "exit": 128, "errno": "EACCES"}
+  },
+  "chmod_diagnosis": {
+    "status": "PASS",
+    "linux_syscall": 90,
+    "calls": [
+      {"path": "/state/users/0/g9/.git/config", "raw_mode_octal": "0100700", "forwarded_mode_octal": "0700", "return": -13},
+      {"path": "/state/users/0/g9/.git/config.lock", "raw_mode_octal": "0600", "forwarded_mode_octal": "0600", "return": -13}
+    ],
+    "core_filemode_host_control": {
+      "status": "PASS",
+      "log": "host-filemode.log",
+      "execute_only_true": "modified",
+      "execute_only_false": "clean",
+      "same_size_content_false": "modified",
+      "scope": "Host execute-bit behavior with the SHA-verified payload; no FAT timestamp claim."
+    }
+  },
+  "persistent_git": {
+    "status": "BLOCKED",
+    "author_config_staging_initial_commit": "BLOCKED",
+    "same_size_same_bucket": "BLOCKED",
+    "same_size_across_buckets": "BLOCKED",
+    "different_size_second_commit": "BLOCKED",
+    "branch_switch_exact_tree_and_objects": "BLOCKED",
+    "reboot_refs_index_tree_and_new_commit": "BLOCKED",
+    "host_git_fsck_full_strict": "BLOCKED",
+    "crash_durability": "NOT_RUN",
+    "guest_full_git_fsck": "NOT_RUN",
+    "network_git": "NOT_RUN"
+  },
+  "attempts": {
+    "attempt1": {"status": "FAIL", "log": "attempt1.log", "reason": "Probe fixture omitted fatlater; harness exited before the chmod capture or orderly shutdown."},
+    "attempt2": {"status": "PARTIAL", "log": "attempt2.log", "reason": "Both chmod requests and returns were captured; repeated stops at the same TCG instruction triggered a harness assertion before orderly shutdown."},
+    "attempt3": {
+      "status": "PASS",
+      "scope": "Admission and chmod diagnostic only",
+      "log": "attempt3.log",
+      "guest_commands": "attempt3/commands.json",
+      "chmod_trace": "attempt3/chmod.log",
+      "serial": "attempt3/serial.log"
+    }
+  },
+  "diagnostic_persistence": {
+    "orderly_shutdown": {"status": "PASS", "unresolved_obligations": 0, "retained_dma_bytes": 40960, "reclaimed_dma_bytes": 0},
+    "closed_fat_integrity": {"status": "PASS", "logs": ["attempt3/aux.fsck", "attempt3/state.fsck"], "state_note": "Uninitialized free-cluster summary"},
+    "closed_aux_repo_absent": "PASS",
+    "closed_trusted_config": {"status": "PASS", "content": "[core]\n\trepositoryformatversion = 0\n", "evidence": "attempt3/closed-config"}
+  },
+  "regression": {
+    "strict_guard_before": {"status": "PASS", "references": 0, "log": "strict-before.log"},
+    "no_growth_guard_before": {"status": "PASS", "new_references": 0, "log": "no-growth-before.log"},
+    "strict_guard_after": {"status": "PASS", "references": 0, "log": "strict-after.log"},
+    "no_growth_guard_after": {"status": "PASS", "new_references": 0, "log": "no-growth-after.log"},
+    "ordinary_authenticated_login": "PASS",
+    "protected_state_attachment_and_chmod_denial": "PASS",
+    "independent_protected_boot_write_gate": "NOT_RUN",
+    "native_helios_shared_namespace": "PASS",
+    "persistent_kv_and_closed_image_readback": "PASS",
+    "btop_before_and_after_auxiliary_withdrawal": {"status": "PASS", "foreground_pids": [57, 72]},
+    "ordinary_authenticated_shutdown": "PASS",
+    "focused_suites": "NOT_RUN",
+    "parallel_descriptors_21": "NOT_RUN",
+    "three_release_builds": "NOT_RUN",
+    "no_default_features_check": "NOT_RUN",
+    "runtime_matrix_reason": "This milestone changes only documentation and diagnostic tooling.",
+    "tmpfs_git": {"status": "NOT_RUN", "carried_from": "HELIOS-GIT-06"},
+    "fat_timestamp_persistence": {"status": "NOT_RUN", "carried_from": "HELIOS-GIT-08"},
+    "fsync_and_fdatasync_completion": {"status": "NOT_RUN", "carried_from": "HELIOS-GIT-08"}
+  },
+  "evidence_root": "target/helios-git-09"
+}

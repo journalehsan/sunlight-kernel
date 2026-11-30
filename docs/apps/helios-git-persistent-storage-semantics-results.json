@@ -1,0 +1,67 @@
+{
+  "milestone": "HELIOS-GIT-08",
+  "overall": "PARTIAL",
+  "workspace": "/state/users/0",
+  "authorization_diagnosis": "PASS",
+  "guest_workspace": "PASS",
+  "fat_timestamp_host_mutation_and_remount": "PASS",
+  "native_helios_timestamp_guest": "PASS",
+  "generic_reboot": {
+    "status": "PASS",
+    "cpu_count": 1,
+    "accelerator": "tcg",
+    "first_boot": "target/helios-git-08/attempt6-tcg/boot1",
+    "replay_boot": "target/helios-git-08/replay-tcg/boot2",
+    "state_sha256_before_reboot": "88fad339100484315dcdd28827f758b5b651e2d4faebcceff1693e41fcd122ca",
+    "exact_content_each": "new\n",
+    "closed_mtime_ns_before_and_after": {"n8": 1796076048000000000, "h8": 1796076058000000000},
+    "first_replay_harness": "FAIL: single-record assertion after appending the same KV publication",
+    "independent_replay_kv_verification": "PASS: two exact records, empty broker log",
+    "protected_live_unmount": "NOT_RUN"
+  },
+  "fsync_and_fdatasync_abi": "PASS",
+  "fsync_and_fdatasync_guest": "PASS",
+  "syncfs": "BLOCKED",
+  "git": {
+    "expected_version": "2.56.1",
+    "expected_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+    "guest_identity": "PASS",
+    "persistent_workflow": "BLOCKED",
+    "init": {"status": "FAIL", "exit": 128, "cause": "Trusted-state CHMOD returns EACCES for .git/config.lock"},
+    "config_index_commit_branch": "BLOCKED",
+    "same_bucket_detection": "NOT_RUN",
+    "across_bucket_detection": "NOT_RUN",
+    "reboot": "BLOCKED",
+    "host_fsck_full_strict": "BLOCKED",
+    "guest_fsck_full": "BLOCKED",
+    "tmpfs": "NOT_RUN",
+    "network": "NOT_RUN"
+  },
+  "regression": {
+    "strict_guard_before_after": {"status": "PASS", "references": [0, 0]},
+    "no_growth_guard_before_after": {"status": "PASS", "new_references": [0, 0]},
+    "host_pass_counts": {
+      "fat": 16, "filesystem": 136, "helios_abi": 32, "ipc": 176,
+      "configured_vfs_service": 104, "registration_lifecycle": 123,
+      "parallel_descriptors": 21
+    },
+    "ordinary_release": "PASS",
+    "native_io_test_release": "PASS",
+    "service_loss_test_release": "PASS",
+    "no_default_features": "PASS",
+    "closed_fat_integrity_after_orderly_shutdown": "PASS",
+    "zero_unresolved_guest_ownership_obligations": "PASS",
+    "authenticated_login_kv_shared_namespace_btop_shutdown": "PASS",
+    "smp": "NOT_RUN",
+    "crash_durability": "NOT_RUN"
+  },
+  "attempts": {
+    "attempt1": "FAIL: built without trusted-state flag, persistent KV could not start",
+    "attempt2": "FAIL: pre-login write did not settle; DMA remains pinned",
+    "attempt3": "FAIL: write did not settle during shared-workload mkdir; DMA remains pinned",
+    "attempt4": "FAIL: pre-login write did not settle; DMA remains pinned",
+    "attempt5-tcg": "PARTIAL: Native probe and shutdown passed, Helios clock wait exhausted",
+    "attempt6-tcg": "PARTIAL: both generic probes passed, persistent Git init failed at chmod"
+  },
+  "evidence": "target/helios-git-08"
+}

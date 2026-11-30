@@ -195,9 +195,24 @@ impl<D: BlockDevice> Vfs<D> {
         protected: bool,
         take_backend: impl FnOnce() -> FatFs<D>,
     ) -> Result<u64, FsError> {
+        self.publish_retained_device_with_owner(target, source, protected, None, take_backend)
+    }
+
+    pub fn publish_retained_device_with_owner(
+        &mut self,
+        target: &str,
+        source: u64,
+        protected: bool,
+        private_owner: Option<u32>,
+        take_backend: impl FnOnce() -> FatFs<D>,
+    ) -> Result<u64, FsError> {
+        if private_owner.is_some() && (protected || source == 0 || !target.starts_with("/mnt/")) {
+            return Err(FsError::PermissionDenied);
+        }
         let slot = self.install_mount(target, source, protected, || {
             let mut backend = take_backend();
             backend.user_storage = protected && target == "/state";
+            backend.private_owner = private_owner;
             backend.stable_objects = true;
             FsNode::Fat(backend)
         })?;

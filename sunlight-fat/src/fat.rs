@@ -1,6 +1,7 @@
 use sunlight_block::{BlockDevice, BLOCK_SIZE};
 
 mod write;
+mod timestamp;
 pub use write::FatError;
 
 /// FAT32 cluster-chain terminator range (>= 0x0FFFFFF8) and reserved entries.
@@ -31,6 +32,7 @@ pub struct Fat32<D: BlockDevice> {
     pub(super) free_clusters: Option<u32>,
     fsinfo_sectors: [Option<u32>; 2],
     fsinfo_invalidated: bool,
+    clock: fn() -> u64,
 }
 
 impl<D: BlockDevice> Fat32<D> {
@@ -45,6 +47,8 @@ pub struct FatStat {
     pub first_cluster: u32,
     pub size: u32,
     pub is_dir: bool,
+    pub read_only: bool,
+    pub mtime_ns: u64,
 }
 
 /// Parsed FAT32 directory entry (subset of fields we need).
@@ -66,6 +70,7 @@ pub(super) struct DirEntry {
     pub(super) cluster: u32,
     pub(super) size: u32,
     pub(super) attr: u8,
+    pub(super) modified: [u8; 4],
     pub(super) short_location: SlotLocation,
     pub(super) lfn_locations: [SlotLocation; MAX_LFN_SLOTS],
     pub(super) lfn_count: u8,
@@ -138,7 +143,14 @@ impl<D: BlockDevice> Fat32<D> {
             free_clusters: None,
             fsinfo_sectors: [primary_info, backup_info],
             fsinfo_invalidated: false,
+            clock: || 0,
         })
+    }
+
+    /// Supply UTC Unix time in nanoseconds. Zero means no clock sample.
+    pub fn with_clock(mut self, clock: fn() -> u64) -> Self {
+        self.clock = clock;
+        self
     }
 
     /// Establish an allocation baseline from the same FAT copy used by
@@ -304,6 +316,7 @@ impl<D: BlockDevice> Fat32<D> {
                             sec[o + 31],
                         ]),
                         attr,
+                        modified: sec[o + 22..o + 26].try_into().unwrap(),
                         short_location: SlotLocation {
                             lba: lba + s_off,
                             offset: o as u16,
@@ -352,6 +365,8 @@ impl<D: BlockDevice> Fat32<D> {
             first_cluster: self.rc,
             size: 0,
             is_dir: true,
+            read_only: false,
+            mtime_ns: 0,
         };
         for component in path.split(|&b| b == b'/') {
             if component.is_empty() {
@@ -365,6 +380,8 @@ impl<D: BlockDevice> Fat32<D> {
                 first_cluster: entry.cluster,
                 size: entry.size,
                 is_dir: entry.attr & ATTR_DIRECTORY != 0,
+                read_only: entry.attr & 1 != 0,
+                mtime_ns: timestamp::decode(entry.modified),
             };
         }
         Some(current)

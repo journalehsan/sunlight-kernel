@@ -48,6 +48,10 @@ impl BlockDevice for Disk {
 }
 type Cache = CachedBlockDevice<Disk, 2>;
 fn fixture() -> (Vfs<Cache>, Disk) {
+    static ROOT: &[crate::RamEntry] = &[crate::RamEntry::dir("/mnt", 0, 0, mode::DIR_755)];
+    fixture_with_root(ROOT)
+}
+fn fixture_with_root(root: &'static [crate::RamEntry]) -> (Vfs<Cache>, Disk) {
     let mut image = FatImageBuilder::new(1);
     image.add_file(image.root(), "HELLO.TXT", b"fixture\n");
     let disk = Disk {
@@ -55,9 +59,51 @@ fn fixture() -> (Vfs<Cache>, Disk) {
         fail_sync: Rc::new(Cell::new(false)),
     };
     let mut vfs = Vfs::new();
-    static ROOT: &[crate::RamEntry] = &[crate::RamEntry::dir("/mnt", 0, 0, mode::DIR_755)];
-    vfs.mount_ramfs("/", RamFs::new(ROOT)).unwrap();
+    vfs.mount_ramfs("/", RamFs::new(root)).unwrap();
     (vfs, disk)
+}
+
+#[test]
+fn private_fat_enforces_uid_and_drops_policy_at_withdrawal() {
+    static ROOT: &[crate::RamEntry] = &[
+        crate::RamEntry::dir("/mnt", 0, 0, mode::DIR_755),
+        crate::RamEntry::dir("/mnt/work", 0, 0, mode::DIR_755),
+    ];
+    let (mut vfs, disk) = fixture_with_root(ROOT);
+    let backend = || FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());
+    let (target, file) = ("/mnt/work", "/mnt/work/hello.txt");
+    assert_eq!(vfs.publish_retained_device_with_owner(target, 42, true, Some(1001), backend),
+        Err(FsError::PermissionDenied));
+    let id = vfs.publish_retained_device_with_owner(target, 42, false, Some(1001), backend).unwrap();
+    let root = vfs.open("/").unwrap();
+    let owner = crate::Credential { uid: 1001, gid: 100 };
+    for uid in [0, 1002] {
+        let outsider = crate::Credential { uid, gid: 1001 };
+        assert_eq!(vfs.stat_beneath(root, root, target, outsider), Err(FsError::PermissionDenied));
+        assert_eq!(vfs.open_file_beneath(root, root, file, outsider, true, true),
+            Err(FsError::PermissionDenied));
+    }
+    let stat = vfs.stat_beneath(root, root, target, owner).unwrap().stat;
+    assert_eq!((stat.uid, stat.mode), (1001, 0o700));
+    let handle = vfs.open_file_beneath(root, root, file, owner, true, true).unwrap();
+    assert_eq!(vfs.fstat_handle(handle).unwrap().mode, 0o600);
+    assert_eq!(vfs.chmod_beneath(root, root, file, owner, 0o600, |_, _| Ok(())), Ok(()));
+    for mode in [0o700, 0o644, 0o2600] {
+        assert_eq!(vfs.chmod_beneath(root, root, file, owner, mode, |_, _| Ok(())),
+            Err(FsError::Unsupported));
+    }
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Busy));
+    vfs.close(handle).unwrap();
+    let mut withdrawal = vfs.prepare_device_withdrawal(id).unwrap();
+    withdrawal.synchronize().unwrap();
+    vfs.finish_device_withdrawal(&withdrawal).unwrap();
+    drop(withdrawal);
+    let new_id = vfs.publish_retained_device(target, 42, false, backend).unwrap();
+    assert_ne!(new_id, id);
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::NotFound));
+    assert_eq!(vfs.private_user_data_owner(file), None);
+    assert_eq!(vfs.stat_beneath(root, root, file, owner).unwrap().stat.mode & 0o7777, 0o755);
+    vfs.close(root).unwrap();
 }
 fn mount(vfs: &mut Vfs<Cache>, disk: &Disk) {
     vfs.mount_runtime_fat("/mnt", 42, Fat32::mount(Cache::new(disk.clone())).unwrap())

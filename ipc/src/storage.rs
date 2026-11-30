@@ -16,6 +16,7 @@ pub const AUTOMATIC_MNT_SOURCE: u64 = 8;
 pub const AUTOMATIC_MNT_TARGET: &str = "/mnt";
 pub const PROTECTED_BOOT_HANDOFF_SYSCALL: u64 = 0xf1cf;
 pub const PROTECTED_BOOT_ATTACHMENT: u64 = 1;
+pub const PRIVATE_USER_DATA_ATTACHMENT: u64 = 2;
 /// First 64 bytes match ENUMERATE; GPT UUID at 64, type UUID at 80.
 pub const INVENTORY_RECORD_SIZE: usize = 96;
 pub const MAX_DEVICES: usize = 258;

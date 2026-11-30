@@ -6,6 +6,7 @@ import json
 import pathlib
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import time
@@ -51,7 +52,8 @@ def seed_workload(work, image, setup):
 
 
 def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
-        supported_state=False, live_refresh=False, *, measurements=None):
+        supported_state=False, live_refresh=False, *, measurements=None, prior_images=None,
+        replay_state=False):
     work.mkdir()
     iso = work / "guest.iso"
     drives = []
@@ -67,12 +69,23 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
         setup("target/limine/bin/limine", "bios-install", str(iso))
         for slot, (name, label) in enumerate((("state", "SUNSTATE"), ("aux", "SUNAUX")), 10):
             image = images[name] = work / f"{name}.raw"
-            setup("mkfs.fat", "-F", "32", "-n", label, "-C", str(image), "65536")
+            if prior_images is None or (name == "state" and not replay_state):
+                setup("mkfs.fat", "-F", "32", "-n", label, "-C", str(image), "65536")
+            else:
+                shutil.copyfile(prior_images / image.name, image)
             drives += ["-drive", f"file={image},format=raw,if=none,id={name},cache=writeback",
                        "-device", f"virtio-blk-pci,drive={name},disable-modern=on,addr={slot:#x}"]
-        if integrated:
+        if integrated and prior_images is None:
             seeded = seed_workload(work, images["aux"], setup)
-        if measurements:
+        if replay_state and prior_images and integrated:
+            script = work / "RUN.SH"
+            prior_script = subprocess.check_output(
+                ["mtype", "-i", str(images["aux"]), "::RUN.SH"])
+            script.write_bytes(prior_script.replace(b"mkdir /state/users/0 || exit 11\n", b""))
+            setup("mcopy", "-o", "-i", str(images["aux"]), str(script), "::RUN.SH")
+        if hasattr(measurements, "prepare_images"):
+            measurements.prepare_images(work, images, setup)
+        elif measurements:
             measurements.seed(work, images["aux"], setup)
 
     serial = work / "serial.log"
@@ -115,7 +128,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
             wait(r"\[SUNLIGHT-KV\] Registered as 'sunlight-kv'")
             namespace = wait(r"\[init\] VFS namespace ready before service spawn")
             state = wait(r"\[VFS-C2J1A-NATIVE\] committed parent=1 lease=\d+")
-            auxiliary = wait(r"\[FSTAB\] automatic VirtIO mounted runtime=2 /mnt")
+            auxiliary = wait(getattr(measurements, "auxiliary_marker",
+                                     r"\[FSTAB\] automatic VirtIO mounted runtime=2 /mnt"))
             mounts = wait(r"\[FSTAB\] boot apply complete")
             services = wait(r"\[init\] base service spawn pass complete")
             if not namespace.start() < state.start() < auxiliary.start() < mounts.start() < services.start():
@@ -144,7 +158,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                     def type_text(value):
                         keys = {" ": "spc", "/": "slash", "-": "minus", ".": "dot",
                                 '"': "shift-apostrophe", "=": "equal",
-                                ":": "shift-semicolon", "@": "shift-2", "\n": "ret"}
+                                ":": "shift-semicolon", "@": "shift-2",
+                                "%": "shift-5", "\n": "ret"}
                         for character in value:
                             name = keys.get(character, "shift-" + character.lower()
                                             if character.isupper() else character)
@@ -258,7 +273,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                         wait(r"\[TTY-IPC\] shell cap lookup succeeded")
                         if integrated:
                             def kv():
-                                command("sunlight-kvctl put public:c2k7c integrated", r"^OK\\n$")
+                                if not (replay_state and prior_images):
+                                    command("sunlight-kvctl put public:c2k7c integrated", r"^OK\\n$")
                                 command("sunlight-kvctl get public:c2k7c", r"^integrated\\n$")
 
                             check("persistent KV", kv)
@@ -313,6 +329,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                     guest.kill()
                     guest.wait()
 
+    if hasattr(measurements, "closed_images"):
+        images = measurements.closed_images(work, images)
     for name, image in images.items():
         with (work / f"{name}.fsck").open("wb") as log:
             subprocess.run(["fsck.fat", "-n", str(image)], stdout=log,
@@ -330,7 +348,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
             "SHARED.TXT": b"native+n+h",
             "RESULT.TXT": b"R",
         }
-        for volume, prefix, expected_files in (("aux", "", seeded), ("state", "users/0/", expected_state)):
+        for volume, prefix, expected_files in (("aux", "", seeded if prior_images is None else {}),
+                                                ("state", "users/0/", expected_state)):
             for name, expected in expected_files.items():
                 result = subprocess.run(["mtype", "-i", str(images[volume]), f"::{prefix}{name}"],
                                         capture_output=True)

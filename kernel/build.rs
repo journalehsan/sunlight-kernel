@@ -615,6 +615,9 @@ fn main() {
         if env::var_os("CARGO_FEATURE_VFS_C2J1B_NATIVE_TEST").is_some() {
             features.push_str(",vfs-c2j1b-native-test,sunlight-fs/vfs-c2j1b-fixture");
         }
+        if env::var_os("CARGO_FEATURE_VFS_USER_DATA_FIXTURE").is_some() {
+            features.push_str(",sunlight-fs/vfs-user-data-fixture");
+        }
         if env::var_os("CARGO_FEATURE_BOOT_RESOURCES").is_some() {
             features.push_str(",boot-resources");
         }
@@ -1442,6 +1445,16 @@ fn main() {
                     bin,
                 );
             }
+            continue;
+        }
+        if bin.output == "storagectl" && env::var_os("CARGO_FEATURE_VFS_C2I1_CANDIDATE").is_some() {
+            println!("cargo:rerun-if-changed=../sunlight-utils/src");
+            build_package(
+                workspace_root,
+                &scratch_target_dir.join("vfs-storagectl"),
+                &PathBuf::from(env::var_os("OUT_DIR").unwrap()),
+                bin,
+            );
             continue;
         }
         let isolated = (env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some()

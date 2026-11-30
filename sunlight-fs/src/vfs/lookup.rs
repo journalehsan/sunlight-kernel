@@ -217,12 +217,14 @@ impl<D: BlockDevice> Vfs<D> {
             self.walk_components(&mut path, cwd, cred, authorize)?;
         }
         self.walk_components(&mut path, input, cred, authorize)?;
+        self.check_private_user_data(&path, *cred)?;
         authorize(&path, "")?;
         let metadata = self.metadata(&path)?;
         Ok(ResolvedPath { path, metadata })
     }
 
     fn search_directory(&mut self, path: &str, cred: &Credential) -> Result<(), FsError> {
+        self.check_private_user_data(path, *cred)?;
         let stat = self.stat(path)?;
         if stat.file_type != FileType::Directory {
             return Err(FsError::NotDir);

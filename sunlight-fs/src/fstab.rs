@@ -1,11 +1,13 @@
 //! The single boot mount configuration, shared by the legacy VFS and storagectl.
 pub const MAX_FSTAB_ENTRIES: usize = 8;
-#[cfg(not(any(feature = "vfs-c2c-fixture", feature = "vfs-c2j1b-fixture")))]
+#[cfg(not(any(feature = "vfs-c2c-fixture", feature = "vfs-c2j1b-fixture", feature = "vfs-user-data-fixture")))]
 pub const FSTAB_TEXT: &str = include_str!("../etc/fstab");
-#[cfg(all(feature = "vfs-c2c-fixture", not(feature = "vfs-c2j1b-fixture")))]
+#[cfg(all(feature = "vfs-c2c-fixture", not(any(feature = "vfs-c2j1b-fixture", feature = "vfs-user-data-fixture"))))]
 pub const FSTAB_TEXT: &str = include_str!("../etc/fstab.vfs-c2c");
-#[cfg(feature = "vfs-c2j1b-fixture")]
+#[cfg(all(feature = "vfs-c2j1b-fixture", not(feature = "vfs-user-data-fixture")))]
 pub const FSTAB_TEXT: &str = include_str!("../etc/fstab.vfs-c2j1b");
+#[cfg(feature = "vfs-user-data-fixture")]
+pub const FSTAB_TEXT: &str = include_str!("../etc/fstab.vfs-user-data");
 pub const MAX_FSTAB_BYTES: usize = 4096;
 
 pub fn parse_boot_fstab(
@@ -62,6 +64,18 @@ pub fn parse_partuuid(source: &str) -> Option<[u8; 16]> {
 
 pub fn optional(entry: &FstabEntry<'_>) -> bool {
     entry.options.split(',').any(|s| s == "nofail")
+}
+
+pub fn user_data_uid(entry: &FstabEntry<'_>) -> Option<u32> {
+    entry.options.split(',').find_map(|option| {
+        let uid = option.strip_prefix("user-data=")?;
+        if uid.is_empty() || (uid.len() > 1 && uid.starts_with('0'))
+            || !uid.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return None;
+        }
+        uid.parse().ok()
+    })
 }
 
 pub fn parse_fstab(text: &str) -> Result<FstabTable<'_>, FstabError> {
@@ -121,19 +135,27 @@ pub fn parse_fstab(text: &str) -> Result<FstabTable<'_>, FstabError> {
                 }
                 let mut mode = false;
                 let mut nofail = false;
+                let mut private = false;
                 for option in options.split(',') {
                     match option {
                         "defaults" | "rw" if !mode => mode = true,
                         "nofail" if !nofail => nofail = true,
+                        option if !private && option.starts_with("user-data=") => private = true,
                         _ => {
                             return Err(fail(
-                                "unsupported or duplicate option (only defaults/rw,nofail)",
+                                "unsupported or duplicate FAT option",
                             ))
                         }
                     }
                 }
                 if !mode {
                     return Err(fail("explicit defaults or rw required"));
+                }
+                if private && (!mountpoint.starts_with("/mnt/")
+                    || !options.split(',').any(|option| option == "rw")
+                    || user_data_uid(&FstabEntry { device, mountpoint, fs_type, options }).is_none())
+                {
+                    return Err(fail("user-data requires an explicit rw grant, numeric UID and /mnt child"));
                 }
             }
             _ => return Err(fail("unsupported filesystem or legacy entry")),
@@ -250,6 +272,23 @@ pub fn resolve_entry(
 mod tests {
     use super::*;
     const ID: &str = "PARTUUID=12345678-1234-5678-9abc-123456789abc";
+
+    #[test]
+    fn private_grant_requires_explicit_rights_and_canonical_uid() {
+        let text = std::format!("{ID} /mnt/work fat32 rw,user-data=1001");
+        let table = parse_fstab(&text).unwrap();
+        assert_eq!(user_data_uid(&table[0].unwrap()), Some(1001));
+        for (target, opts) in [
+            ("/mnt", "rw,user-data=0"),
+            ("/state/work", "rw,user-data=0"),
+            ("/mnt/work", "defaults,user-data=0"),
+            ("/mnt/work", "rw,user-data=01"),
+            ("/mnt/work", "rw,user-data=4294967296"),
+            ("/mnt/work", "rw,user-data=1,user-data=2"),
+        ] {
+            assert!(parse_fstab(&std::format!("{ID} {target} fat32 {opts}")).is_err());
+        }
+    }
     #[cfg(feature = "vfs-c2c-fixture")]
     #[test]
     fn c2c_resolves_only_the_gpt_partition() {

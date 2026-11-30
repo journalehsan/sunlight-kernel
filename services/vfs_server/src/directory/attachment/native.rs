@@ -80,10 +80,29 @@ impl BlockDevice for Device {
     }
 }
 
+fn realtime_ns() -> u64 {
+    let mut time = [0u64; 2];
+    let result: u64;
+    unsafe {
+        core::arch::asm!(
+            "syscall",
+            inlateout("rax") 88u64 => result,
+            in("rdi") 0u64, in("rsi") time.as_mut_ptr(),
+            lateout("rcx") _, lateout("r11") _,
+        );
+    }
+    if result != 0 || time[1] >= 1_000_000_000 {
+        return 0;
+    }
+    time[0].checked_mul(1_000_000_000)
+        .and_then(|seconds| seconds.checked_add(time[1])).unwrap_or(0)
+}
+
 struct Ready {
     reservation: Reservation<Device>,
     backend: FatFs<Device>,
     lease: Arc<Lease>,
+    private_owner: Option<u32>,
 }
 
 fn stage(namespace: &DirectoryNamespace<Device>, lease: Arc<Lease>) -> Result<Ready, Error> {
@@ -107,7 +126,8 @@ fn stage_reserved(reservation: Reservation<Device>, lease: Arc<Lease>) -> Result
         (START, BLOCKS)
     };
     let mut fat = Fat32::mount(Device { lease: lease.clone(), fail_read, start, blocks })
-        .ok_or(FsError::Io)?;
+        .ok_or(FsError::Io)?
+        .with_clock(realtime_ns);
     fat.validate_root_chain().map_err(|_| FsError::Io)?;
     fat.sample_capacity(1024).map_err(|_| FsError::Io)?;
     let mut backend = FatFs::new_attachment(fat);
@@ -119,6 +139,7 @@ fn stage_reserved(reservation: Reservation<Device>, lease: Arc<Lease>) -> Result
         reservation,
         backend,
         lease,
+        private_owner: None,
     })
 }
 
@@ -744,7 +765,7 @@ impl RetainedStorage {
                 use sunlight_ipc::storage::service_mount_id;
                 match prepared.map(|index| retained.swap_remove(index)) {
                     Some((caller, cookie, source, ready)) => {
-                        let Ready { reservation, backend, lease } = ready;
+                        let Ready { reservation, backend, lease, private_owner } = ready;
                         let mut backend = Some(backend);
                         let installed = (|| {
                             #[cfg(feature = "vfs-boot-publication-failure")]
@@ -757,8 +778,13 @@ impl RetainedStorage {
                                 return Err(Error::Stale);
                             }
                             let mut fs = reservation.lock(namespace)?;
-                            Ok(fs.publish_retained_device(&reservation.target, source, reservation.protected_boot,
-                                || backend.take().unwrap())?)
+                            let id = fs.publish_retained_device_with_owner(&reservation.target, source,
+                                reservation.protected_boot, private_owner, || backend.take().unwrap())?;
+                            if let Some(uid) = private_owner {
+                                log(&alloc::format!("[VFS-USER-DATA] source={source} target={} uid={uid} mount={id} lease={}",
+                                    reservation.target, lease.0));
+                            }
+                            Ok(id)
                         })();
                         match installed {
                             Ok(id) => {
@@ -767,7 +793,7 @@ impl RetainedStorage {
                             }
                             Err(error) => {
                                 retained.push((caller, cookie, source, Ready {
-                                    reservation, backend: backend.unwrap(), lease,
+                                    reservation, backend: backend.unwrap(), lease, private_owner,
                                 }));
                                 reply.errno = storage_errno(error);
                             }
@@ -888,6 +914,8 @@ fn prepare_retained(
 ) -> Result<Ready, Error> {
     let target = core::str::from_utf8(request.payload).map_err(|_| Error::Stale)?;
     let protected_boot = request.arg1 == sunlight_ipc::storage::PROTECTED_BOOT_ATTACHMENT;
+    let private_owner = (request.arg1 == sunlight_ipc::storage::PRIVATE_USER_DATA_ATTACHMENT)
+        .then_some(request.arg0 as u32);
     #[cfg(feature = "vfs-boot-publication-failure")]
     let attempt = {
         use core::sync::atomic::{AtomicUsize, Ordering};
@@ -935,6 +963,7 @@ fn prepare_retained(
         stage_reserved(reservation, lease.clone())
     };
     let prepared = stage().and_then(|mut ready| {
+        ready.private_owner = private_owner;
         if cfg!(feature = "vfs-c2i1-candidate") {
             if protected_boot && target == "/state" {
                 match ready.backend.stat("/users") {
@@ -1007,7 +1036,7 @@ fn prepare_retained(
 
 #[cfg(feature = "vfs-c1e2-test")]
 fn abort_ready(ready: Ready, log: fn(&str)) -> Result<(), Error> {
-    let Ready { reservation, backend, lease } = ready;
+    let Ready { reservation, backend, lease, .. } = ready;
     drop(backend);
     drop(reservation);
     assert_eq!(Arc::strong_count(&lease), 1);

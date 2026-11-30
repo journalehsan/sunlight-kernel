@@ -49,7 +49,7 @@ pub(crate) enum FileOperation<'a> {
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     MutateNamespace { op: u64, flags: u64, anchor: u64, paths: &'a str, storage_admin: bool },
     #[cfg(feature = "vfs_c1e1_test")]
-    PrepareStorage { source: u64, path: &'a str, protected_boot: bool },
+    PrepareStorage { source: u64, path: &'a str, protected_boot: bool, user_data_uid: Option<u32> },
     #[cfg(feature = "vfs_c1e2_test")]
     AbortStorage { token: u64 },
     #[cfg(feature = "vfs_c1e2_test")]
@@ -442,8 +442,14 @@ impl Runtime {
                         receipt.request_id(), receipt.generation())))
             }
             #[cfg(feature = "vfs_c1e1_test")]
-            FileOperation::PrepareStorage { source, path, protected_boot } => {
-                (api::PREPARE_STORAGE, *source, 0, u64::from(*protected_boot), path.as_bytes(), None)
+            FileOperation::PrepareStorage { source, path, protected_boot, user_data_uid } => {
+                let policy = if user_data_uid.is_some() {
+                    sunlight_ipc::storage::PRIVATE_USER_DATA_ATTACHMENT
+                } else {
+                    u64::from(*protected_boot)
+                };
+                (api::PREPARE_STORAGE, *source, u64::from(user_data_uid.unwrap_or(0)),
+                    policy, path.as_bytes(), None)
             }
             #[cfg(feature = "vfs_c1e2_test")]
             FileOperation::AbortStorage { token } => (api::ABORT_STORAGE, *token, 0, 0, &[][..], None),
@@ -1476,6 +1482,18 @@ pub(crate) fn acquire_storage(
             && p.identity.registration == registration
             && storage_caller_live(sched, p.identity.caller, p.op)
     })?;
+    #[cfg(feature = "vfs_c2i1_candidate")]
+    {
+        let frame = api::Request::decode(&publication.buffer).ok()?;
+        if frame.arg1 != sunlight_ipc::storage::PROTECTED_BOOT_ATTACHMENT {
+            let path = core::str::from_utf8(frame.payload).ok()?;
+            let uid = (frame.arg1 == sunlight_ipc::storage::PRIVATE_USER_DATA_ATTACHMENT)
+                .then_some(frame.arg0 as u32);
+            if crate::persistent_boot_mount::user_data_owner(publication.token, path) != Ok(uid) {
+                return None;
+            }
+        }
+    }
     #[cfg(feature = "vfs_c2j3a_candidate")]
     let protected_path = {
         let frame = api::Request::decode(&publication.buffer).ok()?;

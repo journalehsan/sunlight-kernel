@@ -1,0 +1,111 @@
+{
+  "milestone": "HELIOS-GIT-07",
+  "status": "BLOCKED",
+  "source_head": "8da41d3ae",
+  "runtime_changed": false,
+  "runtime": {
+    "cpus": 1,
+    "kernel": "target/helios-git-06/release-fixed.elf",
+    "kernel_sha256": "b7760257cb9b3f13264b8012379c3608ae90b5661b257b8b93ad0b949c29f459",
+    "embedded_vfs_sha256": "f5aaa853da059b2f72bf5d6b7ac9fb4bf81da8a559ac471af7ad70468c7420ce",
+    "embedded_vfs_offset": 36583520,
+    "embedded_vfs_size": 93577880,
+    "git_offset_in_vfs": 44674322,
+    "guest_git_version": "2.56.1",
+    "guest_git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+    "provenance": "target/helios-git-07/provenance.json"
+  },
+  "failure": {
+    "status": "FAIL",
+    "command": "/bin/git init -b main /mnt/git-repo",
+    "exit": 128,
+    "stderr": "fatal: cannot mkdir /mnt/git-repo: Read-only file system",
+    "matching_raw_probe": {
+      "syscall": "mkdir",
+      "number": 83,
+      "path": "/mnt/git-repo",
+      "result": -30,
+      "errno": "EROFS",
+      "filesystem_error": "FsError::ReadOnlyFilesystem",
+      "origin": "Ring-3 authorization rejects ordinary caller; backend mkdir is not called"
+    },
+    "closed_repository_state": "No /mnt/git-repo, no test lock, no index, refs or objects",
+    "config_applied": []
+  },
+  "closed_auxiliary_fixture": {
+    "status": "PASS",
+    "scope": "Closed FAT fixture, not Git repository recovery",
+    "boot1": "target/helios-git-07/compact/boot1",
+    "boot2": "target/helios-git-07/compact/boot2",
+    "sha256_before_and_after_both_boots": "91aefaea60c3d7ff54b70b3fce94d846875ac1c8ff81eca0a541db5c30613286",
+    "raw_fat_last_write_time_date": {
+      "fatbase": [7104, 23937],
+      "fatlater": [7105, 23937]
+    },
+    "resolution_seconds": 2,
+    "guest_mtime_ns": 0,
+    "guest_ctime_ns": 0,
+    "native_and_helios_file_mode": "0100755",
+    "native_and_helios_directory_mode": "0040755",
+    "helios_fatbase_path_and_fd_ino_boot1": [11, 47]
+  },
+  "probe_results": {
+    "helios_mkdir": -30,
+    "helios_exclusive_create": -30,
+    "helios_existing_rdwr_open": 4,
+    "helios_existing_rdwr_truncate_open": -30,
+    "helios_chmod": -30,
+    "helios_rename": -30,
+    "helios_unlink": -30,
+    "helios_fsync": -38,
+    "helios_fdatasync": -38,
+    "helios_syncfs": -38,
+    "native_file_sync_read_only_fd": -5,
+    "native_dir_sync": -9
+  },
+  "scratch_file_edits": {
+    "status": "PASS",
+    "scope": "Three same-size overwrites persisted; FAT timestamp updates absent",
+    "artifact": "target/helios-git-07/edit-clock/boot1",
+    "write_completion_realtime_ns": [1796074944060000000, 1796074944090000000, 1796074946040000000],
+    "two_second_buckets": [898037472, 898037472, 898037473],
+    "helios_mtime_ns_after_each_write": [0, 0, 0],
+    "helios_ctime_ns_after_each_write": [0, 0, 0],
+    "closed_payload": "edit3 version\n",
+    "closed_fat_last_write_time_date_unchanged": [7104, 23937]
+  },
+  "gates": {
+    "ordinary_mount_login_and_git_identity": "PASS",
+    "ownership_guards_before_and_after": "PASS",
+    "persistent_kv_and_shared_namespace": "PASS",
+    "btop_before_and_after_auxiliary_withdrawal": "PASS",
+    "native_helios_stat_size_and_mode": "PASS",
+    "fat_timestamp_read_and_write_contract": "PARTIAL",
+    "persistent_inode_identity": "PARTIAL",
+    "native_helios_synchronization": "PARTIAL",
+    "lock_creation_and_removal": "BLOCKED",
+    "namespace_rename_as_git_caller": "BLOCKED",
+    "chmod_on_aux_as_git_caller": "BLOCKED",
+    "git_init": "FAIL",
+    "changes_staging_and_commits": "BLOCKED",
+    "branch_switching_and_index_refs": "BLOCKED",
+    "git_repository_recovery_after_reboot": "BLOCKED",
+    "fourth_commit_after_reboot": "BLOCKED",
+    "host_git_fsck_full_strict": "BLOCKED",
+    "guest_git_fsck_full": "BLOCKED",
+    "crash_durability": "NOT_RUN",
+    "persistent_git_2_and_4_vcpus": "NOT_RUN",
+    "network_git": "NOT_RUN",
+    "runtime_change_conditional_build_and_descriptor_matrix": "NOT_RUN"
+  },
+  "preserved_attempts": {
+    "first_git_denial": "target/helios-git-07/one-a/boot1",
+    "metadata_probe_with_truncated_tty_preview": "target/helios-git-07/probes",
+    "edit_boot_failed_before_login": "target/helios-git-07/edit/boot1/serial.log",
+    "edit_probe_clock_wait_exhausted": "target/helios-git-07/edit-retry/boot1",
+    "historical_boot_failures": [
+      "target/helios-git-04/before/serial.log",
+      "target/helios-git-04/unlink-trace/serial.log"
+    ]
+  }
+}

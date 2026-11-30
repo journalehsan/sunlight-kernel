@@ -1024,6 +1024,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 sunlight_compat_linux::abi::SHIM_FTRUNCATE => num = 1063,
                 sunlight_compat_linux::abi::SHIM_MEMFD_CREATE => num = 1064,
                 sunlight_compat_linux::abi::SHIM_RECVMSG => num = 1065,
+                sunlight_compat_linux::abi::SHIM_FSYNC => num = 1068,
                 -38 => {
                     crate::serial_println!(
                         "[HELIOS] Unsupported Linux syscall {} args={:#x},{:#x},{:#x},{:#x},{:#x},{:#x}",
@@ -1508,6 +1509,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         1066 if linux_compat => sys_rename(frame, false),
         #[cfg(feature = "vfs_c1e2_test")]
         1067 if linux_compat => sys_unlink(frame),
+        1068 if linux_compat => sync_service_file(frame, true),
         99 => debug_log(frame.rdi, frame.rsi),
         #[cfg(all(debug_assertions, feature = "helios_wayland_test"))]
         0x574c if !linux_compat => {
@@ -6208,9 +6210,16 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
         if !crate::persistent_boot_mount::permits_target(source, path) {
             return (-1i64) as u64;
         }
+        #[cfg(feature = "vfs_c2i1_candidate")]
+        let user_data_uid = match crate::persistent_boot_mount::user_data_owner(source, path) {
+            Ok(owner) => owner,
+            Err(()) => return (-1i64) as u64,
+        };
+        #[cfg(not(feature = "vfs_c2i1_candidate"))]
+        let user_data_uid = None;
         return service_file(
             frame,
-            crate::ipc::FileOperation::PrepareStorage { source, path, protected_boot: false },
+            crate::ipc::FileOperation::PrepareStorage { source, path, protected_boot: false, user_data_uid },
             None,
             None,
             |_, completion| {
@@ -6245,7 +6254,7 @@ fn sys_protected_boot_handoff(frame: &mut SyscallFrame) -> u64 {
             let Some((source, path)) = crate::vfs_n1j_test::protected_boot() else {
                 return (-5i64) as u64;
             };
-            FileOperation::PrepareStorage { source, path, protected_boot: true }
+            FileOperation::PrepareStorage { source, path, protected_boot: true, user_data_uid: None }
         }
         api::PUBLISH_PREPARATION if frame.rsi != 0 => FileOperation::PublishStorage { token: frame.rsi },
         api::ABORT_PREPARATION if frame.rsi != 0 => FileOperation::AbortStorage { token: frame.rsi },
@@ -11677,25 +11686,29 @@ fn sys_file_reserve(_frame: &mut SyscallFrame) -> u64 {
 
 /// Syscall: FileSync (153) — force an open VFS file to stable media.
 fn sys_file_sync(frame: &mut SyscallFrame) -> u64 {
+    sync_service_file(frame, false)
+}
+
+fn sync_service_file(frame: &mut SyscallFrame, linux: bool) -> u64 {
     let fd = frame.rdi as i32;
     if let Some((token, authority, rights)) = service_fd(fd) {
         use crate::process::fd_table::CapRights;
 
         if !rights.contains(CapRights::new(CapRights::WRITE)) {
-            return ERR_EBADF;
+            return service_errno_raw(9, linux);
         }
         return service_file(
             frame,
             crate::ipc::FileOperation::Sync { token },
             Some(authority),
             None,
-            |_, completion| match completion.errno {
+            move |_, completion| match completion.errno {
                 0 => 0,
-                errno => service_errno_raw(errno, false),
+                errno => service_errno_raw(errno, linux),
             },
         );
     }
-    ERR_EBADF
+    service_errno_raw(9, linux)
 }
 
 /// Syscall: DirSync (154) — force directory namespace changes to stable media.

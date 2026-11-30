@@ -390,6 +390,7 @@ pub fn translate_syscall(linux_nr: u64) -> i64 {
         SYS_SENDMSG => SHIM_SENDMSG,
         SYS_RECVMSG => SHIM_RECVMSG,
         SYS_FTRUNCATE => SHIM_FTRUNCATE,
+        SYS_FSYNC | SYS_FDATASYNC => SHIM_FSYNC,
         SYS_MEMFD_CREATE => SHIM_MEMFD_CREATE,
         SYS_SOCKET => SHIM_SOCKET,
         SYS_CONNECT => SHIM_CONNECT,
@@ -629,6 +630,8 @@ mod tests {
         assert_eq!(translate_syscall(abi::SYS_MKDIRAT), abi::SHIM_MKDIRAT);
         assert_eq!(translate_syscall(abi::SYS_CHMOD), abi::SUN_CHMOD);
         assert_eq!(translate_syscall(abi::SYS_FCHMOD), abi::SHIM_FCHMOD);
+        assert_eq!(translate_syscall(abi::SYS_FSYNC), abi::SHIM_FSYNC);
+        assert_eq!(translate_syscall(abi::SYS_FDATASYNC), abi::SHIM_FSYNC);
         assert_eq!(translate_syscall(abi::SYS_GETPPID), abi::SUN_GETPPID);
         assert_eq!(translate_syscall(abi::SYS_GETUID), abi::SUN_GETUID);
         assert_eq!(translate_syscall(abi::SYS_GETEUID), abi::SUN_GETUID);

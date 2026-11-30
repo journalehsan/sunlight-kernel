@@ -2,6 +2,7 @@ use super::{
     format_83, parse_83, short_name_checksum, DirEntry, Fat32, FatStat, SlotLocation,
     ATTR_DIRECTORY, FAT_ENTRY_MASK, FAT_EOC, MAX_LFN, MAX_LFN_SLOTS,
 };
+use super::timestamp;
 use sunlight_block::{BlockDevice, BLOCK_SIZE};
 
 const MAX_ENTRY_SLOTS: usize = MAX_LFN_SLOTS + 1;
@@ -351,6 +352,7 @@ impl<D: BlockDevice> Fat32<D> {
         attr: u8,
         first_cluster: u32,
         size: u32,
+        modified: [u8; 4],
     ) -> Result<DirEntry, FatError> {
         let (parent_path, leaf) = Self::split_parent(path)?;
         let parent = self.stat_path(parent_path).ok_or(FatError::NotFound)?;
@@ -382,6 +384,7 @@ impl<D: BlockDevice> Fat32<D> {
         short_entry[..11].copy_from_slice(&short);
         short_entry[11] = attr;
         short_entry[20..22].copy_from_slice(&((first_cluster >> 16) as u16).to_le_bytes());
+        short_entry[22..26].copy_from_slice(&modified);
         short_entry[26..28].copy_from_slice(&(first_cluster as u16).to_le_bytes());
         short_entry[28..32].copy_from_slice(&size.to_le_bytes());
         self.write_slot(slots[lfn_count], &short_entry)?;
@@ -389,11 +392,15 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     pub fn create_file_path(&mut self, path: &[u8]) -> Result<FatStat, FatError> {
-        let entry = self.create_link(path, 0, 0, 0)?;
+        let modified = timestamp::encode((self.clock)());
+        let entry = self.create_link(path, 0, 0, 0, modified.unwrap_or_default())?;
+        self.touch_parent(path, modified)?;
         Ok(FatStat {
             first_cluster: entry.cluster,
             size: entry.size,
             is_dir: false,
+            read_only: false,
+            mtime_ns: timestamp::decode(entry.modified),
         })
     }
 
@@ -418,8 +425,11 @@ impl<D: BlockDevice> Fat32<D> {
         // Initialize the child before publishing its name in the parent.
         let initialized = self.dev.write_block(self.cluster_lba(cluster), &sector)
             .map_err(|_| FatError::Io);
-        match initialized.and_then(|()| self.create_link(path, ATTR_DIRECTORY, cluster, 0)) {
-            Ok(_) => Ok(()),
+        let modified = timestamp::encode((self.clock)());
+        match initialized.and_then(|()| {
+            self.create_link(path, ATTR_DIRECTORY, cluster, 0, modified.unwrap_or_default())
+        }) {
+            Ok(_) => self.touch_parent(path, modified),
             Err(error) => {
                 let _ = self.free_chain(cluster);
                 Err(error)
@@ -450,6 +460,7 @@ impl<D: BlockDevice> Fat32<D> {
         entry: &DirEntry,
         cluster: u32,
         size: u32,
+        modified: Option<[u8; 4]>,
     ) -> Result<(), FatError> {
         let mut sector = [0u8; BLOCK_SIZE];
         self.dev
@@ -457,11 +468,23 @@ impl<D: BlockDevice> Fat32<D> {
             .map_err(|_| FatError::Io)?;
         let offset = entry.short_location.offset as usize;
         sector[offset + 20..offset + 22].copy_from_slice(&((cluster >> 16) as u16).to_le_bytes());
+        if let Some(modified) = modified {
+            sector[offset + 22..offset + 26].copy_from_slice(&modified);
+        }
         sector[offset + 26..offset + 28].copy_from_slice(&(cluster as u16).to_le_bytes());
         sector[offset + 28..offset + 32].copy_from_slice(&size.to_le_bytes());
         self.dev
             .write_block(entry.short_location.lba, &sector)
             .map_err(|_| FatError::Io)
+    }
+
+    fn touch_parent(&mut self, path: &[u8], modified: Option<[u8; 4]>) -> Result<(), FatError> {
+        let (parent, _) = Self::split_parent(path)?;
+        if parent == b"/" || modified.is_none() {
+            return Ok(());
+        }
+        let entry = self.resolve_entry(parent)?;
+        self.update_entry_data(&entry, entry.cluster, entry.size, modified)
     }
 
     /// Physical short-entry location, only meaningful under exclusive volume
@@ -514,7 +537,7 @@ impl<D: BlockDevice> Fat32<D> {
             written += count;
             position += count;
         }
-        self.update_entry_data(&entry, first, new_size_u32)?;
+        self.update_entry_data(&entry, first, new_size_u32, timestamp::encode((self.clock)()))?;
         Ok(written)
     }
 
@@ -523,7 +546,7 @@ impl<D: BlockDevice> Fat32<D> {
         if entry.attr & ATTR_DIRECTORY != 0 {
             return Err(FatError::IsDirectory);
         }
-        self.update_entry_data(&entry, 0, 0)?;
+        self.update_entry_data(&entry, 0, 0, timestamp::encode((self.clock)()))?;
         self.dev.flush().map_err(|_| FatError::Io)?;
         self.free_chain(entry.cluster)
     }
@@ -552,6 +575,7 @@ impl<D: BlockDevice> Fat32<D> {
             return Err(FatError::IsDirectory);
         }
         self.mark_deleted(&entry)?;
+        self.touch_parent(path, timestamp::encode((self.clock)()))?;
         self.dev.flush().map_err(|_| FatError::Io)?;
         self.free_chain(entry.cluster)
     }
@@ -569,6 +593,7 @@ impl<D: BlockDevice> Fat32<D> {
         sector[offset + 11] = source.attr;
         sector[offset + 20..offset + 22]
             .copy_from_slice(&((source.cluster >> 16) as u16).to_le_bytes());
+        sector[offset + 22..offset + 26].copy_from_slice(&source.modified);
         sector[offset + 26..offset + 28].copy_from_slice(&(source.cluster as u16).to_le_bytes());
         sector[offset + 28..offset + 32].copy_from_slice(&source.size.to_le_bytes());
         self.dev
@@ -590,7 +615,7 @@ impl<D: BlockDevice> Fat32<D> {
             }
             self.replace_entry_data(&destination, &source)?;
         } else {
-            self.create_link(new, source.attr, source.cluster, source.size)?;
+            self.create_link(new, source.attr, source.cluster, source.size, source.modified)?;
         }
 
         // The destination is made durable before the source name is removed.
@@ -598,6 +623,11 @@ impl<D: BlockDevice> Fat32<D> {
         // can deterministically finish publication on restart.
         self.dev.flush().map_err(|_| FatError::Io)?;
         self.mark_deleted(&source)?;
+        let modified = timestamp::encode((self.clock)());
+        self.touch_parent(old, modified)?;
+        if Self::split_parent(old)?.0 != Self::split_parent(new)?.0 {
+            self.touch_parent(new, modified)?;
+        }
         self.dev.flush().map_err(|_| FatError::Io)?;
         if replaced_chain >= 2 && replaced_chain != source.cluster {
             self.free_chain(replaced_chain)?;
