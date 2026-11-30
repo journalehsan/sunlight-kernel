@@ -204,6 +204,14 @@ pub fn unix_time() -> u64 {
     .unwrap_or(u64::MAX)
 }
 
+pub fn unix_timespec() -> Option<[u64; 2]> {
+    let (base_unix, base_ticks, current_ticks, _) = realtime_snapshot()?;
+    let elapsed = current_ticks.checked_sub(base_ticks)?;
+    let seconds = base_unix.checked_add(elapsed / crate::timekeeping::TICK_HZ)?;
+    let nanos = (elapsed % crate::timekeeping::TICK_HZ) * crate::timekeeping::NS_PER_TICK;
+    Some([seconds, nanos])
+}
+
 /// Rebaseline the running UTC wall clock to `unix_secs` without touching the
 /// monotonic timekeeper.
 ///

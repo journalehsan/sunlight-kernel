@@ -1,12 +1,27 @@
 # Git through Helios
 
-**Current local compatibility milestone:** [HELIOS-GIT-04](../apps/helios-git-vectored-io.md).
+**Current local compatibility milestone:** [HELIOS-GIT-06](../apps/helios-git-working-tree-consistency.md).
+The authoritative tmpfs carries mtime and ctime through Native and Helios
+stat. Helios uses the existing VFS positioned read operation and no longer
+deadlocks in status after switching. Unchanged Git detected same-size
+edits and repeatedly switched between the expected clean branch states.
+The reconstructed repository passed host strict fsck; guest full fsck
+remains blocked on Linux fork.
+
+**Local history milestone:** [HELIOS-GIT-05](../apps/helios-git-local-history.md).
+Unchanged Git 2.56.1 created two commits on `main` and a third on
+`feature` in ordinary authenticated tmpfs. Independent checks verified
+the parent chain, objects, branch refs and index. Local qualification is
+partial: the default full fsck subprocesses require Linux fork, and
+the stat adapter's zero timestamps could hide edits that preserve file size.
+
+**Previous milestone:** [HELIOS-GIT-04](../apps/helios-git-vectored-io.md).
 Git 2.56.1 initializes a fresh tmpfs repository, reports a clean status,
 accepts local author configuration, stages a deterministic file, and displays
 its cached diff. Native filesystem observations confirm HEAD, config, refs,
 objects, the index and lock cleanup. Network operations remain untested.
 
-**Previous milestone:** [HELIOS-GIT-03](../apps/helios-git-permissions-init.md)
+**Earlier milestone:** [HELIOS-GIT-03](../apps/helios-git-permissions-init.md)
 qualifies pathname chmod on tmpfs. The unchanged Git publishes config with
 `core.filemode = true` and creates `refs/`. Init exits 1 while flushing
 `HEAD.lock`: Linux writev (20) on fd 3 returns EIO; cleanup unlink (87)

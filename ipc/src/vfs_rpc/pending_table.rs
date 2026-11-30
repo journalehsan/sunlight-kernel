@@ -561,6 +561,8 @@ mod tests {
             gid: 6,
             links: 1,
             size: 99,
+            mtime_ns: 0,
+            ctime_ns: 0,
         };
         let mut output = [0; BYTES as usize];
         ReplyContract::for_request(REQUEST)

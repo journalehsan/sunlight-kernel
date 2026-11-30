@@ -12,10 +12,19 @@ impl BootRoot {
         vfs: &mut Vfs<D>,
         seed: &'static [RamEntry],
     ) -> Result<(), FsError> {
+        self.mount_with_clock(vfs, seed, || 0)
+    }
+
+    pub fn mount_with_clock<D: BlockDevice>(
+        self,
+        vfs: &mut Vfs<D>,
+        seed: &'static [RamEntry],
+        clock: fn() -> u64,
+    ) -> Result<(), FsError> {
         match self {
             Self::Compatibility => vfs.mount_ramfs("/", RamFs::new(seed)),
             Self::Writable => {
-                vfs.mount_tmpfs("/", Tmpfs::new(seed))?;
+                vfs.mount_tmpfs("/", Tmpfs::new(seed).with_clock(clock)?)?;
                 provision_seed_homes(vfs, seed)
             }
         }

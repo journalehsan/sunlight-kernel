@@ -137,16 +137,18 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                                 return
                         raise RuntimeError("QMP disconnected")
 
-                    def key(name):
-                        request("human-monitor-command", **{"command-line": f"sendkey {name} 100"})
-                        time.sleep(0.25)
+                    def key(name, hold_ms=100, interval=0.25):
+                        request("human-monitor-command", **{"command-line": f"sendkey {name} {hold_ms}"})
+                        time.sleep(interval)
 
                     def type_text(value):
                         keys = {" ": "spc", "/": "slash", "-": "minus", ".": "dot",
+                                '"': "shift-apostrophe", "=": "equal",
                                 ":": "shift-semicolon", "@": "shift-2", "\n": "ret"}
                         for character in value:
-                            key(keys.get(character, "shift-" + character.lower()
-                                         if character.isupper() else character))
+                            name = keys.get(character, "shift-" + character.lower()
+                                            if character.isupper() else character)
+                            key(name, *getattr(measurements, "typing_timing", (100, 0.25)))
 
                     def command(value, expected=None, quit_key=None, capture="btop",
                                 while_running=None, timeout=45):
@@ -248,7 +250,7 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                         type_text("root")
                         for name in ("tab", "spc", "ret"):
                             key(name)
-                        if measurements:
+                        if measurements and not getattr(measurements, "session_after_shared", False):
                             measurements.session(work, read, guest, started, login_started, command)
                         time.sleep(2)
                         request("screendump", filename=str(work / "login-after.ppm"))
@@ -263,6 +265,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                             check("independent Helios", lambda: command(
                                 "/bin/hello-linux", "Hello from Linux musl on SunlightOS!"))
                             check("shared workload", lambda: command("/bin/sh /mnt/RUN.SH", "shared workload PASS"))
+                            if getattr(measurements, "session_after_shared", False):
+                                measurements.session(work, read, guest, started, login_started, command)
                             if hasattr(measurements, "after_shared"):
                                 check("vectored writes", lambda: measurements.after_shared(command))
                             def btop_capacity():

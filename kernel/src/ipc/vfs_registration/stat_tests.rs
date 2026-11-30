@@ -196,7 +196,7 @@ fn successful_metadata_is_owned_until_exact_caller_takes_result() {
     runtime
         .take_stat(identity.registration, &mut [0; 8192])
         .unwrap();
-    let mut bytes = [0; 56];
+    let mut bytes = [0; sunlight_ipc::vfs_rpc::response::METADATA_BYTES];
     let metadata = Metadata {
         provenance: Provenance {
             mount_id: 1,
@@ -210,6 +210,8 @@ fn successful_metadata_is_owned_until_exact_caller_takes_result() {
         gid: 100,
         links: 1,
         size: 42,
+        mtime_ns: 0,
+        ctime_ns: 0,
     };
     ReplyContract::for_request(Request::Stat { path: "/" })
         .unwrap()
@@ -220,7 +222,7 @@ fn successful_metadata_is_owned_until_exact_caller_takes_result() {
             identity.registration,
             ReplyMessage {
                 label: sunlight_ipc::vfs_rpc::REPLY,
-                words: [1, id, 0, 56],
+                words: [1, id, 0, bytes.len() as u64],
                 word_count: 4,
                 cap_count: 0,
                 output: &bytes,
@@ -571,8 +573,10 @@ fn native_stat_record_preserves_layout_types_and_rejects_invalid_metadata() {
             gid: 456,
             links: 7,
             size: u64::MAX - 4,
+            mtime_ns: 0,
+            ctime_ns: 0,
         };
-        let mut bytes = [0; 56];
+        let mut bytes = [0; sunlight_ipc::vfs_rpc::response::METADATA_BYTES];
         ReplyContract::for_request(Request::Stat { path: "/" })
             .unwrap()
             .encode(Reply::Metadata(metadata), &mut bytes)
@@ -643,9 +647,11 @@ fn linux_stat_record_uses_object_identity_and_checks_signed_size() {
             gid: 456,
             links: 7,
             size: 513,
+            mtime_ns: 0,
+            ctime_ns: 0,
         };
         let encode = |metadata| {
-            let mut bytes = [0; 56];
+            let mut bytes = [0; sunlight_ipc::vfs_rpc::response::METADATA_BYTES];
             ReplyContract::for_request(Request::Stat { path: "/" })
                 .unwrap()
                 .encode(Reply::Metadata(metadata), &mut bytes)

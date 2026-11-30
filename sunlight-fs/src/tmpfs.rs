@@ -37,6 +37,13 @@ struct DynamicEntry {
     gid: u32,
     mode: u16,
     is_dir: bool,
+    times: InodeTimes,
+}
+
+#[derive(Clone, Copy, Default)]
+struct InodeTimes {
+    mtime_ns: u64,
+    ctime_ns: u64,
 }
 
 /// Lightweight directory index. Full local paths map to stable inode IDs.
@@ -63,6 +70,8 @@ pub struct Tmpfs {
     next_id: u64,
     /// Dynamic entries created at runtime.
     dynamic: TmpfsDir,
+    clock: fn() -> u64,
+    seed_times: Vec<InodeTimes>,
 }
 
 #[derive(Clone, Copy)]
@@ -94,7 +103,56 @@ impl Tmpfs {
             dynamic: TmpfsDir::default(),
             limits: None,
             next_id: entries.len() as u64 + 1,
+            clock: || 0,
+            seed_times: Vec::new(),
         }
+    }
+
+    pub fn with_clock(mut self, clock: fn() -> u64) -> Result<Self, FsError> {
+        let count = self.entries.len() + 1;
+        self.seed_times.try_reserve_exact(count).map_err(|_| FsError::NoMemory)?;
+        self.seed_times.resize(count, InodeTimes::default());
+        self.clock = clock;
+        Ok(self)
+    }
+
+    fn times(&self, index: usize) -> InodeTimes {
+        if index == usize::MAX || index < self.entries.len() {
+            let index = if index == usize::MAX { self.entries.len() } else { index };
+            self.seed_times.get(index).copied().unwrap_or_default()
+        } else {
+            self.dynamic.entries[index - self.entries.len()].times
+        }
+    }
+
+    fn stamp(&mut self, index: usize, now: u64, content: bool) {
+        let times = if index == usize::MAX || index < self.entries.len() {
+            let index = if index == usize::MAX { self.entries.len() } else { index };
+            self.seed_times.get_mut(index)
+        } else {
+            Some(&mut self.dynamic.entries[index - self.entries.len()].times)
+        };
+        if let Some(times) = times.filter(|_| now != 0) {
+            times.ctime_ns = now;
+            if content {
+                times.mtime_ns = now;
+            }
+        }
+    }
+
+    fn stamp_parent(&mut self, path: &str, now: u64) {
+        if let Ok(index) = parent_path(path).and_then(|parent| self.entry_idx(parent)) {
+            self.stamp(index, now, true);
+        }
+    }
+
+    fn stamp_rename(&mut self, old: &str, new: &str) {
+        let now = (self.clock)();
+        if let Ok(index) = self.entry_idx(new) {
+            self.stamp(index, now, false);
+        }
+        self.stamp_parent(old, now);
+        self.stamp_parent(new, now);
     }
 
     fn all_entry_count(&self) -> usize {
@@ -281,6 +339,7 @@ impl Tmpfs {
             gid,
             mode,
             is_dir,
+            times: InodeTimes::default(),
         });
         self.next_id = next;
         Ok(self.all_entry_count() - 1)
@@ -388,6 +447,7 @@ impl Tmpfs {
 
     // Returns true when removing the entry shifted later indices.
     fn unlink_dynamic_entry(&mut self, index: usize) -> bool {
+        self.stamp(index, (self.clock)(), false);
         let entry = &mut self.dynamic.entries[index - self.entries.len()];
         entry.linked = false;
         entry.path.clear();
@@ -424,6 +484,10 @@ impl Tmpfs {
             }
         }
         self.dynamic.entries[source].path = new_path;
+        let now = (self.clock)();
+        self.stamp(source + self.entries.len(), now, false);
+        self.stamp_parent(old, now);
+        self.stamp_parent(new, now);
         Ok(())
     }
 
@@ -524,7 +588,18 @@ impl FileSystem for Tmpfs {
             return Err(FsError::TooManyOpenFiles);
         }
         let idx = self.add_entry(path, uid, gid, mode::S_IFREG | (mode & 0o7777), false)?;
-        self.alloc_handle(idx)
+        match self.alloc_handle(idx) {
+            Ok(handle) => {
+                let now = (self.clock)();
+                self.stamp(idx, now, true);
+                self.stamp_parent(path, now);
+                Ok(handle)
+            }
+            Err(error) => {
+                self.remove_dynamic_entry(idx);
+                Err(error)
+            }
+        }
     }
 
     fn create_file_exclusive(
@@ -546,7 +621,12 @@ impl FileSystem for Tmpfs {
         }
         let idx = self.add_entry(path, uid, gid, mode::S_IFREG | (mode & 0o7777), false)?;
         match self.alloc_handle(idx) {
-            Ok(handle) => Ok(handle),
+            Ok(handle) => {
+                let now = (self.clock)();
+                self.stamp(idx, now, true);
+                self.stamp_parent(path, now);
+                Ok(handle)
+            }
             Err(error) => {
                 self.remove_dynamic_entry(idx);
                 Err(error)
@@ -587,7 +667,11 @@ impl FileSystem for Tmpfs {
         let end = offset.checked_add(buf.len()).ok_or(FsError::NoSpace)?;
         self.materialize(idx, end, true)?;
         let limits = self.quota()?;
-        self.inode_mut(idx)?.write_at(offset, buf, &limits)
+        let written = self.inode_mut(idx)?.write_at(offset, buf, &limits)?;
+        if written != 0 {
+            self.stamp(idx, (self.clock)(), true);
+        }
+        Ok(written)
     }
 
     fn reserve(&mut self, handle: FileHandle, size: usize) -> Result<(), FsError> {
@@ -605,7 +689,9 @@ impl FileSystem for Tmpfs {
             return Err(FsError::IsDir);
         }
         self.materialize(idx, 0, false)?;
-        self.inode_mut(idx)?.truncate_to(0)
+        self.inode_mut(idx)?.truncate_to(0)?;
+        self.stamp(idx, (self.clock)(), true);
+        Ok(())
     }
 
     fn close(&mut self, handle: FileHandle) -> Result<(), FsError> {
@@ -655,6 +741,8 @@ impl FileSystem for Tmpfs {
             FileType::File
         };
         Ok(FileStat {
+            mtime_ns: self.times(idx).mtime_ns,
+            ctime_ns: self.times(idx).ctime_ns,
             file_type: ft,
             size: if ft == FileType::Directory {
                 0
@@ -690,6 +778,8 @@ impl FileSystem for Tmpfs {
         };
         let nlinks = if ft == FileType::Directory { 2 } else { 1 };
         Ok(FileStat {
+            mtime_ns: self.times(entry_idx).mtime_ns,
+            ctime_ns: self.times(entry_idx).ctime_ns,
             file_type: ft,
             size,
             uid: self.entry_uid(entry_idx),
@@ -707,7 +797,10 @@ impl FileSystem for Tmpfs {
         if !self.parent_is_dir(path)? {
             return Err(FsError::NotDir);
         }
-        self.add_entry(path, uid, gid, mode::S_IFDIR | (mode & 0o7777), true)?;
+        let index = self.add_entry(path, uid, gid, mode::S_IFDIR | (mode & 0o7777), true)?;
+        let now = (self.clock)();
+        self.stamp(index, now, true);
+        self.stamp_parent(path, now);
         Ok(())
     }
 
@@ -717,6 +810,7 @@ impl FileSystem for Tmpfs {
             return Err(FsError::ReadOnlyFilesystem);
         }
         self.set_entry_mode(entry_idx, mode);
+        self.stamp(entry_idx, (self.clock)(), false);
         Ok(())
     }
 
@@ -726,6 +820,7 @@ impl FileSystem for Tmpfs {
             return Err(FsError::ReadOnlyFilesystem);
         }
         self.set_entry_owner(entry_idx, uid, gid);
+        self.stamp(entry_idx, (self.clock)(), false);
         Ok(())
     }
 
@@ -739,6 +834,7 @@ impl FileSystem for Tmpfs {
             return Err(FsError::ReadOnlyFilesystem);
         }
         self.unlink_dynamic_entry(entry_idx);
+        self.stamp_parent(path, (self.clock)());
         Ok(())
     }
 
@@ -804,6 +900,7 @@ impl FileSystem for Tmpfs {
             for (index, path) in updates {
                 self.dynamic.entries[index].path = path;
             }
+            self.stamp_rename(old, new);
             return Ok(());
         }
         let new_path = copy_path(new.as_bytes())?;
@@ -815,6 +912,9 @@ impl FileSystem for Tmpfs {
             if dst_idx < self.entries.len() {
                 self.prepare_buffers()?;
                 let source = self.dynamic.entries.remove(dyn_idx);
+                if let Some(times) = self.seed_times.get_mut(dst_idx) {
+                    *times = source.times;
+                }
                 let mut data = source.data;
                 data.limits.free_inode();
                 data.charged_inode = false;
@@ -828,6 +928,7 @@ impl FileSystem for Tmpfs {
                         }
                     }
                 }
+                self.stamp_rename(old, new);
                 return Ok(());
             }
             if dst_idx >= self.entries.len() {
@@ -845,11 +946,13 @@ impl FileSystem for Tmpfs {
                 // dyn_idx may have shifted if dst came before src in the vec
                 let dyn_idx = self.entry_idx(old)? - self.entries.len();
                 self.dynamic.entries[dyn_idx].path = new_path;
+                self.stamp_rename(old, new);
                 return Ok(());
             }
             return Err(FsError::ReadOnlyFilesystem);
         }
         self.dynamic.entries[dyn_idx].path = new_path;
+        self.stamp_rename(old, new);
         Ok(())
     }
 

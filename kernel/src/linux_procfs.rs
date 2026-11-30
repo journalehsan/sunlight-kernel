@@ -305,6 +305,8 @@ impl Node {
                 mode::S_IFREG | 0o444
             },
             nlinks: if directory { 2 } else { 1 },
+            mtime_ns: 0,
+            ctime_ns: 0,
         }
     }
 

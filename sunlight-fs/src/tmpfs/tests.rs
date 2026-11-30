@@ -70,6 +70,8 @@ fn stat_reports_file_size_and_permissions() {
             gid: 0,
             mode: mode::FILE_755,
             nlinks: 1,
+            mtime_ns: 0,
+            ctime_ns: 0,
         })
     );
 }
@@ -645,4 +647,43 @@ fn exclusive_create_releases_inode_when_handle_generations_are_exhausted() {
     );
     assert!(matches!(fs.stat("/fixture"), Err(FsError::NotFound)));
     assert_eq!(fs.usage(), baseline);
+}
+#[test]
+fn timestamps_follow_tmpfs_mutations_and_clock_resolution() {
+    use core::sync::atomic::{AtomicU64, Ordering};
+    static CLOCK: AtomicU64 = AtomicU64::new(1_700_000_000_010_000_000);
+    let now = || CLOCK.load(Ordering::Relaxed);
+    let tick = || CLOCK.fetch_add(10_000_000, Ordering::Relaxed);
+    let mut fs = Tmpfs::new(&[]).with_clock(now).unwrap();
+    fs.mkdir("/old", 0, 0, 0o755).unwrap();
+    fs.mkdir("/new", 0, 0, 0o755).unwrap();
+    tick();
+    let fd = fs.create_file_exclusive("/old/file", 0, 0, 0o644).unwrap();
+    let created = fs.fstat_handle(fd).unwrap();
+    assert_eq!((created.mtime_ns, created.ctime_ns), (now(), now()));
+    assert_eq!(fs.stat("/old").unwrap().mtime_ns, now());
+    tick();
+    fs.write(fd, 0, b"abcd").unwrap();
+    assert_eq!(fs.stat("/old/file").unwrap().mtime_ns, now());
+    fs.write(fd, 0, b"dcba").unwrap();
+    assert_eq!(fs.fstat_handle(fd).unwrap().mtime_ns, now());
+    let written = now();
+    tick();
+    fs.chmod("/old/file", 0o600).unwrap();
+    let changed = fs.fstat_handle(fd).unwrap();
+    assert_eq!((changed.mtime_ns, changed.ctime_ns), (written, now()));
+    tick();
+    fs.rename("/old/file", "/new/file").unwrap();
+    let renamed = fs.stat("/new/file").unwrap();
+    assert_eq!((renamed.mtime_ns, renamed.ctime_ns), (written, now()));
+    assert_eq!(fs.stat("/old").unwrap().mtime_ns, now());
+    assert_eq!(fs.stat("/new").unwrap().mtime_ns, now());
+    tick();
+    fs.truncate(fd).unwrap();
+    assert_eq!(fs.fstat_handle(fd).unwrap().mtime_ns, now());
+    tick();
+    fs.unlink("/new/file").unwrap();
+    assert_eq!(fs.fstat_handle(fd).unwrap().ctime_ns, now());
+    assert_eq!(fs.stat("/new").unwrap().mtime_ns, now());
+    fs.close(fd).unwrap();
 }

@@ -559,7 +559,7 @@ fn stat_reply<const P: usize, const L: usize>(
             .validate(
                 Completion {
                     errno: 0,
-                    output_bytes: 56,
+                    output_bytes: reply.output.len() as u64,
                 },
                 reply.output,
             )

@@ -536,6 +536,8 @@ impl<const P: usize, const L: usize, Device: BlockDevice> Policy<P, L, Device> {
             gid: stat.gid,
             links: stat.nlinks,
             size: stat.size as u64,
+            mtime_ns: stat.mtime_ns,
+            ctime_ns: stat.ctime_ns,
         })
     }
 

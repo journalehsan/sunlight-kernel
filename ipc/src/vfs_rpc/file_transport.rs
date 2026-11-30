@@ -158,7 +158,8 @@ pub const SEEK_END: u64 = 2;
 
 /// Native 24-byte fstat record. This is the same layout returned by the
 /// existing native `fstat` syscall, so a copied reply needs no ABI change.
-pub const STAT_BYTES: usize = 24;
+pub const NATIVE_STAT_BYTES: usize = 24;
+pub const STAT_BYTES: usize = NATIVE_STAT_BYTES + 16;
 pub const TRANSFER_BYTES: usize = 24;
 
 /// Structural request view. Authentication remains a transport prerequisite.
@@ -752,8 +753,7 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
     Ok(())
 }
 
-/// Encode the existing native fstat record from primitive fields. Keeping this
-/// in the codec avoids a filesystem dependency in the transport crate.
+/// The copied reply retains the native record as a prefix.
 pub fn encode_native_stat(
     size: u64,
     uid: u32,
@@ -761,6 +761,7 @@ pub fn encode_native_stat(
     mode: u16,
     kind: u8,
     links: u32,
+    times_ns: [u64; 2],
 ) -> [u8; STAT_BYTES] {
     let mut record = [0; STAT_BYTES];
     record[..8].copy_from_slice(&size.to_le_bytes());
@@ -773,6 +774,8 @@ pub fn encode_native_stat(
     record[16..18].copy_from_slice(&(mode | type_bits).to_le_bytes());
     record[18] = kind;
     record[20..24].copy_from_slice(&links.to_le_bytes());
+    record[24..32].copy_from_slice(&times_ns[0].to_le_bytes());
+    record[32..40].copy_from_slice(&times_ns[1].to_le_bytes());
     record
 }
 
@@ -1118,7 +1121,7 @@ mod tests {
 
     #[test]
     fn native_stat_record_matches_existing_layout() {
-        let record = encode_native_stat(6, 71, 72, 0o600, 1, 1);
+        let record = encode_native_stat(6, 71, 72, 0o600, 1, 1, [0; 2]);
         assert_eq!(&record[..8], &6u64.to_le_bytes());
         assert_eq!(&record[8..12], &71u32.to_le_bytes());
         assert_eq!(&record[12..16], &72u32.to_le_bytes());

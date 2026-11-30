@@ -309,6 +309,12 @@ pub fn fstat(fd: Fd) -> Result<Stat, Errno> {
     sys::check(ret).map(|_| out)
 }
 
+pub fn fstat_timed(fd: Fd) -> Result<TimedStat, Errno> {
+    let mut out = TimedStat::zeroed();
+    let result = unsafe { sys::syscall2(sys::SYS_FSTAT_TIMED, fd.0 as u64, &mut out as *mut TimedStat as u64) };
+    sys::check(result).map(|_| out)
+}
+
 /// Replace the current process image. On success the kernel switches to the
 /// new image at the next reschedule, so a `Ok(())` return means "accepted".
 pub fn exec(path: &[u8], argv: &[&[u8]]) -> Result<(), Errno> {
@@ -436,6 +442,20 @@ impl Stat {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct TimedStat {
+    pub stat: Stat,
+    pub mtime_ns: u64,
+    pub ctime_ns: u64,
+}
+
+impl TimedStat {
+    const fn zeroed() -> Self {
+        Self { stat: Stat::zeroed(), mtime_ns: 0, ctime_ns: 0 }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct SysInfo {
     pub total_ram_kb: u64,
@@ -508,6 +528,14 @@ pub fn dir_sync(path: &[u8]) -> Result<(), Errno> {
     let path_ptr = cstr(&mut path_buf, path)?;
     let ret = unsafe { sys::syscall1(sys::SYS_DIR_SYNC, path_ptr as u64) };
     sys::check(ret).map(|_| ())
+}
+
+pub fn stat_timed(path: &[u8]) -> Result<TimedStat, Errno> {
+    let mut path_buf = [0u8; MAX_PATH];
+    let path_ptr = cstr(&mut path_buf, path)?;
+    let mut out = TimedStat::zeroed();
+    let result = unsafe { sys::syscall2(sys::SYS_STAT_TIMED, path_ptr as u64, &mut out as *mut TimedStat as u64) };
+    sys::check(result).map(|_| out)
 }
 
 pub fn stat(path: &[u8]) -> Result<Stat, Errno> {

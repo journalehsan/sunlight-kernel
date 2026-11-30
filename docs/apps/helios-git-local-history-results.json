@@ -1,0 +1,866 @@
+{
+  "milestone": "HELIOS-GIT-05",
+  "overall": "PARTIAL",
+  "ordinary_run": "target/helios-git-05/final-history",
+  "provenance": {
+    "kernel": "target/helios-git-04/final.elf",
+    "kernel_sha256": "a0ab4d8462a5d98ea1db73909455cc2f8d2f47c62a7e2482dc7968413bafbecf",
+    "vfs_artifact": "target/x86_64-unknown-none/release/build/sunlight-kernel-e571cd04fbef8893/out/sunlight-vfs-server",
+    "vfs_offset": 36577848,
+    "vfs_size": 93577880,
+    "vfs_sha256": "29c1417b21456348e7bda6f9c49f057063fdd5d4309230dd1f918724dea9e705",
+    "git_offset": 81252098,
+    "git_offset_in_vfs": 44674250,
+    "git_size": 4429976,
+    "git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+    "boot_kernel_sha256": "a0ab4d8462a5d98ea1db73909455cc2f8d2f47c62a7e2482dc7968413bafbecf",
+    "iso_sha256": "3d3b054602c3763069fe92cd01a239cf33799cd62d41dbe9c0f6a2a670e629d9"
+  },
+  "gates": {
+    "git_identity_init_stage": "PASS",
+    "three_commits_and_parent_chain": "PASS",
+    "branch_listing_creation_and_feature_commit": "PASS",
+    "switch_main_command": "PASS",
+    "status_after_switch_main": "FAIL",
+    "post_switch_worktree_and_index": "BLOCKED",
+    "switch_back_to_feature": "NOT_RUN",
+    "guest_log_all_oneline": "NOT_RUN",
+    "independent_exported_repository_integrity": "PASS",
+    "guest_split_checks_diagnostic": "PASS",
+    "guest_git_fsck_full_on_three_commit_repository": "NOT_RUN",
+    "guest_git_fsck_full_diagnostic": "FAIL",
+    "subprocess_verification_in_combined_fsck": "BLOCKED",
+    "background_maintenance": "BLOCKED",
+    "same_size_edit_detection": "FAIL",
+    "service_readv": "NOT_RUN",
+    "durability_under_failure": "NOT_RUN",
+    "persistent_fat_git": "NOT_RUN",
+    "network_git": "NOT_RUN",
+    "ownership_guards": "PASS",
+    "runtime_release_matrix": "NOT_RUN"
+  },
+  "commands": [
+    {
+      "stage": "initialization",
+      "command": "/mnt/hash /bin/git",
+      "exit": 0,
+      "tty_preview": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d\\n"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --version",
+      "exit": 0,
+      "tty_preview": "git version 2.56.1\\n"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git init -b main /tmp/ghistory",
+      "exit": 0,
+      "tty_preview": "warning: templates not found in /usr/share/git-core/templates\\nInitialized empty Git repository in /tmp/ghistory/.git/\\n"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory config --local user.name Tester",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory config --local user.email tester@localhost",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory config --local commit.gpgsign false",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory config --local core.editor false",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initialization",
+      "command": "cp /mnt/sample /tmp/ghistory/sample",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory add sample",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": 0,
+      "tty_preview": "A  sample\\n"
+    },
+    {
+      "stage": "initialization",
+      "command": "/bin/git --no-pager -C /tmp/ghistory diff --cached",
+      "exit": 0,
+      "tty_preview": "\\x1b[1mdiff --git a/sample b/sample\\x1b[m\\n\\x1b[1mnew file mode 100644\\x1b[m\\n\\x1b[1mindex 0000000..2b6ab1f\\x1b[m\\n\\x1b[1m--- /dev/null\\x1b[m\\n\\x1b[1m+++ b/sample\\x1b[m\\n\\x1b[36m@@ -0,0 +1 @"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory commit --no-gpg-sign -m \"Initial commit\"",
+      "exit": 0,
+      "tty_preview": "error: cannot fork() for maintenance: Function not implemented\\n[main (root-commit) 7732dab] Initial commit\\n 1 file changed, 1 insertion(+)\\n create mode 100644 s"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD",
+      "exit": 0,
+      "tty_preview": "7732dab45c876a95c69d13eaefc6d6e6ad8919ed\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory log --oneline",
+      "exit": 0,
+      "tty_preview": "\\x1b[33m7732dab\\x1b[m\\x1b[33m (\\x1b[m\\x1b[1;36mHEAD\\x1b[m\\x1b[33m -> \\x1b[m\\x1b[1;32mmain\\x1b[m\\x1b[33m)\\x1b[m Initial commit\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory show HEAD",
+      "exit": 0,
+      "tty_preview": "\\x1b[33mcommit 7732dab45c876a95c69d13eaefc6d6e6ad8919ed\\x1b[m\\x1b[33m (\\x1b[m\\x1b[1;36mHEAD\\x1b[m\\x1b[33m -> \\x1b[m\\x1b[1;32mmain\\x1b[m\\x1b[33m)\\x1b[m\\nAuthor: Tester <tester@localhost>\\nDate:  "
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory cat-file -t HEAD",
+      "exit": 0,
+      "tty_preview": "commit\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory cat-file -p HEAD",
+      "exit": 0,
+      "tty_preview": "tree 4ede5d2439e4c4954e490bd7b45cf1fb65b74dea\\nauthor Tester <tester@localhost> 1796070053 +0000\\ncommitter Tester <tester@localhost> 1796070053 +0000\\n\\nInitial commit\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory ls-files",
+      "exit": 0,
+      "tty_preview": "sample\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/config /state/users/0/gitcfg",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD",
+      "exit": 0,
+      "tty_preview": "7732dab45c876a95c69d13eaefc6d6e6ad8919ed\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD:",
+      "exit": 0,
+      "tty_preview": "4ede5d2439e4c4954e490bd7b45cf1fb65b74dea\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD:sample",
+      "exit": 0,
+      "tty_preview": "2b6ab1faf434c3cb314d2b958e6bcbce2b010c5f\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/objects/77/32dab45c876a95c69d13eaefc6d6e6ad8919ed /state/users/0/commit1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/objects/4e/de5d2439e4c4954e490bd7b45cf1fb65b74dea /state/users/0/tree1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/objects/2b/6ab1faf434c3cb314d2b958e6bcbce2b010c5f /state/users/0/blob1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cat /tmp/ghistory/.git/HEAD",
+      "exit": 0,
+      "tty_preview": "ref: refs/heads/main\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/refs/heads/main /state/users/0/ref1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/HEAD /state/users/0/head1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/.git/index /state/users/0/index1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "cp /tmp/ghistory/sample /state/users/0/work1",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "stat /tmp/ghistory/.git/index.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/index.lock\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "stat /tmp/ghistory/.git/HEAD.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/HEAD.lock\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "stat /tmp/ghistory/.git/config.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/config.lock\\n"
+    },
+    {
+      "stage": "initial_commit",
+      "command": "stat /tmp/ghistory/.git/refs/heads/main.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/refs/heads/main.lock\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /mnt/sample2 /tmp/ghistory/sample",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cat /tmp/ghistory/sample",
+      "exit": 0,
+      "tty_preview": "SunlightOS Git fixture for the second commit\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory diff",
+      "exit": 0,
+      "tty_preview": "\\x1b[1mdiff --git a/sample b/sample\\x1b[m\\n\\x1b[1mindex 2b6ab1f..3de8dcc 100644\\x1b[m\\n\\x1b[1m--- a/sample\\x1b[m\\n\\x1b[1m+++ b/sample\\x1b[m\\n\\x1b[36m@@ -1 +1 @@\\x1b[m\\n\\x1b[31m-SunlightOS Git permiss"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory add sample",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory diff --cached",
+      "exit": 0,
+      "tty_preview": "\\x1b[1mdiff --git a/sample b/sample\\x1b[m\\n\\x1b[1mindex 2b6ab1f..3de8dcc 100644\\x1b[m\\n\\x1b[1m--- a/sample\\x1b[m\\n\\x1b[1m+++ b/sample\\x1b[m\\n\\x1b[36m@@ -1 +1 @@\\x1b[m\\n\\x1b[31m-SunlightOS Gi"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory commit --no-gpg-sign -m \"Second commit\"",
+      "exit": 0,
+      "tty_preview": "error: cannot fork() for maintenance: Function not implemented\\n[main 503e3fb] Second commit\\n 1 file changed, 1 insertion(+), 1 deletion(-)\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD",
+      "exit": 0,
+      "tty_preview": "503e3fb93eeb7fc3741e9dbec006bd68c830d48f\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD:",
+      "exit": 0,
+      "tty_preview": "f1b7bb43a993b89d1d40c857a1d2c9a42bf15703\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD:sample",
+      "exit": 0,
+      "tty_preview": "3de8dcc27ec8af795c85767c93c3df86bad448fe\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/.git/objects/50/3e3fb93eeb7fc3741e9dbec006bd68c830d48f /state/users/0/commit2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/.git/objects/f1/b7bb43a993b89d1d40c857a1d2c9a42bf15703 /state/users/0/tree2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/.git/objects/3d/e8dcc27ec8af795c85767c93c3df86bad448fe /state/users/0/blob2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cat /tmp/ghistory/.git/HEAD",
+      "exit": 0,
+      "tty_preview": "ref: refs/heads/main\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/.git/refs/heads/main /state/users/0/ref2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/.git/HEAD /state/users/0/head2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/.git/index /state/users/0/index2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "cp /tmp/ghistory/sample /state/users/0/work2",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "stat /tmp/ghistory/.git/index.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/index.lock\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "stat /tmp/ghistory/.git/HEAD.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/HEAD.lock\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "stat /tmp/ghistory/.git/config.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/config.lock\\n"
+    },
+    {
+      "stage": "second_commit",
+      "command": "stat /tmp/ghistory/.git/refs/heads/main.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/refs/heads/main.lock\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory branch",
+      "exit": 0,
+      "tty_preview": "* \\x1b[32mmain\\x1b[m\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory switch -c feature",
+      "exit": 0,
+      "tty_preview": "Switched to a new branch 'feature'\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /mnt/sample3 /tmp/ghistory/sample",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cat /tmp/ghistory/sample",
+      "exit": 0,
+      "tty_preview": "SunlightOS Git fixture for the third commit on feature\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory add sample",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory commit --no-gpg-sign -m \"Feature commit\"",
+      "exit": 0,
+      "tty_preview": "error: cannot fork() for maintenance: Function not implemented\\n[feature 79b2473] Feature commit\\n 1 file changed, 1 insertion(+), 1 deletion(-)\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD",
+      "exit": 0,
+      "tty_preview": "79b247306a805e676ea678c93eb1f163af8b716a\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD:",
+      "exit": 0,
+      "tty_preview": "8f87395e23f196fbb365bf08c682aa2c466983aa\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory rev-parse HEAD:sample",
+      "exit": 0,
+      "tty_preview": "09c1b8182ccc66d0c3453eea4fbe8cc71c9e850d\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/.git/objects/79/b247306a805e676ea678c93eb1f163af8b716a /state/users/0/commit3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/.git/objects/8f/87395e23f196fbb365bf08c682aa2c466983aa /state/users/0/tree3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/.git/objects/09/c1b8182ccc66d0c3453eea4fbe8cc71c9e850d /state/users/0/blob3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cat /tmp/ghistory/.git/HEAD",
+      "exit": 0,
+      "tty_preview": "ref: refs/heads/feature\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/.git/refs/heads/feature /state/users/0/ref3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/.git/HEAD /state/users/0/head3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/.git/index /state/users/0/index3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "cp /tmp/ghistory/sample /state/users/0/work3",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "stat /tmp/ghistory/.git/index.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/index.lock\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "stat /tmp/ghistory/.git/HEAD.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/HEAD.lock\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "stat /tmp/ghistory/.git/config.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/config.lock\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "stat /tmp/ghistory/.git/refs/heads/feature.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/ghistory/.git/refs/heads/feature.lock\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory switch main",
+      "exit": 0,
+      "tty_preview": "Switched to branch 'main'\\n"
+    },
+    {
+      "stage": "branches",
+      "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "exit": null,
+      "tty_preview": null
+    },
+    {
+      "stage": "failure_inspection",
+      "command": "cat /tmp/ghistory/.git/HEAD",
+      "exit": null,
+      "tty_preview": null
+    },
+    {
+      "stage": "failure_inspection",
+      "command": "ls -a /tmp/ghistory/.git",
+      "exit": null,
+      "tty_preview": null
+    },
+    {
+      "stage": "failure_inspection",
+      "command": "ls -a /tmp/ghistory/.git/refs/heads",
+      "exit": null,
+      "tty_preview": null
+    },
+    {
+      "stage": "failure_inspection",
+      "command": "ls -a /tmp/ghistory/.git/objects",
+      "exit": null,
+      "tty_preview": null
+    },
+    {
+      "stage": "failure_inspection",
+      "command": "ls -a /tmp/ghistory/.",
+      "exit": null,
+      "tty_preview": null
+    },
+    {
+      "stage": "regression",
+      "command": "/mnt/perm",
+      "exit": null,
+      "tty_preview": null
+    }
+  ],
+  "verified_snapshots": [
+    {
+      "number": 1,
+      "branch": "main",
+      "commit": "7732dab45c876a95c69d13eaefc6d6e6ad8919ed",
+      "tree": "4ede5d2439e4c4954e490bd7b45cf1fb65b74dea",
+      "blob": "2b6ab1faf434c3cb314d2b958e6bcbce2b010c5f",
+      "commit_text": "tree 4ede5d2439e4c4954e490bd7b45cf1fb65b74dea\nauthor Tester <tester@localhost> 1796070053 +0000\ncommitter Tester <tester@localhost> 1796070053 +0000\n\nInitial commit\n",
+      "blob_text": "SunlightOS Git permission fixture\n",
+      "index_bytes": 137
+    },
+    {
+      "number": 2,
+      "branch": "main",
+      "commit": "503e3fb93eeb7fc3741e9dbec006bd68c830d48f",
+      "tree": "f1b7bb43a993b89d1d40c857a1d2c9a42bf15703",
+      "blob": "3de8dcc27ec8af795c85767c93c3df86bad448fe",
+      "commit_text": "tree f1b7bb43a993b89d1d40c857a1d2c9a42bf15703\nparent 7732dab45c876a95c69d13eaefc6d6e6ad8919ed\nauthor Tester <tester@localhost> 1796070387 +0000\ncommitter Tester <tester@localhost> 1796070387 +0000\n\nSecond commit\n",
+      "blob_text": "SunlightOS Git fixture for the second commit\n",
+      "index_bytes": 137
+    },
+    {
+      "number": 3,
+      "branch": "feature",
+      "commit": "79b247306a805e676ea678c93eb1f163af8b716a",
+      "tree": "8f87395e23f196fbb365bf08c682aa2c466983aa",
+      "blob": "09c1b8182ccc66d0c3453eea4fbe8cc71c9e850d",
+      "commit_text": "tree 8f87395e23f196fbb365bf08c682aa2c466983aa\nparent 503e3fb93eeb7fc3741e9dbec006bd68c830d48f\nauthor Tester <tester@localhost> 1796070594 +0000\ncommitter Tester <tester@localhost> 1796070594 +0000\n\nFeature commit\n",
+      "blob_text": "SunlightOS Git fixture for the third commit on feature\n",
+      "index_bytes": 137
+    }
+  ],
+  "post_switch_hang": {
+    "status": "FAIL",
+    "pid": 127,
+    "timeout_seconds": 45,
+    "output": null,
+    "exit": null,
+    "first_failed_syscall": null,
+    "last_visible_syscall_activity": "service stat request 1497: validated reply, errno 2",
+    "serial": "target/helios-git-05/final-history/serial.log",
+    "settlement": "BLOCKED; harness terminated guest",
+    "attempts": {
+      "scripted": "FAIL: script process launched, no completion",
+      "branch-short": "BLOCKED: shell capability gate not reached"
+    }
+  },
+  "full_fsck": {
+    "command": "/bin/git -C /tmp/diag fsck --full --no-progress",
+    "exit": 25,
+    "output": "error: cannot fork() for refs: Function not implemented\\nerror: cannot fork() for multi-pack-index: Function not implemented\\nerror: cannot fork() for commit-graph: Function not implemented\\n",
+    "trace": [
+      "[GIT05-DIAG] pid=40 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffde10,\n    0x8,\n    0xd,\n    0x10000069d0,\n] result=-38",
+      "[GIT05-DIAG] pid=40 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffdce0,\n    0x8,\n    0x2,\n    0x1000006c60,\n] result=-38",
+      "[GIT05-DIAG] pid=40 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffde10,\n    0x8,\n    0x5,\n    0x1000006cc0,\n] result=-38"
+    ]
+  },
+  "split_checks": [
+    {
+      "command": "/bin/git -C /tmp/diag refs verify",
+      "exit": 0,
+      "output": "<empty>",
+      "trace": []
+    },
+    {
+      "command": "/bin/git -C /tmp/diag commit-graph verify",
+      "exit": 0,
+      "output": "<empty>",
+      "trace": []
+    },
+    {
+      "command": "/bin/git -C /tmp/diag multi-pack-index verify",
+      "exit": 0,
+      "output": "<empty>",
+      "trace": []
+    },
+    {
+      "command": "/bin/git -C /tmp/diag -c core.commitGraph=false -c core.multiPackIndex=false fsck --full --no-references --no-progress",
+      "exit": 0,
+      "output": "<empty>",
+      "trace": []
+    }
+  ],
+  "fork_diagnostic": {
+    "image_sha256": "a11f89a6857808fb25980d520d9147cef8ffd6b11ec077e760b9dbb0e452dacd",
+    "syscall": 57,
+    "arguments": [],
+    "result": -38,
+    "errno": "ENOSYS",
+    "commands_and_registers": [
+      {
+        "command": "/mnt/hash /bin/git",
+        "exit": 0,
+        "output": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d\\n",
+        "trace": []
+      },
+      {
+        "command": "/bin/git init -b main /tmp/diag",
+        "exit": 0,
+        "output": "warning: templates not found in /usr/share/git-core/templates\\nInitialized empty Git repository in /tmp/diag/.git/\\n",
+        "trace": []
+      },
+      {
+        "command": "/bin/git -C /tmp/diag -c user.name=Tester -c user.email=tester@localhost commit --allow-empty --no-gpg-sign -m \"Initial commit\"",
+        "exit": 0,
+        "output": "error: cannot fork() for maintenance: Function not implemented\\n[main (root-commit) a85f472] Initial commit\\n",
+        "trace": [
+          "[GIT05-DIAG] pid=39 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffd610,\n    0x8,\n    0xd,\n    0x1000008f90,\n] result=-38"
+        ]
+      },
+      {
+        "command": "/bin/git -C /tmp/diag fsck --full --no-progress",
+        "exit": 25,
+        "output": "error: cannot fork() for refs: Function not implemented\\nerror: cannot fork() for multi-pack-index: Function not implemented\\nerror: cannot fork() for commit-graph: Function not implemented\\n",
+        "trace": [
+          "[GIT05-DIAG] pid=40 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffde10,\n    0x8,\n    0xd,\n    0x10000069d0,\n] result=-38",
+          "[GIT05-DIAG] pid=40 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffdce0,\n    0x8,\n    0x2,\n    0x1000006c60,\n] result=-38",
+          "[GIT05-DIAG] pid=40 syscall=57 regs=[\n    0x89d928,\n    0x7c7c58,\n    0x7fffffffde10,\n    0x8,\n    0x5,\n    0x1000006cc0,\n] result=-38"
+        ]
+      },
+      {
+        "command": "/bin/git -C /tmp/diag refs verify",
+        "exit": 0,
+        "output": "<empty>",
+        "trace": []
+      },
+      {
+        "command": "/bin/git -C /tmp/diag commit-graph verify",
+        "exit": 0,
+        "output": "<empty>",
+        "trace": []
+      },
+      {
+        "command": "/bin/git -C /tmp/diag multi-pack-index verify",
+        "exit": 0,
+        "output": "<empty>",
+        "trace": []
+      },
+      {
+        "command": "/bin/git -C /tmp/diag -c core.commitGraph=false -c core.multiPackIndex=false fsck --full --no-references --no-progress",
+        "exit": 0,
+        "output": "<empty>",
+        "trace": []
+      }
+    ],
+    "raw_log": "target/helios-git-05/child-trace-quiet/serial.log"
+  },
+  "same_size_qualification": {
+    "short_overwrite_run": "target/helios-git-05/continuation",
+    "commands": [
+      {
+        "stage": "second_commit",
+        "command": "cp /mnt/sample2 /tmp/ghistory/sample",
+        "exit": 0,
+        "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+      },
+      {
+        "stage": "second_commit",
+        "command": "cat /tmp/ghistory/sample",
+        "exit": 0,
+        "tty_preview": "SunlightOS Git second fixture\\nure\\n"
+      },
+      {
+        "stage": "second_commit",
+        "command": "/bin/git --no-pager -C /tmp/ghistory diff",
+        "exit": 0,
+        "tty_preview": "<empty>"
+      },
+      {
+        "stage": "second_commit",
+        "command": "stat /tmp/ghistory/sample",
+        "exit": 0,
+        "tty_preview": "  File: /tmp/ghistory/sample\\n  Size: 34\\n  Type: regular file\\n  Mode: 0o644  Uid: 0  Gid: 0\\n"
+      },
+      {
+        "stage": "second_commit",
+        "command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+        "exit": 0,
+        "tty_preview": "<empty>"
+      },
+      {
+        "stage": "second_commit",
+        "command": "/bin/git --no-pager -C /tmp/ghistory ls-files --debug",
+        "exit": 0,
+        "tty_preview": "sample\\n  ctime: 0:0\\n  mtime: 0:0\\n  dev: 1\\tino: 633\\n  uid: 0\\tgid: 0\\n  size: 34\\tflags: 0\\n"
+      },
+      {
+        "stage": "second_commit",
+        "command": "/bin/git --no-pager -C /tmp/ghistory add sample",
+        "exit": 0,
+        "tty_preview": "<empty>"
+      },
+      {
+        "stage": "second_commit",
+        "command": "/bin/git --no-pager -C /tmp/ghistory diff --cached",
+        "exit": 0,
+        "tty_preview": "<empty>"
+      }
+    ],
+    "stat_syscall": 262,
+    "probe_arguments": [
+      "AT_FDCWD (-100)",
+      "/tmp/git05-stat",
+      "before/after buffer",
+      "AT_SYMLINK_NOFOLLOW (0x100)"
+    ],
+    "probe_output": "newfstatat(-100,/tmp/git05-stat,buf,0x100): 0 twice; size=4 inode unchanged mtime=0:0 ctime=0:0; read bbbb\\n",
+    "probe_exit": 0,
+    "probe_log": "target/helios-git-05/stat-probe/serial.log"
+  },
+  "regression": {
+    "status": "PASS",
+    "run": "target/helios-git-05/history",
+    "three_commit_run_regression": "BLOCKED after post-switch hang",
+    "guards": {
+      "pre-strict": [
+        "0 ring-0 VFS ownership references remain"
+      ],
+      "pre-growth": [
+        "0 ring-0 VFS ownership references remain",
+        "0 new ring-0 VFS ownership references"
+      ],
+      "post-strict": [
+        "0 ring-0 VFS ownership references remain"
+      ],
+      "post-growth": [
+        "0 ring-0 VFS ownership references remain",
+        "0 new ring-0 VFS ownership references"
+      ]
+    },
+    "guest": [
+      "authenticated login",
+      "generalized executable acquisition",
+      "authoritative chmod",
+      "service-owned writev",
+      "shared Native and Helios namespace",
+      "persistent KV",
+      "Btop",
+      "page-backed tmpfs quota",
+      "authenticated shutdown",
+      "closed FAT and payload verification"
+    ],
+    "shutdown": [
+      "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0",
+      "[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+      "[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0",
+      "[VFS-SHUTDOWN] settlement confirmed before ACPI S5"
+    ],
+    "fat_fsck": {
+      "state": [
+        "fsck.fat 4.2 (2021-01-31)",
+        "Free cluster summary uninitialized (should be 128993)",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/helios-git-05/history/state.raw: 17 files, 29/129022 clusters"
+      ],
+      "aux": [
+        "fsck.fat 4.2 (2021-01-31)",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/helios-git-05/history/aux.raw: 14 files, 147/129022 clusters"
+      ]
+    },
+    "host_git": [
+      "git fsck --full --strict",
+      "git status --porcelain",
+      "git log --oneline --all --decorate",
+      "79b2473 (HEAD -> feature) Feature commit",
+      "503e3fb (main) Second commit",
+      "7732dab Initial commit"
+    ],
+    "release_matrix_reason": "Ordinary runtime code did not change; separate diagnostic trace removed."
+  },
+  "historical": [
+    {
+      "status": "FAIL",
+      "log": "target/helios-git-04/before/serial.log",
+      "observation": "write did not settle; DMA remains pinned",
+      "cause": "unexplained"
+    },
+    {
+      "status": "FAIL",
+      "log": "target/helios-git-04/unlink-trace/serial.log",
+      "observation": "write did not settle; DMA remains pinned",
+      "cause": "unexplained"
+    },
+    {
+      "status": "BLOCKED",
+      "log": "target/helios-git-04/unlink-replay/serial.log",
+      "observation": "Earlier diagnostic stopped at shell observation"
+    }
+  ]
+}

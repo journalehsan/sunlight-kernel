@@ -1,8 +1,8 @@
 //! Minimal POSIX clock support for SunlightOS.
 //!
 //! The production ABI exposes `clock_gettime` and relative `nanosleep`:
-//! - `CLOCK_REALTIME` is UTC Unix time from the boot RTC epoch, with one-second
-//!   precision.  It is for calendar timestamps and certificate validation.
+//! - `CLOCK_REALTIME` is UTC Unix time from the RTC epoch, advanced by the
+//!   canonical 100 Hz tick. It is for calendar timestamps and certificate validation.
 //! - `CLOCK_MONOTONIC` is the kernel's canonical BSP timekeeper, measured from
 //!   boot and quantized to its 100 Hz tick.  It is for intervals and deadlines.
 //! - `nanosleep` uses that monotonic source and Rust std's native futex wait
@@ -124,7 +124,7 @@ where
 /// Return the current time in `tp` for the given `clockid`.
 ///
 /// Supported clocks:
-/// - `CLOCK_REALTIME`  -> UTC seconds since the Unix epoch (nanoseconds are 0)
+/// - `CLOCK_REALTIME`  -> UTC time since the Unix epoch
 /// - `CLOCK_MONOTONIC` -> time since boot, never derived from wall clock
 ///
 /// Unsupported IDs and malformed kernel timestamps fail with `EINVAL`; a null

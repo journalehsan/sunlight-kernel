@@ -694,6 +694,7 @@ pub(crate) use file::acquire_storage;
 pub(crate) use file::retire_storage_fixture_caller;
 #[path = "vfs_registration/stat.rs"]
 mod stat;
+pub(crate) use stat::write_linux_times;
 pub(crate) use chdir::{
     route_directory as route_vfs_directory, DirectoryRoute, LegacyCwdCommit, busy as chdir_busy, chdir_call, context as chdir_context, finish as chdir_finish, resume as chdir_resume,
 };

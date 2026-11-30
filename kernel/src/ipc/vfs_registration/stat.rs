@@ -297,6 +297,13 @@ impl StatCompletion {
     pub(crate) fn native_bytes(&mut self) -> Result<[u8; 24], u64> {
         native_record(&self.bytes().map_err(native_error)?)
     }
+    pub(crate) fn native_timed_bytes(&mut self) -> Result<[u8; 40], u64> {
+        let bytes = self.bytes().map_err(native_error)?;
+        let mut record = [0; 40];
+        record[..24].copy_from_slice(&native_record(&bytes)?);
+        record[24..].copy_from_slice(&bytes[56..72]);
+        Ok(record)
+    }
     pub(crate) fn linux_bytes(&mut self) -> Result<[u8; 144], u64> {
         linux_record(&self.bytes()?)
     }
@@ -453,8 +460,7 @@ fn native_record(bytes: &[u8]) -> Result<[u8; 24], u64> {
     Ok(record)
 }
 
-// Linux x86_64 struct stat. Like the existing compatibility ABI, timestamps
-// are zero and block counts describe the logical size, not allocated storage.
+// Linux x86_64 struct stat. Block counts describe logical size.
 fn linux_record(bytes: &[u8]) -> Result<[u8; 144], u64> {
     use sunlight_ipc::vfs_rpc::{
         codec::Request,
@@ -490,5 +496,14 @@ fn linux_record(bytes: &[u8]) -> Result<[u8; 144], u64> {
     record[48..56].copy_from_slice(&metadata.size.to_le_bytes());
     record[56..64].copy_from_slice(&4096u64.to_le_bytes());
     record[64..72].copy_from_slice(&metadata.size.div_ceil(512).to_le_bytes());
+    write_linux_times(&mut record, metadata.mtime_ns, metadata.ctime_ns);
     Ok(record)
+}
+
+pub(crate) fn write_linux_times(record: &mut [u8; 144], mtime_ns: u64, ctime_ns: u64) {
+    const NS: u64 = 1_000_000_000;
+    for (offset, time) in [(88, mtime_ns), (104, ctime_ns)] {
+        record[offset..offset + 8].copy_from_slice(&(time / NS).to_le_bytes());
+        record[offset + 8..offset + 16].copy_from_slice(&(time % NS).to_le_bytes());
+    }
 }

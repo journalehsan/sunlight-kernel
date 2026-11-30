@@ -820,7 +820,18 @@ fn mount_fstab_entry(
         } else {
             BootRoot::Compatibility
         };
-        root.mount(vfs, seed).expect("service boot root mount");
+        root.mount_with_clock(vfs, seed, realtime_ns).expect("service boot root mount");
+    }
+}
+
+fn realtime_ns() -> u64 {
+    let mut timestamp = [0u64; 2];
+    let result = unsafe { sunlight_libc::sys::syscall2(88, 0, timestamp.as_mut_ptr() as u64) };
+    if result == 0 {
+        timestamp[0].checked_mul(1_000_000_000)
+            .and_then(|seconds| seconds.checked_add(timestamp[1])).unwrap_or(0)
+    } else {
+        0
     }
 }
 
@@ -1195,6 +1206,8 @@ fn fstat_handle(state: &mut State, raw: FileHandle) -> IpcMsg {
                 gid: stat.gid,
                 mode: stat.mode,
                 nlinks: stat.nlinks,
+                mtime_ns: 0,
+                ctime_ns: 0,
                 file_type: FileType::File,
             }),
             Err(_) => error_reply(FsError::Io),

@@ -88,6 +88,8 @@ pub struct FileStat {
     pub gid: u32,
     pub mode: u16,
     pub nlinks: u32,
+    pub mtime_ns: u64,
+    pub ctime_ns: u64,
 }
 
 /// One directory entry reported through `read_dir`. Fixed-size so listing
@@ -671,6 +673,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::DIR_755,
                     nlinks: 2,
+                    mtime_ns: 0,
+                    ctime_ns: 0,
                 }
             } else {
                 FileStat {
@@ -680,6 +684,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::FILE_755,
                     nlinks: 1,
+                    mtime_ns: 0,
+                    ctime_ns: 0,
                 }
             },
         ))
@@ -702,6 +708,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::DIR_755,
                     nlinks: 2,
+                    mtime_ns: 0,
+                    ctime_ns: 0,
                 }
             } else {
                 FileStat {
@@ -711,6 +719,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
                     gid: 0,
                     mode: mode::FILE_755,
                     nlinks: 1,
+                    mtime_ns: 0,
+                    ctime_ns: 0,
                 }
             },
         ))

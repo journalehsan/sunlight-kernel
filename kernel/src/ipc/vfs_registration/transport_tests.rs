@@ -2095,7 +2095,7 @@ fn copied_stat_round_trip_uses_retained_root_and_owns_result_through_resume() {
         .validate(
             Completion {
                 errno: 0,
-                output_bytes: 56,
+                output_bytes: sunlight_ipc::vfs_rpc::response::METADATA_BYTES as u64,
             },
             retired.resources.output(),
         )

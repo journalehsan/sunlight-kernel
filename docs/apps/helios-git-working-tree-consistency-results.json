@@ -1,0 +1,123 @@
+{
+  "milestone": "HELIOS-GIT-06",
+  "overall": "PASS",
+  "scope": "Ordinary authenticated tmpfs working-tree consistency",
+  "git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+  "baseline_kernel_sha256": "a0ab4d8462a5d98ea1db73909455cc2f8d2f47c62a7e2482dc7968413bafbecf",
+  "timestamp_only_kernel_sha256": "96dc9c7412a19f40a8068672a1a6d2fdc3c670fabd88adb9176398e7ca81e434",
+  "fixed_release_kernel_sha256": "b7760257cb9b3f13264b8012379c3608ae90b5661b257b8b93ad0b949c29f459",
+  "fixed_iso_sha256": "4f3a48652e8ede7f437dcbfc4cbde749ec6e70a9f93acda94ae36d555f897327",
+  "gates": {
+    "historical_post_switch_status": "FAIL",
+    "exact_hang_diagnosis": "PASS",
+    "hang_correction": "PASS",
+    "fresh_same_sequence_interactive_reproduction": "BLOCKED",
+    "fresh_three_commit_native_driver_reproduction": "PASS",
+    "tmpfs_timestamps_host": "PASS",
+    "timestamp_resolution_host": "PASS",
+    "native_and_helios_timestamp_agreement_guest": "PASS",
+    "same_size_detection_guest": "PASS",
+    "different_size_detection_guest": "PASS",
+    "rapid_same_tick_and_cross_tick_writes_guest": "PASS",
+    "rapid_git_racy_index_guest": "NOT_RUN",
+    "repeated_branch_switching_guest": "PASS",
+    "head_refs_index_objects_and_lock_cleanup": "PASS",
+    "closed_image_fat_integrity": "PASS",
+    "new_repository_host_fsck_full_strict": "PASS",
+    "guest_full_fsck": "BLOCKED",
+    "guest_split_fsck": "PASS",
+    "ownership_guards_before_and_after": "PASS",
+    "focused_host": "PASS",
+    "registration_lifecycle": "PASS",
+    "parallel_descriptors": "PASS",
+    "release_builds": "PASS",
+    "no_default_features": "PASS",
+    "authenticated_login": "PASS",
+    "persistent_kv": "PASS",
+    "native_helios_shared_namespace": "PASS",
+    "generalized_executable_acquisition": "PASS",
+    "authoritative_chmod": "PASS",
+    "service_owned_writev": "PASS",
+    "page_backed_tmpfs_quota": "PASS",
+    "btop_execution": "PASS",
+    "orderly_shutdown_after_git": "PASS",
+    "service_readv": "NOT_RUN",
+    "persistent_fat_repository": "NOT_RUN",
+    "network_git": "NOT_RUN"
+  },
+  "evidence": {
+    "historical_status": {
+      "log": "target/helios-git-05/final-history/serial.log",
+      "switch_exit": 0,
+      "status_pid": 127,
+      "last_recorded_stat_request": 1497,
+      "last_recorded_stat_errno": 2,
+      "status_exit": null
+    },
+    "interactive_replay": {
+      "commands": "target/helios-git-06/baseline/commands.json",
+      "log": "target/helios-git-06/baseline/serial.log",
+      "last_command": "cp /tmp/ghistory/.git/config /state/users/0/gitcfg",
+      "last_exit": 0,
+      "next_command": "/bin/git --no-pager -C /tmp/ghistory status --porcelain",
+      "next_command_launched": false,
+      "observation": "Shell key IPC timeouts after the first commit"
+    },
+    "early_sequence_replay": {
+      "commands": "target/helios-git-06/fast-baseline2/sequence.json",
+      "serial": "target/helios-git-06/fast-baseline2/serial.log",
+      "qmp": "target/helios-git-06/fast-baseline2/stall-qmp.jsonl",
+      "observation": "Command exits and snapshots advanced before the 60-second driver deadline"
+    },
+    "reproduced_hang": {
+      "baseline": "target/helios-git-06/short-baseline",
+      "timestamps_only": "target/helios-git-06/short-release",
+      "files": ["sequence.json", "serial.log", "live-qmp.jsonl", "stack-qmp.jsonl"],
+      "switch_step": 14,
+      "status_step": 15,
+      "pid": 57,
+      "last_validated_stat": {"request": 606, "errno": 2},
+      "syscall": {"name": "pread64", "number": 17, "translated": 1032, "fd": 4, "count": 20, "offset": 0, "buffer": "0x7fffffffe980"},
+      "outstanding_vfs_pread": false,
+      "cause": "Scheduler mutex is reacquired by the same syscall after its procfs probe"
+    },
+    "qualified_guest": {
+      "path": "target/helios-git-06/fixed",
+      "commands": "sequence.json",
+      "process_and_shutdown": "serial.log",
+      "host_repo": "independent/verified-repo",
+      "main": "c7a8c02fa270a971a100a75de60181937435414d",
+      "feature": "f9faf0541a1c37ecb0585f513f0dee83225c9ebb",
+      "root_commit": "e0bf702d3d3e2b45a0d2e9371f45ac1e74307dc2",
+      "switches": ["main", "feature", "main", "feature"],
+      "guest_full_fsck_exit": 25,
+      "full_fsck_fork_blockers": ["refs", "multi-pack-index", "commit-graph"],
+      "pre_s5_descriptions": 0,
+      "pre_s5_refs": 0,
+      "pre_s5_unresolved_parents": 0,
+      "retained_dma_bytes_per_parent": 20480,
+      "reclaimed_dma_bytes_per_parent": 0,
+      "closed_image_fsck": ["state.fsck", "aux.fsck"]
+    },
+    "timestamp_guests": {
+      "first_focused_run": "target/helios-git-06/timestamp-guest",
+      "rapid_run_with_fix": "target/helios-git-06/rapid",
+      "precision_ns": 10000000,
+      "git_racy_branch_instrumented": false
+    },
+    "focused_host": {
+      "log": "target/helios-git-06/focused-final.log",
+      "filesystem": 136,
+      "ipc": 176,
+      "helios_abi": 32,
+      "vfs_service": 101,
+      "clock": 12,
+      "registration_lifecycle": 123,
+      "parallel_descriptors": 21
+    },
+    "historical_pre_login": [
+      {"status": "FAIL", "log": "target/helios-git-04/before/serial.log", "cause": "unexplained"},
+      {"status": "FAIL", "log": "target/helios-git-04/unlink-trace/serial.log", "cause": "unexplained"}
+    ]
+  }
+}

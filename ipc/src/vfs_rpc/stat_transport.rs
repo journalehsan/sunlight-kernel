@@ -241,9 +241,10 @@ mod tests {
     use super::*;
     #[test]
     fn envelopes_and_packets_are_exact() {
-        assert_eq!(copy_length(ROOT_METADATA, 0, 56, [0; 3]), Some(56));
+        let bytes = METADATA_BYTES as u64;
+        assert_eq!(copy_length(ROOT_METADATA, 0, bytes, [0; 3]), Some(METADATA_BYTES));
         for (op, epoch, len) in [
-            (ROOT_METADATA, 0, 56),
+            (ROOT_METADATA, 0, bytes),
             (NEXT, 1, PACKET_BYTES as u64),
             (COMPLETE, 1, REPLY_BYTES as u64),
         ] {
@@ -261,19 +262,20 @@ mod tests {
     }
     #[test]
     fn path_envelopes_reject_overflow_truncation_and_reserved_fields() {
-        assert_eq!(path_length(56, 1, [0; 2]), Some(1));
+        let bytes = METADATA_BYTES as u64;
+        assert_eq!(path_length(bytes, 1, [0; 2]), Some(1));
         assert_eq!(
-            path_length(56, MAX_LOOKUP_PATH as u64, [0; 2]),
+            path_length(bytes, MAX_LOOKUP_PATH as u64, [0; 2]),
             Some(MAX_LOOKUP_PATH)
         );
         for length in [0, MAX_LOOKUP_PATH as u64 + 1, u64::MAX] {
-            assert_eq!(path_length(56, length, [0; 2]), None);
+            assert_eq!(path_length(bytes, length, [0; 2]), None);
         }
-        assert_eq!(path_length(55, 1, [0; 2]), None);
-        assert_eq!(path_length(57, 1, [0; 2]), None);
-        assert_eq!(path_length(56, 1, [1, 0]), None);
-        assert_eq!(path_length(56, 1, [0, 1]), None);
-        assert!(copy_length(PATH_METADATA, 1, 56, [0; 3]).is_none());
+        assert_eq!(path_length(bytes - 1, 1, [0; 2]), None);
+        assert_eq!(path_length(bytes + 1, 1, [0; 2]), None);
+        assert_eq!(path_length(bytes, 1, [1, 0]), None);
+        assert_eq!(path_length(bytes, 1, [0, 1]), None);
+        assert!(copy_length(PATH_METADATA, 1, bytes, [0; 3]).is_none());
     }
 
     #[test]
@@ -283,7 +285,7 @@ mod tests {
         assert_eq!(decoded.words, [1, 7, 2, 0]);
         bytes[32] = 1;
         assert!(decode_reply(&bytes).is_err());
-        bytes[24..32].copy_from_slice(&57u64.to_le_bytes());
+        bytes[24..32].copy_from_slice(&(METADATA_BYTES as u64 + 1).to_le_bytes());
         assert!(decode_reply(&bytes).is_err());
         assert!(encode_reply(0, 2, &[]).is_err());
         assert!(encode_reply(7, 0, &[]).is_err());

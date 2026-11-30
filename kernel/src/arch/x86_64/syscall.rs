@@ -1189,6 +1189,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         46 => sys_dup2(frame),
         47 => sys_pipe(frame),
         48 => sys_fstat(frame),
+        191 if !linux_compat => sys_fstat_with_times(frame, true),
         49 => sys_fcntl(frame),
         50 => sys_mmap(frame),
         51 => sys_munmap(frame),
@@ -1200,7 +1201,8 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         150 => sys_file_reserve(frame),
         153 => sys_file_sync(frame),
         154 => sys_dir_sync(frame),
-        61 => sys_stat_path(frame),
+        61 => sys_stat_path(frame, false),
+        190 if !linux_compat => sys_stat_path(frame, true),
         62 => sys_mkdir(frame),
         63 => sys_chdir(frame),
         64 => sys_getcwd(frame),
@@ -7925,10 +7927,6 @@ fn synthetic_ino(path: &str) -> u64 {
     }
 }
 
-/// Promote a service-returned native 24-byte fstat record to the Linux x86_64
-/// `struct stat` layout for compat callers. The native record already encodes
-/// the file-type bits in `mode`, so it maps directly; the inode has no path to
-/// hash, so the caller passes a stable per-description value.
 fn fill_linux_stat(stat: &sunlight_fs::vfs::FileStat, ino: u64) -> [u8; 144] {
     use sunlight_fs::vfs::FileType;
     let mut record = [0u8; 144];
@@ -7946,14 +7944,15 @@ fn fill_linux_stat(stat: &sunlight_fs::vfs::FileStat, ino: u64) -> [u8; 144] {
     record[48..56].copy_from_slice(&(stat.size as u64).to_le_bytes());
     record[56..64].copy_from_slice(&4096u64.to_le_bytes());
     record[64..72].copy_from_slice(&((stat.size as u64 + 511) / 512).to_le_bytes());
+    crate::ipc::vfs_registration::write_linux_times(&mut record, stat.mtime_ns, stat.ctime_ns);
     record
 }
 
-/// Promote a service-returned native 24-byte fstat record to the Linux x86_64
+/// Promote a copied file-channel fstat record to the Linux x86_64
 /// `struct stat` layout for compat callers. The native record already encodes
 /// the file-type bits in `mode`, so it maps directly; the inode has no path to
 /// hash, so the caller passes a stable per-description value.
-fn fill_linux_stat_from_native(record: &[u8; 24], ino: u64) -> [u8; 144] {
+fn fill_linux_stat_from_native(record: &[u8; 40], ino: u64) -> [u8; 144] {
     let size = u64::from_le_bytes(record[0..8].try_into().unwrap());
     let uid = u32::from_le_bytes(record[8..12].try_into().unwrap());
     let gid = u32::from_le_bytes(record[12..16].try_into().unwrap());
@@ -7970,6 +7969,9 @@ fn fill_linux_stat_from_native(record: &[u8; 24], ino: u64) -> [u8; 144] {
     linux[48..56].copy_from_slice(&size.to_le_bytes());
     linux[56..64].copy_from_slice(&4096u64.to_le_bytes());
     linux[64..72].copy_from_slice(&((size + 511) / 512).to_le_bytes());
+    let mtime_ns = u64::from_le_bytes(record[24..32].try_into().unwrap());
+    let ctime_ns = u64::from_le_bytes(record[32..40].try_into().unwrap());
+    crate::ipc::vfs_registration::write_linux_times(&mut linux, mtime_ns, ctime_ns);
     linux
 }
 
@@ -8165,10 +8167,38 @@ fn linux_positional_vfs_io(frame: &mut SyscallFrame, write: bool) -> u64 {
         return linux_errno(sunlight_compat_linux::abi::EINVAL as u64);
     }
 
-    let mut sched = crate::sched::SCHEDULER.lock();
     if !write {
-        if let Some(result) = procfs::read(&mut sched, fd, buf_ptr, count, Some(offset)) {
+        let proc_result = crate::sched::with_scheduler(|sched| {
+            procfs::read(sched, fd, buf_ptr, count, Some(offset))
+        });
+        if let Some(result) = proc_result {
             return result;
+        }
+        #[cfg(feature = "vfs_c2e_candidate")]
+        if let Some((token, authority, rights)) = service_fd(fd) {
+            use crate::process::fd_table::CapRights;
+            use ::sunlight_ipc::vfs_rpc::file_transport::IO_BYTES;
+
+            if !rights.contains(CapRights::new(CapRights::READ)) {
+                return linux_errno(9);
+            }
+            let length = count.min(IO_BYTES);
+            if crate::memory::user::validate_current_write(buf_ptr, length).is_err() {
+                return linux_errno(14);
+            }
+            return service_file(
+                frame,
+                crate::ipc::FileOperation::Pread { token, offset: offset as u64, length },
+                Some(authority),
+                None,
+                |frame, completion| {
+                    if completion.errno != 0 {
+                        return linux_errno(completion.errno);
+                    }
+                    copy_to_user(frame.rsi, &completion.payload)
+                        .map_or_else(|_| linux_errno(14), |_| completion.result0)
+                },
+            );
         }
     }
     let sched = crate::sched::SCHEDULER.lock();
@@ -9094,11 +9124,13 @@ fn sys_linux_clock_gettime(frame: &mut SyscallFrame) -> u64 {
 
     let (sec, nsec) = match clock_id {
         sunlight_compat_linux::abi::CLOCK_REALTIME => {
-            let sec = crate::arch::x86_64::rtc::unix_time();
-            if sec > i64::MAX as u64 {
+            let Some([sec, nanos]) = crate::arch::x86_64::rtc::unix_timespec() else {
                 return linux_errno(sunlight_compat_linux::abi::EINVAL as u64);
-            }
-            (sec as i64, 0i64)
+            };
+            let Ok(sec) = i64::try_from(sec) else {
+                return linux_errno(sunlight_compat_linux::abi::EINVAL as u64);
+            };
+            (sec, nanos as i64)
         }
         sunlight_compat_linux::abi::CLOCK_MONOTONIC => {
             let ns = crate::timekeeping::monotonic_ns();
@@ -11400,7 +11432,7 @@ fn sys_readdir(frame: &mut SyscallFrame, _offset: usize) -> u64 {
 /// rdi = pathname (user-space pointer)
 /// rsi = output buffer (24 bytes, repr(C)): size u64, uid u32, gid u32,
 ///       mode u16, file_type u8 (1=file, 2=dir), pad u8, nlinks u32.
-fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
+fn sys_stat_path(frame: &mut SyscallFrame, timestamps: bool) -> u64 {
 
     let path_bytes = match read_user_cstr(frame.rdi, USER_PATH_MAX) {
         Ok(bytes) => bytes,
@@ -11417,7 +11449,7 @@ fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
             if !has_host_key_admin() || !downloads_route_valid(&absolute) {
                 return ERR_EACCES;
             }
-            return sys_service_stat(frame, &absolute, false);
+            return sys_service_stat_with_times(frame, &absolute, false, timestamps);
         }
     }
 
@@ -11429,7 +11461,10 @@ fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
         crate::sched::with_scheduler(|s| s.current_process().vfs_stat_routed)
     };
     if retained {
-        return sys_service_stat_path(frame, path);
+        if path.is_empty() {
+            return ERR_EINVAL;
+        }
+        return sys_service_stat_with_times(frame, path, false, timestamps);
     }
 
     #[cfg(feature = "vfs_c2e_candidate")]
@@ -11439,23 +11474,20 @@ fn sys_stat_path(frame: &mut SyscallFrame) -> u64 {
             if !downloads_route_valid(&absolute) {
                 return ERR_EINVAL;
             }
-            return sys_service_stat(frame, &absolute, false);
+            return sys_service_stat_with_times(frame, &absolute, false, timestamps);
         }
     }
 
     u64::MAX
 }
 
-/// Native StatPath uses the same owned request and guarded completion as the
-/// copied pilot, but resumes inside the kernel so its ABI never exposes PENDING.
-fn sys_service_stat_path(frame: &mut SyscallFrame, path: &str) -> u64 {
-    if path.is_empty() {
-        return ERR_EINVAL;
-    }
-    sys_service_stat(frame, path, false)
+fn sys_service_stat(frame: &mut SyscallFrame, path: &str, linux: bool) -> u64 {
+    sys_service_stat_with_times(frame, path, linux, false)
 }
 
-fn sys_service_stat(frame: &mut SyscallFrame, path: &str, linux: bool) -> u64 {
+fn sys_service_stat_with_times(
+    frame: &mut SyscallFrame, path: &str, linux: bool, timestamps: bool,
+) -> u64 {
     let result = {
         let mut sched = crate::sched::SCHEDULER.lock();
         let caps = crate::capability::CAP_BROKER.lock();
@@ -11484,6 +11516,11 @@ fn sys_service_stat(frame: &mut SyscallFrame, path: &str, linux: bool) -> u64 {
                 completion.linux_bytes().map(|bytes| {
                     record = bytes;
                     144
+                })
+            } else if timestamps {
+                completion.native_timed_bytes().map(|bytes| {
+                    record[..40].copy_from_slice(&bytes);
+                    40
                 })
             } else {
                 completion.native_bytes().map(|bytes| {
@@ -12573,8 +12610,10 @@ fn linux_null_stat(buf: u64) -> u64 {
 }
 
 fn sys_fstat(frame: &mut SyscallFrame) -> u64 {
-    use sunlight_fs::vfs::FileType;
+    sys_fstat_with_times(frame, false)
+}
 
+fn sys_fstat_with_times(frame: &mut SyscallFrame, timestamps: bool) -> u64 {
     let fd = frame.rdi as i32;
     let buf_ptr = frame.rsi;
 
@@ -12614,7 +12653,8 @@ fn sys_fstat(frame: &mut SyscallFrame) -> u64 {
                         Err(error) => error,
                     }
                 } else {
-                    match copy_to_user(frame.rsi, &completion.payload) {
+                    let length = if timestamps { api::STAT_BYTES } else { api::NATIVE_STAT_BYTES };
+                    match copy_to_user(frame.rsi, &completion.payload[..length]) {
                         Ok(()) => 0,
                         Err(error) => error,
                     }
@@ -14158,13 +14198,15 @@ fn sys_clock_gettime(frame: &mut SyscallFrame) -> u64 {
 
     let values = match clockid {
         0 => {
-            let sec = crate::arch::x86_64::rtc::unix_time();
+            let Some([sec, nanos]) = crate::arch::x86_64::rtc::unix_timespec() else {
+                return u64::MAX;
+            };
             // The public C ABI uses signed `time_t`/`tv_sec`; do not encode a
             // value that libc would interpret as negative.
             if sec > i64::MAX as u64 {
                 return u64::MAX;
             }
-            [sec, 0]
+            [sec, nanos]
         }
         1 => {
             // Public monotonic time must be consistent across CPU migration.

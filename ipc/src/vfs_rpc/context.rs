@@ -360,16 +360,18 @@ mod tests {
     #[test]
     fn dispatch_envelope_binds_id_capabilities_and_output_range() {
         let d = dispatch();
-        let words = [VERSION, d.request_id, 8, 56];
-        assert!(d.transfer(REQUEST, words, 4, 2, 64).is_ok());
+        let bytes = super::super::response::METADATA_BYTES as u64;
+        let words = [VERSION, d.request_id, 8, bytes];
+        let capacity = bytes + 8;
+        assert!(d.transfer(REQUEST, words, 4, 2, capacity).is_ok());
         for (label, words, count, caps, capacity) in [
-            (super::super::REPLY, words, 4, 2, 64),
-            (REQUEST, words, 3, 2, 64),
-            (REQUEST, words, 4, 1, 64),
-            (REQUEST, words, 4, 3, 64),
-            (REQUEST, [VERSION, 8, 8, 56], 4, 2, 64),
-            (REQUEST, [VERSION, 7, 8, 55], 4, 2, 64),
-            (REQUEST, words, 4, 2, 63),
+            (super::super::REPLY, words, 4, 2, capacity),
+            (REQUEST, words, 3, 2, capacity),
+            (REQUEST, words, 4, 1, capacity),
+            (REQUEST, words, 4, 3, capacity),
+            (REQUEST, [VERSION, 8, 8, bytes], 4, 2, capacity),
+            (REQUEST, [VERSION, 7, 8, bytes - 1], 4, 2, capacity),
+            (REQUEST, words, 4, 2, bytes - 1),
         ] {
             assert!(d.transfer(label, words, count, caps, capacity).is_err());
         }

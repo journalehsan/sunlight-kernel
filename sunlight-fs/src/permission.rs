@@ -60,6 +60,8 @@ mod tests {
             gid,
             mode,
             nlinks: 1,
+            mtime_ns: 0,
+            ctime_ns: 0,
         }
     }
 
