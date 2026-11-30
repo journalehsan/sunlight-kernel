@@ -411,6 +411,9 @@ pub struct Scheduler {
     #[cfg(feature = "cpu_accounting_diag")]
     pub cpu_events: [[u64; 3]; MAX_CORES],
     pub processes: Vec<Process>,
+    // Slot order preserves call-before-receive and per-kind expiration order.
+    pub(crate) ipc_call_deadline_slots: Vec<usize>,
+    pub(crate) ipc_recv_deadline_slots: Vec<usize>,
     pub(crate) pending_children: crate::process::pending_state::Pending<alloc::boxed::Box<Process>, 8>,
 
     /// Per-core scheduling state. Only indices 0..online_cores are active.
@@ -446,6 +449,8 @@ impl Scheduler {
             cpu_events: [[0; 3]; MAX_CORES],
             supervision: sunlight_ipc::supervision::Supervisor::new(),
             processes: Vec::new(),
+            ipc_call_deadline_slots: Vec::new(),
+            ipc_recv_deadline_slots: Vec::new(),
             pending_children: crate::process::pending_state::Pending::new(),
             cores: [const { CoreState::new() }; MAX_CORES],
             online_cores: 1,
@@ -2146,6 +2151,44 @@ impl Scheduler {
         }
     }
 
+    fn set_ipc_deadline<T>(
+        slots: &mut Vec<usize>,
+        idx: usize,
+        entry: &mut Option<T>,
+        deadline: Option<T>,
+    ) {
+        match (entry.is_some(), deadline.is_some()) {
+            (false, true) => {
+                let position = slots.binary_search(&idx).expect_err("duplicate IPC deadline slot");
+                slots.insert(position, idx);
+            }
+            (true, false) => {
+                let position = slots.binary_search(&idx).expect("missing IPC deadline slot");
+                slots.remove(position);
+            }
+            _ => {}
+        }
+        *entry = deadline;
+    }
+
+    pub(crate) fn set_ipc_call_deadline(&mut self, idx: usize, deadline: Option<(u64, u64)>) {
+        Self::set_ipc_deadline(
+            &mut self.ipc_call_deadline_slots,
+            idx,
+            &mut self.processes[idx].ipc_deadline,
+            deadline,
+        );
+    }
+
+    pub(crate) fn set_ipc_recv_deadline(&mut self, idx: usize, deadline: Option<(u64, u64, u32)>) {
+        Self::set_ipc_deadline(
+            &mut self.ipc_recv_deadline_slots,
+            idx,
+            &mut self.processes[idx].ipc_recv_deadline,
+            deadline,
+        );
+    }
+
     // ── Current process accessors ────────────────────────────────────────────
 
     pub fn current_process(&self) -> &Process {
@@ -2154,7 +2197,11 @@ impl Scheduler {
     }
 
     pub fn current_process_index(&self) -> Option<usize> {
-        self.core_current_task(current_cpu_id())
+        self.current_process_index_on(current_cpu_id())
+    }
+
+    pub(crate) fn current_process_index_on(&self, cpu_id: usize) -> Option<usize> {
+        self.core_current_task(cpu_id)
     }
 
     pub fn current_process_mut(&mut self) -> &mut Process {
@@ -2166,19 +2213,17 @@ impl Scheduler {
     /// Linux leaders and opt-in native std owners hold group-wide resources
     /// until all their workers are reaped. Existing native tasks remain private.
     pub(crate) fn shared_process_index(&self, idx: usize) -> usize {
-        let Some(tgid) = self.processes[idx]
-            .linux_tgid
-            .or(self.processes[idx].native_shared_owner)
-        else {
+        let member = &self.processes[idx];
+        let Some(tgid) = member.linux_tgid.or(member.native_shared_owner) else {
             return idx;
         };
         self.process_index_by_pid(tgid)
             .filter(|owner| {
-                self.processes[idx].native_shared_owner.is_none()
-                    || (self.processes[*owner].native_group_owner()
-                        && self.processes[*owner].state != ProcessState::Reaped
-                        && self.processes[*owner].address_space.identity()
-                            == self.processes[idx].address_space.identity())
+                member.native_shared_owner.is_none()
+                    || Self::matches_native_group_owner(
+                        &self.processes[*owner],
+                        member.address_space.identity(),
+                    )
             })
             .unwrap_or(idx)
     }
@@ -2357,13 +2402,17 @@ impl Scheduler {
             None => return,
         };
 
+        self.wake_ipc_index(idx);
+    }
+
+    pub(crate) fn wake_ipc_index(&mut self, idx: usize) {
         if self.processes[idx].state == ProcessState::BlockedOnIpc {
             #[cfg(feature = "scheduler_timer_trace")]
             if self.processes[idx].name_str() == "timer_server" {
                 crate::scheduler_timer_trace::event(
                     self,
                     11,
-                    pid,
+                    self.processes[idx].pid,
                     (self.processes[idx].nice as i64 + 20) as u64,
                     self.diagnostic_current_pid(current_cpu_id()).unwrap_or(0) as u64,
                     self.processes[idx].pending_call.is_some() as u64,
@@ -3084,8 +3133,8 @@ impl Scheduler {
         self.processes[idx].pending_call = None;
         self.processes[idx].ipc_call_outcome = None;
         self.processes[idx].ipc_next_deadline_tick = None;
-        self.processes[idx].ipc_deadline = None;
-        self.processes[idx].ipc_recv_deadline = None;
+        self.set_ipc_call_deadline(idx, None);
+        self.set_ipc_recv_deadline(idx, None);
         self.processes[idx].ipc_recv_timeout = None;
         self.processes[idx].pending_reply_wait = None;
         self.processes[idx].ipc_reply_target = None;
@@ -4163,6 +4212,12 @@ pub fn run_mm0_address_space_lifecycle_test(hhdm_offset: x86_64::VirtAddr) {
             .processes
             .push(borrower(0xA100 + offset, owner_pid, shared_address_space));
     }
+    assert_eq!(sched.native_group_owner_index(0), Some(0));
+    assert_eq!(sched.native_group_owner_index(1), Some(0));
+    sched.processes[1].native_shared_owner = Some(owner_pid);
+    assert_eq!(sched.native_group_owner_index(1), Some(0));
+    sched.processes[2].native_shared_owner = Some(sched.processes[1].pid);
+    assert_eq!(sched.native_group_owner_index(2), Some(0));
     assert_eq!(sched.live_address_space_borrowers(0), 12);
     for borrower in &sched.processes[1..=12] {
         assert_eq!(borrower.address_space.region_count(), 1);
@@ -4223,6 +4278,8 @@ pub fn run_mm0_address_space_lifecycle_test(hhdm_offset: x86_64::VirtAddr) {
     // task is Finished, the owner must retain the VM until borrower Reaped.
     let live_idx = sched.add_process(borrower(0xC100, owner_pid, shared_address_space));
     sched.processes[0].state = ProcessState::Finished;
+    sched.processes[live_idx].native_shared_owner = Some(owner_pid);
+    assert_eq!(sched.native_group_owner_index(live_idx), Some(0));
     sched.processes[0].exit_cleanup_pending = true;
     sched.processes[0].native_group_exit = Some(0);
     sched.processes[live_idx].state = ProcessState::Finished;
@@ -4234,6 +4291,7 @@ pub fn run_mm0_address_space_lifecycle_test(hhdm_offset: x86_64::VirtAddr) {
     assert_eq!(sched.processes[live_idx].state, ProcessState::Reaped);
     sched.reap_process_resources(0);
     assert_eq!(sched.processes[0].state, ProcessState::Reaped);
+    assert_eq!(sched.native_group_owner_index(live_idx), None);
     assert_eq!(crate::PMM.lock().free_page_count(), free_before);
 
     let mut replacement = {
@@ -4494,6 +4552,12 @@ pub(crate) fn request_park_after_sysret() {
 /// Each claimed target is delivered within a finite hardware-attempt budget,
 /// or fails diagnostically. No periodic interrupt or later flush is required.
 pub(crate) fn flush_dispatch_notifications() {
+    // A publisher racing an empty snapshot must flush at its own IRQ or
+    // syscall boundary. After a nonempty snapshot, the exchange claims
+    // every bit published before it in the mask's modification order.
+    if DISPATCH_NOTIFICATION_MASK.load(Ordering::Relaxed) == 0 {
+        return;
+    }
     let mut pending = DISPATCH_NOTIFICATION_MASK.swap(0, Ordering::AcqRel);
     // At most MAX_CORES targets, each with a finite immediate retry budget.
     while pending != 0 {

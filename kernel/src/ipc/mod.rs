@@ -3,6 +3,8 @@ pub(crate) mod authenticated_reply_test;
 #[cfg(all(debug_assertions, feature = "ipc_deferred_test"))]
 pub(crate) mod deferred_test;
 mod deferred_token;
+#[cfg(feature = "ipc_performance_trace")]
+pub(crate) mod performance;
 pub mod message;
 mod reply_identity;
 #[cfg(all(debug_assertions, feature = "ipc_reply_race_test"))]
@@ -922,6 +924,10 @@ pub(crate) fn deliver_reply_to_target(
     caps: &mut CapabilityBroker,
     bus: &mut IpcBus,
 ) -> Result<(), IpcError> {
+    #[cfg(feature = "ipc_performance_trace")]
+    if performance::selected(reply.label, reply.words[0]) {
+        performance::mark(target.call, performance::Stage::Reply);
+    }
     #[cfg(all(debug_assertions, feature = "fastlane_contract_test"))]
     if !caps.hybrid_reply_allowed(target) {
         withdraw_hybrid_reply_on_bus(target, sched, caps, bus);
@@ -1045,6 +1051,10 @@ pub(crate) fn deliver_reply_to_target(
         IpcCallOutcome::ReplyDelivered(target.call.generation),
         caps,
     );
+    #[cfg(feature = "ipc_performance_trace")]
+    if performance::selected(reply.label, reply.words[0]) {
+        performance::mark(target.call, performance::Stage::Wake);
+    }
     Ok(())
 }
 
@@ -1062,10 +1072,18 @@ pub(crate) fn take_terminal_result(
 ) -> Option<Result<IpcMsg, IpcError>> {
     let outcome = sched.processes[idx].ipc_call_outcome?;
     sched.processes[idx].ipc_call_outcome = None;
-    sched.processes[idx].ipc_deadline = None;
+    sched.set_ipc_call_deadline(idx, None);
     match outcome {
         IpcCallOutcome::ReplyDelivered(generation) => {
             let reply = sched.processes[idx].ipc_reply.take();
+            #[cfg(feature = "ipc_performance_trace")]
+            if reply.is_some_and(|(seen, msg)| seen == generation && performance::selected(msg.label, msg.words[0])) {
+                performance::mark(IpcCallId {
+                    pid: sched.processes[idx].pid,
+                    incarnation: sched.processes[idx].foreground.incarnation,
+                    generation,
+                }, performance::Stage::Consumed);
+            }
             #[cfg(feature = "scheduler_timer_trace")]
             if sched.processes[idx].name.starts_with(b"schedbench") {
                 crate::scheduler_timer_trace::event(
@@ -1135,7 +1153,7 @@ fn finish_call(
         if !matches!(outcome, IpcCallOutcome::ReplyDelivered(_)) {
             sched.processes[idx].ipc_reply = None;
         }
-        sched.processes[idx].ipc_deadline = None;
+        sched.set_ipc_call_deadline(idx, None);
         sched.processes[idx].ipc_call_outcome = Some(outcome);
         #[cfg(all(debug_assertions, feature = "fastlane_contract_test"))]
         if let Some(target) = target {
@@ -1235,42 +1253,58 @@ fn wake_terminal(sched: &mut Scheduler, idx: usize) {
     }
 }
 
+pub(crate) fn resolve_ipc_call(
+    idx: usize,
+    target_cap: CapabilityToken,
+    msg: IpcMsg,
+    caps: &CapabilityBroker,
+    sched: &mut Scheduler,
+) -> Result<(u32, usize), IpcError> {
+    // SIGKILL may have finished this task while it entered on another CPU.
+    if sched.processes[idx].is_exiting() {
+        trace_pty_event(sched, idx, "reject_exit", 0, 0, msg, 0);
+        return Err(IpcError::Cancelled);
+    }
+
+    // Namespace RPC requests are authenticated kernel publications.
+    if msg.label != sunlight_ipc::vfs_rpc::REQUEST {
+        if let Ok(target) = caps.token_owner(target_cap, CapabilityRights::SEND) {
+            return Ok(target);
+        }
+    }
+    sched.processes[idx].ipc_next_deadline_tick = None;
+    Err(IpcError::InvalidCapability)
+}
+
+#[cfg(all(debug_assertions, feature = "ipc_deferred_test"))]
 pub fn handle_ipc_call(
     caller_pid: usize,
     target_cap: CapabilityToken,
+    msg: IpcMsg,
+    caps: &mut CapabilityBroker,
+    sched: &mut Scheduler,
+    bus: &mut IpcBus,
+) -> Result<IpcMsg, IpcError> {
+    let idx = sched
+        .process_index_by_pid(caller_pid)
+        .ok_or(IpcError::InvalidArgument)?;
+    if let Some(result) = take_terminal_result(sched, idx) {
+        return result;
+    }
+    let destination = resolve_ipc_call(idx, target_cap, msg, caps, sched)?;
+    handle_resolved_ipc_call(idx, target_cap, destination, msg, caps, sched, bus)
+}
+
+pub(crate) fn handle_resolved_ipc_call(
+    idx: usize,
+    target_cap: CapabilityToken,
+    (endpoint_id, target_owner): (u32, usize),
     mut msg: IpcMsg,
     caps: &mut CapabilityBroker,
     sched: &mut Scheduler,
     bus: &mut IpcBus,
 ) -> Result<IpcMsg, IpcError> {
-    let Some(idx) = sched.processes.iter().position(|p| p.pid == caller_pid) else {
-        return Err(IpcError::InvalidArgument);
-    };
-    // SIGKILL may have finished this task while it was entering the syscall
-    // on another CPU. Never enqueue work or replace its terminal state.
-    if sched.processes[idx].is_exiting() {
-        trace_pty_event(sched, idx, "reject_exit", 0, 0, msg, 0);
-        return Err(IpcError::Cancelled);
-    }
-    if let Some(result) = take_terminal_result(sched, idx) {
-        return result;
-    }
-
-    // Namespace RPC requests are kernel publications. A user IPC caller must
-    // never turn a syntactically valid credential frame into trusted authority.
-    // Future file continuations enqueue through their own admission path.
-    if msg.label == sunlight_ipc::vfs_rpc::REQUEST {
-        sched.processes[idx].ipc_next_deadline_tick = None;
-        return Err(IpcError::InvalidCapability);
-    }
-
-    let (endpoint_id, target_owner) = match caps.token_owner(target_cap, CapabilityRights::SEND) {
-        Ok(target) => target,
-        Err(_) => {
-            sched.processes[idx].ipc_next_deadline_tick = None;
-            return Err(IpcError::InvalidCapability);
-        }
-    };
+    let caller_pid = sched.processes[idx].pid;
     // A diagnostic successor can publish its own endpoint, never control survivors.
     if sched.processes[idx].trusted_service_manager
         && !sched.active_manager(&sched.processes[idx])
@@ -1360,6 +1394,10 @@ pub fn handle_ipc_call(
         if let Err(error) = bus.enqueue_call(endpoint_id, msg, call) {
             return Err(error);
         }
+        #[cfg(feature = "ipc_performance_trace")]
+        if performance::selected(msg.label, msg.words[0]) {
+            performance::enqueue(call, msg.words[0]);
+        }
         sched.processes[idx].ipc_call_generation = generation;
         #[cfg(feature = "scheduler_timer_trace")]
         if sched
@@ -1391,7 +1429,7 @@ pub fn handle_ipc_call(
             msg,
             bus.pending_count(endpoint_id),
         );
-        sched.processes[idx].ipc_deadline = deadline.map(|deadline| (generation, deadline));
+        sched.set_ipc_call_deadline(idx, deadline.map(|deadline| (generation, deadline)));
     }
 
     sched.account_and_apply_churn_penalty();
@@ -1661,13 +1699,13 @@ pub fn handle_ipc_recv(
         if deadline_endpoint != endpoint_id
             || generation != sched.processes[idx].ipc_recv_generation
         {
-            sched.processes[idx].ipc_recv_deadline = None;
+            sched.set_ipc_recv_deadline(idx, None);
             return Err(IpcError::InvalidArgument);
         }
         // This syscall-side recheck covers a retry that runs before the next
         // BSP timer interrupt can perform the scheduler transition.
         if now_tick >= deadline {
-            sched.processes[idx].ipc_recv_deadline = None;
+            sched.set_ipc_recv_deadline(idx, None);
             DEADLINE_EXPIRED_COUNT.fetch_add(1, Ordering::Relaxed);
             return Err(IpcError::DeadlineExpired);
         }
@@ -1681,12 +1719,18 @@ pub fn handle_ipc_recv(
             .wrapping_add(1)
             .max(1);
         sched.processes[idx].ipc_recv_generation = generation;
-        sched.processes[idx].ipc_recv_deadline = Some((generation, deadline, endpoint_id));
+        sched.set_ipc_recv_deadline(idx, Some((generation, deadline, endpoint_id)));
     }
 
     if let Some(msg) = bus.pop_pending(endpoint_id) {
         sched.processes[idx].ipc_next_deadline_tick = None;
-        sched.processes[idx].ipc_recv_deadline = None;
+        #[cfg(feature = "ipc_performance_trace")]
+        if performance::selected(msg.msg.label, msg.msg.words[0]) {
+            if let Some(call) = msg.call {
+                performance::mark(call, performance::Stage::Receive);
+            }
+        }
+        sched.set_ipc_recv_deadline(idx, None);
         set_reply_target(sched, receiver_pid, endpoint_id, msg.call);
         #[cfg(feature = "scheduler_timer_trace")]
         crate::scheduler_timer_trace::receive(
@@ -1701,7 +1745,7 @@ pub fn handle_ipc_recv(
         vfs_registration::take_control_wakeup(&sched.processes[idx], endpoint_id, sched.global_tick)
     {
         sched.processes[idx].ipc_next_deadline_tick = None;
-        sched.processes[idx].ipc_recv_deadline = None;
+        sched.set_ipc_recv_deadline(idx, None);
         return Ok(msg);
     }
     bus.block_on_recv(endpoint_id, receiver_pid, sched);
@@ -2132,12 +2176,15 @@ pub fn clear_next_ipc_deadline(caller_pid: usize, sched: &mut Scheduler) {
 /// deadline rejection: a deadline can terminate only the operation that armed it.
 pub fn expire_deadlines(sched: &mut Scheduler, now_tick: u64) {
     vfs_registration::wake_control_receivers(sched, now_tick);
-    for idx in 0..sched.processes.len() {
-        let Some((generation, _deadline)) = sched.processes[idx].ipc_deadline else {
-            continue;
-        };
+    // Removing an expired or stale slot shifts the next entry into its place.
+    let mut position = 0;
+    while let Some(&idx) = sched.ipc_call_deadline_slots.get(position) {
+        let (generation, _) = sched.processes[idx]
+            .ipc_deadline
+            .expect("indexed IPC call deadline");
+
         let Some(pending) = sched.processes[idx].pending_call else {
-            sched.processes[idx].ipc_deadline = None;
+            sched.set_ipc_call_deadline(idx, None);
             continue;
         };
         if !deadline_should_expire(
@@ -2146,12 +2193,14 @@ pub fn expire_deadlines(sched: &mut Scheduler, now_tick: u64) {
             now_tick,
         ) {
             if pending.generation == generation {
-                continue;
+                position += 1;
+            } else {
+                sched.set_ipc_call_deadline(idx, None);
             }
-            sched.processes[idx].ipc_deadline = None;
             continue;
         }
 
+        sched.set_ipc_call_deadline(idx, None);
         let call = IpcCallId {
             pid: sched.processes[idx].pid,
             incarnation: sched.processes[idx].foreground.incarnation,
@@ -2176,23 +2225,25 @@ pub fn expire_deadlines(sched: &mut Scheduler, now_tick: u64) {
         DEADLINE_EXPIRED_COUNT.fetch_add(1, Ordering::Relaxed);
     }
 
-    for idx in 0..sched.processes.len() {
-        let Some((generation, _deadline, endpoint_id)) = sched.processes[idx].ipc_recv_deadline
-        else {
-            continue;
-        };
+    position = 0;
+    while let Some(&idx) = sched.ipc_recv_deadline_slots.get(position) {
+        let (generation, _, endpoint_id) = sched.processes[idx]
+            .ipc_recv_deadline
+            .expect("indexed IPC receive deadline");
         if !recv_deadline_should_expire(
             sched.processes[idx].ipc_recv_deadline,
             sched.processes[idx].ipc_recv_generation,
             endpoint_id,
             now_tick,
         ) {
-            if generation != sched.processes[idx].ipc_recv_generation {
-                sched.processes[idx].ipc_recv_deadline = None;
+            if generation == sched.processes[idx].ipc_recv_generation {
+                position += 1;
+            } else {
+                sched.set_ipc_recv_deadline(idx, None);
             }
             continue;
         }
-        sched.processes[idx].ipc_recv_deadline = None;
+        sched.set_ipc_recv_deadline(idx, None);
         sched.processes[idx].ipc_recv_timeout = Some((generation, endpoint_id));
         #[cfg(feature = "cpu_accounting_diag")]
         {

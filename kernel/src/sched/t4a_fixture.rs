@@ -164,7 +164,7 @@ pub(crate) fn dispatched(s: &Scheduler, idx: usize, cpu: usize) {
     assert_eq!(p.kernel_stack_top, g.stacks[role]);
     assert_eq!(p.fs_base, g.tls[role]);
     assert_eq!(
-        crate::arch::x86_64::smp::current_cpu_tss_rsp0(),
+        crate::arch::x86_64::smp::current_cpu_tss_rsp0().1,
         p.kernel_stack_top
     );
     let fs = unsafe { x86_64::registers::model_specific::Msr::new(0xc0000100).read() };

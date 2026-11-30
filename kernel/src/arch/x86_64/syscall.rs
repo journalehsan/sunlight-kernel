@@ -577,10 +577,13 @@ fn send_signal_generation(
 /// SAFETY: `frame` must point to a valid SyscallFrame on the stack.
 #[no_mangle]
 pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u64 {
+    #[cfg(feature = "ipc_performance_trace")]
+    let trace_entry = (frame.rax == 1 && crate::ipc::performance::selected(frame.rdi, frame.r8))
+        .then(crate::ipc::performance::stamp);
     // TSS and entry top are installed together by the scheduler after
     // validating the Box allocation. IRQs remain masked; no scheduler lock is
     // needed to validate this local frame against the selected stack.
-    let top = super::smp::current_cpu_tss_rsp0();
+    let (entry_cpu, top) = super::smp::current_cpu_tss_rsp0();
     assert_eq!(frame as *mut SyscallFrame as u64, ((top - 256) & !15) - 128);
     // SYSRET faults at CPL0 for a noncanonical RCX. Reject it while still
     // on the trusted stack. RSP itself is opaque and is never dereferenced.
@@ -603,7 +606,6 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         frame.rdi, frame.rsi, frame.rdx, frame.r10, frame.r8, frame.r9,
     ];
     let mut linux_compat = false;
-    let mut diagnostic_manager = false;
 
     if option_env!("SUNLIGHT_INJECT_PHASE") == Some("yazi-phase1") && num == 45 {
         use core::sync::atomic::{AtomicUsize, Ordering};
@@ -657,15 +659,14 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
     }
 
     // Phase 4.5: Check if this is a Linux-compat process and translate syscall
-    crate::sched::with_scheduler(|sched| {
-        diagnostic_manager = sched.current_process().trusted_service_manager
-            && !sched.active_manager(sched.current_process());
-        linux_compat = sched.current_process().is_linux_compat();
+    let (denied, identity, _entry_pid) = sched::with_scheduler(|sched| {
+        let current = sched.current_process_index_on(entry_cpu);
+        let index = current.unwrap_or(0);
+        let process = &sched.processes[index];
+        let diagnostic_manager = process.trusted_service_manager && !sched.active_manager(process);
+        linux_compat = process.is_linux_compat();
         #[cfg(all(debug_assertions, feature = "fastlane_measurement_test"))]
-        sched
-            .current_process_mut()
-            .measurement
-            .syscall(frame.rax, frame.rdi);
+        sched.processes[index].measurement.syscall(frame.rax, frame.rdi);
         // Native IPC/shared-memory bridge for std userspace engines. A tag
         // selects the native register ABI and bypasses Linux errno conversion;
         // capabilities and existing per-syscall permissions still apply.
@@ -691,8 +692,8 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 native_num if native_num >= 0 => {
                     num = native_num as u64;
                     #[cfg(feature = "vfs_c1e2_test")]
-                    if (sched.current_process().vfs_stat_routed
-                        || sched.current_shared_process().vfs_stat_routed)
+                    if (sched.processes[index].vfs_stat_routed
+                        || sched.processes[sched.shared_process_index(index)].vfs_stat_routed)
                         && matches!(linux_num, 82 | 87)
                     {
                         num = if linux_num == 82 { 1066 } else { 1067 };
@@ -1051,30 +1052,51 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 }
             }
         }
+        let denied = diagnostic_manager
+            && !::sunlight_ipc::supervision::diagnostic_syscall_allowed(num);
+        let identity = matches!(num, 33 | 178).then(|| {
+            if let Some(code) = sched.processes[index].foreground.forced_exit.take() {
+                return Err(code);
+            }
+            let result = if denied {
+                u64::MAX
+            } else if num == 33 {
+                let process = &sched.processes[index];
+                process.linux_tgid.unwrap_or(process.pid) as u64
+            } else {
+                native_process_identity(sched, current, frame.rdi)
+            };
+            Ok(result)
+        });
+        (denied, identity, sched.processes[index].pid)
     });
-    // A forced scope exit wins over an in-flight exit/spawn/block syscall.
-    // Handle it before dispatch so a restarted futex cannot park again.
-    let forced = crate::sched::SCHEDULER
-        .lock()
-        .current_process_mut()
-        .foreground
-        .forced_exit
-        .take();
-    if let Some(code) = forced {
-        process_exit(code);
-    }
+    // A forced scope exit wins over an in-flight syscall. Identity calls
+    // already consumed it under the ABI and admission guard.
+    let identity_result = match identity {
+        Some(Ok(result)) => result,
+        Some(Err(code)) => process_exit(code),
+        None => {
+            let forced = sched::with_scheduler(|sched| {
+                let index = sched.current_process_index_on(entry_cpu).unwrap_or(0);
+                sched.processes[index].foreground.forced_exit.take()
+            });
+            if let Some(code) = forced {
+                process_exit(code);
+            }
+            0
+        }
+    };
     let linux_special = linux_compat && num >= 1000;
 
     #[cfg(feature = "vfs_c2e_candidate")]
-    executable_source::abandon_if_different_syscall(num);
+    executable_source::abandon_if_different_syscall(num, _entry_pid, entry_cpu);
 
+    #[cfg(feature = "ipc_performance_trace")]
+    let trace_dispatch = trace_entry.map(|start| crate::ipc::performance::stamp() - start);
     let result = match num {
-        _ if diagnostic_manager
-            && !::sunlight_ipc::supervision::diagnostic_syscall_allowed(num) =>
-        {
-            u64::MAX
-        }
-        1 => ipc_call(frame),
+        33 | 178 => identity_result,
+        _ if denied => u64::MAX,
+        1 => ipc_call(frame, entry_cpu),
         2 => ipc_reply(frame),
         3 => ipc_reply_wait(frame),
         4 => ipc_recv(frame),
@@ -1141,7 +1163,6 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         175 => sys_native_socket(frame),
         176 => sys_native_terminal(frame),
         177 => sys_native_epoll_bridge(frame),
-        178 => sys_native_process_identity(frame.rdi),
         179 => sys_resolve_path(frame),
         183 if !linux_compat => sys_native_unix_listen(frame),
         184 if !linux_compat => sys_native_unix_accept(frame.rdi as i32),
@@ -1153,7 +1174,6 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         30 => sys_fork(frame),
         31 => unsafe { exec_on_kernel_stack(frame) },
         32 => sys_waitpid(frame),
-        33 => sys_getpid(),
         34 => sys_getppid(frame),
         35 => sys_getuid(),
         36 => sys_getgid(),
@@ -1627,6 +1647,10 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
     }
 
     crate::sched::flush_dispatch_notifications();
+    #[cfg(feature = "ipc_performance_trace")]
+    if let Some(ticks) = trace_dispatch.filter(|_| num == 1 && result == 0) {
+        crate::ipc::performance::returned(_entry_pid, frame.r8, ticks);
+    }
     result
 }
 
@@ -1734,7 +1758,7 @@ pub fn validate_ipc_msg(msg: &IpcMsg) -> Result<(), IpcError> {
     Ok(())
 }
 
-fn ipc_call(frame: &mut SyscallFrame) -> u64 {
+fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
     let token = CapabilityToken(frame.rsi);
     let msg = IpcMsg::from_registers(frame);
     #[cfg(feature = "native_session_race_test")]
@@ -1762,58 +1786,100 @@ fn ipc_call(frame: &mut SyscallFrame) -> u64 {
         return handle_spawn_call(frame, msg);
     }
 
+    #[cfg(feature = "ipc_performance_trace")]
+    let sample = (msg.label == 0x5100 && msg.words[0] % 512 == 0)
+        .then(crate::ipc::performance::stamp);
+    #[cfg(feature = "ipc_performance_trace")]
+    let stamp = || sample.map_or(0, |_| crate::ipc::performance::stamp());
     let mut sched = crate::sched::SCHEDULER.lock();
-    // Completion belongs to this caller, not to the continued existence of
-    // the destination capability. The slow handler already consumes terminal
-    // outcomes before validating SEND. Do the same here, before taking either
-    // the broker or queue lock, including when the peer has since exited.
-    if let Some(idx) = sched.current_process_index() {
-        if let Some(result) = crate::ipc::take_terminal_result(&mut sched, idx) {
-            return match result {
-                Ok(reply) => {
-                    reply.to_registers(frame);
-                    0
-                }
-                Err(error) => error as u64,
-            };
-        }
-    }
-    let mut caps = crate::capability::CAP_BROKER.lock();
-    let sender_pid = sched.current_process().pid;
-
-    let (endpoint_id, target_owner) = caps
-        .token_owner(token, CapabilityRights::SEND)
-        .map_err(|_| IpcError::InvalidCapability as u64)
-        .unwrap_or((0, 0));
-
-    let result = crate::ipc::with_shard(endpoint_id, |bus| {
-        match crate::ipc::handle_ipc_call(sender_pid, token, msg, &mut caps, &mut sched, bus) {
+    #[cfg(feature = "ipc_performance_trace")]
+    let scheduler_start = stamp();
+    let Some(idx) = sched.current_process_index_on(entry_cpu) else {
+        return IpcError::InvalidArgument as u64;
+    };
+    // The caller owns its terminal result even if the peer has been retired.
+    if let Some(result) = crate::ipc::take_terminal_result(&mut sched, idx) {
+        return match result {
             Ok(reply) => {
                 reply.to_registers(frame);
                 0
             }
-            Err(IpcError::WouldBlock) => {
-                sched::request_reschedule();
-                IpcError::WouldBlock as u64
-            }
-            Err(e) => e as u64,
-        }
-    });
-    if result == IpcError::WouldBlock as u64
-        && sched.processes.iter().any(|process| {
-            process.pid == target_owner
-                && process.state == ProcessState::BlockedOnIpc
-                && process.ipc_endpoint == Some(endpoint_id)
-        })
-    {
-        sched.wake_pid(target_owner);
+            Err(error) => error as u64,
+        };
     }
+    #[cfg(feature = "ipc_performance_trace")]
+    let (broker_wait, broker_start, lookup_end, broker_end, sizes);
+    let resolved = {
+        #[cfg(feature = "ipc_performance_trace")]
+        { broker_wait = stamp(); }
+        let mut caps = crate::capability::CAP_BROKER.lock();
+        #[cfg(feature = "ipc_performance_trace")]
+        { broker_start = stamp(); }
+        let destination = crate::ipc::resolve_ipc_call(idx, token, msg, &caps, &mut sched);
+        #[cfg(feature = "ipc_performance_trace")]
+        { lookup_end = stamp(); }
+        let resolved = destination.map(|destination| {
+            let result = crate::ipc::with_shard(destination.0, |bus| {
+                crate::ipc::handle_resolved_ipc_call(
+                    idx, token, destination, msg, &mut caps, &mut sched, bus,
+                )
+            });
+            (destination, result)
+        });
+        #[cfg(feature = "ipc_performance_trace")]
+        {
+            sizes = caps.ipc_table_sizes();
+            broker_end = stamp();
+        }
+        resolved
+    };
+    let result = match resolved {
+        Ok(((endpoint_id, target_owner), result)) => {
+            match result {
+                Ok(reply) => {
+                    reply.to_registers(frame);
+                    0
+                }
+                Err(IpcError::WouldBlock) => {
+                    #[cfg(feature = "ipc_park_experiment")]
+                    sched::request_park_after_sysret();
+                    #[cfg(not(feature = "ipc_park_experiment"))]
+                    sched::request_reschedule_on(entry_cpu);
+                    if let Some(receiver) = sched.process_index_by_pid(target_owner) {
+                        let process = &sched.processes[receiver];
+                        if process.state == ProcessState::BlockedOnIpc
+                            && process.ipc_endpoint == Some(endpoint_id)
+                        {
+                            sched.wake_ipc_index(receiver);
+                        }
+                    }
+                    IpcError::WouldBlock as u64
+                }
+                Err(error) => error as u64,
+            }
+        }
+        Err(error) => error as u64,
+    };
+    #[cfg(feature = "ipc_performance_trace")]
+    let scheduler_end = stamp();
     #[cfg(all(feature = "vfs-n1j-test", not(feature = "vfs-n1m-test")))]
     {
-        let caller = crate::ipc::vfs_registration::process_identity(sched.current_process());
-        drop(caps);
+        let caller = crate::ipc::vfs_registration::process_identity(&sched.processes[idx]);
         drop(sched);
         crate::vfs_n1j_test::run_registered(caller);
+    }
+    #[cfg(feature = "ipc_performance_trace")]
+    if let Some(start) = sample {
+        #[cfg(not(all(feature = "vfs-n1j-test", not(feature = "vfs-n1m-test"))))]
+        drop(sched);
+        let bracket_start = stamp();
+        let bracket = stamp() - bracket_start;
+        crate::serial_println!(
+            "[IPC-LOCK] cpu={} seq={} status={} endpoints={} caps={} sw={} sh={} bw={} bh={} lookup={} bracket={}",
+            entry_cpu, msg.words[0], result, sizes.0, sizes.1, scheduler_start - start,
+            scheduler_end - scheduler_start, broker_start - broker_wait, broker_end - broker_start,
+            lookup_end - broker_start, bracket,
+        );
     }
     result
 }
@@ -2823,6 +2889,9 @@ fn ipc_recv(frame: &mut SyscallFrame) -> u64 {
                 0
             }
             Err(IpcError::WouldBlock) => {
+                #[cfg(feature = "ipc_park_experiment")]
+                sched::request_park_after_sysret();
+                #[cfg(not(feature = "ipc_park_experiment"))]
                 sched::request_reschedule();
                 IpcError::WouldBlock as u64
             }
@@ -4306,8 +4375,8 @@ extern "C" fn sys_exec(frame: &mut SyscallFrame) -> u64 {
             );
             process.ipc_reply = None;
             process.ipc_call_outcome = None;
-            process.ipc_deadline = None;
             process.ipc_next_deadline_tick = None;
+            sched.set_ipc_call_deadline(vfs_idx, None);
             drop(pmm);
             // Non-CLOEXEC service descriptors survive exec. Rekey them to the
             // replacement VM before the old-owner barrier may close them.
@@ -5165,14 +5234,6 @@ mod spawn_service_capability_tests {
     }
 }
 
-/// Syscall: Getpid (33)
-fn sys_getpid() -> u64 {
-    sched::with_scheduler(|s| {
-        let process = s.current_process();
-        process.linux_tgid.unwrap_or(process.pid) as u64
-    })
-}
-
 fn sys_get_process_generation() -> u64 {
     sched::with_scheduler(|s| s.current_process().address_space.identity().generation)
 }
@@ -5181,27 +5242,25 @@ fn sys_get_process_generation() -> u64 {
 /// Keep syscall 33's historical task identity unchanged for existing runtimes.
 /// Membership uses the full VM identity, including its generation. The owner
 /// remains retained after pthread_exit until all borrowers have been reaped.
-fn sys_native_process_identity(selector: u64) -> u64 {
+fn native_process_identity(sched: &sched::Scheduler, member: Option<usize>, selector: u64) -> u64 {
     if selector > 2 {
         return ERR_EINVAL;
     }
-    sched::with_scheduler(|s| {
-        let Some(member) = s.current_process_index() else {
-            return ERR_EIO;
-        };
-        if s.processes[member].is_linux_compat() {
-            return ERR_EINVAL;
-        }
-        let Some(owner) = s.native_group_owner_index(member) else {
-            return ERR_EIO;
-        };
-        match selector {
-            0 => s.processes[owner].pid as u64,
-            1 => s.processes[owner].ppid as u64,
-            2 => s.processes[member].pid as u64,
-            _ => unreachable!(),
-        }
-    })
+    let Some(member) = member else {
+        return ERR_EIO;
+    };
+    if sched.processes[member].is_linux_compat() {
+        return ERR_EINVAL;
+    }
+    let Some(owner) = sched.native_group_owner_index(member) else {
+        return ERR_EIO;
+    };
+    match selector {
+        0 => sched.processes[owner].pid as u64,
+        1 => sched.processes[owner].ppid as u64,
+        2 => sched.processes[member].pid as u64,
+        _ => unreachable!(),
+    }
 }
 
 /// Capture the authenticated caller of the current Console -> braind IPC

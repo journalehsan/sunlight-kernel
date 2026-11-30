@@ -32,16 +32,36 @@ impl Scheduler {
         }
     }
 
-    pub(crate) fn native_group_owner_index(&self, member: usize) -> Option<usize> {
-        let identity = self.processes[member].address_space.identity();
-        if self.processes[member].is_linux_compat() {
+    pub(crate) fn native_group_owner_index(&self, member_index: usize) -> Option<usize> {
+        let member = &self.processes[member_index];
+        if member.is_linux_compat() {
             return None;
         }
-        self.processes.iter().position(|p| {
-            p.native_group_owner()
-                && p.state != ProcessState::Reaped
-                && p.address_space.identity() == identity
-        })
+        if member.native_group_owner() && member.state != ProcessState::Reaped {
+            return Some(member_index);
+        }
+        let identity = member.address_space.identity();
+        if let Some(owner) = member
+            .native_shared_owner
+            .and_then(|pid| self.process_index_by_pid(pid))
+            .filter(|&owner| Self::matches_native_group_owner(&self.processes[owner], identity))
+        {
+            return Some(owner);
+        }
+
+        // Workers with private descriptor tables have no shared owner PID.
+        self.processes
+            .iter()
+            .position(|owner| Self::matches_native_group_owner(owner, identity))
+    }
+
+    pub(super) fn matches_native_group_owner(
+        owner: &Process,
+        identity: crate::process::mm2b_state::AddressSpaceIdentity,
+    ) -> bool {
+        owner.native_group_owner()
+            && owner.state != ProcessState::Reaped
+            && owner.address_space.identity() == identity
     }
 
     pub(super) fn native_group_has_live_tasks(&self, owner: usize) -> bool {

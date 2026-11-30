@@ -372,7 +372,7 @@ static LEDGER: spin::Mutex<Ledger> = spin::Mutex::new(Ledger {
 #[cfg(test)]
 pub(super) static TEST_LEDGER_LOCK: spin::Mutex<()> = spin::Mutex::new(());
 
-#[cfg(test)]
+#[cfg(any(test, feature = "ipc_performance_trace"))]
 pub(super) fn charged_bytes() -> usize {
     LEDGER.lock().bytes
 }

@@ -193,9 +193,10 @@ pub fn set_current_cpu_tss_rsp0(stack_top: u64) {
     }
 }
 
-pub fn current_cpu_tss_rsp0() -> u64 {
+/// Return the logical CPU and its RSP0 while the caller is pinned to this CPU.
+pub(crate) fn current_cpu_tss_rsp0() -> (usize, u64) {
     let cpu_id = crate::sched::current_cpu_id();
-    if cpu_id == 0 {
+    let rsp0 = if cpu_id == 0 {
         crate::arch::x86_64::interrupts::current_tss_rsp0()
     } else {
         let ap_idx = super::cpu_identity::topology()
@@ -206,7 +207,8 @@ pub fn current_cpu_tss_rsp0() -> u64 {
         } else {
             0
         }
-    }
+    };
+    (cpu_id, rsp0)
 }
 
 // ─── AP entry point ───────────────────────────────────────────────────────────

@@ -1,5 +1,22 @@
 use super::*;
 
+#[cfg(feature = "ipc_lookup_experiment")]
+#[test]
+fn token_slot_collision_and_compaction_preserve_authority() {
+    let mut broker = CapabilityBroker::new();
+    broker.test_entropy(&[Some(35), Some(99), Some(163)]);
+    let (first, owner) = broker.create_endpoint(7).unwrap();
+    let (_, other) = broker.create_endpoint(8).unwrap();
+    let public = broker.derive(owner, CapabilityRights::SEND_ONLY).unwrap();
+    assert_eq!(broker.token_owner(owner, CapabilityRights::SEND_RECV), Ok((first, 7)));
+    broker.revoke(other);
+    assert_eq!(broker.token_owner(public, CapabilityRights::SEND_ONLY), Ok((first, 7)));
+    assert_eq!(broker.check(public, CapabilityRights::RECV_ONLY), Err(CapError::InsufficientRights));
+    assert_eq!(broker.check(other, CapabilityRights::SEND), Err(CapError::InvalidToken));
+    broker.destroy_endpoint(7, owner).unwrap();
+    assert_eq!(broker.check(public, CapabilityRights::SEND), Err(CapError::InvalidToken));
+}
+
 #[test]
 fn dropped_final_backing_locator_preserves_broker_identities() {
     let mut b = CapabilityBroker::new();

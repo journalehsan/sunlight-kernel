@@ -925,6 +925,8 @@ pub extern "C" fn _start() -> ! {
     }
 
     run_security_hardening_tests(hhdm_offset);
+    #[cfg(feature = "ipc_performance_trace")]
+    crate::ipc::vfs_registration::measure_abandoned();
 
     // 7a. ELF loader + spawn endpoint
     serial_println!("[ELF]  Static ELF loader initialized");
@@ -3679,14 +3681,7 @@ fn run_termination_path_self_test(hhdm_offset: VirtAddr) {
             .expect("security fixture endpoint issuance");
         let mut bus = crate::ipc::IpcBus::new();
         ok &= matches!(
-            crate::ipc::handle_ipc_call(
-                0xBEEF,
-                token,
-                crate::ipc::IpcMsg::empty(),
-                &mut caps,
-                &mut sched,
-                &mut bus
-            ),
+            crate::ipc::resolve_ipc_call(0, token, crate::ipc::IpcMsg::empty(), &caps, &mut sched),
             Err(crate::ipc::IpcError::Cancelled)
         );
         ok &= bus.pending_count(endpoint) == 0;
@@ -4187,7 +4182,7 @@ fn run_security_hardening_tests(hhdm_offset: VirtAddr) {
         sched.processes[caller_idx].state = ProcessState::BlockedOnIpc;
         sched.processes[caller_idx].ipc_endpoint = Some(41);
         sched.processes[caller_idx].ipc_recv_generation = 1;
-        sched.processes[caller_idx].ipc_recv_deadline = Some((1, 10, 41));
+        sched.set_ipc_recv_deadline(caller_idx, Some((1, 10, 41)));
         crate::ipc::expire_deadlines(&mut sched, 10);
         let recv_woke = sched.processes[caller_idx].state == ProcessState::Ready;
         sched.remove_from_ready_queues(caller_idx);
@@ -4226,15 +4221,17 @@ fn run_security_hardening_tests(hhdm_offset: VirtAddr) {
                 msg,
                 generation,
             });
-            caller.ipc_deadline = Some((generation, deadline));
             caller.ipc_call_outcome = None;
             caller.ipc_reply = None;
+            sched.set_ipc_call_deadline(caller_idx, Some((generation, deadline)));
             call
         }
 
         // No peer activity is needed for the deadline to wake the caller and
         // turn its next retry into DeadlineExpired.
         let _ = install_call(&mut sched, caller_idx, 2, 42, 20);
+        #[cfg(feature = "ipc_performance_trace")]
+        crate::ipc::performance::sparse_tick(&mut sched, hhdm_offset, 19);
         crate::ipc::expire_deadlines(&mut sched, 20);
         let call_woke = sched.processes[caller_idx].state == ProcessState::Ready;
         sched.remove_from_ready_queues(caller_idx);
@@ -4311,7 +4308,7 @@ fn run_security_hardening_tests(hhdm_offset: VirtAddr) {
         // A stale generation is cleared without waking or terminating the
         // newer call.
         sched.processes[caller_idx].state = ProcessState::BlockedOnIpc;
-        sched.processes[caller_idx].ipc_deadline = Some((4, 40));
+        sched.set_ipc_call_deadline(caller_idx, Some((4, 40)));
         crate::ipc::expire_deadlines(&mut sched, 40);
         let stale_ignored = sched.processes[caller_idx]
             .pending_call
@@ -4501,6 +4498,21 @@ fn run_security_hardening_tests(hhdm_offset: VirtAddr) {
                     stale_generation.generation,
                 );
         }
+        // Both expirations must be visited when deleting the first index
+        // entry moves the second one into its place.
+        install_call(&mut sched, caller_idx, 200, 49, 2_000);
+        install_call(&mut sched, server_idx, 201, 50, 2_000);
+        crate::ipc::expire_deadlines(&mut sched, 1_999);
+        smp_stress_ok &= sched.processes[caller_idx].pending_call.is_some()
+            && sched.processes[server_idx].pending_call.is_some();
+        crate::ipc::expire_deadlines(&mut sched, 2_000);
+        for idx in [caller_idx, server_idx] {
+            smp_stress_ok &= matches!(
+                crate::ipc::take_terminal_result(&mut sched, idx),
+                Some(Err(crate::ipc::IpcError::DeadlineExpired))
+            );
+            sched.remove_from_ready_queues(idx);
+        }
         let depth_after = crate::ipc::diagnostic_snapshot().current_queue_depth;
         smp_stress_ok &= depth_after == depth_before;
 
@@ -4600,11 +4612,13 @@ fn run_security_hardening_tests(hhdm_offset: VirtAddr) {
         sched.processes[caller_idx].pending_call = None;
         sched.processes[caller_idx].state = ProcessState::Ready;
         sched.remove_from_ready_queues(caller_idx);
-        for endpoint in [41, 42, 43, 44, 45] {
+        for endpoint in [41, 42, 43, 44, 45, 49, 50] {
             crate::ipc::with_shard(endpoint, |bus| {
                 bus.remove_endpoint(endpoint);
             });
         }
+        sched.set_ipc_call_deadline(caller_idx, None);
+        sched.set_ipc_recv_deadline(caller_idx, None);
         let mut server = sched.processes.pop().expect("test server process");
         let mut caller = sched.processes.pop().expect("test caller process");
         drop(sched);

@@ -107,7 +107,7 @@ fn loaded_tss() -> (u64, u64, u64, u64) {
 fn ownership(p: &Process, executing: bool) -> (u64, u64, u64, u64) {
     let state = loaded_tss();
     assert_eq!(state.1, p.kernel_stack_top, "loaded RSP0 owner");
-    assert_eq!(state.1, crate::arch::x86_64::smp::current_cpu_tss_rsp0());
+    assert_eq!(state.1, crate::arch::x86_64::smp::current_cpu_tss_rsp0().1);
     assert_eq!(
         state.3,
         crate::arch::x86_64::syscall_stack::nmi_stack_top(current_cpu_id())

@@ -953,7 +953,14 @@ pub(super) fn admit_stat(
 /// mapped operations additionally require their transport/mapping drain.
 #[allow(dead_code)]
 pub(super) fn reap_next() -> Option<Retired<Resources>> {
-    let mut runtime = RUNTIME.lock();
+    reap_abandoned(&RUNTIME, &CLEANUP_PENDING)
+}
+
+fn reap_abandoned(
+    runtime: &spin::Mutex<Runtime>,
+    pending: &core::sync::atomic::AtomicBool,
+) -> Option<Retired<Resources>> {
+    let mut runtime = runtime.lock();
     // Published continuations own terminal delivery; independently drain
     // abandoned operations without stealing a live caller's result.
     let id = runtime
@@ -961,7 +968,7 @@ pub(super) fn reap_next() -> Option<Retired<Resources>> {
         .terminal_ids()
         .find(|id| !runtime.publications.iter().flatten().any(|p| p.id == *id));
     let Some(id) = id else {
-        CLEANUP_PENDING.store(false, core::sync::atomic::Ordering::Release);
+        pending.store(false, core::sync::atomic::Ordering::Release);
         return None;
     };
     let retired = runtime.pending.reap(id)?;
@@ -974,15 +981,19 @@ pub(super) fn reap_next() -> Option<Retired<Resources>> {
 pub(crate) fn cleanup_abandoned() {
     #[cfg(all(not(test), debug_assertions, feature = "vfs_l1c_1_test"))]
     spawn::fixture::dispose_orphan();
-    if !CLEANUP_PENDING.load(core::sync::atomic::Ordering::Acquire) {
+    drain_abandoned(&RUNTIME, &CLEANUP_PENDING);
+}
+
+fn drain_abandoned(runtime: &spin::Mutex<Runtime>, pending: &core::sync::atomic::AtomicBool) {
+    if !pending.load(core::sync::atomic::Ordering::Acquire) {
         return;
     }
     for _ in 0..64 {
-        let Some(retired) = reap_next() else {
+        let Some(retired) = reap_abandoned(runtime, pending) else {
             break;
         };
         drop(retired);
-        reconcile_namespaces();
+        reconcile(runtime);
     }
 }
 
@@ -990,9 +1001,53 @@ pub(crate) fn cleanup_abandoned() {
 /// and lifecycle guards. Record release obligations without sending or waiting.
 #[allow(dead_code)]
 pub(crate) fn reconcile_namespaces() {
-    let mut runtime = RUNTIME.lock();
+    reconcile(&RUNTIME);
+}
+
+fn reconcile(runtime: &spin::Mutex<Runtime>) {
+    let mut runtime = runtime.lock();
     runtime.reconcile_namespaces();
     runtime.collect_remote();
+}
+
+#[cfg(all(not(test), feature = "ipc_performance_trace"))]
+pub(crate) fn measure_abandoned() {
+    use core::sync::atomic::{AtomicBool, Ordering};
+    use super::performance::stamp;
+    use super::vfs_resources::charged_bytes;
+
+    static FIXTURE: spin::Mutex<Runtime> = spin::Mutex::new(Runtime::new());
+    let pending = AtomicBool::new(false);
+    let mut runtime = FIXTURE.lock();
+    let caller = Caller { pid: 10, incarnation: 11, address_space_generation: 12 };
+    let registration = runtime.register(EndpointOwner {
+        endpoint: 0, pid: 3, incarnation: 4, address_space_generation: 5,
+    }).unwrap();
+    let identity = AdmissionIdentity { caller, registration, uid: 1000, gid: 100, groups: [] };
+    runtime.namespaces.install(identity, 9, 10, 0).unwrap();
+    drop(runtime);
+    for count in [1, 16] {
+        let before = charged_bytes();
+        let mut runtime = FIXTURE.lock();
+        for _ in 0..count {
+            runtime.admit_stat(identity, "/cleanup-benchmark").unwrap();
+        }
+        runtime.pending.retire_caller(caller);
+        assert_eq!(runtime.pending.terminal_ids().count(), count);
+        let bytes = charged_bytes() - before;
+        assert!(bytes > 0);
+        drop(runtime);
+        pending.store(true, Ordering::Release);
+        let start = stamp();
+        drain_abandoned(&FIXTURE, &pending);
+        let elapsed = stamp() - start;
+        assert!(FIXTURE.lock().pending.len() == 0 && !pending.load(Ordering::Acquire));
+        assert_eq!(charged_bytes(), before);
+        crate::serial_println!("[IPC-CLEANUP] entries={} bytes={} ticks={}", count, bytes, elapsed);
+    }
+    let mut runtime = FIXTURE.lock();
+    runtime.namespaces.retire_caller(caller);
+    runtime.retire_registration(registration);
 }
 
 // A reply from another CPU can publish Ready before the caller's CPU has

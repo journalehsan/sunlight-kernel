@@ -3,9 +3,14 @@ use super::{sched, SyscallFrame};
 use crate::capability::CAP_BROKER;
 use crate::ipc::vfs_registration::executable::{self, Source};
 use alloc::{string::String, vec::Vec};
+use core::sync::atomic::{AtomicU64, Ordering};
 use sunlight_ipc::vfs_rpc::lifecycle::Caller;
 
 static PENDING: spin::Mutex<Option<(Caller, bool, Source)>> = spin::Mutex::new(None);
+// User PIDs start at 1, leaving 0 for an empty slot. The scheduler guard
+// serializes publication and retirement with the owner's next syscall entry.
+// The relaxed hint only filters callers; the slot validates the full identity.
+static PENDING_PID: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn retire(caller: Caller) -> bool {
     let mut pending = PENDING.lock();
@@ -13,21 +18,25 @@ pub(crate) fn retire(caller: Caller) -> bool {
         .as_ref()
         .is_some_and(|(owner, _, _)| *owner == caller)
     {
-        return pending.take().is_some();
+        PENDING_PID.store(0, Ordering::Relaxed);
+        pending.take();
+        return true;
     }
     false
 }
 
-pub(super) fn abandon_if_different_syscall(number: u64) {
-    if PENDING
-        .lock()
-        .as_ref()
-        .is_none_or(|(_, spawn, _)| number == if *spawn { 39 } else { 31 })
-    {
+pub(super) fn abandon_if_different_syscall(number: u64, pid: usize, cpu: usize) {
+    if pid == 0 || PENDING_PID.load(Ordering::Relaxed) != pid as u64 {
+        return;
+    }
+    if PENDING.lock().as_ref().is_none_or(|(owner, spawn, _)| {
+        owner.pid != pid as u64 || number == if *spawn { 39 } else { 31 }
+    }) {
         return;
     }
     let sched = sched::SCHEDULER.lock();
-    let caller = crate::ipc::vfs_process_identity(sched.current_process());
+    let index = sched.current_process_index_on(cpu).unwrap_or(0);
+    let caller = crate::ipc::vfs_process_identity(&sched.processes[index]);
     if retire(caller) {
         executable::settle(caller);
     }
@@ -115,6 +124,9 @@ impl Acquisition {
         });
         if matches!(result, Ok(None)) {
             *pending = Some((self.caller, self.spawn, source));
+            if !replay {
+                PENDING_PID.store(self.caller.pid, Ordering::Relaxed);
+            }
             sched.account_and_apply_churn_penalty();
             let tick = sched.global_tick;
             if let Some(idx) = sched.current_process_index() {
@@ -122,6 +134,9 @@ impl Acquisition {
                 sched.remove_from_ready_queues(idx);
             }
         } else {
+            if replay {
+                PENDING_PID.store(0, Ordering::Relaxed);
+            }
             executable::settle(self.caller);
             self.authority = Some(authority);
             if matches!(result, Ok(Some(_))) {

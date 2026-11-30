@@ -574,6 +574,8 @@ pub struct CapabilityBroker {
     next_endpoint_id: u32,
     endpoints: alloc::vec::Vec<Endpoint>,
     capabilities: alloc::vec::Vec<(CapabilityToken, u32, CapabilityRights)>,
+    #[cfg(feature = "ipc_lookup_experiment")]
+    token_slots: [usize; 64],
     shared_regions: alloc::vec::Vec<ShmEntry>,
     vfs_caps: alloc::vec::Vec<VfsGrant>,
     auth_session_grants: alloc::vec::Vec<AuthSessionGrant>,
@@ -607,12 +609,19 @@ pub fn diagnostic_snapshot() -> CapabilityDiagnosticSnapshot {
 }
 
 impl CapabilityBroker {
+    #[cfg(feature = "ipc_performance_trace")]
+    pub(crate) fn ipc_table_sizes(&self) -> (usize, usize) {
+        (self.endpoints.len(), self.capabilities.len())
+    }
+
     pub const fn new() -> Self {
         Self {
             token_history: token_history::TokenHistory::new(),
             next_endpoint_id: 0,
             endpoints: alloc::vec::Vec::new(),
             capabilities: alloc::vec::Vec::new(),
+            #[cfg(feature = "ipc_lookup_experiment")]
+            token_slots: [usize::MAX; 64],
             shared_regions: alloc::vec::Vec::new(),
             vfs_caps: alloc::vec::Vec::new(),
             auth_session_grants: alloc::vec::Vec::new(),
@@ -971,10 +980,17 @@ impl CapabilityBroker {
         let token = self.issue_token(CapabilityToken::TAG_IPC)?;
         self.next_endpoint_id = next_id;
         self.endpoints.push(Endpoint { id, owner_pid });
-        self.capabilities
-            .push((token, id, CapabilityRights::SEND_RECV));
+        self.publish_ipc_token(token, id, CapabilityRights::SEND_RECV);
         serial_println!("[CAP] Created endpoint {} for pid={}", id, owner_pid);
         Ok((id, token))
+    }
+
+    fn publish_ipc_token(&mut self, token: CapabilityToken, id: u32, rights: CapabilityRights) {
+        #[cfg(feature = "ipc_lookup_experiment")]
+        {
+            self.token_slots[token.0 as usize % self.token_slots.len()] = self.capabilities.len();
+        }
+        self.capabilities.push((token, id, rights));
     }
 
     /// Validate that `token` grants at least the requested rights for its IPC
@@ -995,15 +1011,15 @@ impl CapabilityBroker {
         }
 
         // (2) Authorization: locate the token and compare rights.
-        for (t, ep_id, r) in &self.capabilities {
-            if *t == token {
-                if r.satisfies(&rights) {
-                    return Ok(*ep_id);
-                }
-                return Err(CapError::InsufficientRights);
-            }
-        }
-        Err(CapError::InvalidToken)
+        #[cfg(feature = "ipc_lookup_experiment")]
+        let candidate = self.capabilities
+            .get(self.token_slots[token.0 as usize % self.token_slots.len()])
+            .filter(|entry| entry.0 == token);
+        #[cfg(not(feature = "ipc_lookup_experiment"))]
+        let candidate = None;
+        let (_, endpoint, stored) = candidate.or_else(|| self.capabilities.iter().find(|entry| entry.0 == token))
+            .ok_or(CapError::InvalidToken)?;
+        stored.satisfies(&rights).then_some(*endpoint).ok_or(CapError::InsufficientRights)
     }
 
     /// Mint a new IPC capability token for an existing endpoint.
@@ -1026,7 +1042,7 @@ impl CapabilityBroker {
             .try_reserve(1)
             .map_err(|_| CapError::CapabilityStoreFull)?;
         let token = self.issue_token(CapabilityToken::TAG_IPC)?;
-        self.capabilities.push((token, endpoint_id, rights));
+        self.publish_ipc_token(token, endpoint_id, rights);
         Ok(token)
     }
 
@@ -1073,7 +1089,7 @@ impl CapabilityBroker {
             .try_reserve(1)
             .map_err(|_| CapError::CapabilityStoreFull)?;
         let token = self.issue_token(CapabilityToken::TAG_IPC)?;
-        self.capabilities.push((token, endpoint_id, requested));
+        self.publish_ipc_token(token, endpoint_id, requested);
         if requested == CapabilityRights::SEND_ONLY {
             PUBLIC_SEND_DERIVATIONS.fetch_add(1, Ordering::Relaxed);
         }
@@ -1137,6 +1153,12 @@ impl CapabilityBroker {
 
     /// Get endpoint owner.
     pub fn endpoint_owner(&self, endpoint_id: u32) -> Option<usize> {
+        #[cfg(feature = "ipc_lookup_experiment")]
+        {
+            let index = self.endpoints.binary_search_by_key(&endpoint_id, |row| row.id).ok()?;
+            Some(self.endpoints[index].owner_pid)
+        }
+        #[cfg(not(feature = "ipc_lookup_experiment"))]
         self.endpoints
             .iter()
             .find(|e| e.id == endpoint_id)
