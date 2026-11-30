@@ -85,6 +85,8 @@ pub(crate) enum FileOperation<'a> {
     #[cfg(feature = "vfs_c2e_candidate")]
     ReadDirectory { path: &'a str, offset: usize, count: usize },
     #[cfg(feature = "vfs_c2e_candidate")]
+    ResolvePath { path: &'a str, directory: bool },
+    #[cfg(feature = "vfs_c2e_candidate")]
     ReadDirectoryFd { token: u64, length: usize },
     #[cfg(feature = "vfs_c2e_candidate")]
     StatAt { token: u64, path: &'a str },
@@ -137,7 +139,7 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectoryFd { token, .. } => token,
             #[cfg(feature = "vfs_c2e_candidate")]
-            Self::ReadDirectory { .. } => 0,
+            Self::ReadDirectory { .. } | Self::ResolvePath { .. } => 0,
             Self::Read { token, .. }
             | Self::Write { token, .. }
             | Self::Seek { token, .. }
@@ -179,6 +181,8 @@ impl FileOperation<'_> {
             Self::StatAt { .. } => api::STAT_AT,
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectory { .. } => api::READ_DIRECTORY,
+            #[cfg(feature = "vfs_c2e_candidate")]
+            Self::ResolvePath { .. } => api::RESOLVE_PATH,
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectoryFd { .. } => api::READ_DIRECTORY_FD,
             Self::Truncate { .. } => api::TRUNCATE,
@@ -493,6 +497,13 @@ impl Runtime {
                 offset,
             } => (api::SEEK, *token, *whence, *offset as u64, &[][..], None),
             #[cfg(feature = "vfs_c2e_candidate")]
+            FileOperation::ResolvePath { path, directory } => {
+                let receipt = receipt.ok_or(Error::NotReady)?;
+                (api::RESOLVE_PATH, 0, u64::from(*directory), 0, path.as_bytes(),
+                    Some((receipt.scope().namespace_id, receipt.scope().namespace_generation,
+                        receipt.request_id(), receipt.generation())))
+            }
+            #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::ReadDirectory { path, offset, count } => {
                 let receipt = receipt.ok_or(Error::NotReady)?;
                 (api::READ_DIRECTORY, 0, *offset as u64, *count as u64, path.as_bytes(),
@@ -525,7 +536,7 @@ impl Runtime {
             FileOperation::Open { .. } => (identity.uid, identity.gid),
             FileOperation::PublishPrivate { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c2e_candidate")]
-            FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } => (identity.uid, identity.gid),
+            FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } | FileOperation::ResolvePath { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c1e2_test")]
             FileOperation::InventoryStorage { .. } => (identity.uid, identity.gid),
             _ => (0, 0),
@@ -733,7 +744,7 @@ impl Runtime {
         for slot in 0..self.file_publications.len() {
             let invalid = self.file_publications[slot].as_ref().is_some_and(|publication| {
                 !publication.replied && (
-                    ((api::namespace_mutation(publication.op) || matches!(publication.op, api::STAT_AT | api::READ_DIRECTORY))
+                    ((api::namespace_mutation(publication.op) || matches!(publication.op, api::STAT_AT | api::READ_DIRECTORY | api::RESOLVE_PATH))
                         && !self.namespace_mutation_live(publication, sched))
                     || (publication.private && publication.op != api::CLOSE
                         && !private_caller_live(publication.identity, sched))
@@ -808,7 +819,7 @@ impl Runtime {
             );
         }
         #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
-        if (api::namespace_mutation(reply.op) || matches!(reply.op, api::STAT_AT | api::READ_DIRECTORY))
+        if (api::namespace_mutation(reply.op) || matches!(reply.op, api::STAT_AT | api::READ_DIRECTORY | api::RESOLVE_PATH))
             && !self.namespace_mutation_live(self.file_publications[slot].as_ref().unwrap(), sched)
         {
             self.revalidate_storage_files(sched);
@@ -1283,6 +1294,8 @@ pub(crate) fn file_call(
                     Some((*path, [*offset as u64, *count as u64]))
                 }
                 #[cfg(feature = "vfs_c2e_candidate")]
+                FileOperation::ResolvePath { path, directory } => Some((*path, [u64::from(*directory), 0])),
+                #[cfg(feature = "vfs_c2e_candidate")]
                 FileOperation::StatAt { path, .. } => Some((*path, [0, 0])),
                 _ => None,
             } {
@@ -1365,7 +1378,7 @@ pub(crate) fn file_call(
             Some(runtime.caller_receipt(identity).ok_or(Error::NotReady)?)
         }
         #[cfg(feature = "vfs_c2e_candidate")]
-        FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } => {
+        FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } | FileOperation::ResolvePath { .. } => {
             Some(runtime.caller_receipt(identity).ok_or(Error::NotReady)?)
         }
         FileOperation::Open { .. } => {

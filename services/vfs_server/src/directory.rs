@@ -243,7 +243,7 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
             return Err(FsError::Unsupported);
         };
         let caller = Credential { uid: request.uid, gid: request.gid };
-        let authorize = |fs: &Vfs<Device>, path: &str, op| {
+        let authorize = |fs: &mut Vfs<Device>, path: &str, op| {
             authorize_write(fs, path, caller, op, request.arg1 & 1 != 0)
         };
         let paths = core::str::from_utf8(request.payload).map_err(|_| FsError::InvalidPath)?;
@@ -292,6 +292,20 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
         let mut fs = fs.lock();
         fs.check_downloads_beneath(self.root, anchor, path, caller)?;
         Ok(fs.stat_beneath(self.root, anchor, path, caller)?.stat)
+    }
+
+    #[cfg(feature = "vfs-c2e-candidate")]
+    pub(crate) fn resolve_path(
+        &self, path: &str, caller: sunlight_fs::Credential, directory: bool,
+    ) -> Result<alloc::vec::Vec<u8>, FsError> {
+        let Backend::Mounted(fs) = &self.filesystem else {
+            return Err(FsError::Unsupported);
+        };
+        let mut fs = fs.lock();
+        if self.downloads_cwd {
+            fs.check_downloads_beneath(self.root, self.directory, path, caller)?;
+        }
+        fs.canonical_path_beneath(self.root, self.directory, path, caller, directory)
     }
 
     #[cfg(feature = "vfs-c2e-candidate")]
@@ -474,14 +488,24 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
 }
 
 fn authorize_write<D: BlockDevice>(
-    fs: &Vfs<D>,
+    fs: &mut Vfs<D>,
     path: &str,
     caller: sunlight_fs::Credential,
     op: sunlight_fs::FsOperation,
     storage_admin: bool,
 ) -> Result<(), FsError> {
+    let mut name = "";
+    if caller.uid != 0 {
+        if let Some((component, _)) = path.strip_prefix("/home/").and_then(|rest| rest.split_once('/')) {
+            let home = &path[.."/home/".len() + component.len()];
+            let stat = fs.stat(home)?;
+            if stat.file_type == FileType::Directory && stat.uid == caller.uid {
+                name = component;
+            }
+        }
+    }
     let decision = sunlight_fs::can_write(
-        sunlight_fs::Actor::User { uid: caller.uid, name: "" }, path, op, None, false,
+        sunlight_fs::Actor::User { uid: caller.uid, name }, path, op, None, false,
     );
     if decision.allowed || (storage_admin && fs.is_runtime_path(path)) {
         Ok(())

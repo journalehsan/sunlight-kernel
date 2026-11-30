@@ -682,7 +682,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 }
             }
             #[cfg(feature = "vfs-c2e-candidate")]
-            api::READ_DIRECTORY => {
+            api::READ_DIRECTORY | api::RESOLVE_PATH => {
                 let Some(receipt) = Receipt::from_parts(
                     authenticated,
                     Scope {
@@ -697,6 +697,15 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 };
                 let path = core::str::from_utf8(request.payload).ok()?;
                 let entry = self.file_entry_mut(authenticated).ok()?;
+                if request.op == api::RESOLVE_PATH {
+                    return match entry.policy.resolve_path(
+                        authenticated, receipt, path, Credential { uid: request.uid, gid: request.gid },
+                        request.arg0 != 0,
+                    ) {
+                        Ok(path) => reply(0, path.len() as u64, 0, &path),
+                        Err(error) => failed(&error),
+                    };
+                }
                 match entry.policy.read_directory(
                     authenticated, receipt, path, Credential { uid: request.uid, gid: request.gid },
                     request.arg0 as usize, request.arg1 as usize,

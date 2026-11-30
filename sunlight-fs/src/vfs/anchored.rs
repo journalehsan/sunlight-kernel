@@ -62,6 +62,37 @@ impl<D: BlockDevice> Vfs<D> {
     /// anchor path recovery and inode/mount authentication happen under the same
     /// exclusive VFS borrow as traversal. No syscall or callback may interleave.
     /// Backends without stable object identities fail closed.
+    pub fn canonical_path_beneath(
+        &mut self,
+        root: FileHandle,
+        cwd: FileHandle,
+        path: &str,
+        caller: Credential,
+        directory: bool,
+    ) -> Result<alloc::vec::Vec<u8>, FsError> {
+        let (resolved, metadata) = self.resolve_beneath(root, cwd, path, caller)?;
+        if directory {
+            if metadata.stat.file_type != FileType::Directory {
+                return Err(FsError::NotDir);
+            }
+            if !check_permission(&metadata.stat, &caller, PermCheck::Execute) {
+                return Err(FsError::PermissionDenied);
+            }
+        }
+        let root = self.lookup_anchor(root)?;
+        let relative = if resolved.as_str() == root.as_str() {
+            "/"
+        } else if root.as_str() == "/" {
+            resolved.as_str()
+        } else {
+            resolved.as_str().get(root.len..).ok_or(FsError::InvalidPath)?
+        };
+        let mut bytes = alloc::vec::Vec::new();
+        bytes.try_reserve_exact(relative.len()).map_err(|_| FsError::NoMemory)?;
+        bytes.extend_from_slice(relative.as_bytes());
+        Ok(bytes)
+    }
+
     pub fn stat_beneath(
         &mut self,
         root: FileHandle,
@@ -82,7 +113,7 @@ impl<D: BlockDevice> Vfs<D> {
         path: &str,
         caller: Credential,
         mode: u16,
-        authorize: impl FnOnce(&Self, &str) -> Result<(), FsError>,
+        authorize: impl FnOnce(&mut Self, &str) -> Result<(), FsError>,
     ) -> Result<(), FsError> {
         let resolved = self.mutation_leaf(root, cwd, path, caller)?;
         authorize(self, resolved.as_str())?;
@@ -95,7 +126,7 @@ impl<D: BlockDevice> Vfs<D> {
         cwd: FileHandle,
         path: &str,
         caller: Credential,
-        authorize: impl FnOnce(&Self, &str) -> Result<(), FsError>,
+        authorize: impl FnOnce(&mut Self, &str) -> Result<(), FsError>,
     ) -> Result<(), FsError> {
         let resolved = self.mutation_leaf(root, cwd, path, caller)?;
         authorize(self, resolved.as_str())?;
@@ -117,7 +148,7 @@ impl<D: BlockDevice> Vfs<D> {
         new: &str,
         caller: Credential,
         no_replace: bool,
-        authorize: impl FnOnce(&Self, &str, &str) -> Result<(), FsError>,
+        authorize: impl FnOnce(&mut Self, &str, &str) -> Result<(), FsError>,
     ) -> Result<(), FsError> {
         self.rename_between(root, (cwd, old), (cwd, new), caller, no_replace, authorize)
     }
@@ -129,7 +160,7 @@ impl<D: BlockDevice> Vfs<D> {
         (target_dir, new): (FileHandle, &str),
         caller: Credential,
         no_replace: bool,
-        authorize: impl FnOnce(&Self, &str, &str) -> Result<(), FsError>,
+        authorize: impl FnOnce(&mut Self, &str, &str) -> Result<(), FsError>,
     ) -> Result<(), FsError> {
         let source = self.mutation_leaf(root, source_dir, old, caller)?;
         let target = self.mutation_leaf(root, target_dir, new, caller)?;
@@ -357,7 +388,7 @@ impl<D: BlockDevice> Vfs<D> {
         path: &str,
         caller: Credential,
         options: OpenOptions,
-        authorize: impl FnOnce(&Self, &str) -> Result<(), FsError>,
+        authorize: impl FnOnce(&mut Self, &str) -> Result<(), FsError>,
     ) -> Result<FileHandle, FsError> {
         self.open_file_guarded_beneath(root, cwd, path, caller, options, |_| Ok(()), authorize)
     }
@@ -370,7 +401,7 @@ impl<D: BlockDevice> Vfs<D> {
         caller: Credential,
         options: OpenOptions,
         check_path: impl FnOnce(&str) -> Result<(), FsError>,
-        authorize: impl FnOnce(&Self, &str) -> Result<(), FsError>,
+        authorize: impl FnOnce(&mut Self, &str) -> Result<(), FsError>,
     ) -> Result<FileHandle, FsError> {
         if !options.read && !options.write
             || options.exclusive && options.create_mode.is_none()

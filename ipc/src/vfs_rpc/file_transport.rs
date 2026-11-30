@@ -43,6 +43,7 @@ pub const READ_DIRECTORY: u64 = 24;
 pub const SETTLE_SHUTDOWN: u64 = 25;
 pub const SYNC: u64 = 26;
 pub const READ_DIRECTORY_FD: u64 = 27;
+pub const RESOLVE_PATH: u64 = 28;
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub fn directory_record_len(name_len: usize) -> usize {
@@ -92,7 +93,7 @@ pub fn namespace_mutation(op: u64) -> bool {
 }
 
 pub fn retained_path(op: u64) -> bool {
-    mount_observation(op) || namespace_mutation(op) || matches!(op, STAT_AT | READ_DIRECTORY)
+    mount_observation(op) || namespace_mutation(op) || matches!(op, STAT_AT | READ_DIRECTORY | RESOLVE_PATH)
 }
 
 pub fn mount_observation(op: u64) -> bool {
@@ -335,6 +336,16 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
             let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
             if request.token != 0 || request.arg1 == 0
                 || request.arg1 > (IO_BYTES / DIRECTORY_ENTRY_BYTES) as u64
+                || request.namespace_id == 0 || request.namespace_generation == 0
+                || request.receipt_id == 0 || request.receipt_generation == 0
+                || path.is_empty() || path.len() > super::MAX_PATH_BYTES || path.as_bytes().contains(&0)
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
+        RESOLVE_PATH => {
+            let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
+            if request.token != 0 || request.arg0 > 1 || request.arg1 != 0
                 || request.namespace_id == 0 || request.namespace_generation == 0
                 || request.receipt_id == 0 || request.receipt_generation == 0
                 || path.is_empty() || path.len() > super::MAX_PATH_BYTES || path.as_bytes().contains(&0)
@@ -645,6 +656,10 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
         return Ok(());
     }
     match reply.op {
+        RESOLVE_PATH if reply.result1 == 0 && reply.result0 == reply.length as u64
+            && reply.length <= super::MAX_PATH_BYTES && reply.payload.starts_with(b"/")
+            && !reply.payload.contains(&0) && core::str::from_utf8(reply.payload).is_ok() => {}
+        RESOLVE_PATH => return Err(ProtocolError::Encoding),
         READ_DIRECTORY => {
             if reply.result1 != 0 || reply.length % DIRECTORY_ENTRY_BYTES != 0
                 || reply.result0 != (reply.length / DIRECTORY_ENTRY_BYTES) as u64

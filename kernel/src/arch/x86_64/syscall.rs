@@ -3408,14 +3408,15 @@ fn thread_spawn(frame: &mut SyscallFrame, shared_descriptors: bool) -> u64 {
         return u64::MAX - 1;
     }
     #[cfg(feature = "vfs_c2e_candidate")]
-    if shared_descriptors || (0..3).any(|fd| {
-        thread.fd_table.get(fd).is_some_and(|entry| entry.handle.is_service())
-    }) {
+    {
         use crate::ipc::vfs_registration::worker::{self, Launch};
         match worker::required(&sched) {
             Err(_) => return u64::MAX - 1,
             Ok(false) if shared_descriptors => thread.vfs_shared_cwd_join_allowed = true,
-            Ok(false) => return u64::MAX - 1,
+            Ok(false) if (0..3).any(|fd| {
+                thread.fd_table.get(fd).is_some_and(|entry| entry.handle.is_service())
+            }) => return u64::MAX - 1,
+            Ok(false) => {}
             Ok(true) => {
                 let Some(hhdm) = crate::HHDM_REQ.response().map(|response| VirtAddr::new(response.offset))
                 else {
@@ -6563,6 +6564,25 @@ fn sys_resolve_path(frame: &mut SyscallFrame) -> u64 {
     };
     if path.is_empty() {
         return ERR_NOENT;
+    }
+    #[cfg(feature = "vfs_c2e_candidate")]
+    if file_open_routed() || (downloads_cwd() && !path.starts_with('/')) {
+        return service_file(
+            frame, crate::ipc::FileOperation::ResolvePath { path, directory: frame.r10 != 0 },
+            None, None, |frame, mut done| {
+                if done.errno != 0 {
+                    return service_errno_raw(done.errno, false);
+                }
+                if done.payload.len() as u64 >= frame.rdx {
+                    return ERR_ERANGE;
+                }
+                if done.payload.try_reserve(1).is_err() {
+                    return ERR_ENOMEM;
+                }
+                done.payload.push(0);
+                copy_to_user(frame.rsi, &done.payload).map_or_else(|error| error, |_| done.result0)
+            },
+        );
     }
     ERR_EIO
 }

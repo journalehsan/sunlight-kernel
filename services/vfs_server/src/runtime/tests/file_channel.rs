@@ -515,6 +515,21 @@ fn boot_root_seed_precedes_registration_and_writable_service_publication() {
         current: None,
         replies: 0,
     };
+    let home = b"/home/user/Documents/../Music";
+    let as_user = |op, arg0, arg1, path| api::Request {
+        uid: 1000,
+        gid: 1000,
+        ..request(op, 0, arg0, arg1, path)
+    };
+    let resolved = drive(&mut runtime, &mut channel, as_user(api::RESOLVE_PATH, 1, 0, home));
+    assert_eq!(resolved.errno, 0);
+    assert_eq!(resolved.payload, b"/home/user/Music");
+    assert_eq!(drive(&mut runtime, &mut channel,
+        as_user(api::RESOLVE_PATH, 1, 0, b"/root")).errno, 13);
+    assert_eq!(drive(&mut runtime, &mut channel,
+        as_user(api::MKDIR, 0o700, 0, b"/home/user/Documents/guest")).errno, 0);
+    assert_eq!(drive(&mut runtime, &mut channel,
+        request(api::MKDIR, 0, 0o700, 0, b"/home/user/Documents/foreign")).errno, 13);
     let reply = drive(
         &mut runtime,
         &mut channel,
