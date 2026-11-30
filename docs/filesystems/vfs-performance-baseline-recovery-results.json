@@ -1,0 +1,2159 @@
+{
+  "status": "PARTIAL",
+  "revision": "3892c49d367ba02cb58b78de71851079c7e78f6a",
+  "historical_ledger": "docs/filesystems/vfs-post-migration-baseline-results.json",
+  "unchanged_release_kernel": {
+    "path": "target/vfs-c2k8/release.elf",
+    "bytes": 292274592,
+    "sha256": "f9bf0623ced723b0d61e2354ce33590c938f7eccfb36e4ab60d9ad0b8f6d8dfc"
+  },
+  "historical_debug_kernel": {
+    "path": "target/vfs-c2k8/debug.elf",
+    "bytes": 323860336,
+    "sha256": "b20ec828c63f4c2d494c4d82793d282db4d5d27713c5461575265ed4b23ee775",
+    "performance": "NOT_RUN"
+  },
+  "compatbench": {
+    "status": "PARTIAL",
+    "original": {
+      "status": "FAIL",
+      "pathname": "/mnt/bench",
+      "elf": {
+        "path": "target/vfs-c2k8/bench.elf",
+        "bytes": 717672,
+        "sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e"
+      },
+      "fat_readback": {
+        "path": "target/vfs-c2k8/bios-2/bench.readback",
+        "bytes": 717672,
+        "sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e"
+      },
+      "raw": "target/vfs-c2k8/bios-2",
+      "acquisition_errno": 5,
+      "open_deadline_ticks": 500,
+      "tick_hz": 100,
+      "max_executable_bytes": 3145728,
+      "snapshot_slots": 1,
+      "kernel_buffer_slots": 1,
+      "chunk_bytes": 4096
+    },
+    "diagnostic": {
+      "evidence": "target/vfs-c2k8a/acquisition",
+      "launch": "qemu-system-x86_64 -m 2048M -smp 2 -cpu max -display none -no-reboot -nic none -boot d -cdrom target/vfs-c2k8a/acquisition/guest.iso -serial file:target/vfs-c2k8a/acquisition/serial.log -qmp unix:target/vfs-c2k8a/acquisition/qmp.sock,server=on,wait=off -drive file=target/vfs-c2k8a/acquisition/state.raw,format=raw,if=none,id=state,cache=writeback -device virtio-blk-pci,drive=state,disable-modern=on,addr=0xa -drive file=target/vfs-c2k8a/acquisition/aux.raw,format=raw,if=none,id=aux,cache=writeback -device virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb -accel tcg",
+      "benchmark-error.txt": "/bin/sh /mnt/bench.sh: exit 1: sshl: spawn failed (Failed)\\nsshl: native I/O: Failed\\n",
+      "benchmark-extract.log": "mcopy: File \"::report\" not found",
+      "status": "PASS",
+      "benchmark_execution": "FAIL",
+      "kernel": {
+        "path": "target/vfs-c2k8a/trace.elf",
+        "bytes": 292274592,
+        "sha256": "c6f0d53a24b758d654bcf79bf4954acbfd6202b061bc3aeca3ace53a48375308"
+      },
+      "request_id": 92,
+      "operation": "executable_open",
+      "expired_at_ticks": 500,
+      "errno": 5,
+      "token": 0,
+      "size": 0,
+      "source_patch": "target/vfs-c2k8a/acquisition-trace.patch",
+      "build_log": "target/vfs-c2k8a/trace-build.log"
+    },
+    "first_package": {
+      "evidence": "target/vfs-c2k8a/compat",
+      "launch": "qemu-system-x86_64 -m 2048M -smp 2 -cpu max -display none -no-reboot -nic none -boot d -cdrom target/vfs-c2k8a/compat/guest.iso -serial file:target/vfs-c2k8a/compat/serial.log -qmp unix:target/vfs-c2k8a/compat/qmp.sock,server=on,wait=off -drive file=target/vfs-c2k8a/compat/state.raw,format=raw,if=none,id=state,cache=writeback -device virtio-blk-pci,drive=state,disable-modern=on,addr=0xa -drive file=target/vfs-c2k8a/compat/aux.raw,format=raw,if=none,id=aux,cache=writeback -device virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb -accel tcg",
+      "benchmark-error.txt": "/bin/sh /mnt/bench.sh: exit 127: sshl: command not found: /bin/compatbench\\n",
+      "benchmark-extract.log": "mcopy: File \"::users/0/report\" not found",
+      "status": "FAIL",
+      "pathname": "/bin/compatbench",
+      "shell_exit": 127,
+      "kernel": {
+        "path": "target/vfs-c2k8a/compat.elf",
+        "bytes": 297714080,
+        "sha256": "0200c190f07a41b7cbe9d7dbe7afb1e129ff8f26c601347d2601fd55468ffcc6"
+      }
+    },
+    "corrected_package": {
+      "evidence": "target/vfs-c2k8a/compat-fixed",
+      "launch": "qemu-system-x86_64 -m 2048M -smp 2 -cpu max -display none -no-reboot -nic none -boot d -cdrom target/vfs-c2k8a/compat-fixed/guest.iso -serial file:target/vfs-c2k8a/compat-fixed/serial.log -qmp unix:target/vfs-c2k8a/compat-fixed/qmp.sock,server=on,wait=off -drive file=target/vfs-c2k8a/compat-fixed/state.raw,format=raw,if=none,id=state,cache=writeback -device virtio-blk-pci,drive=state,disable-modern=on,addr=0xa -drive file=target/vfs-c2k8a/compat-fixed/aux.raw,format=raw,if=none,id=aux,cache=writeback -device virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb -accel tcg",
+      "status": "PARTIAL",
+      "pathname": "/bin/compatbench",
+      "execution": "PASS",
+      "shutdown": "PASS",
+      "closed_fat_checks": "PASS",
+      "guest_binary_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+      "report": "target/vfs-c2k8a/compat-fixed/benchmark-report.json",
+      "report_sha256": "9b0c7b1b512c56604b7e83c3fa7da1593de04e6c6f22df35116713644432b6b4",
+      "workloads": {
+        "getpid": {"status": "PASS", "median_ns_per_op": 3460, "iqr_ns_per_op": 120, "ops_per_batch": 500000, "elapsed_ns": [1750000000, 1690000000, 2650000000, 1730000000, 1670000000]},
+        "cpu": {"status": "FAIL", "reason": "clock resolution"},
+        "filesystem": {"status": "FAIL", "reason": "clock resolution"},
+        "ipc": {"status": "BLOCKED", "reason": "fork ENOSYS"}
+      },
+      "kernel": {
+        "path": "target/vfs-c2k8a/compat-fixed.elf",
+        "bytes": 298430880,
+        "sha256": "4ca32601c505f3283696a1afedcb4ec42b960d10b8c8eea9592ddc83bbd3a10f"
+      },
+      "build_log": "target/vfs-c2k8a/compat-fixed-build.log"
+    }
+  },
+  "historical_write": {
+    "status": "PARTIAL",
+    "raw": "target/vfs-c2k8/bios-fs-retry",
+    "last_completed_report": {
+      "workload": "open_close",
+      "sample": 4,
+      "pairs": 1000,
+      "elapsed_ns": 3770000000
+    },
+    "first_outstanding": {
+      "workload": "sequential_write",
+      "sample": -2,
+      "requested_count": 256,
+      "bytes_per_op": 4096
+    },
+    "timeout_host_seconds": 150,
+    "observed_file_bytes": 782336,
+    "observed_pages": 191,
+    "exact_completed_syscalls": null,
+    "helios": "NOT_RUN"
+  },
+  "historical_alpine": {
+    "status": "NOT_RUN",
+    "original_environment": "docs/audit/benchmark/environment.json"
+  },
+  "sample_fields": [
+    "workload",
+    "sample",
+    "completed_ops",
+    "bytes_per_op",
+    "elapsed_ns",
+    "status"
+  ],
+  "timing_tick_ns": 10000000,
+  "runs": {
+    "fat-retry": {
+      "evidence": "target/vfs-c2k8a/fat-retry",
+      "launch": "qemu-system-x86_64 -m 2048M -smp 2 -cpu max -display none -no-reboot -nic none -boot d -cdrom target/vfs-c2k8a/fat-retry/guest.iso -serial file:target/vfs-c2k8a/fat-retry/serial.log -qmp unix:target/vfs-c2k8a/fat-retry/qmp.sock,server=on,wait=off -drive file=target/vfs-c2k8a/fat-retry/state.raw,format=raw,if=none,id=state,cache=writeback -device virtio-blk-pci,drive=state,disable-modern=on,addr=0xa -drive file=target/vfs-c2k8a/fat-retry/aux.raw,format=raw,if=none,id=aux,cache=writeback -device virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb -accel tcg",
+      "benchmark-extract.log": "",
+      "profile": "release",
+      "instrumented": false,
+      "backend": "fat",
+      "warmups_requested": 2,
+      "timed_batches_requested": 5,
+      "boot": "PASS",
+      "shutdown": "PASS",
+      "closed_fat_checks": "PASS",
+      "abi": {
+        "native": {
+          "elf": {
+            "path": "target/vfs-c2k8a/fat-retry/native.elf",
+            "bytes": 9656,
+            "sha256": "adb8531be2ae5e470948c172124a393c2e52e4b854ec28498eff0ae840f6ca11"
+          },
+          "workloads": {
+            "getpid": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 500000,
+              "median_ns_per_op": 2500.0,
+              "range_ns_per_op": [
+                2400.0,
+                2500.0
+              ],
+              "samples": [
+                [
+                  0,
+                  -2,
+                  100000,
+                  0,
+                  240000000,
+                  0
+                ],
+                [
+                  0,
+                  -1,
+                  100000,
+                  0,
+                  240000000,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  100000,
+                  0,
+                  240000000,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  100000,
+                  0,
+                  250000000,
+                  0
+                ],
+                [
+                  0,
+                  2,
+                  100000,
+                  0,
+                  250000000,
+                  0
+                ],
+                [
+                  0,
+                  3,
+                  100000,
+                  0,
+                  250000000,
+                  0
+                ],
+                [
+                  0,
+                  4,
+                  100000,
+                  0,
+                  240000000,
+                  0
+                ]
+              ]
+            },
+            "open_close": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 320,
+              "median_ns_per_op": 2343750.0,
+              "range_ns_per_op": [
+                2187500.0,
+                2500000.0
+              ],
+              "samples": [
+                [
+                  1,
+                  -2,
+                  64,
+                  0,
+                  130000000,
+                  0
+                ],
+                [
+                  1,
+                  -1,
+                  64,
+                  0,
+                  130000000,
+                  0
+                ],
+                [
+                  1,
+                  0,
+                  64,
+                  0,
+                  140000000,
+                  0
+                ],
+                [
+                  1,
+                  1,
+                  64,
+                  0,
+                  160000000,
+                  0
+                ],
+                [
+                  1,
+                  2,
+                  64,
+                  0,
+                  140000000,
+                  0
+                ],
+                [
+                  1,
+                  3,
+                  64,
+                  0,
+                  160000000,
+                  0
+                ],
+                [
+                  1,
+                  4,
+                  64,
+                  0,
+                  150000000,
+                  0
+                ]
+              ]
+            },
+            "sequential_write": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": 10000000.0,
+              "range_ns_per_op": [
+                7500000.0,
+                10000000.0
+              ],
+              "samples": [
+                [
+                  2,
+                  -2,
+                  4,
+                  4096,
+                  80000000,
+                  0
+                ],
+                [
+                  2,
+                  -1,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  4,
+                  4096,
+                  40000000,
+                  0
+                ],
+                [
+                  2,
+                  1,
+                  4,
+                  4096,
+                  40000000,
+                  0
+                ],
+                [
+                  2,
+                  2,
+                  4,
+                  4096,
+                  40000000,
+                  0
+                ],
+                [
+                  2,
+                  3,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ],
+                [
+                  2,
+                  4,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ]
+              ]
+            },
+            "sequential_read": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  3,
+                  -2,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  -1,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  0,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  1,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  2,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  3,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  4,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ]
+              ]
+            },
+            "pathname_stat": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 160,
+              "median_ns_per_op": 2187500.0,
+              "range_ns_per_op": [
+                1875000.0,
+                2500000.0
+              ],
+              "samples": [
+                [
+                  4,
+                  -2,
+                  32,
+                  0,
+                  70000000,
+                  0
+                ],
+                [
+                  4,
+                  -1,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ],
+                [
+                  4,
+                  0,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ],
+                [
+                  4,
+                  1,
+                  32,
+                  0,
+                  70000000,
+                  0
+                ],
+                [
+                  4,
+                  2,
+                  32,
+                  0,
+                  80000000,
+                  0
+                ],
+                [
+                  4,
+                  3,
+                  32,
+                  0,
+                  70000000,
+                  0
+                ],
+                [
+                  4,
+                  4,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ]
+              ]
+            },
+            "directory_enum": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 80,
+              "median_ns_per_op": 1250000.0,
+              "range_ns_per_op": [
+                1250000.0,
+                2500000.0
+              ],
+              "samples": [
+                [
+                  5,
+                  -2,
+                  16,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  5,
+                  -1,
+                  16,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  5,
+                  0,
+                  16,
+                  0,
+                  30000000,
+                  0
+                ],
+                [
+                  5,
+                  1,
+                  16,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  5,
+                  2,
+                  16,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  5,
+                  3,
+                  16,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  5,
+                  4,
+                  16,
+                  0,
+                  20000000,
+                  0
+                ]
+              ]
+            },
+            "file_sync": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 40,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  6,
+                  -2,
+                  8,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  6,
+                  -1,
+                  8,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  6,
+                  0,
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  6,
+                  1,
+                  8,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  6,
+                  2,
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  6,
+                  3,
+                  8,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  6,
+                  4,
+                  8,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            },
+            "cpu_recurrence": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 25000000,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  7,
+                  -2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  -1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  0,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  3,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  4,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ]
+              ]
+            }
+          }
+        },
+        "helios": {
+          "elf": {
+            "path": "target/vfs-c2k8a/fat-retry/helios.elf",
+            "bytes": 9656,
+            "sha256": "e33afa419d1ed289265601adaae81d31600adc8303cf0fc0df49f3e0dd04b6cb"
+          },
+          "workloads": {
+            "getpid": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 500000,
+              "median_ns_per_op": 3100.0,
+              "range_ns_per_op": [
+                2800.0,
+                3200.0
+              ],
+              "samples": [
+                [
+                  0,
+                  -2,
+                  100000,
+                  0,
+                  310000000,
+                  0
+                ],
+                [
+                  0,
+                  -1,
+                  100000,
+                  0,
+                  310000000,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  100000,
+                  0,
+                  310000000,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  100000,
+                  0,
+                  310000000,
+                  0
+                ],
+                [
+                  0,
+                  2,
+                  100000,
+                  0,
+                  300000000,
+                  0
+                ],
+                [
+                  0,
+                  3,
+                  100000,
+                  0,
+                  280000000,
+                  0
+                ],
+                [
+                  0,
+                  4,
+                  100000,
+                  0,
+                  320000000,
+                  0
+                ]
+              ]
+            },
+            "open_close": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 320,
+              "median_ns_per_op": 2343750.0,
+              "range_ns_per_op": [
+                2187500.0,
+                2812500.0
+              ],
+              "samples": [
+                [
+                  1,
+                  -2,
+                  64,
+                  0,
+                  150000000,
+                  0
+                ],
+                [
+                  1,
+                  -1,
+                  64,
+                  0,
+                  140000000,
+                  0
+                ],
+                [
+                  1,
+                  0,
+                  64,
+                  0,
+                  180000000,
+                  0
+                ],
+                [
+                  1,
+                  1,
+                  64,
+                  0,
+                  150000000,
+                  0
+                ],
+                [
+                  1,
+                  2,
+                  64,
+                  0,
+                  160000000,
+                  0
+                ],
+                [
+                  1,
+                  3,
+                  64,
+                  0,
+                  140000000,
+                  0
+                ],
+                [
+                  1,
+                  4,
+                  64,
+                  0,
+                  140000000,
+                  0
+                ]
+              ]
+            },
+            "sequential_write": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": 7500000.0,
+              "range_ns_per_op": [
+                7500000.0,
+                10000000.0
+              ],
+              "samples": [
+                [
+                  2,
+                  -2,
+                  4,
+                  4096,
+                  170000000,
+                  0
+                ],
+                [
+                  2,
+                  -1,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ],
+                [
+                  2,
+                  1,
+                  4,
+                  4096,
+                  40000000,
+                  0
+                ],
+                [
+                  2,
+                  2,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ],
+                [
+                  2,
+                  3,
+                  4,
+                  4096,
+                  30000000,
+                  0
+                ],
+                [
+                  2,
+                  4,
+                  4,
+                  4096,
+                  40000000,
+                  0
+                ]
+              ]
+            },
+            "sequential_read": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  3,
+                  -2,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  -1,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  0,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  1,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  2,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  3,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  4,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ]
+              ]
+            },
+            "pathname_stat": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 160,
+              "median_ns_per_op": 1875000.0,
+              "range_ns_per_op": [
+                1875000.0,
+                2500000.0
+              ],
+              "samples": [
+                [
+                  4,
+                  -2,
+                  32,
+                  0,
+                  70000000,
+                  0
+                ],
+                [
+                  4,
+                  -1,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ],
+                [
+                  4,
+                  0,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ],
+                [
+                  4,
+                  1,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ],
+                [
+                  4,
+                  2,
+                  32,
+                  0,
+                  60000000,
+                  0
+                ],
+                [
+                  4,
+                  3,
+                  32,
+                  0,
+                  80000000,
+                  0
+                ],
+                [
+                  4,
+                  4,
+                  32,
+                  0,
+                  80000000,
+                  0
+                ]
+              ]
+            },
+            "directory_enum": {
+              "status": "FAIL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 0,
+              "timed_completed_ops": 0,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  5,
+                  -2,
+                  0,
+                  0,
+                  0,
+                  -21
+                ]
+              ]
+            },
+            "file_sync": {
+              "status": "FAIL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 0,
+              "timed_completed_ops": 0,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  6,
+                  -2,
+                  0,
+                  0,
+                  0,
+                  -38
+                ]
+              ]
+            },
+            "cpu_recurrence": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 25000000,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  7,
+                  -2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  -1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  0,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  3,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  4,
+                  5000000,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tmpfs": {
+      "evidence": "target/vfs-c2k8a/tmpfs",
+      "launch": "qemu-system-x86_64 -m 2048M -smp 2 -cpu max -display none -no-reboot -nic none -boot d -cdrom target/vfs-c2k8a/tmpfs/guest.iso -serial file:target/vfs-c2k8a/tmpfs/serial.log -qmp unix:target/vfs-c2k8a/tmpfs/qmp.sock,server=on,wait=off -drive file=target/vfs-c2k8a/tmpfs/state.raw,format=raw,if=none,id=state,cache=writeback -device virtio-blk-pci,drive=state,disable-modern=on,addr=0xa -drive file=target/vfs-c2k8a/tmpfs/aux.raw,format=raw,if=none,id=aux,cache=writeback -device virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb -accel tcg",
+      "benchmark-extract.log": "",
+      "profile": "release",
+      "instrumented": false,
+      "backend": "tmpfs",
+      "warmups_requested": 2,
+      "timed_batches_requested": 5,
+      "boot": "PASS",
+      "shutdown": "PASS",
+      "closed_fat_checks": "PASS",
+      "abi": {
+        "native": {
+          "elf": {
+            "path": "target/vfs-c2k8a/tmpfs/native.elf",
+            "bytes": 9624,
+            "sha256": "1e64feef164cd0440f10ffdc0cce10a8fcf3ae97dcf803f0dca27a7105fb4d51"
+          },
+          "workloads": {
+            "getpid": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 500000,
+              "median_ns_per_op": 2500.0,
+              "range_ns_per_op": [
+                2400.0,
+                2600.0
+              ],
+              "samples": [
+                [
+                  0,
+                  -2,
+                  100000,
+                  0,
+                  230000000,
+                  0
+                ],
+                [
+                  0,
+                  -1,
+                  100000,
+                  0,
+                  230000000,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  100000,
+                  0,
+                  250000000,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  100000,
+                  0,
+                  260000000,
+                  0
+                ],
+                [
+                  0,
+                  2,
+                  100000,
+                  0,
+                  250000000,
+                  0
+                ],
+                [
+                  0,
+                  3,
+                  100000,
+                  0,
+                  240000000,
+                  0
+                ],
+                [
+                  0,
+                  4,
+                  100000,
+                  0,
+                  240000000,
+                  0
+                ]
+              ]
+            },
+            "open_close": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 320,
+              "median_ns_per_op": 468750.0,
+              "range_ns_per_op": [
+                468750.0,
+                625000.0
+              ],
+              "samples": [
+                [
+                  1,
+                  -2,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  -1,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  0,
+                  64,
+                  0,
+                  30000000,
+                  0
+                ],
+                [
+                  1,
+                  1,
+                  64,
+                  0,
+                  30000000,
+                  0
+                ],
+                [
+                  1,
+                  2,
+                  64,
+                  0,
+                  30000000,
+                  0
+                ],
+                [
+                  1,
+                  3,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  4,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ]
+              ]
+            },
+            "sequential_write": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  2,
+                  -2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  -1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  3,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  4,
+                  4,
+                  4096,
+                  0,
+                  0
+                ]
+              ]
+            },
+            "sequential_read": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  3,
+                  -2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  -1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  0,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  3,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  4,
+                  4,
+                  4096,
+                  0,
+                  0
+                ]
+              ]
+            },
+            "pathname_stat": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 160,
+              "median_ns_per_op": 625000.0,
+              "range_ns_per_op": [
+                625000.0,
+                625000.0
+              ],
+              "samples": [
+                [
+                  4,
+                  -2,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  -1,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  0,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  1,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  2,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  3,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  4,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ]
+              ]
+            },
+            "directory_enum": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 80,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  5,
+                  -2,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  5,
+                  -1,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  5,
+                  0,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  5,
+                  1,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  5,
+                  2,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  5,
+                  3,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  5,
+                  4,
+                  16,
+                  0,
+                  10000000,
+                  0
+                ]
+              ]
+            },
+            "file_sync": {
+              "status": "FAIL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 0,
+              "timed_completed_ops": 0,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  6,
+                  -2,
+                  0,
+                  0,
+                  0,
+                  -17
+                ]
+              ]
+            },
+            "cpu_recurrence": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 25000000,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  7,
+                  -2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  -1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  0,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  2,
+                  5000000,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  7,
+                  3,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  4,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ]
+              ]
+            }
+          }
+        },
+        "helios": {
+          "elf": {
+            "path": "target/vfs-c2k8a/tmpfs/helios.elf",
+            "bytes": 9624,
+            "sha256": "f2967d1a11100e846d51ef6871bf928877a835660608fddeea690acf443de90f"
+          },
+          "workloads": {
+            "getpid": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 500000,
+              "median_ns_per_op": 3000.0,
+              "range_ns_per_op": [
+                2800.0,
+                3100.0
+              ],
+              "samples": [
+                [
+                  0,
+                  -2,
+                  100000,
+                  0,
+                  290000000,
+                  0
+                ],
+                [
+                  0,
+                  -1,
+                  100000,
+                  0,
+                  290000000,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  100000,
+                  0,
+                  310000000,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  100000,
+                  0,
+                  280000000,
+                  0
+                ],
+                [
+                  0,
+                  2,
+                  100000,
+                  0,
+                  310000000,
+                  0
+                ],
+                [
+                  0,
+                  3,
+                  100000,
+                  0,
+                  300000000,
+                  0
+                ],
+                [
+                  0,
+                  4,
+                  100000,
+                  0,
+                  290000000,
+                  0
+                ]
+              ]
+            },
+            "open_close": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 320,
+              "median_ns_per_op": 625000.0,
+              "range_ns_per_op": [
+                468750.0,
+                625000.0
+              ],
+              "samples": [
+                [
+                  1,
+                  -2,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  -1,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  0,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  1,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  2,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  3,
+                  64,
+                  0,
+                  40000000,
+                  0
+                ],
+                [
+                  1,
+                  4,
+                  64,
+                  0,
+                  30000000,
+                  0
+                ]
+              ]
+            },
+            "sequential_write": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  2,
+                  -2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  -1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  3,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  4,
+                  4,
+                  4096,
+                  0,
+                  0
+                ]
+              ]
+            },
+            "sequential_read": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 20,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  3,
+                  -2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  -1,
+                  4,
+                  4096,
+                  10000000,
+                  0
+                ],
+                [
+                  3,
+                  0,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  1,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  2,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  3,
+                  4,
+                  4096,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  4,
+                  4,
+                  4096,
+                  0,
+                  0
+                ]
+              ]
+            },
+            "pathname_stat": {
+              "status": "PASS",
+              "timing_resolved_for_bounded_diagnostic": true,
+              "timed_batches": 5,
+              "timed_completed_ops": 160,
+              "median_ns_per_op": 937500.0,
+              "range_ns_per_op": [
+                625000.0,
+                937500.0
+              ],
+              "samples": [
+                [
+                  4,
+                  -2,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  -1,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  0,
+                  32,
+                  0,
+                  30000000,
+                  0
+                ],
+                [
+                  4,
+                  1,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  2,
+                  32,
+                  0,
+                  20000000,
+                  0
+                ],
+                [
+                  4,
+                  3,
+                  32,
+                  0,
+                  30000000,
+                  0
+                ],
+                [
+                  4,
+                  4,
+                  32,
+                  0,
+                  30000000,
+                  0
+                ]
+              ]
+            },
+            "directory_enum": {
+              "status": "FAIL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 0,
+              "timed_completed_ops": 0,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  5,
+                  -2,
+                  0,
+                  0,
+                  0,
+                  -21
+                ]
+              ]
+            },
+            "file_sync": {
+              "status": "FAIL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 0,
+              "timed_completed_ops": 0,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  6,
+                  -2,
+                  0,
+                  0,
+                  0,
+                  -38
+                ]
+              ]
+            },
+            "cpu_recurrence": {
+              "status": "PARTIAL",
+              "timing_resolved_for_bounded_diagnostic": false,
+              "timed_batches": 5,
+              "timed_completed_ops": 25000000,
+              "median_ns_per_op": null,
+              "range_ns_per_op": null,
+              "samples": [
+                [
+                  7,
+                  -2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  -1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  0,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  1,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  2,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  3,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ],
+                [
+                  7,
+                  4,
+                  5000000,
+                  0,
+                  10000000,
+                  0
+                ]
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "attribution": {
+    "status": "PARTIAL",
+    "stage_timing": "NOT_RUN",
+    "cpu_vs_wait": "NOT_RUN",
+    "native_fat_minus_tmpfs_median_ns": 1875000,
+    "helios_fat_minus_tmpfs_median_ns": 1718750
+  },
+  "memory": {
+    "status": "PARTIAL",
+    "profile": "ordinary authenticated TTY",
+    "stabilization_seconds": 15,
+    "used_mib": 483,
+    "managed_mib": 1765,
+    "zram_pages": 0,
+    "zram_payload_bytes": 0,
+    "zram_allocated_bytes": 0,
+    "kernel_image_reserved_frames": 74368,
+    "embedded_ramfs_kib": 150571,
+    "separate_boot_module": false,
+    "shutdown_retained_dma_bytes": 40960,
+    "shutdown_reclaimed_dma_bytes": 0,
+    "live_owner_census": "NOT_RUN",
+    "desktop": "NOT_RUN",
+    "server": "BLOCKED"
+  },
+  "validation": {
+    "c2k7f": "PASS (retained)",
+    "initial_runner": "FAIL (sandbox QMP bind)",
+    "ordinary_release_guarded_shutdown": "PASS",
+    "ownership_guards": {
+      "before": {
+        "strict_findings": 0,
+        "no_growth_additions": 0
+      },
+      "after": {
+        "strict_findings": 0,
+        "no_growth_additions": 0
+      }
+    }
+  }
+}

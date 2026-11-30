@@ -5,6 +5,7 @@ import argparse
 import json
 import pathlib
 import re
+import shlex
 import socket
 import subprocess
 import time
@@ -23,6 +24,13 @@ def seed_workload(work, image, setup):
         setup("mcopy", "-i", str(image), str(path), f"::{name}")
 
     payloads = {
+        "BTOP.CFG": b'use_fstab = False\nonly_physical = False\nshow_io_stat = False\n',
+        "BTOP.SH": (
+            b"mkdir /root/.config\n"
+            b"mkdir /root/.config/btop\n"
+            b"cp /mnt/BTOP.CFG /root/.config/btop/btop.conf || exit $?\n"
+            b"cat /root/.config/btop/btop.conf\n"
+        ),
         "GO.TXT": b"G",
         "RUN.SH": (
             b"mkdir /state/users/0 || exit 11\n"
@@ -42,7 +50,8 @@ def seed_workload(work, image, setup):
     return payloads | {name: (work / name).read_bytes() for name in ("NATIVE.ELF", "HELIOS.ELF")}
 
 
-def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
+def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
+        supported_state=False, live_refresh=False, *, measurements=None):
     work.mkdir()
     iso = work / "guest.iso"
     drives = []
@@ -63,6 +72,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                        "-device", f"virtio-blk-pci,drive={name},disable-modern=on,addr={slot:#x}"]
         if integrated:
             seeded = seed_workload(work, images["aux"], setup)
+        if measurements:
+            measurements.seed(work, images["aux"], setup)
 
     serial = work / "serial.log"
     monitor = work / "qmp.sock"
@@ -70,12 +81,19 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
     def read():
         return serial.read_text(errors="replace") if serial.exists() else ""
 
-    with (work / "qemu.log").open("wb") as log, subprocess.Popen([
+    qemu = [
         "qemu-system-x86_64", "-m", "2048M", "-smp", str(cpus), "-cpu", "max",
         "-display", "none", "-no-reboot", "-nic", "none", "-boot", "d",
         "-cdrom", str(iso), "-serial", f"file:{serial}",
         "-qmp", f"unix:{monitor},server=on,wait=off", *drives,
-    ], stdout=log, stderr=subprocess.STDOUT) as guest:
+    ]
+    if measurements:
+        qemu += measurements.qemu_options
+        (work / "launch.sh").write_text(shlex.join(qemu) + "\n")
+    started = time.monotonic()
+    with (work / "qemu.log").open("wb") as log, subprocess.Popen(
+        qemu, stdout=log, stderr=subprocess.STDOUT
+    ) as guest:
         def wait(pattern, timeout=45, offset=0):
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
@@ -87,6 +105,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
             raise RuntimeError(f"Missing guest evidence: {pattern}; QEMU status={guest.poll()}")
 
         try:
+            if measurements:
+                measurements.boot(work, read, guest, started)
             wait(r"\[TTY\]  Login screen ready", 120)
             wait(r"\[SESSION-FOUNDATION\] SERVICE_READY PASS")
             wait(r"\[UAC\] Registered as 'uac'")
@@ -128,7 +148,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                             key(keys.get(character, "shift-" + character.lower()
                                          if character.isupper() else character))
 
-                    def command(value, expected=None, quit_key=None):
+                    def command(value, expected=None, quit_key=None, capture="btop",
+                                while_running=None, timeout=45):
                         offset = len(read())
                         foreground = None
                         def foreground_exit():
@@ -144,11 +165,18 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                                 foreground = wait(r"\[EXEC\] " + re.escape(value) + r" fg pid=(\d+)",
                                                   offset=offset)[1]
                                 time.sleep(3)
-                                request("screendump", filename=str(work / "btop.ppm"))
+                                request("screendump", filename=str(work / f"{capture}.ppm"))
+                                if while_running:
+                                    if foreground_exit():
+                                        raise RuntimeError(f"{value}: exited before live observation")
+                                    while_running(foreground)
+                                    if foreground_exit():
+                                        raise RuntimeError(f"{value}: exited during live observation")
                                 if not foreground_exit():
                                     key(quit_key)
                             prefix = re.escape(value) + r" -> "
-                            match = wait(r"\[TTY\]  exit: " + prefix + r"(\d+)", offset=offset)
+                            match = wait(r"\[TTY\]  exit: " + prefix + r"(\d+)",
+                                         timeout=timeout, offset=offset)
                             output = re.search(r"\[TTY\]  cmd: " + prefix + r"(.*)", read()[offset:])
                             if match[1] != "0":
                                 raise RuntimeError(f"{value}: exit {match[1]}: "
@@ -185,6 +213,19 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                         if " /mnt" in inspect_mounts():
                             raise RuntimeError("Manual attachment survived withdrawal")
 
+                    def refresh_btop(pid):
+                        offset = len(read())
+                        key("ctrl-t")
+                        wait(r"sunshell.*(?:registered|ready)|\[TTY-IPC\] shell cap lookup succeeded",
+                             offset=offset)
+                        try:
+                            manual_storage()
+                        finally:
+                            key("ctrl-1")
+                        time.sleep(4)
+                        request("screendump", filename=str(work / "btop-live-withdrawn.ppm"))
+                        print(f"Captured live withdrawal refresh for Btop pid={pid}", flush=True)
+
                     def check(name, run_check):
                         try:
                             run_check()
@@ -201,11 +242,14 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                         key("shift-tab")
                         key("ret")
                     else:
+                        login_started = time.monotonic()
                         key("ret")
                         time.sleep(1)
                         type_text("root")
                         for name in ("tab", "spc", "ret"):
                             key(name)
+                        if measurements:
+                            measurements.session(work, read, guest, started, login_started, command)
                         time.sleep(2)
                         request("screendump", filename=str(work / "login-after.ppm"))
                         wait(r"\[TTY\]  Login success: root")
@@ -218,10 +262,22 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False):
                             check("persistent KV", kv)
                             check("independent Helios", lambda: command(
                                 "/bin/hello-linux", "Hello from Linux musl on SunlightOS!"))
-                            check("authenticated Btop", lambda: command("btop", quit_key="q"))
                             check("shared workload", lambda: command("/bin/sh /mnt/RUN.SH", "shared workload PASS"))
-                            check("protected boot attachment", protected_boot)
-                            check("StorageCtl attach and withdraw", manual_storage)
+                            def btop_capacity():
+                                print(command("/mnt/HELIOS.ELF observe", r"/mnt 512 \d+ \d+ \d+"), flush=True)
+                                command("/bin/sh /mnt/BTOP.SH", r"use_fstab = False")
+                                command("btop", quit_key="q",
+                                        while_running=refresh_btop if live_refresh else None)
+
+                            check("authenticated Btop capacity capture", btop_capacity)
+                            if supported_state:
+                                check("protected state attachment", inspect_mounts)
+                            else:
+                                check("protected boot attachment", protected_boot)
+                            if not live_refresh:
+                                check("StorageCtl attach and withdraw", manual_storage)
+                            check("Btop after withdrawal", lambda: command(
+                                "btop", quit_key="q", capture="btop-withdrawn"))
                         type_text("shutdown\n")
             if guest.wait(timeout=30):
                 raise RuntimeError("Guest exited unsuccessfully")
@@ -285,8 +341,13 @@ if __name__ == "__main__":
     parser.add_argument("elf", type=pathlib.Path)
     parser.add_argument("work", type=pathlib.Path)
     parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
+    parser.add_argument("--supported-state", action="store_true",
+                        help="qualify the supported single protected /state topology")
+    parser.add_argument("--live-refresh", action="store_true",
+                        help="withdraw the auxiliary mount from a second authenticated tab")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--poweroff-only", action="store_true")
     mode.add_argument("--login-shutdown-only", action="store_true")
     args = parser.parse_args()
-    run(args.elf, args.work, args.cpus, args.poweroff_only, args.login_shutdown_only)
+    run(args.elf, args.work, args.cpus, args.poweroff_only, args.login_shutdown_only,
+        args.supported_state, args.live_refresh)

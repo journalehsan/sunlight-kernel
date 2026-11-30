@@ -1,0 +1,29 @@
+{
+  "stage": "VFS-C2K8C2",
+  "attribution": "PASS",
+  "capability_two_retained_16mib_files": "FAIL",
+  "root_cause": {
+    "first_failing_op": "pages.try_reserve(extra) in sunlight-fs/src/tmpfs/storage.rs::reserve_pages",
+    "growth": {"entries_from": 1024, "entries_to": 2048, "bytes_needed_contiguous": 32768},
+    "heap": {"cap": 262144, "alloc": 193496, "free": 68648, "largest_free": 29912, "blocks": 9},
+    "original_error": "FsError::NoMemory",
+    "translation": ["runtime.rs failed() errno 12", "service_errno_raw", "Linux -12", "Native ERR_ENOMEM (-13)"],
+    "classification": "intentional bounded-metadata policy limit",
+    "request": {"id": 15004, "token": 29, "pid": 44}
+  },
+  "cases": {
+    "A": {"result": "PASS", "dirs": ["trace-A", "clean3-A"]},
+    "B": {"result": "PASS", "dirs": ["trace-B", "clean3-B"]},
+    "C": {"result": "FAIL", "failure": "Helios write 1025 raw -12", "dirs": ["trace-C", "trace-C3", "clean3-C"], "native_live_bytes": 16777216, "helios_live_bytes": 4194304},
+    "D": {"result": "FAIL", "failure": "Native write 1025 raw -13", "dirs": ["trace-D", "trace-D3", "clean3-D"], "helios_live_bytes": 16777216, "native_live_bytes": 4194304}
+  },
+  "failure_census": {"tmpfs_frames": 5123, "pool_chunks": 41, "mapped_bytes": 21495808, "quota_used": 20987904, "pmm_free_frames": 319974, "vfs_regions": 5, "pending_ipc": 0, "pool_mmap_fails": 0, "kernel_heap_free_approx": 12642304},
+  "cleanup_census": "PARTIAL: rm exit 0, free/zram in memory.json only",
+  "limits_changed": false,
+  "runtime_code_change_this_stage": false,
+  "invalid_build": {"elf": "clean.elf/clean2.elf", "sha256": "fa93530ac5fdd269ed6ffc58e7ff7064d72f9ba65332ec9941ad935130f2c334", "reason": "stale embedded vfs-server; exact-growth variant failed at 3137 pages"},
+  "hashes": {"clean3": "12a6721b2fabdaee52fdcee87e382a1e975ac3698dd234f1908ea8c733e5312e", "traced": "f1ad308c892f7e35f4a5f5c9fdd5186c6bf23e4fd90269b77ceaf8ad21ac6051", "baseline": "6e0cc60ec0af0214b5f0fa297451320ba0376c074fd55fe8e3e2de6f80de1916"},
+  "guards": {"strict": "PASS 0 refs before and after", "no_growth": "PASS before and after"},
+  "not_run": ["21 parallel descriptor tests", "three release builds", "no-default-features check", "2/4-vCPU", "concurrent allocation stress", "injected pool failure", "retirement with live slots", "FAT executable OPEN timeout", "storage latency attribution"],
+  "committed": false
+}

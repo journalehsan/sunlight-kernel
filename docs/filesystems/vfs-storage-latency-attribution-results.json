@@ -1,0 +1,90 @@
+{
+  "milestone": "VFS-C2K8B",
+  "status": "PARTIAL",
+  "source_head": "3892c49d367ba02cb58b78de71851079c7e78f6a",
+  "raw_directory": "target/vfs-c2k8b",
+  "provenance": {
+    "profile": "release",
+    "qemu": "11.1.3, SeaBIOS, TCG, max, 2 vCPUs, 2048 MiB, dual VirtIO writeback",
+    "ordinary_kernel_sha256": "f9bf0623ced723b0d61e2354ce33590c938f7eccfb36e4ab60d9ad0b8f6d8dfc",
+    "bench_sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e",
+    "bench_size": 717672,
+    "trace_kernel_sha256": "e78d10ea1af9f15303041ce13a939d484a5292941513663c1e8872f8784a4951",
+    "trace_build": "SUNLIGHT_TRUST_LEGACY_STATE=1 CARGO_NET_OFFLINE=true cargo build --package sunlight-kernel --release --features native_document_viewer",
+    "trace_patches": ["target/vfs-c2k8a/acquisition-trace.patch", "target/vfs-c2k8b/service-trace.patch"],
+    "write_elf_sha256": {
+      "tmpfs_native": "31b2f711d59070c4317f968bc2c797c36b2426bebd172d3eb4463453e8bd6def",
+      "tmpfs_helios": "8adbba6d423047a51981351e0eb8efc78e194d4fbfce19bb2701a16a567a5104",
+      "fat_native": "a024d4b46b60723075281a48388c61ae0484ffc4b48ab0cea50076fb4a2385c7",
+      "fat_helios": "78d4f091c4e0886e863a40c4229d75618e987c3a280d248d05ec329e89f43f6f"
+    }
+  },
+  "guards": {
+    "strict_before": "PASS",
+    "no_growth_before": "PASS",
+    "strict_after": "PASS",
+    "no_growth_after": "PASS",
+    "C2K7F": "PASS (prior qualification)"
+  },
+  "acquisition": {
+    "sandbox_attempt": "BLOCKED (QMP socket bind); retried with approval",
+    "first_trace_attempt": "BLOCKED (persistent KV startup prerequisite)",
+    "ordinary_replay": {"workdir": "acquisition-replay", "open": "FAIL", "shell_status": 126, "shutdown": "PASS"},
+    "trace_replay": {
+      "workdir": "acquisition-trusted",
+      "diagnosis": "PASS",
+      "open": "FAIL",
+      "epoch": 1,
+      "request_id": 92,
+      "deadline_ticks": 500,
+      "caller_errno": 5,
+      "last_sampled_completed_offset_before_expiration": 524288,
+      "first_sampled_read_after_expiration": 557056,
+      "last_completed_read_offset": 716800,
+      "reply_accepted": false,
+      "shutdown": "PASS",
+      "retained_dma_bytes": 40960,
+      "reclaimed_dma_bytes": 0
+    }
+  },
+  "write": {
+    "tmpfs_native": {
+      "status": "FAIL",
+      "csv": "write-tmpfs/native.csv",
+      "submitted": 249,
+      "full_returns": 248,
+      "error_returns": 1,
+      "last_result": -13,
+      "returned_bytes": 1015808,
+      "extent_bytes": 1015808,
+      "raw_sync_status": -17,
+      "elapsed_ns": 1080000000,
+      "shutdown": "PASS"
+    },
+    "fat_native": {
+      "status": "PARTIAL",
+      "csv": "write-fat/native.csv",
+      "full_returns": 193,
+      "last_marked_entry": 194,
+      "returned_bytes": 790528,
+      "closed_extent_bytes": 790528,
+      "last_confirmed_sync_after": 192,
+      "last_return_elapsed_ns": 183920000000,
+      "pending_at_cutoff": null,
+      "shutdown": "FAIL (host wait expired)"
+    },
+    "tmpfs_helios": "BLOCKED (executable snapshot mmap)",
+    "fat_helios": "NOT_RUN",
+    "historical_last_return": null
+  },
+  "timing": {
+    "clock": "BSP-only monotonic tick counter, Native and Helios",
+    "resolution_ns": 10000000,
+    "accuracy_gate_minimum_ns": 1000000000,
+    "per_stage_open_close": "NOT_RUN",
+    "cpu_wait_split": "NOT_RUN",
+    "cold_warm_comparison": "NOT_RUN",
+    "per_request_block_counts_bytes": "NOT_RUN",
+    "dominant_stage": null
+  }
+}

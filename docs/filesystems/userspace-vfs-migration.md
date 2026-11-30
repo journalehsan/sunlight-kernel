@@ -4172,6 +4172,80 @@ checks passed. Dual protected storage remains **BLOCKED**.
 See the [qualification report](vfs-helios-directory-enumeration-btop-recovery.md)
 and [results ledger](vfs-helios-directory-enumeration-btop-recovery-results.json).
 
+### VFS-C2K7E2 Btop filesystem telemetry
+
+**PARTIAL.** Btop uses mountinfo with application-side admission filters
+and a fixed-width parser. The qualification uses supported per-user
+configuration and preserves the Ring-3 VFS contract. The Native directory
+service-loss gate passed. Dual protected storage remains **BLOCKED**.
+See the [report](vfs-btop-filesystem-telemetry.md) and
+[results ledger](vfs-btop-filesystem-telemetry-results.json).
+
+### VFS-C2K7F supported runtime SMP qualification
+
+**PASS** for ordinary Ring-3 runtime with a single protected `/state`
+attachment at 1, 2 and 4 vCPUs. All three guests passed the same integrated
+workload, Btop `/mnt` telemetry, final ACPI S5 settlement and exact closed
+FAT payload checks. Exact per-Btop accounting remains open. Dual protected
+storage remains **BLOCKED** on boot-media provenance. See the
+[report](vfs-supported-runtime-smp-qualification.md) and
+[results ledger](vfs-supported-runtime-smp-qualification-results.json).
+
+### VFS-C2K8 post-migration engineering baseline
+
+The architecture and supported runtime gates retain their C2K7F **PASS**.
+C2K8 measures the unchanged ordinary path and records source, binary,
+boot, memory and benchmark evidence with separate verdicts in the
+[baseline report](vfs-post-migration-baseline.md) and
+[results ledger](vfs-post-migration-baseline-results.json). Partial and
+failed measurement rows do not qualify new configurations or workloads.
+Dual protected boot media, exact Btop accounting, fixture ports and fresh
+regression replays remain deferred. D3 restoration has not started.
+
+### VFS-C2K8A performance baseline recovery
+
+The [recovery report](vfs-performance-baseline-recovery.md) and
+[results ledger](vfs-performance-baseline-recovery-results.json) preserve
+the original failure, the release acquisition deadline trace and matched
+bounded FAT and in-memory runs. The milestone remains **PARTIAL**. Close
+the long-write boundary, independent repeatability, per-stage timing and
+desktop/server memory gates before tuning. C2K7F ownership and supported
+runtime qualification remain **PASS**. D3 restoration and STACK-2 remain
+deferred.
+
+### VFS-C2K8B storage completion and latency
+
+The [attribution report](vfs-storage-latency-attribution.md) and
+[results ledger](vfs-storage-latency-attribution-results.json) are
+**PARTIAL**. The original executable failure reproduced; explicit WRITE
+returns crossed the historical 191-page boundary on both backends.
+The tmpfs replay hit the VFS process's region limit and the FAT replay
+hit a host cutoff after showing progress. Close the outstanding request
+and per-stage timing gates before tuning. Keep the tmpfs backing proposal
+separate from performance work. C2K7F remains **PASS**.
+
+### VFS-C2K8C userspace region scalability
+
+The [diagnosis and qualification](vfs-userspace-region-scalability.md)
+and [results ledger](vfs-userspace-region-scalability-results.json) track
+the Ring-3 tmpfs backing correction. Keep the kernel ledger unchanged.
+The ordinary release reproduced the 248-write boundary; the replacement
+uses reusable page slots and releases empty mappings. Track focused
+runtime qualification separately from C2K7F, which remains **PASS**.
+The FAT OPEN deadline and per-stage latency attribution remain separate.
+
+### VFS-C2K8C1 Helios allocation and page pool qualification
+
+The [qualification report](vfs-helios-allocation-page-pool-qualification.md)
+and [results ledger](vfs-helios-allocation-page-pool-qualification-results.json)
+record a fresh reproduction of write 1,025 returning `-12`. Qualification
+remains **PARTIAL**. Capture the failed reserve or mapping with its resource
+census, then compare both ABI personalities with identical live-file pressure.
+Require both growth and settlement cycles at 1, 2, and 4 vCPUs and verify
+concurrent allocation, rollback, and retirement before closing this stage.
+Keep allocation policy in Ring 3 and preserve the kernel ledger and executable
+acquisition ceilings. FAT OPEN diagnosis and per-stage latency remain separate.
+
 ### VFS-D3: ZRAM independence and private mappings
 
 Keep ZRAM swap-out, compression, decompression, page-table updates and
@@ -4215,3 +4289,20 @@ Track three separate limitations: restored pages are not re-enrolled in
 reclaim, tmpfs backing frames are outside the anonymous candidate filter, and
 service-backed private mappings still require production qualification. Moving
 tmpfs to ring 3 does not make its backing pages swappable.
+
+## VFS-C2K8C2 outcome and next stage
+
+ENOMEM at Helios write #1025 is attributed (see
+`vfs-enomem-attribution.md`): the tmpfs page index (`Vec<PhysFrame>`, 16 B per
+page) exhausts the fixed 256 KiB ring-3 VFS heap, independent of ABI or order.
+Two retained 16 MiB files cannot fit this bounded-metadata policy.
+
+## VFS-C2K8C3 page-backed metadata
+
+[C2K8C3](vfs-page-backed-metadata-scalability.md) uses the existing Ring-3
+page pool for bounded index segments and rebuilds the embedded VFS from its
+tracked inputs. Matched 1-vCPU cases A–D pass growth and byte-for-byte
+readback, including 32 MiB simultaneously live in both orders. Full
+qualification is partial: complete the phase resource census before the
+2/4-vCPU matrix, native concurrent and injected failures, acquisition with
+large live files, and retirement with live data and metadata slots.

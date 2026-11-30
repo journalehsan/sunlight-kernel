@@ -10,6 +10,7 @@ be documented alongside its subsystem.
 - `audio/` — audio capture, playback, and regression notes.
 - `GUI/` — display protocol, graphical interface, and desktop notes.
 - `ipc/` — IPC, capability, and performance documentation.
+  [Native and Helios performance roadmap](ipc/syscall-and-ipc-performance-roadmap.md)
 - `kernel/` — kernel internals, scheduling, memory, and hardware notes.
 - `libc/` — libc and userspace compatibility work.
 - `networking/` — network services, DNS, TLS, and HTTP notes.

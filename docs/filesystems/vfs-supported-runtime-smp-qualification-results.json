@@ -1,0 +1,82 @@
+{
+  "milestone": "VFS-C2K7F",
+  "status": "PARTIAL",
+  "supported_ordinary_runtime": "PASS",
+  "evidence_root": "target/vfs-c2k7f",
+  "source_head": "3892c49d3",
+  "artifact": {
+    "elf": "trusted.elf",
+    "sha256": "f9bf0623ced723b0d61e2354ce33590c938f7eccfb36e4ab60d9ad0b8f6d8dfc",
+    "build_opt_in": "SUNLIGHT_TRUST_LEGACY_STATE=1",
+    "boot_wrapper": "target/sunlightos.iso",
+    "protected_targets": ["/state"]
+  },
+  "guests": {
+    "1": {"status": "PASS", "log": "smp-1.log", "evidence": "smp-1"},
+    "2": {"status": "PASS", "log": "smp-2.log", "evidence": "smp-2"},
+    "4": {"status": "PASS", "log": "smp-4.log", "evidence": "smp-4"}
+  },
+  "common_guest_evidence": {
+    "serial": "serial.log",
+    "dashboard": "btop.ppm",
+    "dashboard_after_withdrawal_and_relaunch": "btop-withdrawn.ppm",
+    "normal_btop_exit_pids": [51, 66],
+    "mnt_statfs": {"block_bytes": 512, "blocks": 129022, "free": 128979, "available": 128979},
+    "state_statfs": {"block_bytes": 512, "blocks": 129022, "free": 129011, "available": 129011},
+    "settlement": {
+      "status": "PASS",
+      "acpi_s5": true,
+      "descriptions": 0,
+      "references": 0,
+      "active_leases": 0,
+      "committed_attachments": 0,
+      "pending_requests": 0,
+      "pending_flushes": 0,
+      "dma_mapping_users": 0,
+      "unresolved_parents": 0,
+      "dma_retained_bytes_per_parent": 20480,
+      "dma_reclaimed_bytes_per_parent": 0
+    },
+    "closed_fat_and_exact_payloads": {"status": "PASS", "fsck_logs": ["aux.fsck", "state.fsck"]}
+  },
+  "btop": {
+    "status": "PARTIAL",
+    "sha256": "6632acc21bb187f692df3fe09c13a36ce97fe5775698bcc937342603801cce29",
+    "mnt_telemetry": {"status": "PASS", "total_bytes": 66059264, "used_bytes": 22016},
+    "state_linux_abi": "PASS",
+    "state_dashboard_row": "FAIL",
+    "same_process_withdrawal_refresh": {
+      "1": {"status": "PASS", "pid": 51, "log": "live-1.log", "dashboard": "live-1/btop-live-withdrawn.ppm"},
+      "2": "NOT_RUN",
+      "4": "NOT_RUN"
+    },
+    "exact_per_process_acquisition_and_descriptors": "NOT_RUN",
+    "historical_theme_directory_trace": "NOT_RUN"
+  },
+  "regressions": {
+    "strict_before": {"status": "PASS", "findings": 0, "log": "strict-before.log"},
+    "no_growth_before": {"status": "PASS", "additions": 0, "log": "no-growth-before.log"},
+    "strict_after": {"status": "PASS", "findings": 0, "log": "strict-after.log"},
+    "no_growth_after": {"status": "PASS", "additions": 0, "log": "no-growth-after.log"},
+    "host_libraries": {"status": "PASS", "tests": 364, "log": "host.log"},
+    "service": {"status": "PASS", "tests": 101, "log": "service.log"},
+    "registration_and_lifecycle": {"status": "PASS", "tests": 122, "log": "regs.log"},
+    "descriptors": {"status": "PASS", "tests": 21, "threads": 21, "log": "descriptors.log"},
+    "ordinary_release": {"status": "PASS", "log": "ordinary.log"},
+    "isolated_io_release": {"status": "PASS", "log": "isolated.log"},
+    "service_loss_release": {"status": "PASS", "log": "service-loss.log"},
+    "no_default_features": {"status": "PASS", "log": "no-default.log"}
+  },
+  "preserved_failures": {
+    "initial_qmp_bind": {"status": "FAIL", "log": "guest-1/qemu.log"},
+    "prior_milestone": "docs/filesystems/vfs-btop-filesystem-telemetry-results.json"
+  },
+  "deferred": {
+    "dual_protected_storage": {"status": "BLOCKED", "reason": "Verified boot-media provenance is unavailable"},
+    "tmpfs_fixture_port": "PARTIAL",
+    "three_layout_partition_fixture_port": "PARTIAL",
+    "fresh_native_c_cpp": "NOT_RUN",
+    "broader_hosted_libc": {"historical_status": "FAIL", "fresh_run": "NOT_RUN"},
+    "isolated_mapping_and_mount_observation_guests": "NOT_RUN"
+  }
+}

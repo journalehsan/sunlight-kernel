@@ -102,6 +102,26 @@ static void expect(long directory, const char *path, const char *data, long leng
 }
 
 #ifdef HELIOS
+#ifdef ORDINARY
+static void print_capacity(const char *path, long length, const unsigned long *stat)
+{
+    call(WRITE, 1, PTR(path), length, 0);
+    const unsigned int fields[] = {9, 2, 3, 4};
+    for (unsigned int index = 0; index < sizeof(fields) / sizeof(fields[0]); ++index) {
+        char digits[22];
+        unsigned int start = sizeof(digits);
+        unsigned long value = stat[fields[index]];
+        do {
+            digits[--start] = '0' + value % 10;
+            value /= 10;
+        } while (value);
+        digits[--start] = ' ';
+        call(WRITE, 1, PTR(digits + start), sizeof(digits) - start, 0);
+    }
+    call(WRITE, 1, PTR("\n"), 1, 0);
+}
+#endif
+
 static void expect_mounts(void)
 {
     unsigned long stat[15];
@@ -109,9 +129,12 @@ static void expect_mounts(void)
     CHECK(stat[0] == 0x01021994 && stat[1] > 0 && stat[2] > 0
           && stat[3] <= stat[2] && stat[4] == stat[3], 91);
 #ifdef ORDINARY
+    print_capacity("/", 1, stat);
     CHECK(call(137, PTR("/mnt"), PTR(stat), 0, 0) == 0, 85);
     CHECK(stat[0] == 0x4d44 && stat[2] > 0 && stat[3] <= stat[2], 93);
+    print_capacity("/mnt", 4, stat);
     CHECK(call(137, PTR("/state"), PTR(stat), 0, 0) == 0, 94);
+    print_capacity("/state", 6, stat);
 #else
     CHECK(call(137, PTR("/boot/absent-c2k4b"), PTR(stat), 0, 0) == -2, 92);
     CHECK(call(137, PTR("/boot"), PTR(stat), 0, 0) == 0, 85);
@@ -123,6 +146,7 @@ static void expect_mounts(void)
     long length = call(READ, fd, PTR(buffer), sizeof(buffer), 0);
     CHECK(length > 0, 88);
 #ifdef ORDINARY
+    call(WRITE, 1, PTR(buffer), length, 0);
     const char *targets[] = {" /mnt ", " /state "};
 #else
     const char *targets[] = {" /boot "};
@@ -191,8 +215,10 @@ static void expect_directory(const char *path, const char *expected, unsigned ch
 __attribute__((used, noreturn)) void workload(long *stack)
 {
 #if defined(ORDINARY) && defined(HELIOS)
-    (void)stack;
-    expect_mounts();
+    if (stack[0] == 2 && *(const char *)stack[2] == 'o') {
+        expect_mounts();
+        finish(0);
+    }
     expect_directory("/root", ".config", 4);
     expect_directory("/mnt", "GO.TXT", 8);
     expect(-100, "SHARED.TXT", "native+n", 8, MAP_CHECK);

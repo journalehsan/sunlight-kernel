@@ -1,12 +1,85 @@
 use crate::{mode, FsError};
 use alloc::sync::Arc;
-use alloc::vec::Vec;
+use core::mem::{size_of, MaybeUninit};
 use core::sync::atomic::{AtomicUsize, Ordering};
 use sunlight_mm::{allocate_frame, free_frame, phys_to_virt, PhysFrame, PAGE_SIZE};
 
 pub const TMPFS_DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
 pub const TMPFS_DEFAULT_MAX_INODES: usize = 4096;
 pub const TMPFS_PATH_MAX: usize = 4096;
+
+const SEGMENT_ENTRIES: usize =
+    (PAGE_SIZE - size_of::<Option<PhysFrame>>()) / size_of::<PhysFrame>();
+
+#[repr(C)]
+struct PageSegment {
+    previous: Option<PhysFrame>,
+    entries: [MaybeUninit<PhysFrame>; SEGMENT_ENTRIES],
+}
+
+const _: () = assert!(size_of::<PageSegment>() <= PAGE_SIZE);
+
+/// A stack of mapped segments. Only the prefix described by `len` is
+/// initialized; every segment except the tail is full. The links live in the
+/// pages themselves, so the directory needs no heap allocation.
+#[derive(Default)]
+pub(super) struct PageIndex {
+    tail: Option<PhysFrame>,
+    len: usize,
+}
+
+impl PageIndex {
+    fn segment(frame: &PhysFrame) -> *mut PageSegment {
+        phys_to_virt(frame).cast()
+    }
+
+    fn data_ptr(&self, index: usize) -> *mut u8 {
+        assert!(index < self.len);
+        let mut frame = self.tail.as_ref().unwrap();
+        for _ in index / SEGMENT_ENTRIES..(self.len - 1) / SEGMENT_ENTRIES {
+            frame = unsafe { (*Self::segment(frame)).previous.as_ref().unwrap() };
+        }
+        unsafe {
+            phys_to_virt((*Self::segment(frame)).entries[index % SEGMENT_ENTRIES].assume_init_ref())
+        }
+    }
+
+    fn append_zeroed(&mut self, limits: &TmpfsLimits) -> Result<(), FsError> {
+        let slot = self.len % SEGMENT_ENTRIES;
+        let segment_frame = if slot == 0 {
+            Some(allocate_frame().ok_or(FsError::NoMemory)?)
+        } else {
+            None
+        };
+        let data = allocate_frame().ok_or(FsError::NoMemory)?;
+        unsafe { core::ptr::write_bytes(phys_to_virt(&data), 0, PAGE_SIZE) };
+        if let Some(frame) = segment_frame {
+            unsafe {
+                core::ptr::addr_of_mut!((*Self::segment(&frame)).previous).write(self.tail.take());
+            }
+            self.tail = Some(frame);
+            limits.metadata_pages.fetch_add(1, Ordering::AcqRel);
+        }
+        unsafe {
+            (*Self::segment(self.tail.as_ref().unwrap())).entries[slot].write(data);
+        }
+        self.len += 1;
+        Ok(())
+    }
+
+    fn trim(&mut self, count: usize, limits: &TmpfsLimits) {
+        while self.len > count {
+            self.len -= 1;
+            let slot = self.len % SEGMENT_ENTRIES;
+            let segment = Self::segment(self.tail.as_ref().unwrap());
+            free_frame(unsafe { (*segment).entries[slot].assume_init_read() });
+            if slot == 0 {
+                self.tail = unsafe { core::ptr::addr_of!((*segment).previous).read() };
+                limits.metadata_pages.fetch_sub(1, Ordering::AcqRel);
+            }
+        }
+    }
+}
 
 /// Per-mount quotas. Bytes count allocated pages, including reserved capacity.
 /// Embedded read-only initramfs payloads are part of the kernel image and are
@@ -15,6 +88,7 @@ pub struct TmpfsLimits {
     pub max_bytes: usize,
     pub max_inodes: usize,
     used_bytes: AtomicUsize,
+    metadata_pages: AtomicUsize,
     pub(super) used_inodes: AtomicUsize,
 }
 impl TmpfsLimits {
@@ -23,6 +97,7 @@ impl TmpfsLimits {
             max_bytes,
             max_inodes,
             used_bytes: AtomicUsize::new(0),
+            metadata_pages: AtomicUsize::new(0),
             used_inodes: AtomicUsize::new(0),
         }
     }
@@ -60,13 +135,16 @@ impl TmpfsLimits {
     pub fn used_inodes(&self) -> usize {
         self.used_inodes.load(Ordering::Acquire)
     }
+    pub fn metadata_pages(&self) -> usize {
+        self.metadata_pages.load(Ordering::Acquire)
+    }
 }
 
 pub struct TmpfsInode {
     pub id: u64,
     pub mode: u16,
     pub(super) size: usize,
-    pub(super) pages: Vec<PhysFrame>,
+    pub(super) pages: PageIndex,
     pub(super) limits: Arc<TmpfsLimits>,
     pub(super) charged_inode: bool,
 }
@@ -77,7 +155,7 @@ impl TmpfsInode {
             id,
             mode,
             size: 0,
-            pages: Vec::new(),
+            pages: PageIndex::default(),
             limits,
             charged_inode: true,
         })
@@ -86,7 +164,7 @@ impl TmpfsInode {
         self.size
     }
     pub fn allocated_pages(&self) -> usize {
-        self.pages.len()
+        self.pages.len
     }
     pub fn read_at(&self, offset: usize, buffer: &mut [u8]) -> Result<usize, FsError> {
         if self.mode & mode::S_IFDIR != 0 {
@@ -100,7 +178,7 @@ impl TmpfsInode {
             // SAFETY: the frame is exclusively owned, mapped, and pos is in size.
             unsafe {
                 core::ptr::copy_nonoverlapping(
-                    phys_to_virt(&self.pages[pos / PAGE_SIZE]).add(pos % PAGE_SIZE),
+                    self.pages.data_ptr(pos / PAGE_SIZE).add(pos % PAGE_SIZE),
                     buffer.as_mut_ptr().add(done),
                     n,
                 );
@@ -111,30 +189,19 @@ impl TmpfsInode {
     }
     pub(super) fn reserve_pages(&mut self, size: usize) -> Result<(), FsError> {
         let count = size / PAGE_SIZE + usize::from(size % PAGE_SIZE != 0);
-        if count <= self.pages.len() {
+        let original = self.pages.len;
+        if count <= original {
             return Ok(());
         }
-        let extra = count - self.pages.len();
+        let extra = count - original;
         let bytes = extra.checked_mul(PAGE_SIZE).ok_or(FsError::NoSpace)?;
         self.limits.try_alloc_bytes(bytes)?;
-        if self.pages.try_reserve_exact(extra).is_err() {
-            self.limits.free_bytes(bytes);
-            return Err(FsError::NoMemory);
-        }
-        let original = self.pages.len();
         for _ in 0..extra {
-            let Some(frame) = allocate_frame() else {
-                while self.pages.len() > original {
-                    self.pages.pop();
-                }
+            if let Err(error) = self.pages.append_zeroed(&self.limits) {
+                self.pages.trim(original, &self.limits);
                 self.limits.free_bytes(bytes);
-                return Err(FsError::NoMemory);
-            };
-            // SAFETY: a fresh exclusive mapped 4 KiB page. Clear before exposure.
-            unsafe {
-                core::ptr::write_bytes(phys_to_virt(&frame), 0, PAGE_SIZE);
+                return Err(error);
             }
-            self.pages.push(frame);
         }
         Ok(())
     }
@@ -163,7 +230,7 @@ impl TmpfsInode {
             unsafe {
                 core::ptr::copy_nonoverlapping(
                     buffer.as_ptr().add(done),
-                    phys_to_virt(&self.pages[pos / PAGE_SIZE]).add(pos % PAGE_SIZE),
+                    self.pages.data_ptr(pos / PAGE_SIZE).add(pos % PAGE_SIZE),
                     n,
                 );
             }
@@ -181,17 +248,16 @@ impl TmpfsInode {
             self.reserve_pages(size)?;
         }
         let count = size / PAGE_SIZE + usize::from(size % PAGE_SIZE != 0);
-        while self.pages.len() > count {
-            if let Some(frame) = self.pages.pop() {
-                free_frame(frame);
-                self.limits.free_bytes(PAGE_SIZE);
-            }
+        if self.pages.len > count {
+            let released = self.pages.len - count;
+            self.pages.trim(count, &self.limits);
+            self.limits.free_bytes(released * PAGE_SIZE);
         }
         if size % PAGE_SIZE != 0 {
             // Clear the retained tail so later extensions cannot reveal old data.
             unsafe {
                 core::ptr::write_bytes(
-                    phys_to_virt(&self.pages[count - 1]).add(size % PAGE_SIZE),
+                    self.pages.data_ptr(count - 1).add(size % PAGE_SIZE),
                     0,
                     PAGE_SIZE - size % PAGE_SIZE,
                 );
@@ -203,11 +269,88 @@ impl TmpfsInode {
 }
 impl Drop for TmpfsInode {
     fn drop(&mut self) {
-        let bytes = self.pages.len() * PAGE_SIZE;
-        self.pages.clear();
+        let bytes = self.pages.len * PAGE_SIZE;
+        self.pages.trim(0, &self.limits);
         self.limits.free_bytes(bytes);
         if self.charged_inode {
             self.limits.free_inode();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sunlight_mm::testutil::{fail_after, live_frames};
+
+    #[test]
+    fn segment_growth_rolls_back_and_reclaims_slots() {
+        let baseline = live_frames();
+        let boundary = SEGMENT_ENTRIES * PAGE_SIZE;
+        let limits = Arc::new(TmpfsLimits::new(boundary + 3 * PAGE_SIZE, 1));
+        for generation in 1..=3 {
+            let mut inode = TmpfsInode::new(generation, mode::FILE_644, limits.clone()).unwrap();
+            inode.write_at(boundary - 1, b"x", &limits).unwrap();
+            for budget in [0, 1, 2] {
+                fail_after(Some(budget));
+                let result = inode.write_at(boundary + PAGE_SIZE, b"y", &limits);
+                fail_after(None);
+                assert_eq!(result, Err(FsError::NoMemory));
+                assert_eq!(inode.size(), boundary);
+                assert_eq!(limits.used_bytes(), boundary);
+                assert_eq!(limits.metadata_pages(), 1);
+                assert_eq!(live_frames(), baseline + SEGMENT_ENTRIES + 1);
+                let mut retained = [0; 1];
+                assert_eq!(inode.read_at(boundary - 1, &mut retained), Ok(1));
+                assert_eq!(&retained, b"x");
+            }
+            assert_eq!(inode.write_at(boundary + 1, b"y", &limits), Ok(1));
+            let mut output = [0xff; 3];
+            assert_eq!(inode.read_at(boundary - 1, &mut output), Ok(3));
+            assert_eq!(output, [b'x', 0, b'y']);
+            assert_eq!(limits.metadata_pages(), 2);
+            inode.truncate_to(boundary - 1).unwrap();
+            assert_eq!(limits.metadata_pages(), 1);
+            inode.truncate_to(boundary + 2).unwrap();
+            assert_eq!(inode.read_at(boundary - 1, &mut output), Ok(3));
+            assert_eq!(output, [0; 3]);
+            inode.truncate_to(0).unwrap();
+            assert_eq!(limits.metadata_pages(), 0);
+            assert_eq!(limits.used_bytes(), 0);
+            assert_eq!(live_frames(), baseline);
+        }
+    }
+
+    #[test]
+    fn parallel_inodes_share_quota_and_release_all_segments() {
+        let pages = SEGMENT_ENTRIES + 1;
+        let limits = Arc::new(TmpfsLimits::new(4 * pages * PAGE_SIZE, 4));
+        let populated = std::sync::Barrier::new(4);
+        let sampled = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            for id in 1..=4 {
+                let limits = &limits;
+                let populated = &populated;
+                let sampled = &sampled;
+                scope.spawn(move || {
+                    let baseline = live_frames();
+                    let mut inode = TmpfsInode::new(id, mode::FILE_644, limits.clone()).unwrap();
+                    let offset = (pages - 1) * PAGE_SIZE;
+                    inode.write_at(offset, &[id as u8], limits).unwrap();
+                    populated.wait();
+                    assert_eq!(limits.metadata_pages(), 8);
+                    assert_eq!(limits.used_bytes(), 4 * pages * PAGE_SIZE);
+                    let mut output = [0xff; 2];
+                    assert_eq!(inode.read_at(offset - 1, &mut output), Ok(2));
+                    assert_eq!(output, [0, id as u8]);
+                    sampled.wait();
+                    drop(inode);
+                    assert_eq!(live_frames(), baseline);
+                });
+            }
+        });
+        assert_eq!(limits.metadata_pages(), 0);
+        assert_eq!(limits.used_bytes(), 0);
+        assert_eq!(limits.used_inodes(), 0);
     }
 }

@@ -117,7 +117,7 @@ static DEVICED_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/deviced");
 #[cfg(not(any(feature = "native_c_guest", feature = "vfs_c2e_candidate", feature = "boot_resources", feature = "vfs-n1j-test", all(debug_assertions, feature = "vfs_d1b_test"))))]
 static VFS_SERVER_ELF_BYTES: &[u8] =
-    embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-vfs-server");
+    include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-vfs-server"));
 #[cfg(all(feature = "boot_resources", not(feature = "vfs_c2e_candidate"), not(feature = "vfs-n1j-test"), not(all(debug_assertions, feature = "vfs_d1b_test"))))]
 static VFS_SERVER_ELF_BYTES: &[u8] = include_bytes!(env!("SUNLIGHT_BOOT_RESOURCE_VFS"));
 #[cfg(any(feature = "native_c_guest", feature = "vfs_c2e_candidate", all(debug_assertions, feature = "vfs_d1b_test", not(feature = "vfs-n1j-test"))))]

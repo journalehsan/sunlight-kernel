@@ -1,0 +1,1194 @@
+{
+  "milestone": "VFS-C2K8",
+  "status": "PARTIAL",
+  "historical_c2k7f_status": "PASS",
+  "source_revision": "3892c49d367ba02cb58b78de71851079c7e78f6a",
+  "source_lines": {
+    "0ce12cad204e95302e089bf94af3ce554e70f21a": {
+      "first_party": 556442,
+      "kernel": 83794,
+      "non_kernel": 472648,
+      "kernel_percent": 15.06,
+      "non_kernel_per_kernel": 5.64
+    },
+    "c4dd8de864137e969b82ddbd5dbee62bcdd776cc": {
+      "first_party": 639086,
+      "kernel": 118048,
+      "non_kernel": 521038,
+      "kernel_percent": 18.47,
+      "non_kernel_per_kernel": 4.41
+    },
+    "3892c49d367ba02cb58b78de71851079c7e78f6a": {
+      "first_party": 637895,
+      "kernel": 115903,
+      "non_kernel": 521992,
+      "kernel_percent": 18.17,
+      "non_kernel_per_kernel": 4.5
+    }
+  },
+  "cutover_delta": {
+    "first_party": -1191,
+    "kernel": -2145,
+    "non_kernel": 954
+  },
+  "historical_comparability": {
+    "source": "same count-lines.py filesystem mode on Git archives",
+    "binary_boot_memory": "no comparable pre-migration measurements"
+  },
+  "artifacts": {
+    "release.elf": {
+      "path": "target/vfs-c2k8/release.elf",
+      "bytes": 292274592,
+      "sha256": "f9bf0623ced723b0d61e2354ce33590c938f7eccfb36e4ab60d9ad0b8f6d8dfc"
+    },
+    "release.stripped.elf": {
+      "path": "target/vfs-c2k8/release.stripped.elf",
+      "bytes": 292274592,
+      "sha256": "b07accada436e623195de158763fbcfaa6ba79ac4eac4d74d4815b104af7f8d1"
+    },
+    "debug.elf": {
+      "path": "target/vfs-c2k8/debug.elf",
+      "bytes": 323860336,
+      "sha256": "b20ec828c63f4c2d494c4d82793d282db4d5d27713c5461575265ed4b23ee775"
+    },
+    "debug.stripped.elf": {
+      "path": "target/vfs-c2k8/debug.stripped.elf",
+      "bytes": 292602424,
+      "sha256": "c7d134ac94f35d96b15f17c566b6166861f82b82bc1dbdfc5bb64b987ce1b445"
+    },
+    "vfs-server.elf": {
+      "path": "target/vfs-c2k8/vfs-server.elf",
+      "bytes": 89133616,
+      "sha256": "f679984bc83eb88a50a3358ec8d7465065e9be65c0cf0087aa714557749f5807"
+    },
+    "vfs-server.stripped.elf": {
+      "path": "target/vfs-c2k8/vfs-server.stripped.elf",
+      "bytes": 89132216,
+      "sha256": "9130dd49959b7f05401ce9ba96bc522fded59446ea0555314efe86a2a190d8f9"
+    },
+    "bench.elf": {
+      "path": "target/vfs-c2k8/bench.elf",
+      "bytes": 717672,
+      "sha256": "4c916b55d181a6fcf319c2b3f70aa6a7e27fd8f80a1d5af3707b5d70a0d0513e"
+    },
+    "wrapper_iso": {
+      "path": "target/sunlightos.iso",
+      "bytes": 332591104,
+      "sha256": "a38da52a6bb55360d55f414cba67cb87670ad59e451e7ecd78ab871a852f216d"
+    },
+    "compressed_bootstrap_archive": {
+      "status": "NOT_RUN",
+      "reason": "Absent in ordinary embedded configuration"
+    }
+  },
+  "build": {
+    "compiler": "rustc 1.98.0-nightly (8954863c8 2026-06-05)\nbinary: rustc\ncommit-hash: 8954863c81df429ebf96ea38a16c76f209995833\ncommit-date: 2026-06-05\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.0-nightly\nLLVM version: 22.1.6",
+    "c_compiler": "cc (GCC) 16.2.1 20260810\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "kernel_target": "x86_64-unknown-none",
+    "kernel_rustflags": [
+      "-C link-arg=-Tkernel/src/arch/x86_64/linker.ld",
+      "-C relocation-model=static"
+    ],
+    "kernel_environment": {
+      "SUNLIGHT_TRUST_LEGACY_STATE": "1"
+    },
+    "release": {
+      "opt_level": 3,
+      "lto": true,
+      "codegen_units": 1,
+      "strip": true,
+      "cache_reused": true,
+      "log": "target/vfs-c2k8/release-build.log"
+    },
+    "debug": {
+      "opt_level": 1,
+      "log": "target/vfs-c2k8/debug-build.log",
+      "guest_benchmarks": "NOT_RUN"
+    },
+    "bench_target": "x86_64-unknown-linux-musl",
+    "bench_rustflags": "-C relocation-model=static -C target-feature=+crt-static -C link-arg=-no-pie",
+    "bench_lock_sha256": "72d29d34c70f5709e59c2e8ffd40956869f340c72e6ae7e4f4d73fd094597c41"
+  },
+  "guest": {
+    "qemu": "QEMU emulator version 11.1.3\nCopyright (c) 2003-2026 Fabrice Bellard and the QEMU Project developers",
+    "accel": "tcg",
+    "cpu": "max",
+    "vcpus": 2,
+    "ram_mib": 2048,
+    "storage": "Limine optical boot; two fresh 64 MiB VirtIO FAT32 images; /state protected, /mnt ordinary; writeback",
+    "ovmf": {
+      "path": "/usr/share/edk2/x64/OVMF.4m.fd",
+      "bytes": 4194304,
+      "sha256": "2a489a243844bc210f46c6d2093766830a97763ee1456ef83f8b3ae033f41f4c"
+    },
+    "seabios_default_candidate": {
+      "path": "/usr/share/qemu/bios-256k.bin",
+      "bytes": 262144,
+      "sha256": "b7dea28b1ab93d43f427232f5f6ab07c828fd97765d9b1daaf1b1712b39946e2"
+    }
+  },
+  "boot": {
+    "status": "PASS",
+    "clock": "host monotonic, first serial observation, 50 ms nominal polling",
+    "control_seconds": {
+      "bios": {
+        "kernel_entry": {
+          "samples": [
+            18.903,
+            21.209
+          ],
+          "median": 20.056,
+          "min": 18.903,
+          "max": 21.209
+        },
+        "kernel_initialization": {
+          "samples": [
+            19.205,
+            21.512
+          ],
+          "median": 20.3585,
+          "min": 19.205,
+          "max": 21.512
+        },
+        "vfs_registration": {
+          "samples": [
+            19.256,
+            21.563
+          ],
+          "median": 20.4095,
+          "min": 19.256,
+          "max": 21.563
+        },
+        "root_ready": {
+          "samples": [
+            19.357,
+            21.664
+          ],
+          "median": 20.5105,
+          "min": 19.357,
+          "max": 21.664
+        },
+        "login_ready": {
+          "samples": [
+            19.459,
+            21.765
+          ],
+          "median": 20.612,
+          "min": 19.459,
+          "max": 21.765
+        },
+        "mounts_ready": {
+          "samples": [
+            19.51,
+            21.866
+          ],
+          "median": 20.688,
+          "min": 19.51,
+          "max": 21.866
+        },
+        "base_services_spawned": {
+          "samples": [
+            19.914,
+            22.22
+          ],
+          "median": 21.067,
+          "min": 19.914,
+          "max": 22.22
+        },
+        "authenticated_shell": {
+          "samples": [
+            27.135,
+            29.439
+          ],
+          "median": 28.287,
+          "min": 27.135,
+          "max": 29.439
+        },
+        "login_input_start": {
+          "samples": [
+            24.125,
+            26.432
+          ],
+          "median": 25.2785,
+          "min": 24.125,
+          "max": 26.432
+        }
+      },
+      "uefi": {
+        "kernel_entry": {
+          "samples": [
+            20.591,
+            20.69,
+            20.492
+          ],
+          "median": 20.591,
+          "min": 20.492,
+          "max": 20.69
+        },
+        "kernel_initialization": {
+          "samples": [
+            20.945,
+            20.994,
+            20.796
+          ],
+          "median": 20.945,
+          "min": 20.796,
+          "max": 20.994
+        },
+        "vfs_registration": {
+          "samples": [
+            20.996,
+            21.095,
+            20.897
+          ],
+          "median": 20.996,
+          "min": 20.897,
+          "max": 21.095
+        },
+        "root_ready": {
+          "samples": [
+            21.098,
+            21.146,
+            20.948
+          ],
+          "median": 21.098,
+          "min": 20.948,
+          "max": 21.146
+        },
+        "login_ready": {
+          "samples": [
+            21.199,
+            21.298,
+            21.049
+          ],
+          "median": 21.199,
+          "min": 21.049,
+          "max": 21.298
+        },
+        "mounts_ready": {
+          "samples": [
+            21.3,
+            21.399,
+            21.151
+          ],
+          "median": 21.3,
+          "min": 21.151,
+          "max": 21.399
+        },
+        "base_services_spawned": {
+          "samples": [
+            21.708,
+            21.753,
+            21.505
+          ],
+          "median": 21.708,
+          "min": 21.505,
+          "max": 21.753
+        },
+        "authenticated_shell": {
+          "samples": [
+            28.934,
+            28.975,
+            28.729
+          ],
+          "median": 28.934,
+          "min": 28.729,
+          "max": 28.975
+        },
+        "login_input_start": {
+          "samples": [
+            25.923,
+            25.967,
+            25.72
+          ],
+          "median": 25.923,
+          "min": 25.72,
+          "max": 25.967
+        }
+      }
+    },
+    "desktop": "NOT_RUN",
+    "server": "NOT_RUN",
+    "runs": {
+      "bios-1": {
+        "status": "BLOCKED",
+        "serial": "target/vfs-c2k8/bios-1/serial.log",
+        "qemu_log": "target/vfs-c2k8/bios-1/qemu.log",
+        "host_log": "target/vfs-c2k8/bios-1.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/bios-1/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/bios-1/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/bios-1/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/bios-1/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/bios-1/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg"
+        ],
+        "firmware": null,
+        "boot_seconds": null,
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": null,
+        "kernel_image_frames": null,
+        "static_ramfs_kib_in_kernel_image": null,
+        "boot_image_second_copy_retained": null,
+        "memory_samples": null,
+        "shutdown_dma": null
+      },
+      "bios-2": {
+        "status": "FAIL",
+        "serial": "target/vfs-c2k8/bios-2/serial.log",
+        "qemu_log": "target/vfs-c2k8/bios-2/qemu.log",
+        "host_log": "target/vfs-c2k8/bios-2.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/bios-2/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/bios-2/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/bios-2/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/bios-2/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/bios-2/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg"
+        ],
+        "firmware": "Legacy BIOS",
+        "boot_seconds": {
+          "kernel_entry": 14.824,
+          "kernel_initialization": 15.026,
+          "vfs_registration": 15.077,
+          "root_ready": 15.178,
+          "login_ready": 15.279,
+          "mounts_ready": 15.329,
+          "base_services_spawned": 15.632,
+          "authenticated_shell": 22.847,
+          "login_input_start": 19.841
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1474,
+          1765
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": null
+      },
+      "bios-3": {
+        "status": "PASS",
+        "serial": "target/vfs-c2k8/bios-3/serial.log",
+        "qemu_log": "target/vfs-c2k8/bios-3/qemu.log",
+        "host_log": "target/vfs-c2k8/bios-3.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/bios-3/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/bios-3/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/bios-3/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/bios-3/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/bios-3/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg"
+        ],
+        "firmware": "Legacy BIOS",
+        "boot_seconds": {
+          "kernel_entry": 18.903,
+          "kernel_initialization": 19.205,
+          "vfs_registration": 19.256,
+          "root_ready": 19.357,
+          "login_ready": 19.459,
+          "mounts_ready": 19.51,
+          "base_services_spawned": 19.914,
+          "authenticated_shell": 27.135,
+          "login_input_start": 24.125
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1474,
+          1765
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": {
+          "retained_bytes": 40960,
+          "reclaimed_bytes": 0
+        }
+      },
+      "bios-4": {
+        "status": "PASS",
+        "serial": "target/vfs-c2k8/bios-4/serial.log",
+        "qemu_log": "target/vfs-c2k8/bios-4/qemu.log",
+        "host_log": "target/vfs-c2k8/bios-4.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/bios-4/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/bios-4/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/bios-4/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/bios-4/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/bios-4/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg"
+        ],
+        "firmware": "Legacy BIOS",
+        "boot_seconds": {
+          "kernel_entry": 21.209,
+          "kernel_initialization": 21.512,
+          "vfs_registration": 21.563,
+          "root_ready": 21.664,
+          "login_ready": 21.765,
+          "mounts_ready": 21.866,
+          "base_services_spawned": 22.22,
+          "authenticated_shell": 29.439,
+          "login_input_start": 26.432
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1474,
+          1765
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": {
+          "retained_bytes": 40960,
+          "reclaimed_bytes": 0
+        }
+      },
+      "uefi-1": {
+        "status": "PASS",
+        "serial": "target/vfs-c2k8/uefi-1/serial.log",
+        "qemu_log": "target/vfs-c2k8/uefi-1/qemu.log",
+        "host_log": "target/vfs-c2k8/uefi-1.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/uefi-1/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/uefi-1/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/uefi-1/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/uefi-1/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/uefi-1/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg",
+          "-bios",
+          "/usr/share/edk2/x64/OVMF.4m.fd"
+        ],
+        "firmware": "UEFI",
+        "boot_seconds": {
+          "kernel_entry": 20.591,
+          "kernel_initialization": 20.945,
+          "vfs_registration": 20.996,
+          "root_ready": 21.098,
+          "login_ready": 21.199,
+          "mounts_ready": 21.3,
+          "base_services_spawned": 21.708,
+          "authenticated_shell": 28.934,
+          "login_input_start": 25.923
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1468,
+          1759
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1759    483    1275\\nSwap:       1759    0    1759\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 439.7M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1759    483    1275\\nSwap:       1759    0    1759\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 439.7M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": {
+          "retained_bytes": 40960,
+          "reclaimed_bytes": 0
+        }
+      },
+      "uefi-2": {
+        "status": "PASS",
+        "serial": "target/vfs-c2k8/uefi-2/serial.log",
+        "qemu_log": "target/vfs-c2k8/uefi-2/qemu.log",
+        "host_log": "target/vfs-c2k8/uefi-2.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/uefi-2/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/uefi-2/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/uefi-2/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/uefi-2/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/uefi-2/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg",
+          "-bios",
+          "/usr/share/edk2/x64/OVMF.4m.fd"
+        ],
+        "firmware": "UEFI",
+        "boot_seconds": {
+          "kernel_entry": 20.69,
+          "kernel_initialization": 20.994,
+          "vfs_registration": 21.095,
+          "root_ready": 21.146,
+          "login_ready": 21.298,
+          "mounts_ready": 21.399,
+          "base_services_spawned": 21.753,
+          "authenticated_shell": 28.975,
+          "login_input_start": 25.967
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1468,
+          1759
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1759    483    1275\\nSwap:       1759    0    1759\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 439.7M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1759    483    1275\\nSwap:       1759    0    1759\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 439.7M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": {
+          "retained_bytes": 40960,
+          "reclaimed_bytes": 0
+        }
+      },
+      "uefi-3": {
+        "status": "PASS",
+        "serial": "target/vfs-c2k8/uefi-3/serial.log",
+        "qemu_log": "target/vfs-c2k8/uefi-3/qemu.log",
+        "host_log": "target/vfs-c2k8/uefi-3.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/uefi-3/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/uefi-3/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/uefi-3/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/uefi-3/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/uefi-3/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg",
+          "-bios",
+          "/usr/share/edk2/x64/OVMF.4m.fd"
+        ],
+        "firmware": "UEFI",
+        "boot_seconds": {
+          "kernel_entry": 20.492,
+          "kernel_initialization": 20.796,
+          "vfs_registration": 20.897,
+          "root_ready": 20.948,
+          "login_ready": 21.049,
+          "mounts_ready": 21.151,
+          "base_services_spawned": 21.505,
+          "authenticated_shell": 28.729,
+          "login_input_start": 25.72
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1468,
+          1759
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1759    483    1275\\nSwap:       1759    0    1759\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 439.7M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1759    483    1275\\nSwap:       1759    0    1759\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 439.7M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": {
+          "retained_bytes": 40960,
+          "reclaimed_bytes": 0
+        }
+      },
+      "bios-fs": {
+        "status": "PASS",
+        "serial": "target/vfs-c2k8/bios-fs/serial.log",
+        "qemu_log": "target/vfs-c2k8/bios-fs/qemu.log",
+        "host_log": "target/vfs-c2k8/bios-fs.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/bios-fs/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/bios-fs/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/bios-fs/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/bios-fs/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/bios-fs/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg"
+        ],
+        "firmware": "Legacy BIOS",
+        "boot_seconds": {
+          "kernel_entry": 26.097,
+          "kernel_initialization": 26.4,
+          "vfs_registration": 26.501,
+          "root_ready": 26.603,
+          "login_ready": 26.704,
+          "mounts_ready": 26.805,
+          "base_services_spawned": 27.21,
+          "authenticated_shell": 34.431,
+          "login_input_start": 31.422
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1474,
+          1765
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": {
+          "retained_bytes": 40960,
+          "reclaimed_bytes": 0
+        }
+      },
+      "bios-fs-retry": {
+        "status": "FAIL",
+        "serial": "target/vfs-c2k8/bios-fs-retry/serial.log",
+        "qemu_log": "target/vfs-c2k8/bios-fs-retry/qemu.log",
+        "host_log": "target/vfs-c2k8/bios-fs-retry.log",
+        "launch_argv": [
+          "qemu-system-x86_64",
+          "-m",
+          "2048M",
+          "-smp",
+          "2",
+          "-cpu",
+          "max",
+          "-display",
+          "none",
+          "-no-reboot",
+          "-nic",
+          "none",
+          "-boot",
+          "d",
+          "-cdrom",
+          "target/vfs-c2k8/bios-fs-retry/guest.iso",
+          "-serial",
+          "file:target/vfs-c2k8/bios-fs-retry/serial.log",
+          "-qmp",
+          "unix:target/vfs-c2k8/bios-fs-retry/qmp.sock,server=on,wait=off",
+          "-drive",
+          "file=target/vfs-c2k8/bios-fs-retry/state.raw,format=raw,if=none,id=state,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=state,disable-modern=on,addr=0xa",
+          "-drive",
+          "file=target/vfs-c2k8/bios-fs-retry/aux.raw,format=raw,if=none,id=aux,cache=writeback",
+          "-device",
+          "virtio-blk-pci,drive=aux,disable-modern=on,addr=0xb",
+          "-accel",
+          "tcg"
+        ],
+        "firmware": "Legacy BIOS",
+        "boot_seconds": {
+          "kernel_entry": 19.256,
+          "kernel_initialization": 19.457,
+          "vfs_registration": 19.508,
+          "root_ready": 19.609,
+          "login_ready": 19.76,
+          "mounts_ready": 19.811,
+          "base_services_spawned": 20.214,
+          "authenticated_shell": 27.434,
+          "login_input_start": 24.424
+        },
+        "iso_bytes": 296484864,
+        "pmm_initial_free_total_mib": [
+          1474,
+          1765
+        ],
+        "kernel_image_frames": 74368,
+        "static_ramfs_kib_in_kernel_image": 150571,
+        "boot_image_second_copy_retained": 0,
+        "memory_samples": {
+          "authenticated": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          },
+          "stabilized": {
+            "free": "              total(MB)    used(MB)    free(MB)\\nMem:        1765    483    1281\\nSwap:       1765    0    1765\\n",
+            "freezram status": "zram: configured=1 active=1 ram=1.7G cpus=2\\n  1 device(s), 1.7G logical total, 441.2M physical budget\\n  logical used: 0K (0 pages), compressed payload: 0K, allocator consumed: 0K\\n  swap out/in: 0/0, incompressible: 0, full"
+          }
+        },
+        "shutdown_dma": null
+      }
+    }
+  },
+  "memory": {
+    "status": "PARTIAL",
+    "stabilization_seconds": 15,
+    "not_measured": [
+      "dynamic kernel",
+      "total userspace",
+      "live VFS",
+      "dynamic ramfs",
+      "page tables",
+      "unique shared pages",
+      "complete reclaim/retention"
+    ],
+    "desktop": "NOT_RUN",
+    "server": "NOT_RUN"
+  },
+  "performance": {
+    "status": "PARTIAL",
+    "compatbench": {
+      "status": "FAIL",
+      "profile": "release",
+      "warmups": 2,
+      "samples_requested": 5,
+      "operations": [
+        5000000,
+        500000,
+        50000,
+        10000
+      ],
+      "run": "bios-2",
+      "guest_hash": null,
+      "error": "/bin/sh /mnt/bench.sh: exit 1: sshl: spawn failed (Failed)\\nsshl: native I/O: Failed\\n",
+      "shutdown": "FAIL",
+      "alpine": "NOT_RUN"
+    },
+    "initial_filesystem_probes": {
+      "status": "FAIL",
+      "run": "bios-fs",
+      "reason": "Native and Helios could not create scratch files on the auxiliary mount",
+      "native_raw_return": -9,
+      "helios_raw_return": -30
+    },
+    "filesystem_probes": {
+      "native": {
+        "status": "PARTIAL",
+        "binary": {
+          "path": "target/vfs-c2k8/bios-fs-retry/native.elf",
+          "bytes": 9536,
+          "sha256": "95104ea214f5929732b846c95b6081acd0d17f1793e3e15cf9c45df0dce0cdfe"
+        },
+        "warmups": 2,
+        "requested_samples": 5,
+        "error": "Missing guest evidence: \\[TTY\\]  exit: /bin/sh\\ /mnt/measure\\.sh -> (\\d+); QEMU status=None",
+        "workloads": {
+          "getpid": {
+            "status": "PASS",
+            "ns_per_operation_observed": {
+              "samples": [
+                3820.0,
+                3700.0,
+                2500.0,
+                4800.0,
+                2900.0
+              ],
+              "median": 3700.0,
+              "min": 2500.0,
+              "max": 4800.0
+            }
+          },
+          "open_close": {
+            "status": "PASS",
+            "ns_per_operation_observed": {
+              "samples": [
+                3790000.0,
+                3940000.0,
+                3730000.0,
+                3830000.0,
+                3770000.0
+              ],
+              "median": 3790000.0,
+              "min": 3730000.0,
+              "max": 3940000.0
+            }
+          },
+          "sequential_write": {
+            "status": "PARTIAL",
+            "reason": "Next in sequence; no completed batch before watchdog"
+          },
+          "sequential_read": {
+            "status": "NOT_RUN"
+          },
+          "stat": {
+            "status": "NOT_RUN"
+          },
+          "enumerate": {
+            "status": "NOT_RUN"
+          },
+          "sync": {
+            "status": "NOT_RUN"
+          }
+        },
+        "raw_csv": "target/vfs-c2k8/bios-fs-retry/native.csv",
+        "raw_rows": [
+          [
+            0,
+            -2,
+            500000,
+            0,
+            1810000000,
+            0
+          ],
+          [
+            0,
+            -1,
+            500000,
+            0,
+            1340000000,
+            0
+          ],
+          [
+            0,
+            0,
+            500000,
+            0,
+            1910000000,
+            0
+          ],
+          [
+            0,
+            1,
+            500000,
+            0,
+            1850000000,
+            0
+          ],
+          [
+            0,
+            2,
+            500000,
+            0,
+            1250000000,
+            0
+          ],
+          [
+            0,
+            3,
+            500000,
+            0,
+            2400000000,
+            0
+          ],
+          [
+            0,
+            4,
+            500000,
+            0,
+            1450000000,
+            0
+          ],
+          [
+            1,
+            -2,
+            1000,
+            0,
+            3070000000,
+            0
+          ],
+          [
+            1,
+            -1,
+            1000,
+            0,
+            3720000000,
+            0
+          ],
+          [
+            1,
+            0,
+            1000,
+            0,
+            3790000000,
+            0
+          ],
+          [
+            1,
+            1,
+            1000,
+            0,
+            3940000000,
+            0
+          ],
+          [
+            1,
+            2,
+            1000,
+            0,
+            3730000000,
+            0
+          ],
+          [
+            1,
+            3,
+            1000,
+            0,
+            3830000000,
+            0
+          ],
+          [
+            1,
+            4,
+            1000,
+            0,
+            3770000000,
+            0
+          ]
+        ]
+      },
+      "helios": {
+        "status": "NOT_RUN",
+        "binary": {
+          "path": "target/vfs-c2k8/bios-fs-retry/helios.elf",
+          "bytes": 9536,
+          "sha256": "ba6985056990b8e3b731d4a9ea50f29ed5b1f116327cae7ff8c0f5ce3538209c"
+        },
+        "warmups": 2,
+        "requested_samples": 5,
+        "error": "Missing guest evidence: \\[TTY\\]  exit: /bin/sh\\ /mnt/measure\\.sh -> (\\d+); QEMU status=None",
+        "workloads": {},
+        "reason": "Native probe timed out before Helios launch"
+      }
+    }
+  },
+  "deferred": {
+    "dual_protected_storage": "BLOCKED",
+    "btop_parser_and_dashboard": "PARTIAL",
+    "exact_per_btop_acquisition_and_descriptors": "NOT_RUN",
+    "historical_theme_directory_trace": "NOT_RUN",
+    "tmpfs_restart_fixture": "PARTIAL",
+    "partition_restart_fixtures": "PARTIAL",
+    "native_c_cpp_historical": "PASS (94/94)",
+    "native_c_cpp_fresh": "NOT_RUN",
+    "broader_libc_historical": "FAIL",
+    "broader_libc_fresh": "NOT_RUN",
+    "isolated_mapping_and_mount_observation": "NOT_RUN",
+    "d3_fault_restoration": "NOT_RUN"
+  },
+  "ownership_guards": {
+    "before": {
+      "strict": "0 ring-0 VFS ownership references remain",
+      "no-growth": "0 ring-0 VFS ownership references remain\n0 new ring-0 VFS ownership references"
+    },
+    "after": {
+      "strict": "0 ring-0 VFS ownership references remain",
+      "no-growth": "0 ring-0 VFS ownership references remain\n0 new ring-0 VFS ownership references"
+    }
+  },
+  "raw_directory": "target/vfs-c2k8"
+}

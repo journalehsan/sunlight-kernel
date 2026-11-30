@@ -1,0 +1,76 @@
+{
+  "milestone": "VFS-C2K8C",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k8c",
+  "ownership_migration": "PASS",
+  "c2k7f": "PASS",
+  "ownership_guards": {
+    "strict_findings_before": 0,
+    "strict_findings_after": 0,
+    "no_growth_additions_before": 0,
+    "no_growth_additions_after": 0
+  },
+  "baseline_reproduction": {
+    "status": "PASS",
+    "workload_status": "FAIL",
+    "directory": "before-retry",
+    "kernel_sha256": "4be43b5a5a86d65d6efdaa3d021bf5cd8c60c5a46d5be3fbdd984c242016ba5f",
+    "full_writes": 248,
+    "bytes_returned": 1015808,
+    "first_failed_write": 249,
+    "raw_write_error": -13,
+    "regions": 256,
+    "physical_free_frames": 324747,
+    "kernel_heap_free_bytes": 12755496,
+    "snapshot": "FAIL",
+    "snapshot_mmap_requested_bytes": 9440
+  },
+  "pool_only": {
+    "status": "PARTIAL",
+    "directories": ["after-1", "after-2", "after-4"],
+    "native_verified_through_pages": 1024,
+    "native_full_writes": 3140,
+    "native_first_failed_write": 3141,
+    "raw_write_error": -13,
+    "helios_executable_acquisition": "PASS",
+    "note": "The directories named final-* also used the pool-only ELF because the build reused the previously embedded service."
+  },
+  "refreshed_release": {
+    "kernel_sha256": "078926de73af40c9b12577b0cf9eae744548301b8b528a58b0132e59e34bc582",
+    "workload_directories": ["refreshed-1", "refreshed-2", "refreshed-4"],
+    "integration_directory": "refreshed-integrated",
+    "checkpoints_pages": [256, 512, 1024, 4096],
+    "checkpoints_bytes": [1048576, 2097152, 4194304, 16777216],
+    "vcpu_1": {"native": "PASS", "helios_acquisition": "PASS", "helios_growth": "PARTIAL", "helios_verified_pages": 1024, "helios_next_write": -12, "reuse_cycles": "PASS", "settlement_and_closed_fat": "PASS"},
+    "vcpu_2": {"native": "PASS", "helios_acquisition": "PASS", "helios_growth": "PARTIAL", "helios_verified_pages": 1024, "helios_next_write": -12, "reuse_cycles": "PASS", "settlement_and_closed_fat": "PASS"},
+    "vcpu_4": {"native": "PASS", "helios_acquisition": "PASS", "helios_growth": "PARTIAL", "helios_verified_pages": 1024, "helios_next_write": -12, "reuse_cycles": "PASS", "settlement_and_closed_fat": "PASS"}
+  },
+  "accounting": {
+    "source_model": "PASS",
+    "chunk_bytes": 524288,
+    "chunk_slots": 128,
+    "chunk_record_bytes": 32,
+    "kernel_region_capacity": 256,
+    "direct_peak_and_settlement_census": "NOT_RUN"
+  },
+  "regression": {
+    "authenticated_integration": {"status": "PASS", "log": "refreshed-integrated.log", "covers": ["persistent KV", "Native and Helios shared namespace", "Btop execution", "orderly S5", "independent closed FAT verification"]},
+    "registration": {"status": "PASS", "tests": 122},
+    "descriptors": {"status": "PASS", "tests": 21, "threads": 21},
+    "filesystem": {"status": "PASS", "tests": 130},
+    "service": {"status": "PASS", "tests": 99},
+    "ledger_stack_guards": {"status": "PASS", "tests": 1},
+    "allocator_serial": {"status": "PASS", "tests": 9},
+    "allocator_parallel": {"status": "FAIL", "tests_failed": 1, "log": "final-alloc.log"},
+    "native_pool_failure_injection": "NOT_RUN",
+    "native_concurrent_allocation": "NOT_RUN",
+    "native_process_exit_and_service_retirement_with_live_slots": "NOT_RUN",
+    "release_builds": {"status": "PASS", "logs": ["refreshed-build.log", "final-ordinary.log", "final-service.log"]},
+    "no_default_features": {"status": "PASS", "log": "final-no-default.log"}
+  },
+  "deferred": {
+    "fat_executable_open": {"status": "FAIL", "request": 92, "deadline_seconds": 5},
+    "fat_sequential_write_cutoff": "PARTIAL",
+    "per_stage_open_close_attribution": "NOT_RUN"
+  }
+}

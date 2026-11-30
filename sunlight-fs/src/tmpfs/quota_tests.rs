@@ -30,7 +30,7 @@ fn open_unlink_retains_inode_until_last_close() {
     assert_eq!(&out, b"retained");
     assert_eq!(fs.fstat_handle(first).unwrap().nlinks, 0);
     assert_eq!(fs.usage(), (PAGE_SIZE, 2));
-    assert_eq!(testutil::live_frames(), baseline + 1);
+    assert_eq!(testutil::live_frames(), baseline + 2);
     // Recreating the name must produce an independent inode.
     let replacement = fs
         .create_file_exclusive("/temp", 1000, 1000, 0o600)
@@ -42,7 +42,7 @@ fn open_unlink_retains_inode_until_last_close() {
     assert_eq!(&out, b"retained");
     fs.close(second).unwrap();
     assert_eq!(fs.usage(), (PAGE_SIZE, 2));
-    assert_eq!(testutil::live_frames(), baseline + 1);
+    assert_eq!(testutil::live_frames(), baseline + 2);
     assert_eq!(fs.read(second, 0, &mut out), Err(FsError::BadHandle));
     assert_eq!(fs.read(replacement, 0, &mut out), Ok(3));
     assert_eq!(&out[..3], b"new");
@@ -157,7 +157,7 @@ fn partial_frame_failure_rolls_back_pages_quota_and_length() {
     testutil::fail_after(None);
     assert_eq!(result, Err(FsError::NoMemory));
     assert_eq!(fs.usage(), (PAGE_SIZE, 2));
-    assert_eq!(testutil::live_frames(), baseline + 1);
+    assert_eq!(testutil::live_frames(), baseline + 2);
     assert_eq!(fs.stat("/a").unwrap().size, 3);
     let mut out = [0; 3];
     fs.read(h, 0, &mut out).unwrap();

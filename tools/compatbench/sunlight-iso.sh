@@ -14,5 +14,5 @@ cd "$(dirname "$0")/../.."
 service_flags="-C link-arg=-Tservices/user-space.ld -C relocation-model=static -C target-cpu=x86-64-v2 -C no-redzone"
 RUSTFLAGS="$service_flags" cargo build --locked --package sunlight-vfs-server --release \
     --features sunlight-fs/compatbench
-SUNLIGHT_TRUST_LEGACY_STATE=1 cargo build --locked --package sunlight-kernel --features sunlight-fs/compatbench,native_document_viewer
-tools/make_hybrid_iso.sh target/x86_64-unknown-none/debug/sunlight-kernel "$output"
+SUNLIGHT_TRUST_LEGACY_STATE=1 cargo build --locked --release --package sunlight-kernel --features sunlight-fs/compatbench,native_document_viewer
+tools/make_hybrid_iso.sh target/x86_64-unknown-none/release/sunlight-kernel "$output"

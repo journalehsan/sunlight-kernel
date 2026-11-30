@@ -416,7 +416,7 @@ mod tests {
             let handle = backend.create_file("/data", 0, 0, 0o600).unwrap();
             backend.write(handle, 0, b"owned").unwrap();
             backend.close(handle).unwrap();
-            assert_eq!(sunlight_mm::testutil::live_frames(), baseline + 1);
+            assert_eq!(sunlight_mm::testutil::live_frames(), baseline + 2);
             backend
         };
         assert_eq!(
@@ -427,7 +427,7 @@ mod tests {
         let id = fs.attach_tmpfs("/mnt", make()).unwrap();
         let pin = fs.open("/mnt/data").unwrap();
         assert_eq!(fs.unmount(id), Err(FsError::Busy));
-        assert_eq!(sunlight_mm::testutil::live_frames(), baseline + 1);
+        assert_eq!(sunlight_mm::testutil::live_frames(), baseline + 2);
         fs.close(pin).unwrap();
         fs.unmount(id).unwrap();
         assert_eq!(sunlight_mm::testutil::live_frames(), baseline);

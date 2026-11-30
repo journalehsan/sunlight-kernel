@@ -344,6 +344,7 @@ mod tests {
 
     #[test]
     fn empty_streams_allocation_failure_and_close() {
+        let _access = crate::alloc::TEST_HEAP_ACCESS.read().unwrap();
         let dir = unsafe { state(b"/\0").unwrap() };
         assert!(unsafe { allocate_with(dir, |_| ptr::null_mut()) }.is_null());
         assert_eq!(errno::get_errno(), errno::ENOMEM);

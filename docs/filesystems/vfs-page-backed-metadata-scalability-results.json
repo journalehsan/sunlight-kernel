@@ -1,0 +1,60 @@
+{
+  "stage": "VFS-C2K8C3",
+  "status": "PARTIAL",
+  "head": "3892c49d367ba02cb58b78de71851079c7e78f6a",
+  "evidence_root": "target/vfs-c2k8c3",
+  "build_dependency": {
+    "status": "PASS",
+    "command": "SUNLIGHT_TRUST_LEGACY_STATE=1 SOURCE_DATE_EPOCH=1795996800 cargo build --offline --release -p sunlight-kernel --features native_document_viewer -vv",
+    "rustc": "1.98.0-nightly (8954863c8 2026-06-05)",
+    "storage_source_sha256": "b13ede75f33657fb5b34841ed67af1cd555b1f24462e96cd54d9a1c4cda62aba",
+    "build_rs_sha256": "ab5dbda7abfe56036aac815d8154764b79b6e27eef572f270201c016ddbce2f3",
+    "cargo_lock_sha256": "cd8a4e80b86284abcb088eb79a819c7a183d09c67434f83fab6352d9d08f70a4",
+    "embedded_file_offset": 36556448,
+    "release_kernel_sha256": "05a1a7d39b468b5323f82d32fe53c3eb1d1af988f164503ea7f5c1712560d517",
+    "release_vfs_sha256": "cd6539e223f101860b21cd9865ff1e9cb6c3853f4ba6e9e3145b30a53e0ab2c4",
+    "controlled_kernel_sha256": "562b22c93d42b7f6ec1f618fa5ad9a5467bea0a9c96745997e412b9e7b10a4f9",
+    "controlled_vfs_sha256": "c3a49d5add7a8b97cf2fccddea345b4b796a0fff1a79975110eeb44237862536",
+    "controlled_change": "255 to 254 entries per segment, sunlight-fs only; reverted",
+    "restored_kernel_sha256": "9825e739a96218d31dc03c3c85573969e1685505221731b89aeedc79fc4f41ee",
+    "restored_vfs_matches_release": true,
+    "invalid_historical_artifacts": ["clean.elf", "clean2.elf"],
+    "invalid_historical_sha256": "fa93530ac5fdd269ed6ffc58e7ff7064d72f9ba65332ec9941ad935130f2c334"
+  },
+  "single_vcpu": {
+    "status": "PARTIAL",
+    "cases": {
+      "A": {"growth": "PASS", "order": ["native"], "live_payload_bytes": 16777216, "data_slots_delta": 4096, "metadata_slots_delta": 17, "pool_mapping_events": 33},
+      "B": {"growth": "PASS", "order": ["helios"], "live_payload_bytes": 16777216, "data_slots_delta": 4096, "metadata_slots_delta": 17, "pool_mapping_events": 33},
+      "C": {"growth": "PASS", "order": ["native", "helios"], "live_payload_bytes": 33554432, "data_slots_delta": 8192, "metadata_slots_delta": 34, "pool_mapping_events": 65},
+      "D": {"growth": "PASS", "order": ["helios", "native"], "live_payload_bytes": 33554432, "data_slots_delta": 8192, "metadata_slots_delta": 34, "pool_mapping_events": 65}
+    },
+    "closed_fat_and_orderly_shutdown": "PASS",
+    "final_unresolved_storage_obligations": 0,
+    "final_descriptions": 0,
+    "final_description_references": 0,
+    "device_dma_retained_bytes_per_guest": 40960,
+    "device_dma_reclaimed_bytes_per_guest": 0,
+    "complete_phase_census": "NOT_RUN",
+    "index_directory_heap_allocations": 0
+  },
+  "regressions": {
+    "strict_before_after": {"status": "PASS", "findings": 0},
+    "no_growth_before_after": {"status": "PASS", "additions": 0},
+    "filesystem_host": {"status": "PASS", "tests": 132},
+    "allocator_focused_parallel": {"status": "PASS", "tests": 11},
+    "vfs_service_host": {"status": "PASS", "tests": 99},
+    "kernel_library_host": {"status": "PASS", "tests": 226},
+    "registration_host": {"status": "PASS", "tests": 122},
+    "parallel_descriptors": {"status": "PASS", "tests": 21},
+    "supported_runtime_1_vcpu": {"status": "PASS", "log": "integrated-1.log"},
+    "release_builds": {"status": "PASS", "logs": ["build-after.log", "isolated.log", "service-loss.log"]},
+    "no_default_features": {"status": "PASS", "log": "no-default.log"},
+    "full_libc_host": {"status": "PARTIAL", "reason": "stopped after two secret-store tests stalled"}
+  },
+  "smp_2_and_4": "BLOCKED",
+  "native_pool_failure_and_live_slot_retirement": "NOT_RUN",
+  "dual_protected_storage": "BLOCKED",
+  "limits_changed": false,
+  "committed": false
+}

@@ -2188,24 +2188,66 @@ fn unpack_data(msg: &IpcMsg, out: &mut [u8]) {
     }
 }
 
-// Legacy IPC VFS owns a separate view. Allocate its payload pages through the
-// kernel mapping API; physical addresses and the kernel direct map stay private.
 fn init_tmpfs_pages() {
+    use sunlight_mm::PAGE_SIZE;
+    const CHUNK_BYTES: usize = u128::BITS as usize * PAGE_SIZE;
+
+    struct Chunk {
+        base: u64,
+        used: u128,
+    }
+
+    static CHUNKS: spin::Mutex<Vec<Chunk>> = spin::Mutex::new(Vec::new());
+
     fn allocate() -> Option<u64> {
         use sunlight_libc::mman::*;
-        mmap(
+        let mut chunks = CHUNKS.lock();
+        if let Some(chunk) = chunks.iter_mut().find(|chunk| chunk.used != u128::MAX) {
+            let slot = chunk.used.trailing_ones();
+            chunk.used |= 1 << slot;
+            return Some(chunk.base + u64::from(slot) * PAGE_SIZE as u64);
+        }
+        if let Err(error) = chunks.try_reserve(1) {
+            debug_log(&alloc::format!("[VFS] tmpfs chunk vector error={error:?} chunks={} cap={}", chunks.len(), chunks.capacity()));
+            return None;
+        }
+        let mapped = mmap(
             core::ptr::null_mut(),
-            4096,
+            CHUNK_BYTES,
             PROT_READ | PROT_WRITE,
             MAP_PRIVATE | MAP_ANONYMOUS | MAP_NATIVE_THREAD,
             -1,
             0,
-        )
-        .ok()
-        .map(|p| p as u64)
+        );
+        let base = match mapped {
+            Ok(base) => base as u64,
+            Err(error) => {
+                debug_log(&alloc::format!("[VFS] tmpfs chunk mmap error={error:?} chunks={} cap={}", chunks.len(), chunks.capacity()));
+                return None;
+            }
+        };
+        chunks.push(Chunk { base, used: 1 });
+        Some(base)
     }
     unsafe fn free(address: u64) {
-        let _ = sunlight_libc::mman::munmap(address as *mut u8, 4096);
+        let mut chunks = CHUNKS.lock();
+        let index = chunks
+            .iter()
+            .position(|chunk| address.wrapping_sub(chunk.base) < CHUNK_BYTES as u64)
+            .expect("owned tmpfs page must belong to a chunk");
+        let chunk = &mut chunks[index];
+        let offset = (address - chunk.base) as usize;
+        let mask = 1 << (offset / PAGE_SIZE);
+        assert!(offset % PAGE_SIZE == 0 && chunk.used & mask != 0);
+        chunk.used &= !mask;
+        if chunk.used == 0 {
+            sunlight_libc::mman::munmap(chunk.base as *mut u8, CHUNK_BYTES)
+                .expect("empty tmpfs chunk must unmap");
+            chunks.swap_remove(index);
+            if chunks.is_empty() {
+                *chunks = Vec::new();
+            }
+        }
     }
     unsafe fn direct_map(address: u64) -> *mut u8 {
         address as *mut u8
@@ -2215,8 +2257,8 @@ fn init_tmpfs_pages() {
         free,
         direct_map,
     };
-    // SAFETY: mmap provides exclusive page-aligned backing with exact unmap
-    // boundaries. The callbacks remain valid for the lifetime of this service.
+    // SAFETY: the bitmap assigns exclusive aligned slots, and each chunk stays
+    // mapped until its last slot is returned. The callbacks are permanent.
     unsafe {
         sunlight_mm::install_allocator(&PROVIDER);
     }

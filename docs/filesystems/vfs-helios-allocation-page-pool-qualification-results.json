@@ -1,0 +1,52 @@
+{
+  "milestone": "VFS-C2K8C1",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k8c1",
+  "reproduction": {
+    "status": "PASS",
+    "directory": "repro-approved",
+    "release_sha256": "078926de73af40c9b12577b0cf9eae744548301b8b528a58b0132e59e34bc582",
+    "vcpu": 1,
+    "mount": "tmpfs",
+    "successful_write_return": 4096,
+    "native_verified_pages": [256, 512, 1024, 4096],
+    "helios_verified_pages": [256, 512, 1024],
+    "helios_growth": "FAIL",
+    "helios_first_failed_write": 1025,
+    "helios_failed_write_raw_return": -12,
+    "helios_total_bytes_written": 4194304,
+    "native_total_bytes_written": 16777216,
+    "native_file_still_live_during_helios": true,
+    "authenticated_executable_acquisition": "PASS",
+    "native_followup_verified_pages_per_cycle": [512, 512],
+    "confirmed_s5_and_closed_fat": "PASS",
+    "unresolved_ownership_obligations": 0
+  },
+  "allocation_attribution": {"status": "PARTIAL", "exact_allocation": null, "original_error": null},
+  "matched_scalability_and_two_full_cycles": "NOT_RUN",
+  "fresh_native_2_and_4_vcpu": "NOT_RUN",
+  "native_pool_lifecycle": "PARTIAL",
+  "direct_resource_census": "NOT_RUN",
+  "native_concurrent_growth_and_reclamation": "NOT_RUN",
+  "native_chunk_and_index_failure_injection": "NOT_RUN",
+  "retirement_with_live_slots": "NOT_RUN",
+  "allocator_parallel": {
+    "status": "PASS",
+    "before": "allocator-race.log",
+    "after": ["allocator-repeat.log", "allocator-focused.log"],
+    "cause": "Whole-heap assertions assumed exclusive access across multiple calls"
+  },
+  "regressions": {
+    "ownership_guards_before_and_after": "PASS",
+    "parallel_descriptors": {"status": "PASS", "tests": 21},
+    "registration": {"status": "PASS", "tests": 122},
+    "filesystem": {"status": "PASS", "tests": 130},
+    "service": {"status": "PASS", "tests": 99},
+    "helios_abi": {"status": "PASS", "tests": 30},
+    "ledger_stack_guard": "PASS",
+    "no_default_features": "PASS",
+    "release_build_matrix": "PARTIAL",
+    "fresh_btop_kv_shared_namespace_integration": "NOT_RUN"
+  },
+  "deferred": {"fat_open_timeout": "FAIL", "open_close_attribution": "NOT_RUN"}
+}

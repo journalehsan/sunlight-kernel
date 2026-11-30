@@ -1,0 +1,43 @@
+{
+  "milestone": "VFS-C2K7E2",
+  "status": "PARTIAL",
+  "evidence_root": "target/vfs-c2k7e2",
+  "ownership": {
+    "strict_before_and_after": {"status": "PASS", "findings": 0},
+    "no_growth_before_and_after": {"status": "PASS", "additions": 0}
+  },
+  "hosted": {
+    "service": {"status": "PASS", "tests": 99, "log": "service.log"},
+    "abi_ipc_fs_fat": {"status": "PASS", "tests": 350, "log": "host.log"},
+    "registration_and_lifecycle": {"status": "PASS", "tests": 122, "log": "regs.log"},
+    "parallel_descriptors": {"status": "PASS", "tests": 21, "threads": 21, "log": "descriptors.log"}
+  },
+  "builds": {
+    "ordinary": {"status": "PASS", "log": "ordinary.log"},
+    "isolated_io": {"status": "PASS", "log": "isolated.log"},
+    "service_loss": {"status": "PASS", "log": "service-loss.log"},
+    "no_default_features": {"status": "PASS", "log": "no-default.log"}
+  },
+  "guest": {
+    "trusted_elf": "target/vfs-c2k7e1/trusted.elf",
+    "log": "telemetry.log",
+    "serial": "telemetry/serial.log",
+    "authenticated_login_kv_shared_namespace_private_mappings_and_enumeration": "PASS",
+    "native_directory_enumeration_service_loss": {"status": "PASS", "serial": "loss/serial.log"},
+    "mnt_capacity": {
+      "status": "PASS",
+      "dashboard": "telemetry/btop.png",
+      "total_bytes": 66059264,
+      "used_bytes": 22016
+    },
+    "mnt_withdrawal_on_relaunch": {"status": "PASS", "dashboard": "telemetry/btop-withdrawn.png"},
+    "all_visible_mounts_reported": "FAIL",
+    "live_refresh_in_same_process": "NOT_RUN",
+    "exact_btop_mountinfo_and_statfs_trace": "NOT_RUN",
+    "btop_theme_directory_trace": "NOT_RUN",
+    "exact_btop_acquisition_and_descriptor_settlement": "NOT_RUN",
+    "btop_normal_exit": "PASS",
+    "acpi_s5_and_closed_fat": "PASS",
+    "dual_protected_storage": "BLOCKED"
+  }
+}

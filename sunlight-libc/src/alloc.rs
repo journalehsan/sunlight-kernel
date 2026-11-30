@@ -823,6 +823,12 @@ unsafe impl core::alloc::GlobalAlloc for SunlightAlloc {
 static GLOBAL_ALLOC: SunlightAlloc = SunlightAlloc;
 
 #[cfg(test)]
+extern crate std as test_std;
+
+#[cfg(test)]
+pub(crate) static TEST_HEAP_ACCESS: test_std::sync::RwLock<()> = test_std::sync::RwLock::new(());
+
+#[cfg(test)]
 mod tests {
     #[cfg(feature = "global-alloc")]
     static TEST_ALLOC: super::SunlightAlloc = super::SunlightAlloc;
@@ -849,6 +855,7 @@ mod tests {
 
     #[test]
     fn c_reuses_blocks_in_non_lifo_order() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         unsafe {
             let first = malloc(64);
             let middle = malloc(96);
@@ -866,6 +873,7 @@ mod tests {
 
     #[test]
     fn c_reuses_repeated_mixed_size_blocks() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         unsafe {
             for _ in 0..512 {
                 let small = malloc(7);
@@ -882,6 +890,7 @@ mod tests {
 
     #[test]
     fn heap_stats_track_live_bytes_and_recovery() {
+        let _access = TEST_HEAP_ACCESS.write().unwrap();
         let baseline = heap_stats();
         unsafe {
             let value = malloc(96);
@@ -915,6 +924,7 @@ mod tests {
 
     #[test]
     fn c_coalesces_with_each_neighbor_direction() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         unsafe {
             // Freeing the middle block after its left neighbor exercises the
             // previous-neighbor merge.  Freeing the last block then merges
@@ -943,6 +953,7 @@ mod tests {
 
     #[test]
     fn c_calloc_and_realloc_contract() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         unsafe {
             assert!(malloc(0).is_null());
             assert!(calloc(usize::MAX, 2).is_null());
@@ -972,6 +983,7 @@ mod tests {
     #[cfg(not(feature = "dynamic-heap"))]
     #[test]
     fn c_alignment_and_failed_realloc_keep_old_block() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         unsafe {
             let aligned = malloc(1);
             assert_eq!((aligned as usize) & 15, 0);
@@ -989,6 +1001,7 @@ mod tests {
 
     #[test]
     fn raw_layouts_are_reclaimed_and_honor_large_alignment() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         unsafe {
             for &align in &[1, 2, 8, 16, 64, 4096, 65536] {
                 let allocation = allocate(37, align);
@@ -1010,6 +1023,7 @@ mod tests {
     #[cfg(all(not(feature = "global-alloc"), not(feature = "dynamic-heap")))]
     #[test]
     fn free_list_exact_fit_unsplittable_tail_and_full_recovery() {
+        let _access = TEST_HEAP_ACCESS.write().unwrap();
         unsafe {
             let guard = HeapGuard::lock();
             let heap = guard.heap();
@@ -1045,6 +1059,7 @@ mod tests {
     #[cfg(feature = "global-alloc")]
     #[test]
     fn rust_global_alloc_supports_core_alloc_types_and_threads() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         use self::rust_alloc::boxed::Box;
         use self::rust_alloc::collections::BTreeMap;
         use self::rust_alloc::format;
@@ -1097,9 +1112,17 @@ mod tests {
             .map(|_| {
                 std::thread::spawn(|| {
                     for _ in 0..128 {
-                        let value = Box::new([0x5Au8; 128]);
-                        assert_eq!(value[0], 0x5A);
-                        drop(value);
+                        let layout = Layout::new::<[u8; 128]>();
+                        unsafe {
+                            let value = TEST_ALLOC.alloc(layout);
+                            assert!(!value.is_null());
+                            value.write_bytes(0x5A, layout.size());
+                            std::thread::yield_now();
+                            assert!(core::slice::from_raw_parts(value, layout.size())
+                                .iter()
+                                .all(|byte| *byte == 0x5A));
+                            TEST_ALLOC.dealloc(value, layout);
+                        }
                     }
                 })
             })
@@ -1113,6 +1136,7 @@ mod tests {
     #[cfg(feature = "global-alloc")]
     #[test]
     fn rust_realloc_uses_recorded_size_not_disagreeing_old_layout() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         use core::alloc::{GlobalAlloc, Layout};
 
         unsafe {
@@ -1134,6 +1158,7 @@ mod tests {
     #[cfg(all(feature = "global-alloc", not(feature = "dynamic-heap")))]
     #[test]
     fn failed_allocation_does_not_damage_live_rust_allocation() {
+        let _access = TEST_HEAP_ACCESS.read().unwrap();
         use self::rust_alloc::boxed::Box;
 
         let live = Box::new([0xA5u8; 256]);

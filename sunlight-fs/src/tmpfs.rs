@@ -306,7 +306,7 @@ impl Tmpfs {
                 id: idx as u64 + 1,
                 mode: self.entries[idx].mode,
                 size: 0,
-                pages: Vec::new(),
+                pages: Default::default(),
                 limits: limits.clone(),
                 charged_inode: false,
             };

@@ -76,7 +76,7 @@ mod open_unlink {
         assert_eq!(vfs.read(handle, start, &mut out), Ok(9));
         assert_eq!(&out, b"anonymous");
         assert_eq!(vfs.fstat_handle(handle).unwrap().nlinks, 0);
-        assert_eq!(sunlight_mm::testutil::live_frames(), baseline + 1);
+        assert_eq!(sunlight_mm::testutil::live_frames(), baseline + 2);
         assert!(!parent.take(fd).unwrap().release_backend);
         parent.take_all_handles();
         assert_eq!(vfs.read(handle, 0, &mut out), Ok(9));

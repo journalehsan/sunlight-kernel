@@ -1,5 +1,6 @@
 use std::env;
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -11,6 +12,10 @@ struct EmbeddedBinary<'a> {
 }
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
+    if let Some(path) = env::var_os("SUNLIGHT_COMPATBENCH_ELF") {
+        println!("cargo:rerun-if-changed={}", Path::new(&path).display());
+    }
     println!("cargo:rerun-if-env-changed=SUNLIGHT_NATIVE_C_MANIFEST");
     if env::var_os("CARGO_FEATURE_NATIVE_C_GUEST").is_some() {
         let manifest = env::var("SUNLIGHT_NATIVE_C_MANIFEST")
@@ -505,6 +510,13 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
 
     let service_rustflags = "-C link-arg=-Tservices/user-space.ld -C relocation-model=static";
+    for input in [
+        "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml", "services/user-space.ld",
+        "services/vfs_server", "sunlight-fs", "sunlight-mm", "sunlight-fat",
+        "sunlight-block", "sunlight-libc", "ipc", "assets", "docs/images/Samples",
+    ] {
+        println!("cargo:rerun-if-changed={}", workspace_root.join(input).display());
+    }
     let tls_rustflags = concat!(
         "-C link-arg=-Tservices/user-space.ld -C relocation-model=static ",
         "--cfg aes_force_soft ",
@@ -1418,6 +1430,20 @@ fn main() {
     ];
 
     for bin in binaries {
+        if bin.package == "sunlight-vfs-server" {
+            if !["VFS_C2E_CANDIDATE", "VFS_D1B_TEST", "BOOT_RESOURCES", "VFS_N1J_TEST"]
+                .iter()
+                .any(|feature| env::var_os(format!("CARGO_FEATURE_{feature}")).is_some())
+            {
+                build_package(
+                    workspace_root,
+                    &scratch_target_dir.join("vfs-ordinary"),
+                    &PathBuf::from(env::var_os("OUT_DIR").unwrap()),
+                    bin,
+                );
+            }
+            continue;
+        }
         let isolated = (env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some()
             && matches!(bin.output, "sunlight-kv" | "sunlightd"))
             || (env::var_os("CARGO_FEATURE_VFS_C2K2B2_NATIVE_TEST").is_some()
@@ -1529,18 +1555,35 @@ fn build_package(
         .join("release");
     fs::create_dir_all(&scratch_release_dir).expect("failed to create scratch target dir");
 
-    let mut cmd = Command::new("cargo");
+    let mut linker_hash = DefaultHasher::new();
+    fs::read(workspace_root.join("services/user-space.ld"))
+        .expect("read service linker script")
+        .hash(&mut linker_hash);
+    let rustflags = format!(
+        "{} --cfg sunlight_service_linker_hash=\"{:016x}\"",
+        bin.rustflags,
+        linker_hash.finish()
+    );
+    let mut cmd = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     cmd.current_dir(workspace_root)
         .env("CARGO_TARGET_DIR", scratch_target_dir)
         // The parent Cargo process exports its target-specific encoded flags
         // to build scripts. Do not let those kernel linker flags override the
         // explicit user-space flags below in the child Cargo invocation.
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .env("RUSTFLAGS", bin.rustflags)
+        .env("RUSTFLAGS", rustflags)
         .arg("build")
         .arg("--package")
         .arg(bin.package)
         .args(bin.args);
+
+    if bin.package == "sunlight-vfs-server" && env::var_os("SUNLIGHT_COMPATBENCH_ELF").is_some() {
+        cmd.args(["--features", "sunlight-fs/compatbench"]);
+    }
+    if bin.package == "sunlight-vfs-server" && env::var_os("CARGO_FEATURE_HELIOS_GIT").is_some() {
+        cmd.args(["--features", "sunlight-fs/helios-git"]);
+        println!("cargo:rerun-if-changed={}", workspace_root.join("target/git-helios/git").display());
+    }
 
     let status = cmd.status().unwrap_or_else(|err| {
         panic!("failed to invoke cargo for {}: {err}", bin.package);
