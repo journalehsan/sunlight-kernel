@@ -4003,6 +4003,18 @@ fn generic_downloads_caller_retirement_drains_active_epoch() {
     assert_eq!(mkdir.errno, 0);
     assert!(shared.lock().stat("/root/Downloads/renamed/child").is_ok());
     assert!(shared.lock().stat("/root/Downloads/next/child").is_err());
+    for (path, expected) in [("child", 0), ("missing", 2)] {
+        let (packet, result) = file_exchange(&mut channel, &mut service, (2, worker, worker_receipt),
+            FileOperation::MutateNamespace {
+                op: file::CHMOD, flags: 0o711, anchor: 0, paths: path, storage_admin: false,
+            });
+        let request = file::Request::decode(&packet).unwrap();
+        assert_eq!((request.op, request.arg0, request.payload), (file::CHMOD, 0o711, path.as_bytes()));
+        assert_eq!(result.errno, expected);
+        assert!(channel.kernel.take_file(worker.caller, file::CHMOD).is_none());
+        assert!(channel.kernel.caller_publication(worker.caller).is_none());
+    }
+    assert_eq!(shared.lock().stat("/root/Downloads/renamed/child").unwrap().mode & 0o7777, 0o711);
     channel.sched.processes[2].state = crate::sched::ProcessState::Running;
     let mut stat_packet = [0; 8192];
     let id = channel.kernel.publish_stat(worker, "child", channel.sched).unwrap().words()[1];

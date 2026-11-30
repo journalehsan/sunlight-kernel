@@ -702,7 +702,7 @@ mod inheritance;
 #[path = "vfs_registration/transport.rs"]
 mod transport;
 pub(crate) use file::{
-    file_call as vfs_file_call, wake_file_callers as vfs_wake_file_callers, FileCall,
+    file_call as vfs_file_call, wake_file_callers as vfs_wake_file_callers, writev_replay, FileCall,
     FileCompletion, FileOperation,
 };
 #[cfg(all(not(test), any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap"))))]

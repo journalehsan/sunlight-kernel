@@ -1,0 +1,180 @@
+{
+  "milestone": "HELIOS-GIT-03",
+  "date": "2026-11-30",
+  "status": "PARTIAL",
+  "artifacts": "target/helios-git-03",
+  "qualification": "final",
+  "trace": "direct-trace/serial.log",
+  "ordinary_kernel_sha256": "b16288ff4e834f397982f33f5b3a7e04f184f745ad49c4398d313dd1b9855a2c",
+  "guest_git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+  "commands": {
+    "/mnt/hash /bin/git": [
+      {
+        "exit": 0,
+        "output": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d\\n"
+      }
+    ],
+    "/bin/git --version": [
+      {
+        "exit": 0,
+        "output": "git version 2.56.1\\n"
+      }
+    ],
+    "/bin/git init /tmp/gbase": [
+      {
+        "exit": 1,
+        "output": "warning: templates not found in /usr/share/git-core/templates\\n\\x1b[33mhint: Using 'master' as the name for the initial branch. This default branch name\\x1b[m\\n\\x1b[33mhint: will change to \"main\" in Git 3.0. To confi"
+      }
+    ],
+    "/bin/git --no-pager -C /tmp/gbase status --porcelain": [
+      {
+        "exit": 128,
+        "output": "fatal: not a git repository (or any of the parent directories): .git\\n"
+      }
+    ],
+    "ls -a /tmp/gbase/.git": [
+      {
+        "exit": 0,
+        "output": "config\\nrefs/\\nHEAD.lock\\n"
+      }
+    ],
+    "cat /tmp/gbase/.git/HEAD": [
+      {
+        "exit": 1,
+        "output": "cat: cannot open /tmp/gbase/.git/HEAD\\n"
+      }
+    ],
+    "cat /tmp/gbase/.git/config": [
+      {
+        "exit": 0,
+        "output": "[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n\\tlogallrefupdates = true\\n\\tsymlinks = false\\n"
+      }
+    ],
+    "stat /tmp/gbase/.git/objects": [
+      {
+        "exit": 1,
+        "output": "stat: cannot stat /tmp/gbase/.git/objects\\n"
+      }
+    ],
+    "stat /tmp/gbase/.git/refs": [
+      {
+        "exit": 0,
+        "output": "  File: /tmp/gbase/.git/refs\\n  Size: 0\\n  Type: directory\\n  Mode: 0o777  Uid: 0  Gid: 0\\n"
+      }
+    ],
+    "stat /tmp/gbase/.git/config.lock": [
+      {
+        "exit": 1,
+        "output": "stat: cannot stat /tmp/gbase/.git/config.lock\\n"
+      }
+    ],
+    "stat /tmp/gbase/.git/HEAD.lock": [
+      {
+        "exit": 0,
+        "output": "  File: /tmp/gbase/.git/HEAD.lock\\n  Size: 0\\n  Type: regular file\\n  Mode: 0o666  Uid: 0  Gid: 0\\n"
+      }
+    ],
+    "/mnt/perm": [
+      {
+        "exit": 0,
+        "output": "<empty>"
+      }
+    ],
+    "/mnt/owner": [
+      {
+        "exit": 0,
+        "output": "<empty>"
+      }
+    ],
+    "stat /tmp/perm/data": [
+      {
+        "exit": 0,
+        "output": "  File: /tmp/perm/data\\n  Size: 0\\n  Type: regular file\\n  Mode: 0o644  Uid: 0  Gid: 0\\n"
+      }
+    ]
+  },
+  "permissions": {
+    "status": "PASS",
+    "owner_and_root": "PASS",
+    "stat_and_fstat": "PASS",
+    "nonowner": "PASS",
+    "missing": "ENOENT",
+    "file_trailing_slash": "ENOTDIR",
+    "protected_path": "EROFS",
+    "symlink_creation": "ENOSYS; subsequent chmod ENOENT",
+    "symlink_follow": "NOT_RUN: no tmpfs link objects",
+    "fat": "auxiliary path policy EROFS; hosted backend Unsupported, mode unchanged",
+    "request_settlement": "PASS: success and ENOENT completed once; no caller publication remains"
+  },
+  "git": {
+    "version": "PASS",
+    "init": "FAIL",
+    "porcelain": "FAIL",
+    "repository": "PARTIAL",
+    "config": "published, core.filemode=true; config.lock absent",
+    "refs": "directory present",
+    "objects": "absent",
+    "HEAD": "absent",
+    "HEAD.lock": "regular 0666, 0 bytes",
+    "first_fatal": {
+      "pid": 39,
+      "syscall": 20,
+      "name": "writev",
+      "fd": 3,
+      "errno": 5,
+      "diagnostic": "couldn't close 'HEAD.lock'"
+    },
+    "cleanup": {
+      "syscall": 87,
+      "name": "unlink",
+      "errno": 5,
+      "path": "/tmp/gbase/.git/HEAD.lock"
+    },
+    "dependent_work": "BLOCKED: author config, worktree fixture, git add and staged status NOT_RUN",
+    "network": "NOT_RUN"
+  },
+  "regressions": {
+    "guards_before_after": "PASS: strict 0; growth 0",
+    "release_builds": {
+      "ordinary": "PASS",
+      "vfs_c2j3a_native_io_test": "PASS",
+      "vfs_boot_service_loss_test": "PASS"
+    },
+    "no_default_features": "PASS",
+    "host_tests_passed": {
+      "filesystem": 135,
+      "fat": 14,
+      "helios": 30,
+      "ipc": 176,
+      "kernel": 226,
+      "vfs_service": 104,
+      "registration_lifecycle": 122,
+      "parallel_descriptors": 21
+    },
+    "login": "PASS",
+    "kv": "PASS",
+    "shared_namespace": "PASS",
+    "btop": "PASS",
+    "shutdown": "PASS",
+    "closed_FAT": "PASS: fsck.fat -n on state and aux; exact independent KV, broker and shared workload readbacks",
+    "acquisition": {
+      "snapshot_bytes": 4429976,
+      "loader_capacity": 4429976,
+      "limits_unchanged": true,
+      "oversized_retest": "NOT_RUN"
+    },
+    "inventory": {
+      "descriptions": 0,
+      "references": 0,
+      "unresolved": false,
+      "retained_dma_per_parent": 20480,
+      "reclaimed_dma": 0
+    }
+  },
+  "attempts": {
+    "run1": "Ordinary Git result reproduced. Permission probe stopped at check 13, expected backend EOPNOTSUPP rather than namespace EROFS.",
+    "trace-run": "Redirected diagnostic shell failed before launching init; not Git evidence. Permission probe recorded auxiliary chmod errno 30.",
+    "direct-trace": "Direct Git diagnostic, init exit 1; syscall 20 EIO then 87 EIO. Intermediate probe exited 30.",
+    "final": "Ordinary kernel; corrected permission probe and Native owner probe exit 0."
+  }
+}

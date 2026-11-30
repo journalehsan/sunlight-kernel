@@ -1086,7 +1086,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
             0
         }
     };
-    let linux_special = linux_compat && (num >= 1000 || num == 40);
+    let linux_special = linux_compat && (num >= 1000 || matches!(num, 40 | 67));
 
     #[cfg(feature = "vfs_c2e_candidate")]
     executable_source::abandon_if_different_syscall(num, _entry_pid, entry_cpu);
@@ -11178,6 +11178,59 @@ struct LinuxIovec {
 const _: () = assert!(core::mem::size_of::<LinuxIovec>() == sunlight_compat_linux::abi::IOVEC_SIZE);
 
 fn sys_linux_writev(frame: &mut SyscallFrame) -> u64 {
+    use crate::ipc::FileOperation;
+    use crate::process::fd_table::CapRights;
+    use sunlight_compat_linux::abi::{EBADF, EFAULT, EINVAL};
+    use ::sunlight_ipc::vfs_rpc::file_transport::IO_BYTES;
+
+    let fd = frame.rdi as i32;
+    let caller = crate::sched::with_scheduler(|s| crate::ipc::vfs_process_identity(s.current_process()));
+    let finish = |_frame: &mut SyscallFrame, reply: crate::ipc::FileCompletion| {
+        if reply.errno == 0 { reply.result0 } else { linux_errno(reply.errno) }
+    };
+    if let Some((token, epoch)) = crate::ipc::writev_replay(caller, fd) {
+        return service_file(frame, FileOperation::Writev { fd, token, append: false, payload: &[] },
+            Some((caller, epoch)), None, finish);
+    }
+    if frame.rdx > 1024 {
+        return linux_errno(EINVAL.into());
+    }
+    if let Some((token, authority, rights, flags)) = service_fd_with_status(fd) {
+        if crate::sched::with_scheduler(|sched| sched.current_process().foreground.cancel != 0) {
+            return linux_errno(1);
+        }
+        if !rights.contains(CapRights::new(CapRights::WRITE)) {
+            return linux_errno(EBADF.into());
+        }
+        let count = frame.rdx as usize;
+        let address = frame.rsi;
+        if count != 0 && crate::memory::user::UserRange::for_elements(address, count, 16).is_err() {
+            return linux_errno(EFAULT.into());
+        }
+        let mut payload = [0; IO_BYTES];
+        let gathered = sunlight_compat_linux::iovec::gather(count, &mut payload, |index| {
+            let wire = crate::memory::user::read_value::<16>(address + (index * 16) as u64).map_err(|_| EFAULT)?;
+            Ok((u64::from_ne_bytes(wire[..8].try_into().unwrap()),
+                usize::from_ne_bytes(wire[8..].try_into().unwrap())))
+        }, |base, length, chunk| {
+            crate::memory::user::UserRange::new(base, length).map_err(|_| EFAULT)?;
+            if !chunk.is_empty() {
+                crate::memory::user::copy_from_current(base, chunk).map_err(|_| EFAULT)?;
+            }
+            Ok(())
+        });
+        let length = match gathered {
+            Ok(0) => return 0,
+            Ok(length) => length,
+            Err(errno) => return linux_errno(errno.into()),
+        };
+        return service_file(frame, FileOperation::Writev {
+            fd, token, append: flags & O_APPEND as u32 != 0, payload: &payload[..length],
+        }, Some(authority), None, finish);
+    }
+    if !crate::sched::with_scheduler(|s| s.current_shared_process().fd_table.get(fd).is_some()) {
+        return linux_errno(EBADF.into());
+    }
     sys_linux_iov(frame, false)
 }
 
@@ -11632,7 +11685,16 @@ fn sys_linux_fchmod(frame: &mut SyscallFrame) -> u64 {
 /// Syscall: chmod (67) — change file mode.
 /// rdi = NUL-terminated path, rsi = mode (u16)
 fn sys_chmod(frame: &mut SyscallFrame) -> u64 {
+    #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
+    {
+        let path = (sunlight_compat_linux::abi::AT_FDCWD, frame.rdi);
+        if namespace_mutation_routed(path, None) {
+            return service_namespace_mutation(frame, ::sunlight_ipc::vfs_rpc::file_transport::CHMOD,
+                frame.rsi & 0o7777, path, None);
+        }
+    }
     match read_user_cstr(frame.rdi, USER_PATH_MAX) {
+        Ok(_) if current_is_linux() => linux_errno(95),
         Ok(_) => u64::MAX,
         Err(error) => user_memory_failure(error),
     }

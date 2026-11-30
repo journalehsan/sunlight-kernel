@@ -255,6 +255,14 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
             fs.check_downloads_beneath(self.root, cwd, first, caller)?;
         }
         match request.op {
+            api::CHMOD => fs.chmod_beneath(self.root, cwd, paths, caller, request.arg0 as u16,
+                |fs, path| {
+                    if matches!(path, "/" | "/etc" | "/etc/sunlight") || api::private_child(path)
+                        || fs.is_trusted_state_path(path) {
+                        return Err(FsError::PermissionDenied);
+                    }
+                    authorize(fs, path, FsOperation::Write)
+                }),
             api::MKDIR => fs.mkdir_beneath(
                 self.root, cwd, paths, caller, request.arg0 as u16,
                 |fs, path| authorize(fs, path, FsOperation::Mkdir),

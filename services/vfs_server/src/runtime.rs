@@ -613,7 +613,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
         }
         match request.op {
             #[cfg(any(feature = "vfs-c1e2-test", feature = "vfs-c2e-candidate"))]
-            api::MKDIR | api::UNLINK | api::RENAME => {
+            api::MKDIR | api::UNLINK | api::RENAME | api::CHMOD => {
                 if request.token != 0 && !cfg!(feature = "vfs-c2e-candidate") {
                     return reply(95, 0, 0, &[]);
                 }
@@ -646,6 +646,10 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 };
                 match entry.policy.mutate_namespace(authenticated, receipt, request, (anchor, target)) {
                     Ok(()) => reply(0, 0, 0, &[]),
+                    Err(Error::Filesystem(FsError::OperationNotPermitted))
+                        if request.op == api::CHMOD => reply(1, 0, 0, &[]),
+                    Err(Error::Filesystem(FsError::Unsupported))
+                        if request.op == api::CHMOD => reply(95, 0, 0, &[]),
                     Err(Error::Filesystem(FsError::Unsupported))
                         if request.op == api::RENAME && anchor.is_some() => reply(18, 0, 0, &[]),
                     Err(Error::Filesystem(FsError::Unsupported)) => reply(38, 0, 0, &[]),

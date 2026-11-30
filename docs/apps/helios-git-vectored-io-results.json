@@ -1,0 +1,234 @@
+{
+  "milestone": "HELIOS-GIT-04",
+  "date": "2026-11-30",
+  "local_scope": "PASS",
+  "artifacts": "target/helios-git-04",
+  "ordinary": "final",
+  "diagnostic": "capture",
+  "ordinary_kernel_sha256": "a0ab4d8462a5d98ea1db73909455cc2f8d2f47c62a7e2482dc7968413bafbecf",
+  "guest_git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+  "diagnosis": {
+    "before": "FAIL",
+    "writev": "before2: fd=3 idx=0 chunk=23 scalar=43 replay=true; temporary frame discarded; shim synthesized EIO",
+    "unlink": "unlink-qualified: VFS UNLINK (20) conflicts with caller WRITE (2), replied=false; Error::Busy exposed as EIO; empty lock remains"
+  },
+  "commands": [
+    {
+      "command": "/mnt/hash /bin/git",
+      "exit": 0,
+      "tty_preview": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d\\n"
+    },
+    {
+      "command": "/bin/git --version",
+      "exit": 0,
+      "tty_preview": "git version 2.56.1\\n"
+    },
+    {
+      "command": "/bin/git init /tmp/gbase",
+      "exit": 0,
+      "tty_preview": "warning: templates not found in /usr/share/git-core/templates\\n\\x1b[33mhint: Using 'master' as the name for the initial branch. This default branch name\\x1b[m\\n\\x1b[33mhint: will change to \"main\" in Git 3.0. To confi"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase status --porcelain",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "command": "ls -a /tmp/gbase/.git",
+      "exit": 0,
+      "tty_preview": "config\\nrefs/\\nHEAD\\nobjects/\\n"
+    },
+    {
+      "command": "cat /tmp/gbase/.git/HEAD",
+      "exit": 0,
+      "tty_preview": "ref: refs/heads/master\\n"
+    },
+    {
+      "command": "cat /tmp/gbase/.git/config",
+      "exit": 0,
+      "tty_preview": "[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n\\tlogallrefupdates = true\\n\\tsymlinks = false\\n"
+    },
+    {
+      "command": "ls -a /tmp/gbase/.git/refs",
+      "exit": 0,
+      "tty_preview": "heads/\\ntags/\\n"
+    },
+    {
+      "command": "ls -a /tmp/gbase/.git/objects",
+      "exit": 0,
+      "tty_preview": "pack/\\ninfo/\\n"
+    },
+    {
+      "command": "stat /tmp/gbase/.git/config.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/gbase/.git/config.lock\\n"
+    },
+    {
+      "command": "stat /tmp/gbase/.git/HEAD.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/gbase/.git/HEAD.lock\\n"
+    },
+    {
+      "command": "/bin/git -C /tmp/gbase config user.name Tester",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "command": "/bin/git -C /tmp/gbase config user.email tester@localhost",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "command": "cp /mnt/sample /tmp/gbase/sample",
+      "exit": 0,
+      "tty_preview": "\\r[########################################] 100%\\r[########################################] 100%\\n"
+    },
+    {
+      "command": "/bin/git -C /tmp/gbase add sample",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase status --porcelain",
+      "exit": 0,
+      "tty_preview": "A  sample\\n"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase diff --cached",
+      "exit": 0,
+      "tty_preview": "\\x1b[1mdiff --git a/sample b/sample\\x1b[m\\n\\x1b[1mnew file mode 100644\\x1b[m\\n\\x1b[1mindex 0000000..2b6ab1f\\x1b[m\\n\\x1b[1m--- /dev/null\\x1b[m\\n\\x1b[1m+++ b/sample\\x1b[m\\n\\x1b[36m@@ -0,0 +1 @@\\x"
+    },
+    {
+      "command": "cat /tmp/gbase/sample",
+      "exit": 0,
+      "tty_preview": "SunlightOS Git permission fixture\\n"
+    },
+    {
+      "command": "cat /tmp/gbase/.git/config",
+      "exit": 0,
+      "tty_preview": "[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n\\tlogallrefupdates = true\\n\\tsymlinks = false\\n[user]\\n\\tname = Tester\\n\\temail = tester@localhost\\n"
+    },
+    {
+      "command": "stat /tmp/gbase/.git/index",
+      "exit": 0,
+      "tty_preview": "  File: /tmp/gbase/.git/index\\n  Size: 104\\n  Type: regular file\\n  Mode: 0o666  Uid: 0  Gid: 0\\n"
+    },
+    {
+      "command": "stat /tmp/gbase/.git/index.lock",
+      "exit": 1,
+      "tty_preview": "stat: cannot stat /tmp/gbase/.git/index.lock\\n"
+    },
+    {
+      "command": "ls -a /tmp/gbase/.git/objects",
+      "exit": 0,
+      "tty_preview": "pack/\\ninfo/\\n2b/\\n"
+    },
+    {
+      "command": "/mnt/perm",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "command": "/mnt/owner",
+      "exit": 0,
+      "tty_preview": "<empty>"
+    },
+    {
+      "command": "stat /tmp/perm/data",
+      "exit": 0,
+      "tty_preview": "  File: /tmp/perm/data\\n  Size: 0\\n  Type: regular file\\n  Mode: 0o644  Uid: 0  Gid: 0\\n"
+    }
+  ],
+  "diagnostic_git_commands": [
+    {
+      "command": "/bin/git --version",
+      "exit": 0,
+      "tty_bytes_utf8": "git version 2.56.1\n",
+      "syscall_errno_sequence": "21:2 21:2 21:2 5:29"
+    },
+    {
+      "command": "/bin/git init /tmp/gbase",
+      "exit": 0,
+      "tty_bytes_utf8": "warning: templates not found in /usr/share/git-core/templates\n\u001b[33mhint: Using 'master' as the name for the initial branch. This default branch name\u001b[m\n\u001b[33mhint: will change to \"main\" in Git 3.0. To configure the initial branch name\u001b[m\n\u001b[33mhint: to use in all of your new repositories, which will suppress this warning,\u001b[m\n\u001b[33mhint: call:\u001b[m\n\u001b[33mhint:\u001b[m\n\u001b[33mhint: \tgit config --global init.defaultBranch <name>\u001b[m\n\u001b[33mhint:\u001b[m\n\u001b[33mhint: Names commonly chosen instead of 'master' are 'main', 'trunk' and\u001b[m\n\u001b[33mhint: 'development'. The just-created branch can be renamed via this command:\u001b[m\n\u001b[33mhint:\u001b[m\n\u001b[33mhint: \tgit branch -m <name>\u001b[m\n\u001b[33mhint:\u001b[m\n\u001b[33mhint: Disable this message with \"git config set advice.defaultBranchName false\"\u001b[m\nInitialized empty Git repository in /tmp/gbase/.git/\n",
+      "syscall_errno_sequence": "21:2 21:2 21:2 80:2 21:2 21:2 21:2 6:2 6:2 4:2 6:2 6:2 2:2 21:2 21:2 21:2 21:2 21:2 21:2 2:2 21:2 21:2 21:2 21:2 21:2 89:5 89:5 2:2 21:2 21:2 21:2 89:5 21:2 21:2 21:2 89:5 21:2 21:2 21:2 89:5 21:2 21:2 21:2 88:38 89:5 21:2 21:2 21:2 21:2 21:2 89:5 6:2 21:2 6:2 2:2 6:2 4:2 16:25 4:2 21:2 6:2 4:2 6:2 21:2 2:2 83:17 5:29"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase status --porcelain",
+      "exit": 0,
+      "tty_bytes_utf8": "",
+      "syscall_errno_sequence": "21:2 21:2 21:2 6:2 6:2 6:2 2:2 21:2 21:2 21:2 6:2 6:2 2:2 6:2 6:2 4:2 2:2 89:5 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 21:2 21:2 6:2 4:2 4:2 4:2 4:2 6:2 4:2 4:2 6:2 4:2 2:2 5:29"
+    },
+    {
+      "command": "/bin/git -C /tmp/gbase config user.name Tester",
+      "exit": 0,
+      "tty_bytes_utf8": "",
+      "syscall_errno_sequence": "21:2 21:2 21:2 6:2 6:2 6:2 2:2 21:2 21:2 21:2 89:5 5:29"
+    },
+    {
+      "command": "/bin/git -C /tmp/gbase config user.email tester@localhost",
+      "exit": 0,
+      "tty_bytes_utf8": "",
+      "syscall_errno_sequence": "21:2 21:2 21:2 6:2 6:2 6:2 2:2 21:2 21:2 21:2 89:5 5:29"
+    },
+    {
+      "command": "/bin/git -C /tmp/gbase add sample",
+      "exit": 0,
+      "tty_bytes_utf8": "",
+      "syscall_errno_sequence": "21:2 21:2 21:2 6:2 6:2 6:2 2:2 21:2 21:2 21:2 21:2 21:2 21:2 89:5 2:2 21:2 21:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 21:2 2:2 86:38 4:2 21:2 5:29"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase status --porcelain",
+      "exit": 0,
+      "tty_bytes_utf8": "A  sample\n",
+      "syscall_errno_sequence": "21:2 21:2 21:2 6:2 6:2 6:2 2:2 21:2 21:2 21:2 6:2 6:2 2:2 6:2 6:2 4:2 89:5 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 21:2 21:2 6:2 4:2 4:2 4:2 4:2 6:2 4:2 4:2 6:2 4:2 2:2 5:29"
+    },
+    {
+      "command": "/bin/git --no-pager -C /tmp/gbase diff --cached",
+      "exit": 0,
+      "tty_bytes_utf8": "\u001b[1mdiff --git a/sample b/sample\u001b[m\n\u001b[1mnew file mode 100644\u001b[m\n\u001b[1mindex 0000000..2b6ab1f\u001b[m\n\u001b[1m--- /dev/null\u001b[m\n\u001b[1m+++ b/sample\u001b[m\n\u001b[36m@@ -0,0 +1 @@\u001b[m\n\u001b[32m+\u001b[m\u001b[32mSunlightOS Git permission fixture\u001b[m\n",
+      "syscall_errno_sequence": "21:2 21:2 21:2 6:2 6:2 6:2 2:2 21:2 21:2 21:2 6:2 21:2 21:2 21:2 6:2 2:2 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 6:2 4:2 4:2 21:2 21:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 2:2 5:29"
+    }
+  ],
+  "qualification": {
+    "tmpfs": "PASS",
+    "FAT": "PASS",
+    "physical_frame_failure": "PASS hosted; NOT_RUN guest injection",
+    "guest_allocation_quota": "PASS: ENOSPC, unchanged length and offset, removal",
+    "readv": "PARTIAL: source review only; service continuation gap remains; runtime NOT_RUN",
+    "host_tests": {
+      "abi": 32,
+      "fat": 14,
+      "fs": 135,
+      "ipc": 176,
+      "kernel": 226,
+      "vfs_service": 101,
+      "registration": 123,
+      "parallel_descriptors": 21
+    },
+    "guards": "PASS before and after: zero strict and growth",
+    "release_builds": [
+      "ordinary PASS",
+      "vfs_c2j3a_native_io_test PASS",
+      "vfs_boot_service_loss_test PASS"
+    ],
+    "no_default_features": "PASS",
+    "login_chmod_kv_shared_namespace_btop": "PASS",
+    "acquisition": "PASS: snapshot and loader capacity 4429976",
+    "shutdown": "PASS: pre-S5 descriptions=0 refs=0; both parents vacant; no unresolved obligations; retained DMA=20480 each, reclaimed=0",
+    "closed_FAT": {
+      "status": "PASS",
+      "bytes": 4097,
+      "sha256": "aa1de75f425fe95142f67d51a2c1d2fcfe9d27e106354d59765362e7967e59a4"
+    },
+    "dependent_commands_blocked": [],
+    "network": "NOT_RUN",
+    "commit": "NOT_RUN"
+  },
+  "diagnostic_attempts": {
+    "before": "FAIL before login: write did not settle; DMA remains pinned",
+    "unlink-trace": "FAIL before login: same panic",
+    "unlink-replay": "BLOCKED: authenticated-shell observation timed out",
+    "before2": "PASS: historical failure reproduced",
+    "unlink-qualified": "PASS: Busy reason reproduced"
+  }
+}

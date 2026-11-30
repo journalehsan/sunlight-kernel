@@ -373,6 +373,9 @@ fn canonical_fat_spelling_and_honest_identity_capabilities() {
     let cred = crate::Credential { uid: 0, gid: 0 };
     let resolved = vfs.resolve_existing("/", "/mnt//hello.txt", &cred).unwrap();
     assert_eq!(resolved.path, "/mnt/HELLO.TXT");
+    let mode = vfs.stat("/mnt/HELLO.TXT").unwrap().mode;
+    assert_eq!(vfs.chmod("/mnt/HELLO.TXT", 0o600), Err(FsError::Unsupported));
+    assert_eq!(vfs.stat("/mnt/HELLO.TXT").unwrap().mode, mode);
     assert_eq!(resolved.metadata.object_id, None);
     assert_eq!(resolved.metadata.capabilities, BackendCapabilities::FAT);
     assert_eq!(

@@ -143,7 +143,7 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
 
                     def type_text(value):
                         keys = {" ": "spc", "/": "slash", "-": "minus", ".": "dot",
-                                ":": "shift-semicolon", "\n": "ret"}
+                                ":": "shift-semicolon", "@": "shift-2", "\n": "ret"}
                         for character in value:
                             key(keys.get(character, "shift-" + character.lower()
                                          if character.isupper() else character))
@@ -263,6 +263,8 @@ def run(elf, work, cpus, poweroff_only, login_shutdown_only=False,
                             check("independent Helios", lambda: command(
                                 "/bin/hello-linux", "Hello from Linux musl on SunlightOS!"))
                             check("shared workload", lambda: command("/bin/sh /mnt/RUN.SH", "shared workload PASS"))
+                            if hasattr(measurements, "after_shared"):
+                                check("vectored writes", lambda: measurements.after_shared(command))
                             def btop_capacity():
                                 print(command("/mnt/HELIOS.ELF observe", r"/mnt 512 \d+ \d+ \d+"), flush=True)
                                 command("/bin/sh /mnt/BTOP.SH", r"use_fstab = False")

@@ -44,6 +44,7 @@ pub const SETTLE_SHUTDOWN: u64 = 25;
 pub const SYNC: u64 = 26;
 pub const READ_DIRECTORY_FD: u64 = 27;
 pub const RESOLVE_PATH: u64 = 28;
+pub const CHMOD: u64 = 29;
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub fn directory_record_len(name_len: usize) -> usize {
@@ -89,7 +90,7 @@ pub fn private_temp(path: &str) -> bool {
 pub const RENAME_DISTINCT_DIRS: u64 = 2;
 
 pub fn namespace_mutation(op: u64) -> bool {
-    matches!(op, MKDIR | UNLINK | RENAME)
+    matches!(op, MKDIR | UNLINK | RENAME | CHMOD)
 }
 
 pub fn retained_path(op: u64) -> bool {
@@ -315,12 +316,13 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
-        MKDIR | UNLINK | RENAME => {
+        MKDIR | UNLINK | RENAME | CHMOD => {
             let path = core::str::from_utf8(request.payload).map_err(|_| ProtocolError::Path)?;
             let valid_path = |part: &str| !part.is_empty() && !part.as_bytes().contains(&0);
             let distinct = request.arg1 & RENAME_DISTINCT_DIRS != 0;
             let valid = match request.op {
                 MKDIR => request.arg0 <= 0o777 && valid_path(path),
+                CHMOD => request.token == 0 && request.arg0 <= 0o7777 && valid_path(path),
                 UNLINK => request.arg0 == 0 && valid_path(path),
                 _ => (if distinct { request.token != 0 && request.arg0 != 0 } else { request.arg0 <= 1 }) && path.split_once('\0')
                     .is_some_and(|(old, new)| valid_path(old) && valid_path(new)),
@@ -676,7 +678,7 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
         STATFS if reply.result0 != 0 && valid_statfs(reply.payload)
             && crate::storage::local_mount_id(reply.registration.epoch, reply.result1).is_some() => {}
         MOUNTINFO | STATFS => return Err(ProtocolError::Encoding),
-        MKDIR | UNLINK | RENAME => {
+        MKDIR | UNLINK | RENAME | CHMOD => {
             if reply.result0 != 0 || reply.result1 != 0 || reply.length != 0 {
                 return Err(ProtocolError::Encoding);
             }

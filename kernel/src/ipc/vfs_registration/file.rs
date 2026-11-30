@@ -28,6 +28,7 @@ pub(super) struct Publication {
     started_tick: u64,
     token: u64,
     compensation: bool,
+    writev_fd: Option<i32>,
     executable: bool,
     private: bool,
     buffer: alloc::vec::Vec<u8>,
@@ -77,6 +78,7 @@ pub(crate) enum FileOperation<'a> {
         append: bool,
         payload: &'a [u8],
     },
+    Writev { fd: i32, token: u64, append: bool, payload: &'a [u8] },
     Seek {
         token: u64,
         whence: u64,
@@ -142,6 +144,7 @@ impl FileOperation<'_> {
             Self::ReadDirectory { .. } | Self::ResolvePath { .. } => 0,
             Self::Read { token, .. }
             | Self::Write { token, .. }
+            | Self::Writev { token, .. }
             | Self::Seek { token, .. }
             | Self::Stat { token }
             | Self::Truncate { token }
@@ -174,7 +177,7 @@ impl FileOperation<'_> {
             Self::Read { .. } => api::READ,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
             Self::Pread { .. } => api::PREAD,
-            Self::Write { .. } => api::WRITE,
+            Self::Write { .. } | Self::Writev { .. } => api::WRITE,
             Self::Seek { .. } => api::SEEK,
             Self::Stat { .. } => api::STAT,
             #[cfg(feature = "vfs_c2e_candidate")]
@@ -488,7 +491,8 @@ impl Runtime {
             FileOperation::Pread { token, offset, length } => {
                 (api::PREAD, *token, *offset, *length as u64, &[][..], None)
             }
-            FileOperation::Write { token, append, payload } => (
+            FileOperation::Write { token, append, payload }
+            | FileOperation::Writev { token, append, payload, .. } => (
                 api::WRITE, *token, if *append { api::WRITE_APPEND } else { 0 }, 0, *payload, None
             ),
             FileOperation::Seek {
@@ -589,6 +593,7 @@ impl Runtime {
             woken: false,
             started_tick: sched.global_tick,
             token: operation.token(),
+            writev_fd: match operation { FileOperation::Writev { fd, .. } => Some(fd), _ => None },
             compensation: false,
             executable: op == api::OPEN && arg0 & api::OPEN_EXECUTABLE != 0,
             private: operation.private(),
@@ -650,6 +655,7 @@ impl Runtime {
                 registration,
             },
             op: api::CLOSE,
+            writev_fd: None,
             observation: None,
             dispatched: false,
             replied: false,
@@ -1006,6 +1012,7 @@ impl Runtime {
             },
             op: api::TRANSFER,
             observation: None,
+            writev_fd: None,
             dispatched: false,
             replied: false,
             failed: false,
@@ -1219,6 +1226,13 @@ fn file_reply_conflict(process: &crate::process::Process, op: u64) -> bool {
     true
 }
 
+pub(crate) fn writev_replay(caller: Caller, fd: i32) -> Option<(u64, u64)> {
+    let runtime = RUNTIME.lock();
+    let slot = runtime.caller_publication(caller)?;
+    let publication = runtime.file_publications[slot].as_ref()?;
+    (publication.writev_fd == Some(fd)).then_some((publication.token, publication.identity.registration.epoch))
+}
+
 pub(crate) fn file_call(
     pid: usize,
     operation: FileOperation<'_>,
@@ -1279,6 +1293,10 @@ pub(crate) fn file_call(
             let publication = runtime.file_publications[slot].as_ref().unwrap();
             if publication.op != op
                 || publication.token != operation.token()
+                || publication.writev_fd != match operation {
+                    FileOperation::Writev { fd, .. } => Some(fd),
+                    _ => None,
+                }
                 || descriptor.is_some_and(|(_, epoch)| epoch != publication.identity.registration.epoch)
                 || (op != api::OPEN && !storage && !api::retained_path(op)
                     && descriptor != Some((caller, publication.identity.registration.epoch)))
@@ -1342,6 +1360,9 @@ pub(crate) fn file_call(
             sched.processes[idx].state = ProcessState::BlockedOnIpc;
             return Ok(FileCall::Pending);
         }
+    }
+    if matches!(operation, FileOperation::Writev { payload: [], .. }) {
+        return Err(Error::Identity);
     }
     #[cfg(feature = "vfs_c2e_candidate")]
     if (op == api::OPEN || api::retained_path(op))

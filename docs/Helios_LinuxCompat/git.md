@@ -1,12 +1,19 @@
 # Git through Helios
 
-**Current local compatibility milestone:** [HELIOS-GIT-02](../apps/helios-git-executable-acquisition.md)
-qualifies authenticated launch, version and help at one vCPU. Git creates and
-enters the tmpfs work tree; Native tools see its partial `.git` directory.
-Init now stops on Linux pathname chmod of `.git/config.lock` (ENOSYS).
-Next qualify an authenticated, owner-checked VFS mode change, lock publication,
-HEAD creation and porcelain status before expanding the workload. The earlier
-baseline below is historical.
+**Current local compatibility milestone:** [HELIOS-GIT-04](../apps/helios-git-vectored-io.md).
+Git 2.56.1 initializes a fresh tmpfs repository, reports a clean status,
+accepts local author configuration, stages a deterministic file, and displays
+its cached diff. Native filesystem observations confirm HEAD, config, refs,
+objects, the index and lock cleanup. Network operations remain untested.
+
+**Previous milestone:** [HELIOS-GIT-03](../apps/helios-git-permissions-init.md)
+qualifies pathname chmod on tmpfs. The unchanged Git publishes config with
+`core.filemode = true` and creates `refs/`. Init exits 1 while flushing
+`HEAD.lock`: Linux writev (20) on fd 3 returns EIO; cleanup unlink (87)
+also returns EIO. Native utilities see the empty lock and no HEAD or objects.
+Porcelain status exits 128; staging is blocked. See the
+[earlier acquisition qualification](../apps/helios-git-executable-acquisition.md)
+for version, help and executable memory bounds. The baseline below is historical.
 
 This is an opt-in boot image port. The image exposes upstream Git as
 `/bin/git` through the standard Linux ELF launch path. It adds no SunShell

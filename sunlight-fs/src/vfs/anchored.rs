@@ -104,6 +104,28 @@ impl<D: BlockDevice> Vfs<D> {
             .map(|(_, metadata)| metadata)
     }
 
+    pub fn chmod_beneath(
+        &mut self, root: FileHandle, cwd: FileHandle, path: &str, caller: Credential,
+        mode: u16, authorize: impl FnOnce(&mut Self, &str) -> Result<(), FsError>,
+    ) -> Result<(), FsError> {
+        let (resolved, metadata) = self.resolve_beneath(root, cwd, path, caller)?;
+        let path = resolved.as_str();
+        self.check_service_reservation(path)?;
+        if self.is_protected_boot_path(path) {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
+        authorize(self, path)?;
+        if caller.uid != 0 && caller.uid != metadata.stat.uid {
+            return Err(FsError::OperationNotPermitted);
+        }
+        let mode = if caller.uid != 0 && caller.gid != metadata.stat.gid {
+            mode & !0o2000
+        } else {
+            mode
+        };
+        self.chmod(path, mode)
+    }
+
     /// Create a directory under authenticated anchors. The namespace owner
     /// supplies its write policy for the resolved, mount-visible path.
     pub fn mkdir_beneath(

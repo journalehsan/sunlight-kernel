@@ -186,6 +186,29 @@ fn publishing_parks_the_caller_and_the_exact_reply_resumes_it_once() {
 }
 
 #[test]
+fn writev_owns_one_write_until_partial_or_error_reply_is_consumed() {
+    for (errno, written) in [(0, 3), (12, 0), (28, 0)] {
+        let (mut runtime, mut sched, identity) = setup();
+        let operation = FileOperation::Writev {
+            fd: 3, token: 7, append: true, payload: b"abcde",
+        };
+        runtime.publish_file(identity, operation, None, &mut sched).unwrap();
+        let mut bytes = [0; api::FRAME_BYTES];
+        let id = runtime.next_file(identity.registration, &mut bytes).unwrap().unwrap();
+        let request = api::Request::decode(&bytes).unwrap();
+        assert_eq!((request.op, request.token, request.arg0), (api::WRITE, 7, api::WRITE_APPEND));
+        assert_eq!(request.payload, b"abcde");
+        let reply = reply_frame(identity, id, api::WRITE, errno, written, &[]);
+        runtime.reply_file(identity.registration, &reply, &mut sched).unwrap();
+        let result = runtime.take_file(identity.caller, api::WRITE).unwrap();
+        assert_eq!((result.errno, result.result0), (errno, written));
+        assert!(runtime.caller_publication(identity.caller).is_none());
+        assert!(runtime.take_file(identity.caller, api::WRITE).is_none());
+        assert_eq!(runtime.next_file(identity.registration, &mut bytes), Ok(None));
+    }
+}
+
+#[test]
 fn reply_before_cpu_handoff_allows_the_next_file_publication() {
     let (mut runtime, mut sched, identity) = setup();
     let operation = || FileOperation::Read { token: 7, length: 1 };

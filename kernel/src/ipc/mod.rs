@@ -30,7 +30,7 @@ pub(crate) use vfs_registration::{
     take_stat as vfs_take_stat, StatCall, StatError,
 };
 pub(crate) use vfs_registration::{
-    file_control as vfs_file_control, vfs_file_call, vfs_wake_file_callers, FileCall,
+    file_control as vfs_file_control, vfs_file_call, vfs_wake_file_callers, writev_replay, FileCall,
     FileCompletion, FileControl, FileOperation,
 };
 

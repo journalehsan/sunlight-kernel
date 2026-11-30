@@ -4,6 +4,50 @@ const OWNER: Credential = Credential { uid: 42, gid: 42 };
 const OTHER: Credential = Credential { uid: 43, gid: 43 };
 
 #[test]
+fn chmod_rejects_protected_boot_even_for_root() {
+    let mut fs: Vfs = Vfs::new();
+    fs.mount_tmpfs("/", Tmpfs::new(&[])).unwrap();
+    fs.mkdir("/boot", 0, 0, 0o755).unwrap();
+    fs.mount_tmpfs("/boot", Tmpfs::new(&[])).unwrap();
+    fs.mkdir("/boot/loader", 0, 0, 0o755).unwrap();
+    let root = fs.open("/").unwrap();
+    let caller = Credential { uid: 0, gid: 0 };
+    assert_eq!(fs.chmod_beneath(root, root, "/boot/loader", caller, 0o777, |_, _| Ok(())),
+        Err(FsError::ReadOnlyFilesystem));
+    assert_eq!(fs.stat("/boot/loader").unwrap().mode & 0o777, 0o755);
+    fs.close(root).unwrap();
+    assert_eq!(fs.open_handle_count(), 0);
+}
+
+#[test]
+fn chmod_uses_resolved_object_and_preserves_ownership_and_handles() {
+    let (mut fs, root, cwd) = fixture();
+    let allow = |_: &mut Vfs<_>, _: &str| Ok(());
+    let held = fs.open("/jail/cwd/data").unwrap();
+    let before = fs.stat_beneath(root, cwd, "data", OWNER).unwrap();
+    for (path, caller, expected) in [
+        ("data/", OWNER, FsError::NotDir),
+        ("missing", OWNER, FsError::NotFound),
+        ("data", OTHER, FsError::OperationNotPermitted),
+    ] {
+        assert_eq!(fs.chmod_beneath(root, cwd, path, caller, 0o777, allow), Err(expected));
+    }
+    assert_eq!(fs.stat_beneath(root, cwd, "data", OWNER).unwrap(), before);
+    fs.chmod_beneath(root, cwd, "../cwd/./data", OWNER, 0o640, allow).unwrap();
+    let after = fs.stat_beneath(root, cwd, "/cwd/data", OWNER).unwrap();
+    assert_eq!((after.object_id, after.stat.uid, after.stat.gid), (before.object_id, 42, 42));
+    assert_eq!(after.stat.mode & 0o7777, 0o640);
+    assert_eq!(fs.fstat_handle(held).unwrap(), after.stat);
+    fs.chmod_beneath(root, cwd, ".", OWNER, 0o700, allow).unwrap();
+    assert_eq!(fs.stat("/jail/cwd").unwrap().mode & 0o7777, 0o700);
+    assert_eq!(fs.stat_beneath(root, cwd, "data", OTHER), Err(FsError::PermissionDenied));
+    for handle in [held, root, cwd] {
+        fs.close(handle).unwrap();
+    }
+    assert_eq!(fs.open_handle_count(), 0);
+}
+
+#[test]
 fn mutations_keep_retained_directory_and_unlinked_file_identity() {
     let (mut fs, root, cwd) = fixture();
     let file = fs
