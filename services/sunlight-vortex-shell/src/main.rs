@@ -491,6 +491,7 @@ impl DockTheme {
             | AppId::Mines
             | AppId::DosNavigator
             | AppId::Btop
+            | AppId::Git
             | AppId::SiliconEchoes
             | AppId::Welcome
             | AppId::WiseOwl
@@ -624,6 +625,7 @@ pub(crate) enum AppId {
     Empires,
     DosNavigator,
     Btop,
+    Git,
 }
 
 /// Pinned bottom-dock apps, left → right after the Start Menu grid button.
@@ -2026,6 +2028,7 @@ impl VortexShell {
                     AppId::DosNavigator,
                 ),
                 DockAppState::new(AppId::Btop, "Btop", AppId::Btop),
+                DockAppState::new(AppId::Git, "Git", AppId::Git),
             ],
             app_registry: RunningAppRegistry::new(),
             running_apps: Vec::new(),
@@ -2336,6 +2339,7 @@ impl VortexShell {
             AppId::Mines => AppStateAppId::Mines,
             AppId::DosNavigator => AppStateAppId::DosNavigator,
             AppId::Btop => AppStateAppId::Btop,
+            AppId::Git => AppStateAppId::Git,
             AppId::SiliconEchoes => AppStateAppId::SiliconEchoes,
             AppId::Empires => AppStateAppId::Empires,
             AppId::Welcome => AppStateAppId::Welcome,
@@ -2379,6 +2383,7 @@ impl VortexShell {
             AppId::Mines => "/Applications/SunlightMines.sunapp",
             AppId::DosNavigator => "/Applications/DosNavigator.sunapp",
             AppId::Btop => "/Applications/Btop.sunapp",
+            AppId::Git => "/Applications/Git.sunapp",
             AppId::SiliconEchoes => "/bin/silicon-echoes",
             AppId::Empires => "/bin/sunlight-empires",
             AppId::Welcome => "/bin/welcome",
@@ -2407,6 +2412,7 @@ impl VortexShell {
             AppId::Mines => b"sunlight-mines",
             AppId::DosNavigator => b"dos-navigator",
             AppId::Btop => b"btop",
+            AppId::Git => b"git",
             AppId::SiliconEchoes => b"silicon-echoes",
             AppId::Empires => b"/bin/sunlight-empires",
             AppId::Welcome => b"welcome",
@@ -2439,6 +2445,7 @@ impl VortexShell {
             AppId::Mines => "app=sunlight-mines",
             AppId::DosNavigator => "app=dos-navigator",
             AppId::Btop => "app=btop",
+            AppId::Git => "app=git",
             AppId::SiliconEchoes => "app=silicon-echoes",
             AppId::Empires => "app=sunlight-empires",
             AppId::Welcome => "app=welcome",
@@ -4080,6 +4087,7 @@ impl VortexShell {
                 "../../../DosNavigator.sunapp/Resources/icon.svg"
             )),
             AppId::Btop => Some(include_bytes!("../../../Btop.sunapp/Resources/icon.svg")),
+            AppId::Git => Some(include_bytes!("../../../Git.sunapp/Resources/icon.svg")),
             AppId::SiliconEchoes => Some(ICON_SILICON_ECHOES_SVG),
             AppId::Empires => Some(ICON_EMPIRES_SVG),
             AppId::Welcome => Some(ICON_GENERIC_APP_SVG),

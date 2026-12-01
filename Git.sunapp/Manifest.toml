@@ -1,0 +1,16 @@
+[bundle]
+format = 1
+
+[application]
+id = "org.sunlight.helios.git"
+name = "Git"
+description = "Distributed version control"
+version = "2.56.1"
+kind = "terminal"
+icon = "Resources/icon.svg"
+
+[runtime]
+type = "helios"
+
+[entry]
+executable = "Program/git"

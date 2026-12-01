@@ -3,6 +3,7 @@
 
 import argparse
 from collections import Counter
+from datetime import datetime
 import hashlib
 import pathlib
 import re
@@ -75,15 +76,32 @@ def verify(work, name, files, changed_path=None, old=None):
             actual = subprocess.check_output(["mtype", "-i", str(image), f"::{path}"])
             if actual != expected:
                 raise RuntimeError(f"{name}: unexpected contents of {path}")
-        # The seeded file is unique and contiguous. Same-size writes must
-        # change exactly its bytes, preserving the directory and allocation.
         before = (work / f"{name}.before").read_bytes()
-        expected_image = before
+        actual_image = image.read_bytes()
+        expected_image = bytearray(before)
         if changed_path is not None:
             if before.count(old) != 1:
                 raise RuntimeError(f"{name}: ambiguous seeded payload location")
-            expected_image = before.replace(old, files[changed_path], 1)
-        actual_image = image.read_bytes()
+            payload = before.index(old)
+            expected_image[payload:payload + len(old)] = files[changed_path]
+            sector_bytes = int.from_bytes(before[11:13], "little")
+            cluster_sectors = before[13]
+            data_sector = (int.from_bytes(before[14:16], "little")
+                           + before[16] * int.from_bytes(before[36:40], "little"))
+            root_cluster = int.from_bytes(before[44:48], "little")
+            root = (data_sector + (root_cluster - 2) * cluster_sectors) * sector_bytes
+            stem, suffix = changed_path.split(".")
+            short_name = (stem.ljust(8) + suffix.ljust(3)).encode("ascii")
+            entries = [entry for entry in range(root, root + sector_bytes * cluster_sectors, 32)
+                       if before[entry:entry + 11] == short_name]
+            if len(entries) != 1:
+                raise RuntimeError(f"{name}: expected one matching FAT root entry")
+            stamp = entries[0] + 22
+            clock = int.from_bytes(actual_image[stamp:stamp + 2], "little")
+            date = int.from_bytes(actual_image[stamp + 2:stamp + 4], "little")
+            datetime(1980 + (date >> 9), (date >> 5) & 15, date & 31,
+                     clock >> 11, (clock >> 5) & 63, (clock & 31) * 2)
+            expected_image[stamp:stamp + 4] = actual_image[stamp:stamp + 4]
         if actual_image != expected_image:
             raise RuntimeError(f"{name}: unexpected raw image delta")
         log.write(f"Before SHA-256 {hashlib.sha256(before).hexdigest()}\n".encode())
@@ -302,9 +320,9 @@ def main():
                     <= Counter((pid, epoch) for pid, _, epoch in opened)
                 or len([pid for pid, _ in closed if pid not in owners]) != 3):
             raise RuntimeError("missing shared namespace service ownership or settlement")
-        before_poweroff = before_poweroff.split("[BOOT-IO] all consumer acknowledgements complete", 1)[0]
     if ordinary_marker in before_poweroff:
         before_poweroff = before_poweroff.split(ordinary_marker, 1)[1]
+    before_poweroff = before_poweroff.split("[BOOT-IO] all consumer acknowledgements complete", 1)[0]
     installed = re.findall(r"installed service description pid=(\d+) linux=(true|false) fd=\d+ epoch=(\d+)",
                            before_poweroff)
     closed = re.findall(r"service close acknowledged pid=(\d+) epoch=(\d+) errno=0\b",

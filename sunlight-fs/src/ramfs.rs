@@ -701,10 +701,42 @@ pub static INITRAMFS: &[RamEntry] = &[
         mode::FILE_755,
         include_bytes!(env!("SUNLIGHT_COMPATBENCH_ELF")),
     ),
-    #[cfg(feature = "helios-git")]
+    RamEntry::dir("/Applications/Git.sunapp", 0, 0, mode::DIR_755),
+    RamEntry::file("/etc/gitconfig", 0, 0, mode::FILE_644, b"[core]\n\tpager = cat\n"),
+    RamEntry::dir("/Applications/Git.sunapp/Program", 0, 0, mode::DIR_755),
+    RamEntry::dir("/Applications/Git.sunapp/Resources", 0, 0, mode::DIR_755),
+    RamEntry::dir("/Applications/Git.sunapp/Licenses", 0, 0, mode::DIR_755),
     RamEntry::file(
-        "/bin/git", 0, 0, mode::FILE_755,
-        include_bytes!("../../target/git-helios/git"),
+        "/Applications/Git.sunapp/Manifest.toml", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/Manifest.toml"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/Program/git", 0, 0, mode::FILE_755,
+        include_bytes!("../../Git.sunapp/Program/git"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/Resources/icon.svg", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/Resources/icon.svg"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/Licenses/Git.txt", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/Licenses/Git.txt"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/Licenses/Git-LGPL-2.1.txt", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/Licenses/Git-LGPL-2.1.txt"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/Licenses/Zlib.txt", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/Licenses/Zlib.txt"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/Licenses/Musl.txt", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/Licenses/Musl.txt"),
+    ),
+    RamEntry::file(
+        "/Applications/Git.sunapp/README.md", 0, 0, mode::FILE_644,
+        include_bytes!("../../Git.sunapp/README.md"),
     ),
     RamEntry::dir("/mnt", 0, 0, mode::DIR_755),
     #[cfg(feature = "vfs-user-data-fixture")]

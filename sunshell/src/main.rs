@@ -3749,7 +3749,11 @@ mod sunlight {
                 sunlight_libc::exit(1);
             }
             foreground_scope = scope;
-            let output = shell.run_external(bundle, &[]);
+            let args: &[&str] = match bundle {
+                "/Applications/Git.sunapp" => &["--version"],
+                _ => &[],
+            };
+            let output = shell.run_external(bundle, args);
             pty_write_shell_output(service_cap, slave_cap, session_id, generation, output);
             if shell.fg_pid.is_some() {
                 send_osc_app_start(service_cap, slave_cap, session_id, generation, bundle.as_bytes());

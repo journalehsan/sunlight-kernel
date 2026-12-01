@@ -186,6 +186,14 @@ pub(crate) static SEARCH_REGISTRY: &[SearchEntry] = &[
         category: "Network",
     },
     SearchEntry {
+        app_id: AppId::Git,
+        title: "Git",
+        aliases: &["version control"],
+        keywords: &["repository", "commit", "branch"],
+        action: SearchAction::LaunchApp(AppId::Git),
+        category: "Development",
+    },
+    SearchEntry {
         app_id: AppId::Btop,
         title: "Btop",
         aliases: &["system monitor"],
@@ -403,6 +411,7 @@ fn app_id_token(id: AppId) -> &'static str {
         AppId::Mines => "mines",
         AppId::DosNavigator => "dosnavigator",
         AppId::Btop => "btop",
+        AppId::Git => "git",
         AppId::SiliconEchoes => "siliconechoes",
         AppId::Empires => "sunlightempires",
         AppId::Welcome => "welcome",

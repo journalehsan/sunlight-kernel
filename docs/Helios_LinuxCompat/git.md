@@ -1,15 +1,19 @@
 # Git through Helios
 
-**Ordinary persistent workspace:** [HELIOS-GIT-10](../apps/helios-git-authorized-user-storage.md)
-adds an opt-in private FAT mount through the same VFS service used by
-Native applications. [HELIOS-GIT-09](../apps/helios-git-user-workspace.md)
-preserves the evidence for the previous authorization and chmod boundary.
-is **BLOCKED** on an explicit ordinary-user grant for an unprotected FAT
-mount. An authenticated guest reproduced `EROFS` on `/mnt` mkdir and
-captured `chmod(".git/config.lock", 0600) = -EACCES` in the trusted state
-area. `core.filemode=false` suppresses worktree execute-bit comparisons;
-Git still needs the config-lock chmod. A mount-scoped grant and fixed-mode
-contract are proposed; protected storage policy did not change.
+**Persistent qualification: PARTIAL.**
+[HELIOS-GIT-11](../apps/helios-git-persistent-qualification.md) closes the
+protected boot runner regression and reproduces the service-loss probe
+failure. Full persistent workflow, SMP, and guest grant qualification
+remain open. [Git.sunapp](../../Git.sunapp/README.md) packages the unchanged
+executable separately from those storage qualification gates.
+
+[HELIOS-GIT-10](../apps/helios-git-authorized-user-storage.md) adds an opt-in
+private FAT attachment in the same Ring 3 VFS service used by Native
+applications. The initial commit survived orderly shutdown and reboot on
+one vCPU, with independent FAT and Git integrity checks. Persistent Git
+on this private attachment does not change the protected storage policy
+that blocked config-lock chmod in
+[HELIOS-GIT-09](../apps/helios-git-user-workspace.md).
 
 **Persistent FAT qualification:** [HELIOS-GIT-08](../apps/helios-git-persistent-storage-semantics.md)
 uses the existing UID-scoped workspace under `/state/users` and adds real

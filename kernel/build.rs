@@ -514,6 +514,7 @@ fn main() {
         "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml", "services/user-space.ld",
         "services/vfs_server", "sunlight-fs", "sunlight-mm", "sunlight-fat",
         "sunlight-block", "sunlight-libc", "ipc", "assets", "docs/images/Samples",
+        "Git.sunapp",
     ] {
         println!("cargo:rerun-if-changed={}", workspace_root.join(input).display());
     }
@@ -1593,10 +1594,7 @@ fn build_package(
     if bin.package == "sunlight-vfs-server" && env::var_os("SUNLIGHT_COMPATBENCH_ELF").is_some() {
         cmd.args(["--features", "sunlight-fs/compatbench"]);
     }
-    if bin.package == "sunlight-vfs-server" && env::var_os("CARGO_FEATURE_HELIOS_GIT").is_some() {
-        cmd.args(["--features", "sunlight-fs/helios-git"]);
-        println!("cargo:rerun-if-changed={}", workspace_root.join("target/git-helios/git").display());
-    }
+
 
     let status = cmd.status().unwrap_or_else(|err| {
         panic!("failed to invoke cargo for {}: {err}", bin.package);

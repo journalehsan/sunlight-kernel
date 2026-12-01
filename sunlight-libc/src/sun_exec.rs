@@ -287,6 +287,12 @@ static APPLICATION_REGISTRY: &[ApplicationRegistryEntry] = &[
         aliases: &[],
         executable: b"/Applications/Btop.sunapp",
     },
+    ApplicationRegistryEntry {
+        canonical_id: "git",
+        display_name: "Git",
+        aliases: &[],
+        executable: b"/Applications/Git.sunapp",
+    },
     #[cfg(feature = "helios-wayland-sunapp-test")]
     ApplicationRegistryEntry {
         canonical_id: "sunlight-canvas",

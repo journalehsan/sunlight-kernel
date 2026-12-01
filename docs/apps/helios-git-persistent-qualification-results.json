@@ -1,0 +1,34 @@
+{
+  "milestone": "HELIOS-GIT-11",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-git-11",
+  "historical_evidence_root": "target/helios-git-10",
+  "git_sha256": "1df52e733ac5a90d5040f053644c94a5b0d45991455c7368460aabf4a6e9bf6d",
+  "regressions": {
+    "ownership_before": {"status": "PASS", "evidence": ["strict-before.log", "no-growth-before.log"]},
+    "ownership_after": {"status": "PASS", "evidence": ["strict-after.log", "no-growth-after.log"]},
+    "protected_boot": {"status": "PASS", "cause": "outdated fixture census and FAT raw delta expectations", "evidence": "protected-busy-retry.log"},
+    "service_loss": {"status": "FAIL", "cause": "reproduced guest/probe mismatch, actual openat return not captured", "evidence": "service-loss/serial.log"},
+    "fresh_tmpfs_git": {"status": "PARTIAL", "historical_causes": ["incomplete timing observation", "runtime storage settlement panic"], "evidence": "tmpfs.log"},
+    "runtime_change_matrix": {"status": "NOT_RUN", "reason": "no runtime code changes"}
+  },
+  "authorization": {
+    "authorized_uid_0_native_and_helios": {"status": "PASS", "evidence": "cpu1/boot1/commands.json"},
+    "foreign_uid_guest": {"status": "NOT_RUN", "reason": "second ordinary authenticated session and denial probe not exercised"},
+    "stale_grant_guest": {"status": "PARTIAL", "scope": "historical withdrawal succeeded; remount and stale check not confirmed"},
+    "mismatched_target": {"status": "PASS", "scope": "historical guest", "evidence": "target/helios-git-10/grant-controls-final/commands.json"},
+    "mismatched_device": {"status": "NOT_RUN"},
+    "protected_boot": {"status": "PASS", "evidence": "protected-busy-retry.log"},
+    "trusted_state_chmod_denial": {"status": "PASS", "scope": "historical guest", "evidence": "target/helios-git-10/ordinary-final-tcg/chmod.log"},
+    "private_mount_service_loss_settlement": {"status": "NOT_RUN"}
+  },
+  "persistent_workflow": {
+    "cpus_1": {"status": "PARTIAL", "evidence": ["cpu1.log", "cpu1-retry/boot1/commands.json"], "different_size_staged_and_unstaged_exact_diff": "PASS"},
+    "cpus_2": {"status": "NOT_RUN", "reason": "full one-vCPU gate incomplete"},
+    "cpus_4": {"status": "NOT_RUN", "reason": "full one-vCPU gate incomplete"},
+    "historical_initial_commit_integrity": {"status": "PASS", "head": "cbb1a19870d8751b66afb7bc76668b9057610a85", "evidence": "historical-integrity.log"},
+    "same_size_fat_boundary": {"status": "NOT_RUN"},
+    "crash_durability": {"status": "NOT_RUN"}
+  },
+  "git_sunapp_packaging": {"status": "BLOCKED", "reason": "workflow, SMP and guest authorization evidence incomplete"}
+}
