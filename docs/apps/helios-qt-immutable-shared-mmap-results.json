@@ -1,0 +1,38 @@
+{
+  "milestone": "HELIOS-QT-18",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-18",
+  "runtime_accounting": {
+    "status": "FAIL",
+    "serial": "qualified/serial.log",
+    "driver": "qualified-driver.log",
+    "cycles": {"status": "PASS", "completed": 100, "retired_inodes_destroyed": 200, "samples": "cycle-census.json"},
+    "shutdown": {"status": "FAIL", "descriptions": 1, "references": 1, "owner": null, "storage_leases_settled": 0, "acpi_s5": false},
+    "owner_investigation": {"status": "PARTIAL", "serial": "owner/serial.log", "driver": "owner-driver.log"},
+    "initial_attempt": {"status": "PARTIAL", "cycles": 45, "reason": "Driver timed out waiting for session startup"},
+    "baseline": {"inodes": 622, "data_slots": 3, "index_slots": 3, "descriptions": 0, "references": 0},
+    "provider": {"allocated_frames": 128, "returned_frames": 0, "retained_frames": 128, "settled_used_slots": 6, "settled_reusable_slots": 122}
+  },
+  "immutable_map_shared": {"implementation": "BLOCKED", "generic_guest_fixture": "NOT_RUN", "rollback": "NOT_RUN"},
+  "qalculate": {"startup": "NOT_RUN", "plugin_map_shared": "NOT_RUN", "first_frame": "NOT_RUN", "interaction": "NOT_RUN"},
+  "regressions": {
+    "ownership_strict": "PASS",
+    "ownership_no_growth": "PASS",
+    "kernel_host": {"status": "PASS", "passed": 228},
+    "filesystem_host": {"status": "PASS", "passed": 139},
+    "ipc_host": {"status": "PASS", "passed": 176},
+    "memfd": {"status": "PASS", "serial": "memfd/serial-kvm.log"},
+    "independent_wayland": {"status": "PASS", "scope": "QT-16 fixture replay", "result": "wayland-replay/result.json"},
+    "release_dynamic_musl_private_dso": {"status": "PASS", "exits": [42, 42, 127]},
+    "release_sigabrt": {"status": "PASS", "exits": [134, 134, 134]}
+  },
+  "historical": {
+    "one_reference": {"status": "FAIL", "fixed": false, "identity": null},
+    "parallel_accounting": "FAIL",
+    "boot_root_host": "FAIL",
+    "ramfs_entry_limit": "BLOCKED",
+    "consecutive_large_mapping_timeout": "FAIL",
+    "broader_allocator_census": "PARTIAL",
+    "source": "helios-qt-runtime-settlement-results.json"
+  }
+}

@@ -742,6 +742,16 @@ impl FdTable {
         (pool.iter().flatten().count(), pool.iter().flatten().map(|row| row.refs).sum())
     }
 
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    pub(crate) fn log_service_descriptions() {
+        for (slot, row) in SERVICE_DESCRIPTIONS.lock().iter().enumerate() {
+            if let Some(row) = row {
+                crate::serial_println!("[VFS-SHUTDOWN] live slot={slot} token={} epoch={} refs={}",
+                    row.token, row.epoch, row.refs);
+            }
+        }
+    }
+
     /// Open a new file descriptor in the lowest unused slot, including 0–2.
     pub fn open(
         &mut self,

@@ -1,0 +1,60 @@
+{
+  "milestone": "HELIOS-QT-09",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-09",
+  "elf": {
+    "status": "PASS",
+    "file_bytes": 190973792,
+    "sha256": "b18a2d3a58c244ad8bb58729a563f0a58bfebbdeffb74895d7b0d5f57c0d4b15",
+    "initial_request": {"hint": 0, "length": 191827968, "prot": 1, "flags": 2, "offset": 0},
+    "virtual_pages": 46833,
+    "file_pages_including_partial_eof": 46625,
+    "full_gap_pages_between_load_segments": 0,
+    "file_fixed_overlay_bytes": [110206976, 72781824, 3108864],
+    "anonymous_bss_replacement_pages": 208,
+    "relro_bytes": 2215936
+  },
+  "implementation": {
+    "empty_span_limit_bytes": 192937984,
+    "fixed_span_limit_bytes": 111149056,
+    "anonymous_fixed_limit_pages": 1024,
+    "region_record_budget_bytes": 16384,
+    "staging_index_bytes_actual_request": 374664,
+    "retained_pages_initial_eager_commit": 46833,
+    "initial_plus_rx_prepublication_data_pages": 73739,
+    "linux_sigbus_whole_pages_beyond_eof": "not implemented"
+  },
+  "controls": {
+    "ordinary_release": {"status":"PASS","native_stat":0,"helios_static":0,"musl":42,"external_dso":42,"missing_dso":127,"shutdown":"PASS","qemu_exit":0,"log":"release/ordinary/serial.log"},
+    "host_vm": {"status":"PASS","passed":228,"log":"host.log"},
+    "ownership": {"status":"PASS","logs":["strict.log","no-growth.log"]},
+    "anonymous_boundaries": {"status":"PASS","pages":[31,32,33,458,1024,1025],"log":"fixture/serial.log"},
+    "large_gallium_fixture": {"status":"PASS","log":"fixture/serial.log"},
+    "boot_root_default": {"status":"FAIL","log":"vfs-default.log","cause":"RESOLVE_PATH handler feature disabled"},
+    "boot_root_candidate": {"status":"FAIL","log":"vfs-candidate.log","cause":"readable /etc/gitconfig; expected ENOENT"},
+    "historical_ramfs": {"status":"BLOCKED","entries":659,"limit":647,"guest":"NOT_RUN"}
+  },
+  "fixture": {
+    "status": "PARTIAL",
+    "first_release_run": "PASS",
+    "instrumented_run": "PASS",
+    "instrumented_shutdown": "PASS",
+    "second_consecutive_release_run": "FAIL: driver deadline during overlays; no observed guest errno",
+    "initial_install_heap_used_bytes": 7513616,
+    "rx_prepared_heap_used_bytes": 9360280,
+    "r_prepared_heap_used_bytes": 8189128,
+    "initial_install_additional_table_frames": 93,
+    "logs": ["fixture/serial.log","fixture/driver.log","fault/fixture/serial.log"]
+  },
+  "application": {"status":"PARTIAL","initial_commit_in_ordinary_release":"PASS","base":"0x10066e6000","fd":3,"log":"release/ordinary/serial.log","first_release_driver_timeout":"ordinary/driver.log","qt_plugin_discovery":"PASS","wayland_platform":"BLOCKED","blocker":"Qt reports libqwayland.so failed to map to memory: Invalid argument; xcb platform not found","terminal_event":"Ring-3 general-protection fault at 0x8004270b","exit_code":139,"window_and_calculation":"NOT_RUN"},
+  "census": {
+    "status":"PARTIAL","log":"census/ordinary/serial.log","vm_settlement":"PASS",
+    "first_library_checkpoint":{"owned":3460,"tables":18,"regions":14,"virtual_bytes":14172160},
+    "llvm_initial_commit":{"owned":74662,"tables":157,"regions":276,"virtual_bytes":305815552},
+    "pre_vm_reclaim":{"owned":76348,"rss":76348,"tables":161,"regions":362,"free_frames":759968,"virtual_bytes":312840192},
+    "post_reap":{"owned":0,"rss":0,"tables":0,"regions":0,"free_frames":836477,"virtual_bytes":0,"rows":0,"refs":0},
+    "rx_staging_system_free_frames":734752,"vfs_allocator_high_water_bytes":127656,
+    "release_shutdown_with_instrumentation":"PASS","missing":["publication checkpoint","pre-exit checkpoint before FD cleanup","continuous physical and kernel heap peak","per-owner heap and VFS pool attribution"]
+  },
+  "fault_injection": {"status":"PASS","allocation_successes_before_failure":2048,"staging_pages_consumed":2043,"remaining_staging_pages_returned":44582,"unchanged_owned_frames":687,"unchanged_regions":13,"all_46833_leaves_absent":true,"post_reap_owned":0,"post_reap_tables":0,"post_reap_virtual_bytes":0,"log":"fault/fixture/serial.log"}
+}

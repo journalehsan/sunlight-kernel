@@ -55,6 +55,11 @@ class BundleTests(unittest.TestCase):
         (self.lib / "libLeaf.so").unlink()
         self.assertEqual(["libLeaf.so"], [edge["name"] for edge in self.graph()["unresolved"]])
 
+    def test_interpreter_path_can_differ_from_its_soname(self):
+        self.compile("void loader(void) {}", self.lib / "ld.so",
+                     "-shared", "-Wl,-soname,libc.musl-x86_64.so.1")
+        self.assertEqual("PASS", self.graph()["status"])
+
     def test_incompatible_provider_version(self):
         self.version.write_text("LEAF_2 { global: leaf; local: *; };")
         self.leaf()

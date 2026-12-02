@@ -48,6 +48,7 @@ pub(super) struct Acquisition {
     parked: bool,
     authority: Option<executable::Authority>,
     buffer_slot: Option<executable::BufferSlot>,
+    pub(super) interpreter: Option<crate::process::elf_loader::MuslInterpreter>,
 }
 
 impl Acquisition {
@@ -60,6 +61,7 @@ impl Acquisition {
             parked: false,
             authority: None,
             buffer_slot: None,
+            interpreter: None,
         }
     }
 
@@ -105,23 +107,51 @@ impl Acquisition {
         };
         let mut source = if replay {
             let (_, spawn, source) = pending.as_ref().unwrap();
-            if *spawn != self.spawn || source.path != path || source.authority != authority {
+            if *spawn != self.spawn || source.launch_path() != path || source.authority != authority {
                 return Some(Err(()));
             }
             pending.take().unwrap().2
         } else {
             Source::new(String::from(path), authority)
         };
-        let result = source.step(|operation, descriptor| {
-            crate::ipc::vfs_file_call(
-                pid,
-                operation,
-                descriptor,
-                &mut sched,
-                &caps,
-                |_, token, _| Ok(token),
-            )
-        });
+        let result = loop {
+            let result = source.step(|operation, descriptor| {
+                crate::ipc::vfs_file_call(
+                    pid,
+                    operation,
+                    descriptor,
+                    &mut sched,
+                    &caps,
+                    |_, token, _| Ok(token),
+                )
+            });
+            let Ok(Some(bytes)) = result else {
+                break result;
+            };
+            if let Some((launch_path, application)) = source.application.take() {
+                let Some(interpreter) =
+                    crate::process::elf_loader::MuslInterpreter::authenticate(bytes, launch_path)
+                else {
+                    crate::serial_println!("[MUSL] interpreter identity rejected path={}", source.path);
+                    break Err(executable::Error::Protocol);
+                };
+                crate::serial_println!("[MUSL] authenticated interpreter path={}", source.path);
+                self.interpreter = Some(interpreter);
+                break Ok(Some(application));
+            }
+            if self.spawn {
+                if let Some(interpreter_path) =
+                    crate::process::elf_loader::musl_interpreter_path(&bytes, &source.path)
+                {
+                    // VFS consumes the app CLOSE before the next OPEN. The launch
+                    // keeps its caller receipt, snapshot and buffer reservation.
+                    executable::settle(self.caller);
+                    source.select_interpreter(interpreter_path, bytes);
+                    continue;
+                }
+            }
+            break Ok(Some(bytes));
+        };
         if matches!(result, Ok(None)) {
             *pending = Some((self.caller, self.spawn, source));
             if !replay {
@@ -154,6 +184,7 @@ impl Acquisition {
     }
 
     pub(super) fn release_loaded_input(&mut self) {
+        self.interpreter = None;
         self.buffer_slot = None;
     }
 

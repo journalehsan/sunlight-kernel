@@ -474,6 +474,54 @@ mod tests {
     }
 
     #[test]
+    fn elf_relro_only_allows_sealing_and_preserves_ledger_boundaries() {
+        let mut ledger = RegionLedger::new();
+        let image_policy = RegionPolicy::SYSTEM.union(RegionPolicy::OWNER_MANAGED);
+        let relro = MappingRegion::new(
+            0x3000,
+            0x4000,
+            RegionProtection::READ_WRITE,
+            MappingKind::ElfSegment,
+            image_policy.union(RegionPolicy::MAY_CHANGE_PROTECTION),
+            RegionBacking::ElfImage(1),
+        )
+        .unwrap();
+        let data = MappingRegion {
+            start: 0x4000,
+            end: 0x5000,
+            policy: image_policy,
+            ..relro
+        };
+        insert(&mut ledger, relro);
+        insert(&mut ledger, data);
+        assert!(matches!(
+            ledger.preflight_protect(0x3000, 0x5000, RegionProtection::READ_ONLY),
+            Err(LedgerError::PolicyRejected)
+        ));
+        assert_eq!(ledger.record_at(0), Some(relro));
+
+        let seal = ledger
+            .preflight_protect(0x3000, 0x4000, RegionProtection::READ_ONLY)
+            .unwrap();
+        ledger.commit_protect(seal);
+        assert_eq!(
+            ledger.record_at(0).unwrap().protection,
+            RegionProtection::READ_ONLY
+        );
+        assert_eq!(ledger.record_at(1), Some(data));
+        for protection in [RegionProtection::READ_WRITE, RegionProtection::READ_EXECUTE] {
+            assert!(matches!(
+                ledger.preflight_protect(0x3000, 0x4000, protection),
+                Err(LedgerError::PolicyRejected)
+            ));
+        }
+        assert!(matches!(
+            ledger.preflight_unmap(0x3000, 0x4000),
+            Err(LedgerError::PolicyRejected)
+        ));
+    }
+
+    #[test]
     fn mprotect_middle_prefix_suffix_and_merge_layouts() {
         let original = anonymous(0x2000, 0x7000);
         let mut middle = RegionLedger::new();

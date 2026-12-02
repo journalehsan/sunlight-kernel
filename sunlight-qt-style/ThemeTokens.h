@@ -54,6 +54,9 @@ inline QPalette palette(bool dark)
     result.setColor(QPalette::AlternateBase, theme.alternate);
     result.setColor(QPalette::Button, theme.panel);
     result.setColor(QPalette::Highlight, theme.selection);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    result.setColor(QPalette::Accent, theme.accent);
+#endif
     result.setColor(QPalette::HighlightedText, theme.text);
     result.setColor(QPalette::Light, theme.alternate);
     result.setColor(QPalette::Midlight, theme.border);

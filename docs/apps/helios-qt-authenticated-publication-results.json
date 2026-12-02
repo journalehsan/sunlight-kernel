@@ -1,0 +1,38 @@
+{
+  "milestone": "HELIOS-QT-15",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-15",
+  "release_kernel_sha256": "50d51fe49fdbba101af6bff80510dfb8f85697d9da9442a3050d9bd2d9804156",
+  "publication": {
+    "ordinary_release_authenticated_publication": "PASS",
+    "artifact_bytes": 18664,
+    "artifact_sha256": "f2836854e3dc0d4af00ff20681a16faa08995a93c3fb42fb9df022d709bec5f5",
+    "authenticated_shell_byte_comparison": "PASS",
+    "altered_same_size_artifact_rejection": "PASS",
+    "altered_sha256": "29d0cdfb94df58a5d6ef31fe711df0e7603cec98d31c497cc61d9a4c5430118",
+    "failed_stage_and_destination_absence": "PASS",
+    "logs": ["serial.log", "altered-guest/serial.log"],
+    "ordinary_native_and_helios_denial": "NOT_RUN",
+    "independent_generation_identity_check": "NOT_RUN",
+    "stale_or_mismatched_request": "NOT_RUN",
+    "old_and_new_descriptor_mutation": "NOT_RUN",
+    "replacement_with_live_descriptor": "NOT_RUN",
+    "exact_inode_and_frame_reclamation": "NOT_RUN",
+    "authenticated_retirement": "BLOCKED",
+    "release_shutdown_and_vfs_settlement": "PASS"
+  },
+  "immutable_shared_mapping": {"status":"BLOCKED","fixture":"NOT_RUN"},
+  "qalculate": {"status":"NOT_RUN","wayland_connection":"NOT_RUN"},
+  "validation": {
+    "ownership_strict_and_no_growth_before_after": "PASS",
+    "release_build": "PASS",
+    "kernel_host_serial": {"status":"PASS","passed":228,"log":"vm.log"},
+    "filesystem_and_ipc_host": {"status":"PASS","filesystem_passed":139,"ipc_passed":176,"log":"tests.log"},
+    "default_vfs": {"status":"FAIL","passed":99,"failed":1,"log":"tests.log"},
+    "candidate_vfs": {"status":"FAIL","features":"vfs-c2i1-candidate","passed":100,"failed":1,"log":"vfs-candidate.log"},
+    "vfs_failure":"boot_root_seed_precedes_registration_and_writable_service_publication",
+    "guest_private_musl_memfd_wayland_controls":"NOT_RUN"
+  },
+  "historical_results_unchanged":"helios-qt-immutable-runtime-mapping-results.json",
+  "blocker":"The bootstrap caller publishes one manifest entry; no authenticated retirement operation or guest replacement and final-reference sequence is connected."
+}

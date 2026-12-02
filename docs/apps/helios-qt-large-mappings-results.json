@@ -1,0 +1,258 @@
+{
+  "milestone": "HELIOS-QT-06",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-06",
+  "diagnosis": {
+    "status": "PASS",
+    "historical_evidence": "target/helios-qt-05/reconfirm/serial.log",
+    "elf_evidence": "target/helios-qt-05/gallium.readelf",
+    "old_ceiling_bytes": 16777216,
+    "resource": "contiguous PMM staging for a single authenticated eager copy",
+    "rejection": "service::preflight -> MmapError::NoMemory -> Linux -12",
+    "mapping": "readable initial ELF image with subsequent fixed file overlays",
+    "historical_numeric_fd_logged": false
+  },
+  "ordinary": {
+    "evidence": "ordinary/serial.log",
+    "status": "PARTIAL",
+    "path": "/mnt/qt/qalculate-qt",
+    "library_path": "/mnt/qt/lib",
+    "pid": 37,
+    "fd": 3,
+    "tokens": [
+      676,
+      1175
+    ],
+    "vfs_epoch": 1,
+    "file_bytes": 43945840,
+    "initial_hint": 0,
+    "initial_prot": 1,
+    "initial_flags": 2,
+    "initial_file_offset": 0,
+    "initial_base": "0x100368a000",
+    "file_views": {
+      "status": "PASS",
+      "columns": [
+        "offset",
+        "span",
+        "bytes_copied",
+        "prot"
+      ],
+      "rows": [
+        [
+          0,
+          45821952,
+          43945840,
+          1
+        ],
+        [
+          98304,
+          25538560,
+          25538560,
+          5
+        ],
+        [
+          25636864,
+          17223680,
+          17223680,
+          1
+        ],
+        [
+          42860544,
+          2961408,
+          1085296,
+          3
+        ]
+      ]
+    },
+    "startup": {
+      "status": "FAIL",
+      "exit": 127
+    },
+    "next_blocker": {
+      "status": "BLOCKED",
+      "location": "map_fixed_transaction: anonymous page count > 32",
+      "address": "0x1006073000",
+      "length": 1875968,
+      "pages": 458,
+      "protection": 3,
+      "flags": 50,
+      "fd": -1,
+      "offset": 0,
+      "errno": "ENOMEM",
+      "free_frames": 809503,
+      "kernel_heap_free": 11895360
+    },
+    "complete_relocation": "NOT_RUN",
+    "qt_init": "NOT_RUN",
+    "wayland": "NOT_RUN",
+    "window": "NOT_RUN"
+  },
+  "accounting": {
+    "status": "PASS",
+    "unit_page_bytes": 4096,
+    "ceiling_bytes": 50331648,
+    "maximum_pending": 1,
+    "initial_virtual_bytes": 45821952,
+    "initial_resident_pages": 11187,
+    "initial_staging_peak_pages": 10729,
+    "initial_index_bytes": 89496,
+    "initial_peak_staging_plus_destination_pages": 11187,
+    "ipc_payload_bytes": 4096,
+    "ipc_frame_bytes": 4272,
+    "measurement_scope": "First Gallium attempt, separate instrumented release. Heap and PMM are system-wide samples taken before transaction and with install or replacement ledger live.",
+    "sample_columns": [
+      "span",
+      "kernel_heap_before",
+      "kernel_heap_with_ledger",
+      "free_frames_before",
+      "free_frames_with_ledger"
+    ],
+    "samples": [
+      [
+        45821952,
+        4459424,
+        5271120,
+        820702,
+        809493
+      ],
+      [
+        25538560,
+        4729872,
+        6434008,
+        809493,
+        803258
+      ],
+      [
+        17223680,
+        4877776,
+        5934840,
+        809493,
+        805288
+      ]
+    ],
+    "first_rx_live_image_and_replacement_frames": 17422,
+    "ring3_vfs_first_span_live_bytes": 123536,
+    "ring3_vfs_allocator_high_water_bytes": 125024,
+    "limitations": [
+      "No atomic VFS file-version lock across PREADs",
+      "Whole pages beyond EOF retain historical zero-fill semantics"
+    ]
+  },
+  "fixture": {
+    "status": "PASS",
+    "evidence": "fixture/serial.log",
+    "lengths": [
+      16773120,
+      16777216,
+      16781312,
+      45821952
+    ],
+    "checks": [
+      "file page boundaries",
+      "partial EOF",
+      "fixed RX/R/RW",
+      "mprotect",
+      "private write vs PREAD",
+      "close then read",
+      "munmap",
+      "process exit"
+    ],
+    "exit": 0
+  },
+  "allocation_failure": {
+    "status": "PASS",
+    "evidence": "measured/serial.log",
+    "injection_after_allocations": 2048,
+    "staging_frames_consumed": 2043,
+    "staging_frames_returned_on_drop": 8686,
+    "owned_frames_unchanged": 687,
+    "regions_unchanged": 13,
+    "cursor_unchanged": 4296015872,
+    "all_requested_leaves_absent": true
+  },
+  "regression": {
+    "guards": {
+      "status": "PASS",
+      "strict_before_after": [
+        0,
+        0
+      ],
+      "new_before_after": [
+        0,
+        0
+      ]
+    },
+    "host": {
+      "status": "PASS",
+      "elf": 14,
+      "helios_abi": 32,
+      "vm_lifecycle": 228,
+      "vfs_transport": 123,
+      "descriptions": 21,
+      "fat": 16
+    },
+    "parked_and_rollback": {
+      "status": "PASS",
+      "evidence": "d2b/serial.log"
+    },
+    "native_static": {
+      "status": "PASS",
+      "exit": 0
+    },
+    "helios_static": {
+      "status": "PASS",
+      "exit": 0
+    },
+    "musl": {
+      "status": "PASS",
+      "exit": 42
+    },
+    "external_dso": {
+      "status": "PASS",
+      "exit": 42
+    },
+    "missing_dso": {
+      "status": "PASS",
+      "exit": 127,
+      "library": "libqt05.so"
+    },
+    "qt_gui": {
+      "status": "PASS",
+      "file_views": 4,
+      "anonymous_bss_pages": 20
+    },
+    "authenticated_interpreter_and_private_publication": {
+      "status": "PASS",
+      "scope": "unchanged ordinary successful dynamic launches plus host lifecycle suite"
+    },
+    "historical_ramfs": {
+      "status": "BLOCKED",
+      "required": 659,
+      "limit": 647,
+      "guest": "NOT_RUN"
+    }
+  },
+  "instrumented_settlement": {
+    "status": "PASS",
+    "evidence": "measured/serial.log",
+    "pids": {"allocation_failure": 36, "qalculate": 38, "musl": 41, "external_dso": 42, "missing_dso": 43},
+    "owned_frames_remaining_per_process": 0,
+    "regions_remaining_per_process": 0,
+    "all_roots_reclaimed": true,
+    "any_stack_live": false,
+    "any_cleanup_pending": false,
+    "qemu_exit": 0
+  },
+  "ordinary_settlement": {
+    "status": "PASS",
+    "qalculate_frames_reaped": 16308,
+    "qalculate_tables_reaped": 45,
+    "vfs_descriptions": 0,
+    "vfs_refs": 0,
+    "retained_dma_per_parent_bytes": 20480,
+    "reclaimed_dma_per_parent_bytes": 0,
+    "qemu_exit": 0,
+    "fat_read_only": "PASS"
+  }
+}

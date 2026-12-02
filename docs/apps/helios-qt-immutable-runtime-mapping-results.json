@@ -1,0 +1,48 @@
+{
+  "milestone": "HELIOS-QT-13",
+  "status": "PARTIAL",
+  "runtime_changes": false,
+  "contract": {
+    "status": "PARTIAL",
+    "authority": "Ring-3 vfs_server",
+    "immutability_enforcement": "BLOCKED",
+    "missing_prerequisite": "A VFS-published immutable generation with no surviving filesystem or transport writer, and authenticated retention of that generation by mappings across descriptor close, replacement and withdrawal.",
+    "current_transport": "Authenticated FAT attachment issues sector writes against a read/write lease."
+  },
+  "mapping": {
+    "status": "BLOCKED",
+    "fixture": "tools/helios-dynamic-elf/shared-file-map.c",
+    "length": 18664,
+    "exact_pattern_and_overlapping_frames": "NOT_RUN",
+    "descriptor_close_and_eof": "NOT_RUN",
+    "mutation_paths_and_protection_escalation": "NOT_RUN",
+    "rollback_unmap_exit_and_exact_accounting": "NOT_RUN",
+    "replacement_and_service_retirement": "NOT_RUN",
+    "mutable_and_writable_shared_negative_controls": "NOT_RUN"
+  },
+  "qalculate": {
+    "status": "BLOCKED",
+    "immutable_deployment_and_provenance": "NOT_RUN",
+    "authenticated_release_launch": "NOT_RUN",
+    "shared_mmap_plugin_load_platform_connection_surface_and_frame": "NOT_RUN",
+    "application_settlement_and_shutdown": "NOT_RUN"
+  },
+  "current_checks": {
+    "evidence_root": "target/helios-qt-13",
+    "strict_ownership": {"status": "PASS", "references": 0, "log": "strict.log"},
+    "no_growth": {"status": "PASS", "new_references": 0, "log": "no-growth.log"},
+    "kernel_host_serial": {"status": "PASS", "passed": 228, "log": "host-serial.log"},
+    "guest_regressions": "NOT_RUN"
+  },
+  "carried_forward": {
+    "source": "helios-qt-shared-file-mapping-results.json",
+    "qalculate_shared_mmap": {"status": "FAIL", "errno": 22, "exit": 134},
+    "mutable_file_control": {"status": "PASS", "observed_rejection_errno": 22},
+    "parallel_accounting_isolation": {"status": "FAIL", "expected": 4, "observed": [0, 20], "focused_repetition": 74},
+    "historical_ramfs": {"status": "BLOCKED", "entries": 659, "limit": 647},
+    "vfs_boot_root_default": {"status": "FAIL", "passed": 98, "failed": 1},
+    "vfs_boot_root_candidate": {"status": "FAIL", "passed": 100, "failed": 1},
+    "second_consecutive_large_mapping": {"status": "FAIL", "reason": "timeout"},
+    "allocator_census": "PARTIAL"
+  }
+}

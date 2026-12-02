@@ -3176,6 +3176,7 @@ impl Scheduler {
             let owner = &mut self.processes[owner];
             owner.proc_reaped_runtime_ns = owner.proc_reaped_runtime_ns.saturating_add(runtime);
         }
+        self.processes[idx].proc_executable = None;
         self.processes[idx].proc_args = Vec::new();
         self.processes[idx].env = crate::process::env::EnvMap::new();
         self.processes[idx].cwd = alloc::string::String::new();

@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-kernel"
-version = "0.2.9907-alpha.2"
+version = "0.2.9976-alpha.2"
+
 
 
 
@@ -773,7 +774,7 @@ vfs_c2j2c_on_demand = []
 vfs_c2j2c_native_test = ["vfs_c2j1a_native_test", "vfs_c2j2b_candidate", "vfs_c2j2c_on_demand"]
 vfs_c2j2c_fstab_test = ["vfs_c2j1b_native_test", "vfs_c2j2b_candidate", "vfs_c2j2c_on_demand"]
 vfs_c2d_candidate = ["vfs_c1a_candidate", "vfs_service_private_mmap"]
-vfs_c2e_candidate = ["vfs_c1a_candidate", "vfs_service_private_mmap"]
+vfs_c2e_candidate = ["vfs_c1a_candidate", "vfs_service_private_mmap", "dep:sha2"]
 vfs_l1c_r4_test = ["vfs_l1c_2_test"]
 vfs_l1c_r1_test = ["vfs_l1c_r4_test"]
 vfs_l1c_r1b_test = ["vfs_l1c_r1_test"]

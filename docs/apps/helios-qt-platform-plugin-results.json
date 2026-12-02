@@ -1,0 +1,31 @@
+{
+  "milestone": "HELIOS-QT-10",
+  "status": "PARTIAL",
+  "prior_release": "target/helios-qt-09/release/ordinary/serial.log",
+  "fresh_release": {"status": "PARTIAL", "log": "target/helios-qt-10/ordinary/serial.log"},
+  "plugin": {
+    "path": "/mnt/qt/plugins/platforms/libqwayland.so",
+    "media_identity": "PASS",
+    "size_bytes": 18664,
+    "sha256": "176fecf2d82924164652e1f450b3c5259cf3aef4fe33e30c78e68a9319b611c3",
+    "qt09_mapping": "FAIL",
+    "exact_syscall_and_errno_producer": "BLOCKED",
+    "generic_correction": "NOT_RUN",
+    "dlopen_dlsym_execution_dlclose": "NOT_RUN"
+  },
+  "wayland": {"discovery_in_qt09": "PASS", "platform_initialization": "BLOCKED", "registry_surface_shm_commit": "NOT_RUN", "window_screenshots_and_input": "NOT_RUN"},
+  "gpf": {"status": "PARTIAL", "rip": "0x8004270b", "error_code": 0, "instruction": "hlt in musl abort fallback", "exit": 139, "signal_failure_unresolved": true},
+  "regressions": {
+    "strict_ownership": "PASS",
+    "no_growth_ownership": "PASS",
+    "fresh_host_suite": "NOT_RUN",
+    "fresh_guest_fixtures": "NOT_RUN",
+    "qt09_large_fixture_second_run": "FAIL",
+    "qt09_boot_root_default": "FAIL",
+    "qt09_boot_root_vfs_candidate": "FAIL",
+    "historical_ramfs_fixture": "BLOCKED",
+    "qt09_allocator_census": "PARTIAL",
+    "qt09_application_vm_reap": "PASS",
+    "qt09_ordinary_shutdown": "PASS"
+  }
+}

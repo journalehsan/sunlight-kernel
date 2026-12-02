@@ -6,7 +6,7 @@
 use alloc::vec::Vec;
 
 pub const PAGE_SIZE: u64 = 4096;
-pub const MAX_REGIONS_PER_ADDRESS_SPACE: usize = 256;
+pub const MAX_REGIONS_PER_ADDRESS_SPACE: usize = 16 * 1024 / core::mem::size_of::<MappingRegion>();
 pub const MAX_PENDING_REGION_INSERTIONS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,6 +159,15 @@ impl MappingRegion {
         self.start <= address && address < self.end
     }
 
+    pub fn permits_protection(self, protection: RegionProtection) -> bool {
+        self.policy.contains(RegionPolicy::MAY_CHANGE_PROTECTION)
+            && (self.kind == MappingKind::Anonymous
+                || (self.kind == MappingKind::ElfSegment
+                    && protection == RegionProtection::READ_ONLY
+                    && matches!(self.protection,
+                        RegionProtection::READ_WRITE | RegionProtection::READ_ONLY)))
+    }
+
     pub fn compatible_for_merge(self, other: Self) -> bool {
         if self.policy.contains(RegionPolicy::NO_MERGE)
             || other.policy.contains(RegionPolicy::NO_MERGE)
@@ -260,7 +269,7 @@ pub enum RangeLookup {
 }
 
 pub struct RegionLedger {
-    records: [MappingRegion; MAX_REGIONS_PER_ADDRESS_SPACE],
+    records: Vec<MappingRegion>,
     len: usize,
     pending: [PendingRegion; MAX_PENDING_REGION_INSERTIONS],
     pending_len: usize,
@@ -270,7 +279,7 @@ pub struct RegionLedger {
 impl RegionLedger {
     pub const fn new() -> Self {
         Self {
-            records: [MappingRegion::EMPTY; MAX_REGIONS_PER_ADDRESS_SPACE],
+            records: Vec::new(),
             len: 0,
             pending: [PendingRegion::EMPTY; MAX_PENDING_REGION_INSERTIONS],
             pending_len: 0,
@@ -310,6 +319,8 @@ impl RegionLedger {
             if !can_merge {
                 return Err(LedgerError::CapacityExhausted);
             }
+        } else {
+            Self::ensure_slots(&mut self.records, self.len + self.pending_len + 1)?;
         }
         let nonce = self.next_nonce;
         self.next_nonce = self.next_nonce.checked_add(1).unwrap_or(1);
@@ -352,7 +363,13 @@ impl RegionLedger {
     /// Validate a policy-authorized anonymous unmap. Record the bounded edit
     /// only after every policy/capacity decision, so neither preflight nor
     /// commit needs an allocation. The scheduler guard spans both operations.
-    pub fn preflight_unmap(&self, start: u64, end: u64) -> Result<UnmapPlan, LedgerError> {
+    pub fn preflight_unmap(&mut self, start: u64, end: u64) -> Result<UnmapPlan, LedgerError> {
+        let plan = self.plan_unmap(start, end)?;
+        Self::ensure_slots(&mut self.records, plan.len)?;
+        Ok(plan)
+    }
+
+    fn plan_unmap(&self, start: u64, end: u64) -> Result<UnmapPlan, LedgerError> {
         let requested = MappingRegion::new(
             start,
             end,
@@ -425,7 +442,7 @@ impl RegionLedger {
             return Err(LedgerError::Inconsistent);
         }
 
-        let mut records = Self::staging_records()?;
+        let mut records = Vec::new();
         let mut output = 0usize;
         let mut inserted = false;
         for region in self.records[..self.len].iter().copied() {
@@ -477,7 +494,7 @@ impl RegionLedger {
         // This revalidation is allocation-free too. The scheduler guard must
         // span preflight/PTE removal/commit, as for the previous image plan.
         let current = self
-            .preflight_unmap(plan.start, plan.end)
+            .plan_unmap(plan.start, plan.end)
             .expect("ledger policy changed during staged unmap");
         assert_eq!(current.effects, plan.effects);
         assert_eq!(current.len, plan.len);
@@ -524,7 +541,7 @@ impl RegionLedger {
             self.pending_len, 0,
             "ledger changed during staged replacement"
         );
-        self.records.copy_from_slice(&plan.records);
+        self.records = plan.records;
         self.len = plan.len;
         debug_assert_eq!(self.validate(), Ok(()));
     }
@@ -563,9 +580,7 @@ impl RegionLedger {
             if region.start > covered_end {
                 return Err(LedgerError::Hole);
             }
-            if region.kind != MappingKind::Anonymous
-                || !region.policy.contains(RegionPolicy::MAY_CHANGE_PROTECTION)
-            {
+            if !region.permits_protection(protection) {
                 return Err(LedgerError::PolicyRejected);
             }
             covered_end = region.end.min(requested.end);
@@ -574,7 +589,7 @@ impl RegionLedger {
             return Err(LedgerError::Hole);
         }
 
-        let mut records = Self::staging_records()?;
+        let mut records = Vec::new();
         let mut output = 0usize;
         for region in self.records[..self.len].iter().copied() {
             let overlap_start = region.start.max(requested.start);
@@ -611,7 +626,7 @@ impl RegionLedger {
     /// mapping transactions, and preflight rejects pending insertions.
     pub fn commit_protect(&mut self, plan: ProtectPlan) {
         assert_eq!(self.pending_len, 0, "ledger changed during staged mprotect");
-        self.records.copy_from_slice(&plan.records);
+        self.records = plan.records;
         self.len = plan.len;
         debug_assert_eq!(self.validate(), Ok(()));
     }
@@ -698,6 +713,7 @@ impl RegionLedger {
 
     pub fn clear(&mut self) -> usize {
         let removed = self.len;
+        self.records = Vec::new();
         self.len = 0;
         self.pending_len = 0;
         removed
@@ -779,17 +795,18 @@ impl RegionLedger {
     // value used to put several 10 KiB arrays on the 32 KiB syscall stack.
     // Keep the same capacity bound, but make allocation failure a preflight
     // error and leave commit allocation-free.
-    fn staging_records() -> Result<Vec<MappingRegion>, LedgerError> {
-        let mut records = Vec::new();
-        records
-            .try_reserve_exact(MAX_REGIONS_PER_ADDRESS_SPACE)
-            .map_err(|_| LedgerError::CapacityExhausted)?;
-        records.resize(MAX_REGIONS_PER_ADDRESS_SPACE, MappingRegion::EMPTY);
-        Ok(records)
+    fn ensure_slots(records: &mut Vec<MappingRegion>, needed: usize) -> Result<(), LedgerError> {
+        if needed > records.len() {
+            let slots = needed.max(records.len() * 2).max(8).min(MAX_REGIONS_PER_ADDRESS_SPACE);
+            records.try_reserve_exact(slots - records.len())
+                .map_err(|_| LedgerError::CapacityExhausted)?;
+            records.resize(slots, MappingRegion::EMPTY);
+        }
+        Ok(())
     }
 
     fn append_staged(
-        records: &mut [MappingRegion],
+        records: &mut Vec<MappingRegion>,
         len: &mut usize,
         region: MappingRegion,
     ) -> Result<(), LedgerError> {
@@ -803,6 +820,7 @@ impl RegionLedger {
         if *len == MAX_REGIONS_PER_ADDRESS_SPACE {
             return Err(LedgerError::CapacityExhausted);
         }
+        Self::ensure_slots(records, *len + 1)?;
         records[*len] = region;
         *len += 1;
         Ok(())

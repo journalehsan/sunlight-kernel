@@ -1,0 +1,75 @@
+{
+  "milestone": "HELIOS-QT-03",
+  "status": "PARTIAL",
+  "release_loader_changed": false,
+  "probe": {
+    "elf_inspection": "PASS",
+    "sha256": "47b8a41f021508fe41b646810a6058af48793016239326cfbffa3fe4925851b8",
+    "type": "ET_DYN",
+    "entry": "0x1050",
+    "interpreter": "/lib/ld-musl-x86_64.so.1",
+    "host": {
+      "status": "PASS",
+      "stdout": "musl dynamic baseline: symbol, data and BSS OK",
+      "exit_status": 42
+    },
+    "last_guest_evidence": {
+      "milestone": "HELIOS-QT-02",
+      "authenticated_acquisition": "PASS",
+      "handoff": "FAIL",
+      "error": "NotStaticExecutable",
+      "child_published": false
+    },
+    "fresh_guest_execution": "NOT_RUN",
+    "guest_exit_status": null,
+    "guest_dso_resolution_and_relocations": "NOT_RUN",
+    "guest_negative_controls_and_settlement": "NOT_RUN"
+  },
+  "qalculate": {
+    "ordinary_guest_startup": "BLOCKED",
+    "guest_libqt6gui_resolution": "BLOCKED",
+    "reason": "The required ordinary release probe has not passed."
+  },
+  "bundle": {
+    "status": "PARTIAL",
+    "path": "target/helios-qt-02/alpine/Qalculate.sunapp",
+    "categories": {
+      "application": {"files": 1, "apparent_bytes": 3248352, "allocated_bytes": 3252224},
+      "qt_libraries": {"files": 7, "apparent_bytes": 29214056, "allocated_bytes": 29229056},
+      "c_and_cpp_runtime": {"files": 4, "apparent_bytes": 3987040, "allocated_bytes": 3993600},
+      "graphics": {"files": 32, "apparent_bytes": 242056144, "allocated_bytes": 242118656},
+      "other_shared_dependencies": {"files": 43, "apparent_bytes": 30362952, "allocated_bytes": 30453760},
+      "plugins": {"files": 5, "apparent_bytes": 257312, "allocated_bytes": 266240},
+      "fonts": {"files": 1, "apparent_bytes": 410712, "allocated_bytes": 413696},
+      "translations": {"files": 14, "apparent_bytes": 1298827, "allocated_bytes": 1327104},
+      "other_resources": {"files": 13, "apparent_bytes": 1887048, "allocated_bytes": 1916928}
+    },
+    "unique_regular_file_contents": 120,
+    "unique_regular_file_bytes": 312722443,
+    "allocated_regular_file_bytes": 312971264,
+    "allocated_tree_bytes": 313294848,
+    "symlink_aliases": 79,
+    "symlink_link_text_bytes": 1522,
+    "debug_section_bytes_included_in_plugins": 659,
+    "equivalent_plugin_root_dependency_counts": {"alpine": 85, "arch": 78},
+    "signed_package_provenance": "target/helios-qt-02/alpine/Qalculate.sunapp/Licenses/provenance.json",
+    "corresponding_source_and_redistribution_notices": "PARTIAL"
+  },
+  "regressions": {
+    "strict_vfs_ownership": "PASS",
+    "no_growth_vfs_ownership": "PASS",
+    "host_elf": {"status": "PASS", "tests": 14},
+    "host_helios_abi": {"status": "PASS", "tests": 32},
+    "memory_mapping": "NOT_RUN",
+    "acquisition_and_process_lifecycle": "NOT_RUN",
+    "release_builds": "NOT_RUN",
+    "no_default_features": "NOT_RUN",
+    "parallel_descriptor_tests": {"status": "NOT_RUN", "expected": 21},
+    "btop_sunapp": "NOT_RUN",
+    "git_sunapp": "NOT_RUN",
+    "persistent_kv": "NOT_RUN",
+    "storage_authorization": "NOT_RUN",
+    "authenticated_desktop_and_theme_directory": "NOT_RUN",
+    "orderly_application_exit_and_guest_shutdown": "NOT_RUN"
+  }
+}

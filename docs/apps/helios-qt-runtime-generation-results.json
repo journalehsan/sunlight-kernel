@@ -1,0 +1,35 @@
+{
+  "milestone": "HELIOS-QT-14",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-14",
+  "publication": {
+    "status": "PARTIAL",
+    "mechanism": "Ring 3 VFS sealed tmpfs inode, separate from FAT",
+    "host_lifecycle_and_exact_rollback": "PASS",
+    "host_service_owner_and_commit_authorization": "PASS",
+    "release_authenticated_deployment": "BLOCKED",
+    "source_mutation_and_direct_transport_guest_checks": "NOT_RUN",
+    "blocker": "No production caller supplies an authenticated publication capability or validates deployment provenance"
+  },
+  "shared_mmap": {
+    "status": "BLOCKED",
+    "length": 18664,
+    "mapping_fixture": "NOT_RUN",
+    "blocker": "Release publication has not qualified; no generation-bound frame export or VM retention"
+  },
+  "qalculate": {
+    "status": "NOT_RUN",
+    "reason": "Generic guest publication and mapping gates have not passed"
+  },
+  "regressions": {
+    "strict_before_after": "PASS",
+    "no_growth_before_after": "PASS",
+    "filesystem_host": {"status": "PASS", "passed": 139, "log": "fs-vfs.log"},
+    "kernel_host_serial": {"status": "PASS", "passed": 228, "log": "kernel-final.log"},
+    "vfs_default_host": {"status": "FAIL", "passed": 99, "failed": 1, "log": "fs-vfs.log"},
+    "vfs_candidate_host": {"status": "FAIL", "passed": 101, "failed": 1, "log": "vfs-candidate.log"},
+    "vfs_failure": "boot_root_seed_precedes_registration_and_writable_service_publication (recorded QT-13 baseline)",
+    "guest_controls_and_release_shutdown": "NOT_RUN"
+  },
+  "carried_forward": "helios-qt-immutable-runtime-mapping-results.json"
+}

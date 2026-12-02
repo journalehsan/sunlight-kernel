@@ -1,0 +1,43 @@
+set(ENV{QT_QPA_PLATFORM} offscreen)
+set(ENV{QT_PLUGIN_PATH} "${PLUGIN_ROOT}")
+unset(ENV{QT_STYLE_OVERRIDE})
+set(ENV{QT_QPA_PLATFORMTHEME} sunlight)
+set(theme_dir ".theme/sunlight-theme/qt")
+foreach(home IN ITEMS missing incomplete malformed light dark)
+    file(MAKE_DIRECTORY "${TEST_ROOT}/${home}")
+endforeach()
+file(MAKE_DIRECTORY "${TEST_ROOT}/incomplete/${theme_dir}")
+foreach(mode IN ITEMS malformed light dark)
+    file(MAKE_DIRECTORY "${TEST_ROOT}/${mode}/${theme_dir}")
+    file(WRITE "${TEST_ROOT}/${mode}/${theme_dir}/palette" "${mode}\n")
+endforeach()
+
+function(run_probe home result)
+    set(ENV{HOME} "${TEST_ROOT}/${home}")
+    execute_process(COMMAND "${PROBE}" ${ARGN}
+        RESULT_VARIABLE status OUTPUT_VARIABLE output OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT status STREQUAL "0")
+        message(FATAL_ERROR "${home}: probe exited ${status}")
+    endif()
+    message(STATUS "${home}: ${output}")
+    set(${result} "${output}" PARENT_SCOPE)
+endfunction()
+
+run_probe(missing baseline -platformtheme generic)
+foreach(home IN ITEMS missing incomplete malformed)
+    run_probe(${home} fallback)
+    if(NOT fallback STREQUAL baseline)
+        message(FATAL_ERROR "${home}: expected Qt fallback")
+    endif()
+endforeach()
+
+run_probe(dark dark)
+run_probe(light light)
+run_probe(dark dark_again)
+run_probe(dark overrides -style Windows --overrides)
+if(NOT dark MATCHES "^#121214 #1c1c1f 13 #f0f0f0 [^ ]+ #f0f0f0$"
+   OR NOT light MATCHES "^#f2f2f5 #ffffff 13 #111111 [^ ]+ #111111$"
+   OR NOT dark_again STREQUAL dark
+   OR NOT overrides MATCHES "^#345678 #1c1c1f 21 #123456 [Ww]indows #f0f0f0$")
+    message(FATAL_ERROR "Unexpected defaults, isolation or explicit overrides")
+endif()

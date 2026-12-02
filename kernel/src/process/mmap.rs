@@ -272,7 +272,7 @@ pub fn sys_mmap(
         };
         let before = counts(sched, pmm);
         let result = map_private_kind(
-            addr, length, prot, flags, pmm, sched, MappingKind::Anonymous, false, None, false,
+            addr, length, prot, flags, pmm, sched, MappingKind::Anonymous, false, None,
         );
         assert!(result.is_err());
         assert_eq!(before, counts(sched, pmm));
@@ -292,7 +292,6 @@ pub fn sys_mmap(
         MappingKind::Anonymous,
         demand_backed,
         None,
-        false,
     )
 }
 
@@ -429,11 +428,10 @@ pub fn map_brk(
         MappingKind::Brk,
         false,
         None,
-        false,
     )
 }
 
-type PagePopulator<'a> = dyn FnMut(u64, PhysAddr, VirtAddr) -> Result<(), MmapError> + 'a;
+type PagePopulator<'a> = dyn FnMut(u64, PhysAddr, VirtAddr, &mut PhysicalMemoryManager) -> Result<(), MmapError> + 'a;
 
 fn map_private_kind(
     addr: u64,
@@ -445,7 +443,6 @@ fn map_private_kind(
     kind: MappingKind,
     demand_backed: bool,
     mut populate: Option<&mut PagePopulator<'_>>,
-    record_fixed_tables: bool,
 ) -> Result<u64, MmapError> {
     let protection = match normalize_protection(prot) {
         Err(MmapError::PermissionDenied) => {
@@ -578,7 +575,6 @@ fn map_private_kind(
             .map_err(mapping_error)?;
         return map_fixed_transaction(
             map_addr, page_count, page_flags, plan, pid, pmm, sched, hhdm_offset, populate,
-            record_fixed_tables,
         );
     }
     let reservation = Some(sched.current_process().address_space.preflight_region(region)
@@ -709,7 +705,7 @@ fn map_private_kind(
             return Err(MmapError::NoMemory);
         }
         if let Some(populate) = populate.as_deref_mut() {
-            if let Err(error) = populate(i, frame_addr, hhdm_offset) {
+            if let Err(error) = populate(i, frame_addr, hhdm_offset, pmm) {
                 pmm.free_frame(frame_addr);
                 rollback_anonymous(&mut installed, pid, pmm, sched, hhdm_offset);
                 if let Some(reservation) = reservation {
@@ -959,6 +955,8 @@ fn mapping_error(error: MappingError) -> MmapError {
     }
 }
 
+const MAX_FIXED_ANONYMOUS_PAGES: usize = 1024;
+
 fn map_fixed_transaction(
     start: u64,
     count: u64,
@@ -969,11 +967,15 @@ fn map_fixed_transaction(
     sched: &mut Scheduler,
     hhdm: VirtAddr,
     mut populate: Option<&mut PagePopulator<'_>>,
-    record_fixed_tables: bool,
 ) -> Result<u64, MmapError> {
     use crate::memory::retirement::{Backing, MappingPage, OWNERS};
     let count = usize::try_from(count).map_err(|_| MmapError::NoMemory)?;
-    if populate.is_none() && count > 32 {
+    let max_pages = if populate.is_some() {
+        (service::MAX_FIXED_SPAN / 4096) as usize
+    } else {
+        MAX_FIXED_ANONYMOUS_PAGES
+    };
+    if count > max_pages {
         return Err(MmapError::NoMemory);
     }
     let mut pages = Vec::new();
@@ -1002,38 +1004,31 @@ fn map_fixed_transaction(
         }
     }
     let mut created_tables = Vec::new();
-    if record_fixed_tables {
-        created_tables.try_reserve_exact(count).map_err(|_| MmapError::NoMemory)?;
-    }
-    let token = {
-        let mut owners = OWNERS.lock();
-        if populate.is_some() {
-            owners.reserve_mapping_with_capacity(
-                identity.pml4_phys, identity.generation, &pages, flags.bits(), usize::MAX,
-            )
-        } else {
-            owners.reserve_mapping(identity.pml4_phys, identity.generation, &pages, flags.bits())
-        }
-    }.ok_or(MmapError::NoMemory)?;
+    let table_groups = ((start / 4096 % 512) as usize + count).div_ceil(512);
+    created_tables.try_reserve_exact(table_groups).map_err(|_| MmapError::NoMemory)?;
+    let token = OWNERS.lock().reserve_mapping_with_capacity(
+        identity.pml4_phys, identity.generation, &pages, flags.bits(), max_pages * 2,
+    ).ok_or(MmapError::NoMemory)?;
+    drop(pages);
     let preparation = (|| {
         crate::memory::swap::reserve_candidates(count).map_err(|_| MmapError::NoMemory)?;
-        for (index, mapping) in pages.iter().enumerate() {
-            let page = Page::from_start_address(VirtAddr::new(mapping.address)).map_err(|_| MmapError::InvalidAddress)?;
+        for index in 0..count {
+            let page = Page::from_start_address(VirtAddr::new(start + index as u64 * 4096))
+                .map_err(|_| MmapError::InvalidAddress)?;
             let space = &sched.process_mut_by_pid(pid).ok_or(MmapError::InternalInvariant)?.address_space;
             unsafe {
-                if record_fixed_tables {
-                    created_tables.push((page, [None; 3]));
-                    let (_, created) = created_tables.last_mut().unwrap();
-                    space.prepare_recorded_transaction_tables(page, pmm, hhdm, created)
-                } else {
-                    space.prepare_transaction_tables(page, pmm, hhdm)
-                }.map_err(mapping_error)?;
+                let mut created = [None; 3];
+                let prepared = space.prepare_recorded_transaction_tables(page, pmm, hhdm, &mut created);
+                if created.iter().any(Option::is_some) {
+                    created_tables.push((page, created));
+                }
+                prepared.map_err(mapping_error)?;
             }
             let frame = pmm.alloc_frame_owned(pid as u32).ok_or(MmapError::NoMemory)?;
             assert!(OWNERS.lock().prepare_mapping_frame(&token, index, frame.as_u64()));
             if !crate::memory::security::sanitize_user_frame(frame, hhdm) { return Err(MmapError::NoMemory); }
             if let Some(populate) = populate.as_deref_mut() {
-                populate(index as u64, frame, hhdm)?;
+                populate(index as u64, frame, hhdm, pmm)?;
             }
         }
         Ok(())
@@ -1597,7 +1592,7 @@ fn mmap_fault_fixture(sched: &Scheduler, marker: &str) -> bool {
     process.name_str() == "mmap-probe" && process.env.get("M") == Some(marker)
 }
 
-/// Change protection on fully present, policy-authorized anonymous mappings.
+/// Change protection on policy-authorized anonymous mappings and seal ELF RELRO.
 pub fn sys_mprotect(
     addr: u64,
     length: u64,
@@ -1643,9 +1638,7 @@ pub fn sys_mprotect(
             MPROTECT_HOLE_REJECTIONS.fetch_add(1, Ordering::Relaxed);
             return Err(MmapError::NoMemory);
         };
-        if region.kind != MappingKind::Anonymous
-            || !region.policy.contains(RegionPolicy::MAY_CHANGE_PROTECTION)
-        {
+        if !region.permits_protection(protection) {
             MPROTECT_PROTECTED_REJECTIONS.fetch_add(1, Ordering::Relaxed);
             return Err(MmapError::Protected);
         }
@@ -1654,8 +1647,8 @@ pub fn sys_mprotect(
     }
 
     // Retain the complete expected leaf image so no PTE changes until every
-    // page is proven present, user accessible, owned by the anonymous mapping,
-    // and consistent with its ledger protection.
+    // page is proven present, owned by the mapping, and consistent with its
+    // ledger protection and accessibility.
     let page_count_usize = usize::try_from(page_count).map_err(|_| MmapError::InvalidAddress)?;
     let mut pages = Vec::new();
     pages
@@ -1675,6 +1668,7 @@ pub fn sys_mprotect(
             &sched.current_process().address_space,
             address,
             region,
+            sched.current_memory_owner().pid as u32,
             pmm,
             hhdm_offset,
         )?);
@@ -1831,6 +1825,7 @@ fn preflight_protection_leaf(
     address_space: &crate::process::address_space::AddressSpace,
     address: u64,
     region: MappingRegion,
+    pid: u32,
     pmm: &PhysicalMemoryManager,
     hhdm_offset: VirtAddr,
 ) -> Result<Option<ProtectionPage>, MmapError> {
@@ -1839,6 +1834,11 @@ fn preflight_protection_leaf(
             if policy.contains(RegionPolicy::MAY_CHANGE_PROTECTION) =>
         {
             owner
+        }
+        (MappingKind::ElfSegment, _, RegionBacking::ElfImage(generation))
+            if generation == address_space.identity().generation =>
+        {
+            pid
         }
         _ => return mprotect_invariant_rejection(),
     };

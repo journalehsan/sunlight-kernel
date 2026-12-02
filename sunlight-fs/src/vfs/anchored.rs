@@ -443,6 +443,14 @@ impl<D: BlockDevice> Vfs<D> {
                 if metadata.stat.file_type != FileType::File {
                     return Err(FsError::IsDir);
                 }
+                if options.write {
+                    let (mount, local) = self.resolve_mount(resolved.as_str())?;
+                    if let Some(super::Mount { fs: super::FsNode::Ram(fs), .. }) = &self.mounts[mount] {
+                        if fs.runtime_sealed_path(local)? {
+                            return Err(FsError::ReadOnlyFilesystem);
+                        }
+                    }
+                }
                 let private = self.private_user_data_owner(resolved.as_str()).is_some();
                 if private && (options.write || options.truncate) && metadata.stat.mode & 0o200 == 0 {
                     return Err(FsError::ReadOnlyFilesystem);

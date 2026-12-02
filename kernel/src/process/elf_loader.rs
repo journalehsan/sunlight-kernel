@@ -18,6 +18,7 @@ const USER_HI: u64 = super::layout::USER_HEAP_START;
 
 const MAX_ELF_SEGMENTS: usize = 8;
 const MAX_ELF_REGION_RUNS: usize = MAX_ELF_SEGMENTS * 2;
+const MAX_ELF_BOUNDARIES: usize = MAX_ELF_REGION_RUNS + 2;
 
 fn region_protection(prot: SegmentProt) -> RegionProtection {
     match prot {
@@ -88,6 +89,17 @@ fn map_image(
     pmm: &mut PhysicalMemoryManager,
     hhdm_offset: VirtAddr,
 ) -> Option<()> {
+    map_image_with_relro(plans, elf_bytes, process, pmm, hhdm_offset, None)
+}
+
+fn map_image_with_relro(
+    plans: &[SegmentPlan],
+    elf_bytes: &[u8],
+    process: &mut Process,
+    pmm: &mut PhysicalMemoryManager,
+    hhdm_offset: VirtAddr,
+    relro: Option<(u64, u64)>,
+) -> Option<()> {
     // PTE collision preflight covers the union before any allocation. Repeated
     // pages caused by overlapping ELF segments are checked harmlessly twice.
     for plan in plans {
@@ -103,7 +115,7 @@ fn map_image(
         }
     }
 
-    let mut reservations = reserve_final_regions(plans, process)?;
+    let mut reservations = reserve_final_regions(plans, process, relro)?;
     let mut map_failed = false;
     for plan in plans {
         if map_segment(plan, elf_bytes, process, pmm, hhdm_offset).is_none() {
@@ -131,10 +143,117 @@ fn map_image(
     Some(())
 }
 
+#[cfg(any(feature = "vfs_c2e_candidate", all(debug_assertions, feature = "helios_dynamic_elf_handoff")))]
+use sunlight_elf::{DynamicImage, ElfError};
+
+#[cfg(any(feature = "vfs_c2e_candidate", all(debug_assertions, feature = "helios_dynamic_elf_handoff")))]
+type Plans = heapless::Vec<SegmentPlan, MAX_ELF_SEGMENTS>;
+
+pub(super) struct Handoff {
+    pub header: sunlight_elf::ElfHeader,
+    pub phdr: u64,
+    pub base: u64,
+    pub app_entry: u64,
+    pub entry: u64,
+    #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_tls_fixture"))]
+    pub thread_pointer: u64,
+}
+
+#[cfg(any(feature = "vfs_c2e_candidate", all(debug_assertions, feature = "helios_dynamic_elf_handoff")))]
+fn plan(image: &DynamicImage<'_>, window: (u64, u64), bias: u64) -> Result<Plans, ElfError> {
+    let mut plans = Plans::new();
+    let mut overflow = false;
+    image.plan(window, bias, &mut |segment| {
+        overflow |= plans.push(*segment).is_err()
+    })?;
+    if overflow {
+        return Err(ElfError::InvalidSegment);
+    }
+    Ok(plans)
+}
+
+#[cfg(feature = "vfs_c2e_candidate")]
+const MUSL_INTERPRETER: &str = "/lib/ld-musl-x86_64.so.1";
+
+#[cfg(feature = "vfs_c2e_candidate")]
+pub(crate) fn musl_interpreter_path(bytes: &[u8], path: &str) -> Option<alloc::string::String> {
+    let image = DynamicImage::parse(bytes).ok()?;
+    if image.header.elf_type != 3 || image.interpreter != Some(MUSL_INTERPRETER.as_bytes()) {
+        return None;
+    }
+    let (parent, _) = path.rsplit_once('/')?;
+    path.starts_with('/')
+        .then(|| alloc::format!("{parent}/ld-musl-x86_64.so.1"))
+}
+
+/// The release runtime binding for the qualified Alpine musl artifact.
+#[cfg(feature = "vfs_c2e_candidate")]
+pub(crate) struct MuslInterpreter {
+    bytes: alloc::vec::Vec<u8>,
+    pub(crate) executable_path: alloc::string::String,
+}
+
+#[cfg(feature = "vfs_c2e_candidate")]
+impl MuslInterpreter {
+    pub(crate) fn authenticate(
+        bytes: alloc::vec::Vec<u8>,
+        executable_path: alloc::string::String,
+    ) -> Option<Self> {
+        use sha2::{Digest, Sha256};
+        const DIGEST: [u8; 32] = [
+            0x09, 0x5b, 0x04, 0x7c, 0x63, 0x14, 0x47, 0xe4, 0xfa, 0x50, 0x40, 0x1f,
+            0xa7, 0xff, 0xce, 0x01, 0xf6, 0x78, 0x58, 0x70, 0x40, 0xd6, 0x5b, 0xa1,
+            0x8c, 0x57, 0x49, 0x81, 0xdc, 0x63, 0x0d, 0xe5,
+        ];
+        (Sha256::digest(&bytes)[..] == DIGEST).then_some(Self { bytes, executable_path })
+    }
+
+    pub(super) fn load(
+        &self,
+        bytes: &[u8],
+        process: &mut Process,
+        pmm: &mut PhysicalMemoryManager,
+        hhdm: VirtAddr,
+    ) -> Result<Handoff, ElfError> {
+        let app = DynamicImage::parse(bytes)?;
+        let ld = DynamicImage::parse_bundle_image(&self.bytes)?;
+        if !process.is_linux_compat()
+            || app.header.elf_type != 3
+            || app.interpreter != Some(MUSL_INTERPRETER.as_bytes())
+            || ld.header.elf_type != 3
+            || ld.interpreter.is_some()
+        {
+            return Err(ElfError::InvalidInterpreter);
+        }
+
+        const PIE_BASE: u64 = 0x2000_0000;
+        const INTERP_BASE: u64 = 0x8000_0000;
+        const WINDOW_SIZE: u64 = 0x0100_0000;
+        let app_plans = plan(&app, (PIE_BASE, PIE_BASE + WINDOW_SIZE), PIE_BASE)?;
+        let ld_plans = plan(&ld, (INTERP_BASE, INTERP_BASE + WINDOW_SIZE), INTERP_BASE)?;
+        let phdr = app.program_headers(&app_plans)?;
+        ld.program_headers(&ld_plans)?;
+        let app_relro = app.relro(&app_plans, PIE_BASE)?;
+        let ld_relro = ld.relro(&ld_plans, INTERP_BASE)?;
+        map_image_with_relro(&app_plans, bytes, process, pmm, hhdm, app_relro)
+            .ok_or(ElfError::InvalidSegment)?;
+        map_image_with_relro(&ld_plans, &self.bytes, process, pmm, hhdm, ld_relro)
+            .ok_or(ElfError::InvalidSegment)?;
+        Ok(Handoff {
+            header: app.header,
+            phdr,
+            base: INTERP_BASE,
+            app_entry: app.header.entry + PIE_BASE,
+            entry: ld.header.entry + INTERP_BASE,
+            #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_tls_fixture"))]
+            thread_pointer: 0,
+        })
+    }
+}
+
 #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
 pub(super) mod handoff {
     use super::*;
-    use sunlight_elf::{DynamicImage, ElfError};
 
     pub(in crate::process) const INTERPRETER: &[u8] = b"/lib/helios/ld-handoff.so.1";
     const RESOURCE: &[u8] = include_bytes!(env!("SUNLIGHT_HELIOS_HANDOFF_INTERPRETER"));
@@ -201,7 +320,6 @@ pub(super) mod handoff {
         let relative = path.strip_prefix(b"/Applications/")?;
         TRUSTED.iter().find(|entry| entry.app == relative)
     }
-    type Plans = heapless::Vec<SegmentPlan, MAX_ELF_SEGMENTS>;
 
     #[derive(Clone, Copy, PartialEq, Eq)]
     pub enum Fault {
@@ -248,28 +366,6 @@ pub(super) mod handoff {
         Needed, Missing, Identity, Malformed, Machine, Mapping, Dynamic, Symbol, Relocation, Stack, Auxv, Process,
         Metadata(sunlight_elf::shared_fixture::TestFault),
         Graph(GraphFault),
-    }
-
-    pub struct Handoff {
-        pub header: sunlight_elf::ElfHeader,
-        pub phdr: u64,
-        pub base: u64,
-        pub app_entry: u64,
-        pub entry: u64,
-        #[cfg(feature = "helios_dynamic_elf_tls_fixture")]
-        pub thread_pointer: u64,
-    }
-
-    fn plan(image: &DynamicImage<'_>, window: (u64, u64), bias: u64) -> Result<Plans, ElfError> {
-        let mut plans = Plans::new();
-        let mut overflow = false;
-        image.plan(window, bias, &mut |segment| {
-            overflow |= plans.push(*segment).is_err()
-        })?;
-        if overflow {
-            return Err(ElfError::InvalidSegment);
-        }
-        Ok(plans)
     }
 
     pub fn load(
@@ -819,13 +915,18 @@ pub(super) mod handoff {
 fn reserve_final_regions(
     plans: &[SegmentPlan],
     process: &Process,
+    relro: Option<(u64, u64)>,
 ) -> Option<heapless::Vec<RegionReservation, MAX_ELF_REGION_RUNS>> {
-    let mut boundaries = heapless::Vec::<u64, MAX_ELF_REGION_RUNS>::new();
+    let mut boundaries = heapless::Vec::<u64, MAX_ELF_BOUNDARIES>::new();
     for plan in plans {
         let end = plan
             .vaddr_page_start
             .checked_add((plan.page_count as u64).checked_mul(4096)?)?;
         boundaries.push(plan.vaddr_page_start).ok()?;
+        boundaries.push(end).ok()?;
+    }
+    if let Some((start, end)) = relro {
+        boundaries.push(start).ok()?;
         boundaries.push(end).ok()?;
     }
     boundaries.as_mut_slice().sort_unstable();
@@ -862,12 +963,18 @@ fn reserve_final_regions(
             return None;
         }
         let protection = RegionProtection::new(true, writable, executable).ok()?;
+        let mut policy = RegionPolicy::SYSTEM.union(RegionPolicy::OWNER_MANAGED);
+        if protection == RegionProtection::READ_WRITE
+            && relro.is_some_and(|(lo, hi)| lo <= start && end <= hi)
+        {
+            policy = policy.union(RegionPolicy::MAY_CHANGE_PROTECTION);
+        }
         let region = MappingRegion::new(
             start,
             end,
             protection,
             MappingKind::ElfSegment,
-            RegionPolicy::SYSTEM.union(RegionPolicy::OWNER_MANAGED),
+            policy,
             RegionBacking::ElfImage(process.address_space.identity().generation),
         )
         .ok()?;

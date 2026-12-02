@@ -1,6 +1,9 @@
 #![no_std]
 #![no_main]
 
+#[cfg(feature = "vfs-protected-boot")]
+mod runtime_resource;
+
 use sunlight_ipc::{
     debug_log, endpoint_create, ipc_call, ipc_recv_timeout, ipc_reply, nameserver_endpoint_is_live,
     nameserver_note_diagnostic, CapabilityToken, EndpointId, InitMsg, InitStatus, IpcMsg,
@@ -394,6 +397,8 @@ pub extern "C" fn _start(spawn_token: u64) -> ! {
             });
         if fstab == Ok(0) {
             debug_log("[FSTAB] boot apply complete");
+            #[cfg(feature = "vfs-protected-boot")]
+            runtime_resource::deploy();
         } else {
             debug_log("[FSTAB] REQUIRED FAILURE: inspect storagectl diagnostics");
             #[cfg(all(feature = "vfs-protected-boot", not(feature = "vfs-boot-publication-failure")))]

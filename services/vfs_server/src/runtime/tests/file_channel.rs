@@ -115,6 +115,45 @@ fn drive<const N: usize>(
 }
 
 #[test]
+fn runtime_publication_requires_owner_and_commit_authority() {
+    let (mut runtime, _, receipt) = fixture::<4>();
+    let registration = registration();
+    let caller = scope().caller;
+    let token = runtime
+        .open_file(registration, receipt, "data", OWNER, Access::ReadWrite, || true)
+        .unwrap();
+    let other = Caller { incarnation: caller.incarnation + 1, ..caller };
+    let source = "/jail/cwd/data";
+    let destination = "/jail/cwd/runtime";
+    assert!(matches!(
+        runtime.publish_runtime(registration, other, token, source, destination, || {
+            panic!("a foreign descriptor must not reach commit")
+        }),
+        Err(Error::Filesystem(sunlight_fs::FsError::BadHandle))
+    ));
+    assert!(matches!(
+        runtime.publish_runtime(registration, caller, token, source, destination, || false),
+        Err(Error::Filesystem(sunlight_fs::FsError::OperationNotPermitted))
+    ));
+    runtime
+        .publish_runtime(registration, caller, token, source, destination, || true)
+        .unwrap();
+    assert!(matches!(
+        runtime.open_file(registration, receipt, "runtime", OWNER, Access::Write, || true),
+        Err(Error::Filesystem(sunlight_fs::FsError::ReadOnlyFilesystem))
+    ));
+    let reader = runtime
+        .open_file(registration, receipt, "runtime", OWNER, Access::Read, || true)
+        .unwrap();
+    runtime.retire_runtime(registration, caller, token, destination, || true).unwrap();
+    let mut bytes = [0; 6];
+    assert_eq!(runtime.read_file(registration, caller, reader, &mut bytes).unwrap(), 6);
+    assert_eq!(&bytes, b"abcdef");
+    runtime.close_file(registration, caller, token).unwrap();
+    runtime.close_file(registration, caller, reader).unwrap();
+}
+
+#[test]
 fn copied_tmpfs_append_uses_live_eof_for_independent_writers() {
     let (mut runtime, mut channel, _) = fixture::<4>();
     let mut open = |runtime: &mut Runtime<2, 4, 2>| {

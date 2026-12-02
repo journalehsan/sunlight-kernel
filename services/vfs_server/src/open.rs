@@ -116,8 +116,19 @@ impl<Device: BlockDevice> Drop for File<Device> {
                 let _ = fs.unlink(path);
             }
         }
+        #[cfg(all(feature = "vfs-c2e-candidate", target_os = "none"))]
+        let before = (self.staging.as_deref() == Some(sunlight_ipc::storage::runtime_resource::STAGE))
+            .then(|| (fs.metadata_handle(self.handle).ok().and_then(|m| m.object_id),
+                fs.tmpfs_resources(self.handle)));
         fs.close(self.handle)
             .expect("private open handle remains owned");
+        #[cfg(all(feature = "vfs-c2e-candidate", target_os = "none"))]
+        if let Some((object, Some(before))) = before {
+            if let Some(after) = fs.tmpfs_resources(self.handle) {
+                sunlight_ipc::debug_log(&alloc::format!(
+                    "[RUNTIME] close object={object:?} (inodes,data,index) {before:?} -> {after:?}"));
+            }
+        }
     }
 }
 struct Description<Device: BlockDevice> {
@@ -147,6 +158,11 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
     #[cfg(feature = "vfs-d1b-test")]
     pub(crate) fn len(&self) -> usize {
         self.entries.iter().flatten().count()
+    }
+
+    #[cfg(feature = "vfs-c1e2-test")]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.iter().all(Option::is_none)
     }
 
     pub(crate) fn capacity(&self) -> Result<(), FsError> {
@@ -204,6 +220,94 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
             .as_ref()
             .unwrap()
             .description)
+    }
+
+    pub(crate) fn publish_runtime(
+        &self,
+        owner: Caller,
+        token: u64,
+        source: &str,
+        destination: &str,
+        authorize_commit: impl FnOnce() -> bool,
+    ) -> Result<(), FsError> {
+        let description = self.description(owner, token)?.lock();
+        let file = &description.file;
+        if !description.access.write() || file.directory || file.executable.is_some() {
+            return Err(FsError::PermissionDenied);
+        }
+        let mut filesystem = file.filesystem.lock();
+        filesystem.publish_runtime_if(
+            file.handle,
+            source,
+            destination,
+            authorize_commit,
+        )
+    }
+
+    pub(crate) fn publish_verified(
+        &self, owner: Caller, token: u64, artifact: u64,
+        acknowledge: impl FnOnce(u64, u64) -> bool,
+    ) -> Result<(), FsError> {
+        use sha2::{Digest, Sha256};
+        use sunlight_ipc::storage::runtime_resource as manifest;
+        let digest = match artifact {
+            manifest::ID => manifest::SHA256,
+            manifest::REPLACEMENT_ID => manifest::REPLACEMENT_SHA256,
+            _ => return Err(FsError::PermissionDenied),
+        };
+        let description = self.description(owner, token)?.lock();
+        let file = &description.file;
+        if !description.access.write() || file.directory || file.executable.is_some() {
+            return Err(FsError::PermissionDenied);
+        }
+        let mut fs = file.filesystem.lock();
+        let metadata = fs.metadata_handle(file.handle)?;
+        let generation = metadata.object_id.and_then(|id| id.checked_add(1))
+            .ok_or(FsError::BadHandle)?;
+        if metadata.native.size != manifest::SIZE { return Err(FsError::InsecureMetadata); }
+        let mut hash = Sha256::new();
+        let mut buffer = [0; 512];
+        let mut offset = 0;
+        while offset < manifest::SIZE {
+            let length = buffer.len().min(manifest::SIZE - offset);
+            let count = fs.read(file.handle, offset, &mut buffer[..length])?;
+            if count == 0 || count > length { return Err(FsError::Io); }
+            hash.update(&buffer[..count]);
+            offset += count;
+        }
+        if <[u8; 32]>::from(hash.finalize()) != digest {
+            return Err(FsError::InsecureMetadata);
+        }
+        fs.publish_runtime_if(file.handle, manifest::STAGE, manifest::DESTINATION,
+            || acknowledge(generation, metadata.mount_id))
+    }
+
+    pub(crate) fn retire_verified(
+        &self, owner: Caller, token: u64, expected: u64,
+        acknowledge: impl FnOnce(u64, u64) -> bool,
+    ) -> Result<(), FsError> {
+        let description = self.description(owner, token)?.lock();
+        if !description.access.write() { return Err(FsError::PermissionDenied); }
+        let file = &description.file;
+        let mut fs = file.filesystem.lock();
+        let metadata = fs.metadata_handle(file.handle)?;
+        if metadata.object_id.and_then(|id| id.checked_add(1)) != Some(expected) {
+            return Err(FsError::BadHandle);
+        }
+        fs.retire_runtime_if(file.handle, sunlight_ipc::storage::runtime_resource::DESTINATION,
+            || acknowledge(expected, metadata.mount_id))
+    }
+
+    pub(crate) fn retire_runtime(
+        &self,
+        owner: Caller,
+        token: u64,
+        name: &str,
+    ) -> Result<(), FsError> {
+        let description = self.description(owner, token)?.lock();
+        let file = &description.file;
+        let mut filesystem = file.filesystem.lock();
+        filesystem.retire_runtime_if(file.handle, name, || true)
     }
     #[cfg(feature = "vfs-c2e-candidate")]
     pub(crate) fn publish_private(

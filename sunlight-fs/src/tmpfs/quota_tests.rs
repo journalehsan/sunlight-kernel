@@ -6,6 +6,79 @@ fn bounded(bytes: usize, inodes: usize) -> Tmpfs {
 }
 
 #[test]
+fn runtime_generation_seals_aliases_and_retains_replaced_inode() {
+    let mut fs = bounded(12 * PAGE_SIZE, 8);
+    let baseline = testutil::live_frames();
+    let staging = fs.create_file("/staging", 0, 0, 0o755).unwrap();
+    let alias = fs.open("/staging").unwrap();
+    let expected: [u8; 18_664] = core::array::from_fn(|index| (index % 251) as u8);
+    testutil::fail_after(Some(2));
+    let result = fs.write(staging, 0, &expected);
+    testutil::fail_after(None);
+    assert_eq!(result, Err(FsError::NoMemory));
+    assert_eq!(fs.usage().0, 0);
+    assert_eq!(testutil::live_frames(), baseline);
+    assert_eq!(fs.fstat_handle(staging).unwrap().size, 0);
+
+    assert_eq!(fs.write(staging, 0, &expected), Ok(expected.len()));
+    assert_eq!(fs.sealed_file_page(alias, 0), Err(FsError::Unsupported));
+    let staged_usage = fs.usage();
+    assert_eq!(
+        fs.publish_runtime_if(staging, "/staging", "/runtime", || false),
+        Err(FsError::OperationNotPermitted)
+    );
+    assert_eq!(fs.usage(), staged_usage);
+    assert_eq!(testutil::live_frames(), baseline + 6);
+    assert_eq!(fs.open("/runtime"), Err(FsError::NotFound));
+    assert_eq!(fs.write(alias, 0, &expected[..1]), Ok(1));
+    fs.publish_runtime_if(staging, "/staging", "/runtime", || true).unwrap();
+    let opened = fs.open("/runtime").unwrap();
+    let last_offset = 4 * PAGE_SIZE;
+    let last_page = fs.sealed_file_page(opened, last_offset).unwrap();
+    let tail = expected.len() - last_offset;
+    assert_eq!(last_page[..tail], expected[last_offset..]);
+    assert!(last_page[tail..].iter().all(|&byte| byte == 0));
+    assert_eq!(fs.sealed_file_page(opened, 5 * PAGE_SIZE), Err(FsError::InvalidPath));
+    assert_eq!(fs.sealed_file_page(opened, 1), Err(FsError::InvalidPath));
+    let original_page = fs.sealed_file_page(opened, 0).unwrap().as_ptr();
+    assert_eq!(fs.sealed_file_page(alias, 0).unwrap().as_ptr(), original_page);
+    for handle in [staging, alias, opened] {
+        assert_eq!(fs.write(handle, 0, b"x"), Err(FsError::ReadOnlyFilesystem));
+        assert_eq!(fs.truncate(handle), Err(FsError::ReadOnlyFilesystem));
+        assert_eq!(fs.reserve(handle, PAGE_SIZE), Err(FsError::ReadOnlyFilesystem));
+    }
+    assert_eq!(fs.unlink("/runtime"), Err(FsError::ReadOnlyFilesystem));
+    assert_eq!(fs.rename("/runtime", "/other"), Err(FsError::ReadOnlyFilesystem));
+
+    let next = fs.create_file("/staging", 0, 0, 0o755).unwrap();
+    assert_eq!(fs.write(next, 0, b"replacement"), Ok(11));
+    assert_eq!(
+        fs.publish_runtime_if(alias, "/staging", "/runtime", || true),
+        Err(FsError::BadHandle)
+    );
+    fs.publish_runtime_if(next, "/staging", "/runtime", || true).unwrap();
+    assert_ne!(fs.sealed_file_page(next, 0).unwrap().as_ptr(), original_page);
+    assert_eq!(fs.sealed_file_page(opened, 0).unwrap().as_ptr(), original_page);
+    assert_eq!(fs.retire_runtime(alias, "/runtime", || panic!()), Err(FsError::BadHandle));
+    let mut readback = [0; 18_665];
+    assert_eq!(fs.read(opened, 0, &mut readback), Ok(expected.len()));
+    assert_eq!(readback[..expected.len()], expected);
+    fs.close(staging).unwrap();
+    fs.close(alias).unwrap();
+    assert_eq!(testutil::live_frames(), baseline + 8);
+    fs.close(opened).unwrap();
+    assert_eq!(testutil::live_frames(), baseline + 2);
+    assert_eq!(fs.retire_runtime(next, "/runtime", || false), Err(FsError::OperationNotPermitted));
+    fs.retire_runtime(next, "/runtime", || true).unwrap();
+    assert_eq!(fs.open("/runtime"), Err(FsError::NotFound));
+    assert_eq!(fs.read(next, 0, &mut readback), Ok(11));
+    assert_eq!(&readback[..11], b"replacement");
+    fs.close(next).unwrap();
+    assert_eq!(fs.usage(), (0, 1));
+    assert_eq!(testutil::live_frames(), baseline);
+}
+
+#[test]
 fn two_large_files_settle_across_repeated_inode_lifetimes() {
     const FILE_PAGES: usize = 4096;
     let mut fs = bounded(2 * FILE_PAGES * PAGE_SIZE, 4);

@@ -356,16 +356,18 @@ fn deliver_pending_signals(
 
     // Include TTY hangup at syscall return: a woken blocking writer may park
     // again before a timer tick can observe a Running task with pending HUP.
-    for sig_num in [2u32, 15, 1, 17] {
+    for sig_num in [2u32, 15, 1, 17, 6] {
         let Some(sig) = Signal::try_from_u32(sig_num) else {
             continue;
         };
         if !process.signal_state.is_pending(sig) || process.signal_state.is_blocked(sig) {
             continue;
         }
-        process.signal_state.clear_pending(sig);
-
         let action = dispositions[(sig.as_u32() - 1) as usize];
+        if sig == Signal::SIGABRT && matches!(action.handler, SigHandler::UserHandler(_)) {
+            continue;
+        }
+        process.signal_state.clear_pending(sig);
         match action.handler {
             SigHandler::Ignore => {
                 crate::serial_println!("[SIG] {} ignored", sig_num);
@@ -1634,6 +1636,23 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 });
             }
         }
+    }
+
+    if option_env!("SUNLIGHT_HELIOS_QT11_TRACE") == Some("1") && linux_compat
+        && (matches!(original_linux_num, 9 | 10 | 11) && result == linux_errno(22)
+            || matches!(original_linux_num, 13 | 200 | 234) && original_args[0] == 6
+            || matches!(original_linux_num, 14 | 200 | 234))
+    {
+        sched::with_scheduler(|sched| {
+            use crate::process::signal::Signal::SIGABRT;
+            let state = &sched.current_process().signal_state;
+            let action = sched.current_shared_process().signal_state.get_handler(SIGABRT);
+            crate::serial_println!(
+                "[QT11] pid={} syscall={} args={:x?} result={:#x} abrt_pending={} abrt_blocked={} abrt_handler={:?}",
+                sched.current_pid(), original_linux_num, original_args, result,
+                state.is_pending(SIGABRT), state.is_blocked(SIGABRT), action.handler
+            );
+        });
     }
 
     // Release abandoned copied VFS resources outside lifecycle locks. Caller
@@ -4879,9 +4898,23 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
     // [LAUNCH-TRACE] Point 4: spawn started (about to exec_into_process)
     trace.spawn_started_ns = now_ns();
 
-    let loaded = crate::process::spawn::exec_into_process(
-        bytes, &mut child, &mut pmm, hhdm, &argv_refs, &envp_refs, false,
-    );
+    #[cfg(feature = "vfs_c2e_candidate")]
+    let interpreter = source.interpreter.as_ref();
+    #[cfg(not(feature = "vfs_c2e_candidate"))]
+    let interpreter: Option<()> = None;
+    let loaded = match interpreter {
+        #[cfg(feature = "vfs_c2e_candidate")]
+        Some(interpreter) => crate::process::spawn::spawn_authenticated_image(
+            bytes, interpreter, &mut child, &mut pmm, hhdm, &argv_refs, &envp_refs,
+        ),
+        _ => crate::process::spawn::exec_into_process(
+            bytes, &mut child, &mut pmm, hhdm, &argv_refs, &envp_refs, false,
+        ),
+    };
+    #[cfg(feature = "vfs_c2e_candidate")]
+    if loaded.is_ok() {
+        child.proc_executable = source.interpreter.take().map(|ld| ld.executable_path);
+    }
     drop(source_bytes);
     #[cfg(feature = "vfs_c2e_candidate")]
     source.release_loaded_input();
@@ -6246,6 +6279,25 @@ fn sys_protected_boot_handoff(frame: &mut SyscallFrame) -> u64 {
     }) {
         return (-1i64) as u64;
     }
+    if matches!(frame.rdi, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME) {
+        use crate::process::fd_table::CapRights;
+        let Ok(fd) = i32::try_from(frame.rsi) else { return (-9i64) as u64 };
+        let Some((token, authority, rights)) = service_fd(fd) else { return (-9i64) as u64 };
+        if !rights.contains(CapRights::new(CapRights::WRITE)) { return (-13i64) as u64; }
+        let operation = if frame.rdi == api::RETIRE_RUNTIME {
+            FileOperation::RetireRuntime { token, generation: frame.rdx }
+        } else {
+            FileOperation::PublishRuntime { token, artifact: frame.rdx }
+        };
+        return service_file(frame, operation, Some(authority), None, |_, reply| {
+            if option_env!("SUNLIGHT_QT18_CENSUS") == Some("1") && reply.errno == 0 {
+                let (rows, refs) = crate::process::fd_table::FdTable::service_description_counts();
+                crate::serial_println!("[RUNTIME-CENSUS] op={} generation={} descriptions={} refs={}",
+                    reply.op, reply.result0, rows, refs);
+            }
+            if reply.errno == 0 { reply.result0 } else { (-(reply.errno as i64)) as u64 }
+        });
+    }
     if !crate::persistent_boot_mount::protected_boot_required() {
         return 0;
     }
@@ -6725,6 +6777,18 @@ fn sys_getcwd(frame: &mut SyscallFrame) -> u64 {
 /// memory, and a failed user copy never retransmits an executed operation.
 type ServiceFdAuthority = (::sunlight_ipc::vfs_rpc::lifecycle::Caller, u64);
 
+fn qt19_trace_file(sched: &crate::sched::Scheduler) -> bool {
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    static REMAINING: AtomicUsize = AtomicUsize::new(192);
+    option_env!("SUNLIGHT_QT19_TRACE") == Some("1")
+        && !sched.supervision.is_bootstrap(
+            crate::sched::Scheduler::supervision_identity(sched.current_process()),
+        )
+        && REMAINING.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |remaining| {
+            remaining.checked_sub(1)
+        }).is_ok()
+}
+
 fn service_file(
     frame: &mut SyscallFrame,
     operation: crate::ipc::FileOperation<'_>,
@@ -6736,11 +6800,23 @@ fn service_file(
         let mut sched = crate::sched::SCHEDULER.lock();
         let caps = crate::capability::CAP_BROKER.lock();
         let pid = sched.current_pid();
+        let open_path = match &operation {
+            crate::ipc::FileOperation::Open { path, .. } => Some(*path),
+            _ => None,
+        };
         let result = crate::ipc::vfs_file_call(
             pid, operation, descriptor, &mut sched, &caps,
             |sched, token, epoch| {
                 let (access, flags) = open_flags.ok_or(5u64)?;
-                install_service_fd(sched, token, epoch, access, flags)
+                let result = install_service_fd(sched, token, epoch, access, flags);
+                if let (Ok(fd), Some(path)) = (result, open_path) {
+                    if qt19_trace_file(sched) {
+                        let process = sched.current_process();
+                        crate::serial_println!("[QT19-FD] open owner={:?} name={} fd={fd} token={token} epoch={epoch} path={path:?}",
+                            crate::ipc::vfs_process_identity(process), process.name_str());
+                    }
+                }
+                result
             },
         );
         if matches!(result, Ok(crate::ipc::FileCall::Pending)) {
@@ -10497,7 +10573,12 @@ fn sys_linux_unlinkat(frame: &mut SyscallFrame) -> u64 {
 fn sys_linux_newfstatat(frame: &mut SyscallFrame) -> u64 {
     let dirfd = frame.rdi as i32;
     let stat_ptr = frame.rdx;
-    let flags = frame.r10;
+    const AT_NO_AUTOMOUNT: u64 = 0x800;
+    let flags = frame.r10 & !AT_NO_AUTOMOUNT;
+    if option_env!("SUNLIGHT_HELIOS_QT11_TRACE") == Some("1") && frame.r10 == 0x1800 {
+        crate::serial_println!("[QT11] newfstatat fd={} pathp={:#x} statp={:#x} flags={:#x} description={:?}",
+            dirfd, frame.rsi, stat_ptr, frame.r10, service_fd(dirfd).map(|(token, authority, _)| (token, authority)));
+    }
 
     if flags == 0x1000
         && crate::memory::user::read_value::<1>(frame.rsi).is_ok_and(|first| first == [0])
@@ -11801,6 +11882,16 @@ fn sys_close(frame: &mut SyscallFrame) -> u64 {
             return 0;
         };
         let mut sched = crate::sched::SCHEDULER.lock();
+        if qt19_trace_file(&sched) {
+            crate::serial_println!("[QT19-FD] final close owner={caller:?} fd={fd} token={token} epoch={epoch}");
+        }
+        #[cfg(feature = "vfs_c2j3a_candidate")]
+        if option_env!("SUNLIGHT_QT18_CENSUS") == Some("1") && sched.supervision.is_bootstrap(
+            crate::sched::Scheduler::supervision_identity(sched.current_process()),
+        ) {
+            let (rows, refs) = crate::process::fd_table::FdTable::service_description_counts();
+            crate::serial_println!("[RUNTIME-CENSUS] close token={} descriptions={} refs={}", token, rows, refs);
+        }
         let caps = crate::capability::CAP_BROKER.lock();
         crate::ipc::close_vfs_file_owner(caller, token, epoch, &mut sched, &caps);
         return 0;
@@ -12814,6 +12905,10 @@ fn mmap_with_flags(frame: &mut SyscallFrame, flags: u32) -> u64 {
 
     #[cfg(all(debug_assertions, feature = "helios_runtime_mmap"))]
     let before = mmap_probe_snapshot(&sched, &pmm, sched.current_memory_owner().mmap_next);
+    let provider = option_env!("SUNLIGHT_QT18_CENSUS") == Some("1")
+        && flags & crate::process::mmap::MAP_NATIVE_THREAD != 0
+        && length == 128 * 4096 && sched.current_process().name.starts_with(b"vfs_server\0");
+    let owned_before = provider.then(|| pmm.owned_frame_count(sched.current_memory_owner().pid as u32));
     let result = crate::process::mmap::sys_mmap(
         addr,
         length,
@@ -12824,6 +12919,10 @@ fn mmap_with_flags(frame: &mut SyscallFrame, flags: u32) -> u64 {
         &mut *pmm,
         &mut *sched,
     );
+    if let (Some(before), Ok(base)) = (owned_before, result.as_ref()) {
+        let after = pmm.owned_frame_count(sched.current_memory_owner().pid as u32);
+        crate::serial_println!("[RUNTIME-PMM] map base={base:#x} owned_before={before} owned_after={after}");
+    }
     #[cfg(all(debug_assertions, feature = "helios_runtime_mmap"))]
     if let Some(before) = before {
         let after = mmap_probe_snapshot(&sched, &pmm, result.as_ref().copied().unwrap_or(addr));
@@ -12935,7 +13034,14 @@ fn sys_munmap(frame: &mut SyscallFrame) -> u64 {
     let pressure_pmm_acquired = now_ns();
     #[cfg(all(debug_assertions, feature = "helios_runtime_mmap"))]
     let before = mmap_probe_snapshot(&sched, &pmm, addr);
+    let provider = option_env!("SUNLIGHT_QT18_CENSUS") == Some("1")
+        && length == 128 * 4096 && sched.current_process().name.starts_with(b"vfs_server\0");
+    let owned_before = provider.then(|| pmm.owned_frame_count(sched.current_memory_owner().pid as u32));
     let result = crate::process::mmap::sys_munmap(addr, length, &mut pmm, &mut sched);
+    if let (Some(before), Ok(())) = (owned_before, result.as_ref()) {
+        let after = pmm.owned_frame_count(sched.current_memory_owner().pid as u32);
+        crate::serial_println!("[RUNTIME-PMM] unmap base={addr:#x} owned_before={before} owned_after={after}");
+    }
     #[cfg(all(debug_assertions, feature = "helios_runtime_mmap"))]
     if let Some(before) = before {
         crate::serial_println!(

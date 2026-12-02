@@ -1,0 +1,81 @@
+{
+  "milestone": "HELIOS-QT-12",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-12",
+  "implementation": {
+    "status": "BLOCKED",
+    "runtime_changes": false,
+    "authority": "Ring-3 vfs_server",
+    "missing": "Authenticated mapping lease over the pinned mount/object, ordering admission and mapped views with writes, EOF changes, namespace lifetime and service withdrawal.",
+    "immutable_guarantee_on_candidate": false,
+    "read_only_shared_regular_file": "rejected: InvalidFlags",
+    "writable_shared_regular_file": "rejected: InvalidFlags"
+  },
+  "fixture": {
+    "source": "tools/helios-dynamic-elf/shared-file-map.c",
+    "mmap_arguments": [0, 18664, 1, 1, 4, 0],
+    "alpine_host": {
+      "status": "PASS",
+      "log": "alpine.log",
+      "checks": ["exact contents", "independent overlapping view at offset 4096", "descriptor closure", "rename and unlink", "ordinary write visibility", "mprotect EACCES", "store SIGSEGV", "truncate tail zero and SIGBUS in both views", "munmap and process exit"]
+    },
+    "release_guest": {
+      "status": "FAIL",
+      "log": "replay/serial.log",
+      "pid": 36,
+      "exit": 1,
+      "first_failed_check": "initial mmap",
+      "errno": 22,
+      "reaped": {"user_frames":691,"page_tables":12,"swap_blocks":0,"ipc_cleared":0},
+      "mapped_contents_visibility_protections_and_lifetime": "NOT_RUN",
+      "allocation_failure_rollback": "NOT_RUN",
+      "shared_file_frame_region_reference_accounting": "NOT_RUN"
+    }
+  },
+  "application": {
+    "status": "FAIL",
+    "log": "replay/serial.log",
+    "pid": 41,
+    "platform_requested": "wayland",
+    "plugin_directory_discovery": "PASS",
+    "libqwayland_mapping": "FAIL",
+    "last_error": "InvalidFlags",
+    "exit": 134,
+    "reaped": {"user_frames":76348,"page_tables":161,"swap_blocks":0,"ipc_cleared":0},
+    "shutdown": {"status":"PASS","pre_s5_descriptions":0,"pre_s5_refs":0,"parent_mapping_users":[0,0],"parent_retained_dma_bytes":[20480,20480]},
+    "executable_sha256": "28654b15b6ff7cc1cec7e95f0aa7848dd2473f57cbdab819149807d4f68643ac",
+    "platform_plugin_sha256": "176fecf2d82924164652e1f450b3c5259cf3aef4fe33e30c78e68a9319b611c3",
+    "release_kernel_sha256": "67b103bed87bfb0b97a0572a0b0223e86a170ab109936030e8a0af76b6dcfb48",
+    "previous_exact_trace": {"log":"../helios-qt-11/wayland2/serial.log:3442","pid":37,"description":3325,"epoch":1,"args":[0,18664,1,1,4,0],"linux_result":-22},
+    "wayland_connection": "NOT_RUN",
+    "registry": "NOT_RUN",
+    "surface_and_toplevel": "NOT_RUN",
+    "shm_buffer_submission": "NOT_RUN",
+    "visible_frame_and_ui": "NOT_RUN"
+  },
+  "regressions": {
+    "strict_ownership": {"status":"PASS","log":"strict.log","references":0},
+    "no_growth": {"status":"PASS","log":"no-growth.log","new_references":0},
+    "kernel_host": {"status":"PASS","serial":228,"parallel":228,"logs":["host-serial.log","host-parallel.log"]},
+    "parallel_accounting_isolation": {"status":"FAIL","test":"accounting_host::tests::alloc_increments_one_class","expected":4,"previous_actual":0,"previous_log":"../helios-qt-11/host-final.log","focused_actual":20,"focused_iteration":74,"log":"accounting-parallel.log"},
+    "vfs_boot_root_default": {"status":"FAIL","passed":98,"failed":1,"log":"vfs-default.log"},
+    "vfs_boot_root_candidate": {"status":"FAIL","passed":100,"failed":1,"log":"vfs-candidate.log"},
+    "sigabrt": {"status":"PASS","modes":["default","blocked","ignored"],"exit":[134,134,134],"log":"replay/serial.log"},
+    "memfd": {"status":"PASS","final_objects":0,"final_pages":0,"log":"memfd/serial-kvm.log"},
+    "release_controls": {"status":"PASS","static_exit":0,"musl_exit":42,"external_dso_exit":42,"missing_dso_exit":127,"log":"replay/serial.log"},
+    "wayland_fixture": {"status":"PASS","commits":2,"log":"wayland-driver.log"},
+    "historical_controls": {"descriptor_stat_AT_NO_AUTOMOUNT":"PASS (QT-11)","gallium":"PASS (QT-07)","llvm":"PASS (QT-09)","fixed_bss":"PASS (QT-07/QT-09)","dynamic_ledger_and_allocation_free_commit":"PASS (QT-09)"}
+  },
+  "carried_forward": {
+    "source": "helios-qt-llvm-mapping-results.json",
+    "historical_ramfs": {"status":"BLOCKED","entries":659,"limit":647},
+    "second_consecutive_large_mapping": "FAIL",
+    "allocator_census": "PARTIAL"
+  },
+  "unsuccessful_harness_runs": {
+    "release/serial.log":"UEFI did not boot original optical image",
+    "qualified/serial.log":"UEFI did not boot repacked optical image",
+    "bios/driver.log":"No login marker before timeout",
+    "fatboot/serial.log":"Dropped keystroke in input path, open failed before mmap"
+  }
+}

@@ -1,5 +1,8 @@
 # Qalculate! Qt Widgets on Helios
 
+See [HELIOS-QT-01](helios-qt-01.md) for the post-migration release review,
+artifact recovery and Qt theme qualification. The results below are historical.
+
 ## VFS authority repair and native replay: BLOCKED
 
 The ordinary `./tools/test.sh` gate failed before build or QEMU: 71

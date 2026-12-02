@@ -495,6 +495,38 @@ impl<'a> DynamicImage<'a> {
         window_start.checked_sub(lowest).ok_or(ElfError::SegmentOutOfRange)
     }
 
+    /// Return the page interval the interpreter seals after relocating.
+    pub fn relro(
+        &self,
+        plans: &[SegmentPlan],
+        bias: u64,
+    ) -> Result<Option<(u64, u64)>, ElfError> {
+        const PT_GNU_RELRO: u32 = 0x6474_e552;
+        let start = self.header.phoff as usize;
+        let end = start + usize::from(self.header.phnum) * 56;
+        let mut relro = None;
+        for ph in self.bytes[start..end].chunks_exact(56) {
+            if ph[..4] != PT_GNU_RELRO.to_le_bytes() {
+                continue;
+            }
+            let start = u64::from_le_bytes(ph[16..24].try_into().unwrap())
+                .checked_add(bias)
+                .ok_or(ElfError::InvalidSegment)?;
+            let end = start
+                .checked_add(u64::from_le_bytes(ph[40..48].try_into().unwrap()))
+                .ok_or(ElfError::InvalidSegment)?;
+            if relro.is_some() || !plans.iter().any(|plan| {
+                plan.prot == SegmentProt::ReadWrite
+                    && plan.vaddr <= start
+                    && end <= plan.vaddr + plan.mem_size
+            }) {
+                return Err(ElfError::InvalidSegment);
+            }
+            relro = Some((start & !(PAGE_SIZE - 1), end & !(PAGE_SIZE - 1)));
+        }
+        Ok(relro.filter(|(start, end)| start < end))
+    }
+
     pub fn program_headers(&self, plans: &[SegmentPlan]) -> Result<u64, ElfError> {
         let start = self.header.phoff;
         let end = start + u64::from(self.header.phnum) * u64::from(self.header.phentsize);

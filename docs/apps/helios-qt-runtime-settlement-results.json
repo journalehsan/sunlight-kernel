@@ -1,0 +1,54 @@
+{
+  "milestone": "HELIOS-QT-17",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-17",
+  "release_replay": {
+    "status": "PASS",
+    "original_kvm": "replay/serial.log",
+    "instrumented_kvm": ["trace/serial.log", "screen/serial.log"],
+    "instrumented_tcg": "trace-tcg/serial.log",
+    "descriptions_at_pre_s5": 0,
+    "refs_at_pre_s5": 0,
+    "storage_parents": 2,
+    "unresolved_parent_obligations": 0,
+    "retained_dma_bytes_per_parent": 20480,
+    "qemu_exit": 0
+  },
+  "historical_reference": {
+    "status": "FAIL",
+    "source": "helios-qt-runtime-retirement-results.json",
+    "descriptions": 1,
+    "refs": 1,
+    "reproduced": false,
+    "identity": null,
+    "generation": null,
+    "owner": null,
+    "acquisition_origin": null,
+    "reference_history": null
+  },
+  "settlement_correction": {"status": "BLOCKED", "reason": "Missing release has not been demonstrated"},
+  "tmpfs_accounting": {
+    "status": "PARTIAL",
+    "objects": [624, 625],
+    "released_per_generation": {"inodes": 1, "data_slots": 5, "index_slots": 1},
+    "provider_chunk_pages": 128,
+    "retained_physical_frames": null,
+    "pmm_frames_returned": null,
+    "unreachable_frames": null,
+    "repeated_cycles_in_same_guest": "NOT_RUN"
+  },
+  "immutable_map_shared": {"implementation": "BLOCKED", "generic_fixture": "NOT_RUN"},
+  "qalculate": {"plugin_mapping": "NOT_RUN", "startup": "NOT_RUN", "first_frame": "NOT_RUN"},
+  "regressions": {
+    "ownership_strict": "PASS",
+    "ownership_no_growth": "PASS",
+    "kernel_host": {"status": "PASS", "passed": 228},
+    "filesystem_host": {"status": "PASS", "passed": 139},
+    "ipc_host": {"status": "PASS", "passed": 176},
+    "musl_dynamic_and_private_dso": {"status": "PASS", "exits": [42, 42, 127]},
+    "sigabrt": {"status": "PASS", "exits": [134, 134, 134]},
+    "memfd": {"status": "NOT_RUN", "historical_status": "PASS"},
+    "independent_wayland": {"status": "NOT_RUN", "historical_status": "PASS"}
+  },
+  "historical_source": "helios-qt-runtime-retirement-results.json"
+}

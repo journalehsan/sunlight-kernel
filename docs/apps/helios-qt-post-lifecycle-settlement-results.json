@@ -1,0 +1,70 @@
+{
+  "milestone": "HELIOS-QT-19",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-19",
+  "qt18_evidence_manifest": "qt18-evidence.sha256",
+  "runtime_lifecycle": {"status": "PASS", "source": "helios-qt-immutable-shared-mmap-results.json", "reopened": false},
+  "qt18_owner_replay": {
+    "status": "PARTIAL",
+    "serial": "target/helios-qt-18/owner/serial.log",
+    "last_zero_line": 2954,
+    "last_probe_line": 3950,
+    "shutdown_reached": false
+  },
+  "workloads": {
+    "A_lifecycle_only": {
+      "status": "FAIL", "serial": "phase-a/serial.log", "shutdown_line": 2959,
+      "descriptions": 0, "references": 0, "storage_leases_settled": 0, "acpi_s5": false,
+      "pending": {"op": "CLOSE", "epoch": 1, "tokens": [501, 500, 499, 498, 497],
+                  "ids": [33206, 33207, 33208, 33209, 33210],
+                  "owner": {"pid": 1, "incarnation": 49, "address_space_generation": 24},
+                  "dispatched": false, "replied": false}
+    },
+    "B_login_only": {
+      "status": "FAIL",
+      "serial": ["login/serial.log", "login-saved/serial.log"],
+      "identity_lines": [3865, 3868],
+      "live_at_shutdown": {
+        "slot": 0, "token": 526, "epoch": 1, "refs": 1,
+        "owner": {"name": "sunlight-vortex-shell", "pid": 34, "incarnation": 81, "address_space_generation": 84, "fd": 3}
+      },
+      "storage_leases_settled": 0,
+      "acpi_s5": false
+    },
+    "C_individual_regressions": {"status": "NOT_RUN"},
+    "D_original": {
+      "status": "FAIL",
+      "serial": "full/serial.log",
+      "shutdown_line": 4234,
+      "probe_exits": [0, 1, 42, 42, 127, 134, 134, 134],
+      "descriptions": 0,
+      "references": 0,
+      "storage_leases_settled": 0,
+      "acpi_s5": false
+    },
+    "B_traced": {
+      "status": "FAIL", "serial": "trace-login/serial.log",
+      "path": "/var/sunlightos/wallpapers/wallpaper.simg", "open_line": 3829,
+      "shutdown_line": 3920, "pending_read_id": 33656, "pending_read_replied": true,
+      "final_close_line": 3926, "token": 526, "storage_leases_settled": 0, "acpi_s5": false
+    },
+    "D_traced": {
+      "status": "PASS", "serial": "trace-full/serial.log", "final_close_line": 3942,
+      "pre_s5_line": 4386, "descriptions": 0, "references": 0,
+      "storage_leases_settled": 2, "acpi_s5": true
+    }
+  },
+  "first_ownership_divergence": {"status": "PARTIAL", "phase": "shutdown overlaps desktop wallpaper read", "missing_release_proven": false},
+  "correction": {"status": "BLOCKED", "implemented": false},
+  "correction_qualification": {"status": "NOT_RUN"},
+  "immutable_map_shared": {"status": "BLOCKED", "generic_fixture": "NOT_RUN", "rollback": "NOT_RUN"},
+  "qalculate": {"status": "NOT_RUN"},
+  "validation": {
+    "ownership_strict": "PASS",
+    "ownership_no_growth": "PASS",
+    "host": {"status": "PASS", "kernel": 228, "filesystem": 139, "ipc": 176},
+    "release_diagnostic_build": "PASS",
+    "memfd_and_independent_wayland": {"fresh": "NOT_RUN", "baseline": "PASS"}
+  },
+  "historical_failures_source": "helios-qt-immutable-shared-mmap-results.json"
+}

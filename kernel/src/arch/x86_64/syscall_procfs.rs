@@ -69,6 +69,20 @@ pub(super) fn access(path: &str, mode: u64) -> u64 {
 }
 
 pub(super) fn readlink(path: &str, ptr: u64, count: usize) -> u64 {
+    if path == "/proc/self/exe" {
+        return crate::sched::with_scheduler(|sched| {
+            let Some(target) = sched.current_shared_process().proc_executable.as_deref() else {
+                return linux_errno(2);
+            };
+            if count == 0 {
+                return linux_errno(22);
+            }
+            let hhdm = VirtAddr::new(crate::HHDM_REQ.response().expect("HHDM initialized").offset);
+            let bytes = &target.as_bytes()[..target.len().min(count)];
+            crate::memory::user::copy_to_process_bytes(sched.current_process(), hhdm, ptr, bytes)
+                .map_or_else(user_memory_failure, |_| bytes.len() as u64)
+        });
+    }
     let result = crate::sched::with_scheduler(|s| {
         Node::lookup(s, path)?;
         if path != "/proc/self" || count == 0 {

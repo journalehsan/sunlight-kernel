@@ -1,0 +1,35 @@
+{
+  "phase": "HELIOS-QT-22",
+  "result": "PARTIAL",
+  "implementation": {
+    "authenticated_page_acquisition": "BLOCKED",
+    "mapping_lifetime_enforcement": "BLOCKED",
+    "reason": "No production integration landed; service descriptors still reject shared mmap."
+  },
+  "checks": {
+    "ownership_strict": "PASS",
+    "ownership_no_growth": "PASS",
+    "kernel_host": {"result": "PASS", "passed": 228},
+    "filesystem_host": {"result": "PASS", "passed": 139},
+    "ipc_host": {"result": "PASS", "passed": 176}
+  },
+  "guest": {
+    "generic_musl_fixture": "NOT_RUN",
+    "exact_size_contents_offsets_and_tail": "NOT_RUN",
+    "overlapping_and_cross_process_frame_identity": "NOT_RUN",
+    "descriptor_close_retirement_and_replacement": "NOT_RUN",
+    "writable_access_and_protection_escalation": "NOT_RUN",
+    "allocation_failure_rollback": "NOT_RUN",
+    "partial_unmap_exec_and_exit": "NOT_RUN",
+    "final_unmap_and_resource_settlement": "NOT_RUN",
+    "both_storage_leases_settled": "NOT_RUN",
+    "zero_unresolved_service_references": "NOT_RUN",
+    "ordinary_acpi_s5_and_qemu_exit_zero": "NOT_RUN",
+    "qalculate": "BLOCKED"
+  },
+  "historical_evidence": [
+    "helios-qt-immutable-mmap-implementation-results.json",
+    "helios-qt-shutdown-quiescence-results.json",
+    "helios-qt-immutable-shared-mmap-results.json"
+  ]
+}

@@ -199,15 +199,22 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     /// Follow the FAT chain one step. Returns None at end-of-chain or error.
-    pub(super) fn next_cluster(&mut self, cluster: u32) -> Option<u32> {
+    fn next_cluster(
+        &mut self,
+        cluster: u32,
+        cached_lba: &mut Option<u64>,
+        sector: &mut [u8; BLOCK_SIZE],
+    ) -> Option<u32> {
         let byte = cluster as u64 * 4;
         let lba = self.fat_start as u64 + byte / BLOCK_SIZE as u64;
         let off = (byte % BLOCK_SIZE as u64) as usize;
 
-        let mut sec = [0u8; BLOCK_SIZE];
-        self.dev.read_block(lba, &mut sec).ok()?;
+        if *cached_lba != Some(lba) {
+            self.dev.read_block(lba, sector).ok()?;
+            *cached_lba = Some(lba);
+        }
 
-        let val = u32::from_le_bytes([sec[off], sec[off + 1], sec[off + 2], sec[off + 3]])
+        let val = u32::from_le_bytes([sector[off], sector[off + 1], sector[off + 2], sector[off + 3]])
             & FAT_ENTRY_MASK;
         if val >= FAT_EOC || val < 2 {
             None
@@ -442,8 +449,12 @@ impl<D: BlockDevice> Fat32<D> {
 
         let cb = self.cluster_bytes();
         let mut cluster = first_cluster;
+        // A positional read can walk many adjacent entries in one FAT sector.
+        // Keep it only for this read, which holds exclusive access to the FAT.
+        let mut cached_lba = None;
+        let mut fat_sector = [0; BLOCK_SIZE];
         for _ in 0..offset / cb {
-            cluster = self.next_cluster(cluster)?;
+            cluster = self.next_cluster(cluster, &mut cached_lba, &mut fat_sector)?;
         }
 
         let mut pos = offset % cb; // byte position within the current cluster
@@ -463,7 +474,7 @@ impl<D: BlockDevice> Fat32<D> {
 
             if pos == cb {
                 pos = 0;
-                cluster = match self.next_cluster(cluster) {
+                cluster = match self.next_cluster(cluster, &mut cached_lba, &mut fat_sector) {
                     Some(c) => c,
                     None => break,
                 };

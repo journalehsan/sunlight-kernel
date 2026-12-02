@@ -36,6 +36,7 @@ pub struct MappingTransaction {
 }
 
 impl<const N: usize, const P: usize> Table<N, P> {
+    #[cfg(test)]
     pub fn reserve_mapping(
         &mut self,
         root: u64,
@@ -43,7 +44,12 @@ impl<const N: usize, const P: usize> Table<N, P> {
         pages: &[MappingPage],
         flags: u64,
     ) -> Option<Token> {
-        self.reserve_mapping_with_capacity(root, vm, pages, flags, P)
+        if pages.len() > P {
+            return None;
+        }
+        // A replaced page can own both its old and its replacement backing
+        // until the transaction commits or rolls back.
+        self.reserve_mapping_with_capacity(root, vm, pages, flags, P.checked_mul(2)?)
     }
 
     pub fn reserve_mapping_with_capacity(
@@ -415,11 +421,12 @@ mod tests {
     fn whole_request_capacity_and_unused_cancellation() {
         let mut table = Table::<8, 2>::new();
         assert!(table
-            .reserve_mapping(
+            .reserve_mapping_with_capacity(
                 4096,
                 1,
                 &[page(4096, Some(Backing::Frame(8192))), page(8192, None)],
-                3
+                3,
+                2
             )
             .is_none());
         assert!(!table.owns_vm(4096, 1));
@@ -434,6 +441,18 @@ mod tests {
         assert!(table.finish_mapping(&token));
         assert!(!table.finish_mapping(&token));
     }
+    #[test]
+    fn anonymous_replacement_budgets_two_entries_per_page() {
+        let mut table = Table::<1, 32>::new();
+        let pages: Vec<_> = (1..=33)
+            .map(|index| page(index * 4096, Some(Backing::Frame(index * 4096))))
+            .collect();
+        assert!(table.reserve_mapping(4096, 1, &pages, 3).is_none());
+        let token = table.reserve_mapping(4096, 1, &pages[..20], 3).unwrap();
+        let transaction = table.get_mut(&token).unwrap().transaction.as_ref().unwrap();
+        assert_eq!((transaction.count, transaction.capacity), (20, 40));
+    }
+
     #[test]
     fn large_mapping_resolves_entries_past_the_inline_retirement_limit() {
         let mut table = Table::<1, 32>::new();

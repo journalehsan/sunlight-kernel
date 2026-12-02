@@ -13,7 +13,6 @@ use core::sync::atomic::Ordering;
 pub use storage::{
     TmpfsInode, TmpfsLimits, TMPFS_DEFAULT_MAX_BYTES, TMPFS_DEFAULT_MAX_INODES, TMPFS_PATH_MAX,
 };
-#[cfg(test)]
 use sunlight_mm::PAGE_SIZE;
 
 fn copy_path(bytes: &[u8]) -> Result<Vec<u8>, FsError> {
@@ -32,6 +31,7 @@ struct DynamicEntry {
     // An unlinked inode remains charged and addressable by existing handles.
     // Its directory name is absent; the last close removes the record.
     linked: bool,
+    runtime_sealed: bool,
     data: TmpfsInode,
     uid: u32,
     gid: u32,
@@ -274,6 +274,10 @@ impl Tmpfs {
         self.limits.as_ref().cloned().ok_or(FsError::NoMemory)
     }
 
+    pub(crate) fn metadata_frames(&self) -> usize {
+        self.limits.as_ref().map_or(0, |limits| limits.metadata_pages())
+    }
+
     pub fn usage(&self) -> (usize, usize) {
         self.limits
             .as_ref()
@@ -334,6 +338,7 @@ impl Tmpfs {
         self.dynamic.entries.push(DynamicEntry {
             path,
             linked: true,
+            runtime_sealed: false,
             data,
             uid,
             gid,
@@ -463,13 +468,94 @@ impl Tmpfs {
     pub(crate) fn rename_private_if(
         &mut self, old: &str, new: &str, acknowledge: impl FnOnce() -> bool,
     ) -> Result<(), FsError> {
+        self.publish_rename_if(old, new, None, acknowledge)
+    }
+
+    pub(crate) fn publish_runtime_if(
+        &mut self,
+        handle: FileHandle,
+        old: &str,
+        new: &str,
+        acknowledge: impl FnOnce() -> bool,
+    ) -> Result<(), FsError> {
+        self.publish_rename_if(old, new, Some(handle), acknowledge)
+    }
+
+    pub(crate) fn retire_runtime(
+        &mut self,
+        handle: FileHandle,
+        name: &str,
+        acknowledge: impl FnOnce() -> bool,
+    ) -> Result<(), FsError> {
+        let index = self.handle_entry_idx(handle)?;
+        if self.entry_idx(name)? != index || !self.runtime_sealed(index) {
+            return Err(FsError::BadHandle);
+        }
+        if !acknowledge() {
+            return Err(FsError::OperationNotPermitted);
+        }
+        self.unlink_dynamic_entry(index);
+        self.stamp_parent(name, (self.clock)());
+        Ok(())
+    }
+
+    fn runtime_sealed(&self, index: usize) -> bool {
+        index.checked_sub(self.entries.len())
+            .and_then(|index| self.dynamic.entries.get(index))
+            .is_some_and(|entry| entry.runtime_sealed)
+    }
+
+    pub(crate) fn sealed_file_page(
+        &self,
+        handle: FileHandle,
+        offset: usize,
+    ) -> Result<&[u8; PAGE_SIZE], FsError> {
+        let index = self.handle_entry_idx(handle)?;
+        if !self.runtime_sealed(index) {
+            return Err(FsError::Unsupported);
+        }
+        self.dynamic.entries[index - self.entries.len()].data.file_page(offset)
+    }
+
+    pub(crate) fn runtime_sealed_path(&self, path: &str) -> Result<bool, FsError> {
+        Ok(self.runtime_sealed(self.entry_idx(path)?))
+    }
+
+    fn publish_rename_if(
+        &mut self,
+        old: &str,
+        new: &str,
+        runtime: Option<FileHandle>,
+        acknowledge: impl FnOnce() -> bool,
+    ) -> Result<(), FsError> {
+        validate_path(old)?;
+        validate_path(new)?;
+        if old == new {
+            return Err(FsError::InvalidPath);
+        }
         let source = self.entry_idx(old)?;
         if source < self.entries.len() || source == usize::MAX {
             return Err(FsError::ReadOnlyFilesystem);
         }
+        if self.runtime_sealed(source) {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
+        if let Some(handle) = runtime {
+            if self.handle_entry_idx(handle)? != source || self.is_dir(source) {
+                return Err(FsError::BadHandle);
+            }
+            if !self.parent_is_dir(new)? {
+                return Err(FsError::NotDir);
+            }
+        }
         let mut source = source - self.entries.len();
         let destination = match self.entry_idx(new) {
-            Ok(index) if index >= self.entries.len() && index != usize::MAX => Some(index),
+            Ok(index) if index >= self.entries.len() && index != usize::MAX => {
+                if runtime.is_some() != self.runtime_sealed(index) {
+                    return Err(FsError::ReadOnlyFilesystem);
+                }
+                Some(index)
+            }
             Ok(_) => return Err(FsError::ReadOnlyFilesystem),
             Err(FsError::NotFound) => None,
             Err(error) => return Err(error),
@@ -483,6 +569,7 @@ impl Tmpfs {
                 source -= 1;
             }
         }
+        self.dynamic.entries[source].runtime_sealed = runtime.is_some();
         self.dynamic.entries[source].path = new_path;
         let now = (self.clock)();
         self.stamp(source + self.entries.len(), now, false);
@@ -658,6 +745,9 @@ impl FileSystem for Tmpfs {
 
     fn write(&mut self, handle: FileHandle, offset: usize, buf: &[u8]) -> Result<usize, FsError> {
         let idx = self.handle_entry_idx(handle)?;
+        if self.runtime_sealed(idx) {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if self.is_dir(idx) {
             return Err(FsError::IsDir);
         }
@@ -676,6 +766,9 @@ impl FileSystem for Tmpfs {
 
     fn reserve(&mut self, handle: FileHandle, size: usize) -> Result<(), FsError> {
         let idx = self.handle_entry_idx(handle)?;
+        if self.runtime_sealed(idx) {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if self.is_dir(idx) {
             return Err(FsError::IsDir);
         }
@@ -685,6 +778,9 @@ impl FileSystem for Tmpfs {
 
     fn truncate(&mut self, handle: FileHandle) -> Result<(), FsError> {
         let idx = self.handle_entry_idx(handle)?;
+        if self.runtime_sealed(idx) {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if self.is_dir(idx) {
             return Err(FsError::IsDir);
         }
@@ -827,6 +923,9 @@ impl FileSystem for Tmpfs {
     fn unlink(&mut self, path: &str) -> Result<(), FsError> {
         validate_path(path)?;
         let entry_idx = self.entry_idx(path)?;
+        if self.runtime_sealed(entry_idx) {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if self.is_dir(entry_idx) {
             return Err(FsError::IsDir);
         }
@@ -842,6 +941,11 @@ impl FileSystem for Tmpfs {
         validate_path(old)?;
         validate_path(new)?;
         let entry_idx = self.entry_idx(old)?;
+        if self.runtime_sealed(entry_idx)
+            || self.entry_idx(new).is_ok_and(|index| self.runtime_sealed(index))
+        {
+            return Err(FsError::ReadOnlyFilesystem);
+        }
         if entry_idx == usize::MAX || entry_idx < self.entries.len() {
             return Err(FsError::ReadOnlyFilesystem);
         }
@@ -877,6 +981,9 @@ impl FileSystem for Tmpfs {
             let mut updates = Vec::new();
             for (index, entry) in self.dynamic.entries.iter().enumerate() {
                 if index == dyn_idx || entry.path.starts_with(&prefix) {
+                    if entry.runtime_sealed {
+                        return Err(FsError::ReadOnlyFilesystem);
+                    }
                     if new
                         .len()
                         .checked_add(entry.path.len() - old.len())

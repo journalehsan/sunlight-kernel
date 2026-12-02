@@ -89,6 +89,24 @@ pub(crate) fn orderly_shutdown_required() -> bool {
 pub(crate) fn begin_shutdown() {
     if !SHUTDOWN_STARTED.swap(true, core::sync::atomic::Ordering::AcqRel) {
         shutdown_inventory("before", false);
+        if crate::process::fd_table::FdTable::service_description_counts().1 != 0 {
+            crate::sched::with_scheduler(|scheduler| {
+                crate::process::fd_table::FdTable::log_service_descriptions();
+                for process in &scheduler.processes {
+                    for fd in 0..256 {
+                        if let Some(entry) = process.fd_table.get(fd) {
+                            if entry.handle.is_service() {
+                                crate::serial_println!(
+                                    "[VFS-SHUTDOWN] fd owner={:?} fd={fd} slot={}",
+                                    crate::ipc::vfs_process_identity(process),
+                                    entry.handle.service_index(),
+                                );
+                            }
+                        }
+                    }
+                }
+            });
+        }
     }
 }
 

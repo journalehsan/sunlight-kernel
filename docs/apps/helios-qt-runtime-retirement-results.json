@@ -1,0 +1,34 @@
+{
+  "milestone": "HELIOS-QT-16",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-16",
+  "ordinary_release": {
+    "kernel_sha256": "e3fd7594e2107ea04ed6d80168ad8d128bd02561f346b2141ba9bb4d41f2e268",
+    "log": "kvm/serial.log",
+    "generation_size": 18664,
+    "contents_sha256": ["f2836854e3dc0d4af00ff20681a16faa08995a93c3fb42fb9df022d709bec5f5", "536ce0c627de4ed3768e1773fc5dd7f1162d74ddcd6a1580577394c86354c1bf"],
+    "publication_and_exact_retirement": "PASS",
+    "application_origin_denials_native": "PASS",
+    "old_and_new_mutation_denial": "PASS",
+    "replacement_retained_descriptor_and_exact_contents": "PASS",
+    "stale_mismatch_and_replay_denial": "PASS",
+    "withdrawn_name_missing_and_retained_reader_valid": "PASS",
+    "tmpfs_final_close": {"status":"PASS", "inodes_released":[1,1], "data_slots_released":[5,5], "index_slots_released":[1,1]},
+    "generation_physical_frame_reclamation": "NOT_RUN",
+    "shutdown": {"status":"FAIL","descriptions":1,"refs":1,"reference_owner":"undetermined","pre_s5_settlement":false},
+    "first_tcg_session": {"status":"PARTIAL","log":"guest/serial.log","descriptor_lifecycle":"PASS","graphical_session_switch":"FAIL"}
+  },
+  "immutable_map_shared": {"implementation":"BLOCKED","generic_fixture":"NOT_RUN","offsets_tail_aliases_fd_close_generation_pin":"NOT_RUN","protection_rollback_unmap_exit_settlement":"NOT_RUN"},
+  "qalculate": {"startup":"NOT_RUN","plugin_mmap":"NOT_RUN","connection_surface_first_frame":"NOT_RUN"},
+  "regressions": {
+    "unchanged_ownership_guards":"PASS",
+    "kernel_host_serial":{"status":"PASS","passed":228,"log":"vm.log"},
+    "filesystem_and_ipc_host":{"status":"PASS","passed":[139,176],"log":"tests.log"},
+    "vfs_boot_root":{"status":"FAIL","default_passed":99,"candidate_passed":100,"failed_each":1,"test":"boot_root_seed_precedes_registration_and_writable_service_publication"},
+    "musl_dynamic_and_private_dso":{"status":"PASS","exits":[42,42,127]},
+    "sigabrt_default_blocked_ignored":{"status":"PASS","exits":[134,134,134]},
+    "memfd":{"status":"PASS","final_objects":0,"final_pages":0,"log":"memfd/serial-kvm.log"},
+    "independent_wayland":{"status":"PASS","commits":2,"log":"wayland/tcg/result.json"}
+  },
+  "historical_unchanged": {"parallel_accounting":"FAIL","ramfs_659_entries_limit_647":"BLOCKED","consecutive_large_mapping_timeout":"FAIL","allocator_census":"PARTIAL","source":"helios-qt-shared-file-mapping-results.json"}
+}

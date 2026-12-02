@@ -1,0 +1,171 @@
+{
+  "milestone": "HELIOS-QT-02",
+  "status": "PARTIAL",
+  "status_meanings": {
+    "PASS": "Completed with evidence at the described scope.",
+    "PARTIAL": "Some required evidence or deliverables remain incomplete.",
+    "FAIL": "Executed and did not meet its acceptance criterion.",
+    "BLOCKED": "A prerequisite prevents qualification.",
+    "NOT_RUN": "No execution evidence at the specified scope."
+  },
+  "candidate": {
+    "status": "PARTIAL",
+    "bundle": "target/helios-qt-02/alpine/Qalculate.sunapp",
+    "snapshot": "Alpine v3.24 x86_64 main/community",
+    "bootstrap": "Alpine minirootfs 3.24.4",
+    "verified_package_signatures": 319,
+    "signed_repository_sha256": {
+      "main.index.tar.gz": "b73afc8a9610b1cab32f9541ca577e95090c7de5838f4734afc3c3851efa2347",
+      "community.index.tar.gz": "ca4be308996d08f5ff501a4ce290053c05a6a32e18e9ecdae79ee5303dd751e4"
+    },
+    "version": "5.11.0-r0",
+    "recipe_commit": "8a32a8105616afc961b0e409116ee3f9a956f9fa",
+    "recipe_url": "https://gitlab.alpinelinux.org/alpine/aports/-/blob/8a32a8105616afc961b0e409116ee3f9a956f9fa/community/qalculate-qt/APKBUILD",
+    "recipe_text_recovered": false,
+    "package_sha256": "4f3e9695fafecf99e97fd441189592631a0e11599272a63668e6423ad38cf39b",
+    "pristine_executable_sha256": "58c2c424fb1d79789323f56b5a475c8d64a3f527f78dee67b573ab86f00ff986",
+    "packaged_executable_sha256": "28654b15b6ff7cc1cec7e95f0aa7848dd2473f57cbdab819149807d4f68643ac",
+    "executable_bytes": 3248352,
+    "interpreter": "/lib/ld-musl-x86_64.so.1",
+    "interpreter_sha256": "095b047c631447e4fa50401fa7ffce01f678587040d65ba18c574981dc630de5",
+    "dt_needed": [
+      "libQt6Widgets.so.6",
+      "libQt6Gui.so.6",
+      "libQt6Network.so.6",
+      "libQt6Core.so.6",
+      "libqalculate.so.23",
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libc.musl-x86_64.so.1"
+    ],
+    "symbol_versions": {
+      "libQt6Core.so.6": [
+        "Qt_6",
+        "Qt_6.11"
+      ],
+      "libQt6Gui.so.6": [
+        "Qt_6"
+      ],
+      "libQt6Network.so.6": [
+        "Qt_6"
+      ],
+      "libQt6Widgets.so.6": [
+        "Qt_6"
+      ],
+      "libgcc_s.so.1": [
+        "GCC_3.0"
+      ]
+    },
+    "libc_version": "musl 1.2.6-r3",
+    "qt_version": "6.11.1-r0",
+    "libqalculate_version": "5.11.0-r0",
+    "license": "GPL-2.0-or-later",
+    "license_collection": "PARTIAL",
+    "provenance": "target/helios-qt-02/alpine/Qalculate.sunapp/Licenses/provenance.json",
+    "closure": "target/helios-qt-02/alpine/dependency-graph-full.json",
+    "historical_scope_closure": "target/helios-qt-02/alpine/dependency-graph-historical-scope.json",
+    "apk_solver_manifest": "target/helios-qt-02/alpine/snapshot-runtime-urls.txt"
+  },
+  "arch_preserved": {
+    "historical_app_version": "5.13.0",
+    "historical_source_commit": "04a765857db5ac9a3589340a53e25c92d693ab0a",
+    "historical_executable_sha256": null,
+    "separate_signed_distribution_package": "qalculate-qt 5.13.0-1",
+    "package_sha256": "8540331bece231229eeebbebc552524779d83b61a1a23accb55f9184adc0bddf",
+    "archive_executable_sha256": "b7fb795305c2e4124f440c9b75fa249d355a8f9e9054d7a80a41f78b1cc2d932",
+    "package_built_against_qt": "6.11.2",
+    "historical_runtime_qt": "6.12.0",
+    "guest_replay": "NOT_RUN"
+  },
+  "comparison": {
+    "historical_arch": {
+      "dependency_objects": 78,
+      "bundle_bytes": 122816354
+    },
+    "alpine_same_plugin_roots": {
+      "dependency_objects": 85,
+      "elf_objects": 88,
+      "elf_object_bytes": 308330592
+    },
+    "alpine_full": {
+      "dependency_objects": 86,
+      "elf_objects": 92,
+      "elf_object_bytes": 309125856,
+      "bundle_bytes": 312722443,
+      "symlink_hops": 79
+    },
+    "alpine_package_solver": {
+      "packages": 133,
+      "compressed_bytes": 155211893
+    }
+  },
+  "release": {
+    "command": "cargo build --locked --offline --release -p sunlight-kernel",
+    "revision": "ab185c8c94f538bc2671ae7d944819957c06553e",
+    "kernel_sha256": "8008885cfa941dceaa02bbefc6d3848f872e9f554be9bf7ab70584a9fb064b2e",
+    "iso_sha256": "8917cb509c896d51b7f1156e7b52bda95a9b700dab2bfe717eac3edf1e660083",
+    "runtime_code_changed": false,
+    "first_observed_blocker": "NotStaticExecutable on the Alpine musl PIE after authenticated VFS acquisition, before child publication.",
+    "handoff_contract_gap": "No ordinary release interpreter acquisition or /lib/ld-musl-x86_64.so.1 binding.",
+    "next_source_constraint": {
+      "service_private_mmap_max_bytes": 1048576,
+      "alpine_qt_gui_rx_bytes": 7044545
+    },
+    "guest_serial": "target/helios-qt-02/minimal-guest-replay/serial.log",
+    "guest_rejection_capture": "target/helios-qt-02/minimal-guest-replay/minimal-outcome.png"
+  },
+  "checks": {
+    "ownership_check_before": "PASS",
+    "ownership_no_growth_before": "PASS",
+    "ownership_check_after": "PASS",
+    "ownership_no_growth_after": "PASS",
+    "fresh_release_build": "PASS",
+    "authenticated_desktop": "PASS",
+    "theme_directory": "PASS",
+    "ring3_executable_acquisition": "PASS",
+    "existing_executable_marker_byte_check": "PASS",
+    "host_elf_compatibility_tests": "PASS",
+    "host_dependency_resolver_tests": "PASS",
+    "host_minimal_dynamic": {
+      "status": "PASS",
+      "exit_status": 42,
+      "evidence": "target/helios-qt-02/alpine/minimal-host.log"
+    },
+    "host_missing_library": {
+      "status": "PASS",
+      "exit_status": 127
+    },
+    "host_missing_interpreter": {
+      "status": "PASS",
+      "result": "exec returned ENOENT"
+    },
+    "guest_minimal_handoff": {
+      "status": "FAIL",
+      "spawn_error": "ElfLoadFailed",
+      "process_published": false,
+      "exit_status": null,
+      "snapshot_bytes": 18408
+    },
+    "guest_shared_library_and_symbol_resolution": "NOT_RUN",
+    "guest_mapping_permissions_and_bss": "NOT_RUN",
+    "guest_missing_interpreter": "NOT_RUN",
+    "guest_missing_library": "NOT_RUN",
+    "guest_resource_settlement": "NOT_RUN",
+    "qalculate_host_closure": "PASS",
+    "qalculate_host_qtgui_discovery": "PASS",
+    "qalculate_host_wayland_plugin_binding": "PASS",
+    "qalculate_guest_launch": "BLOCKED",
+    "qalculate_guest_qtgui_retest": "BLOCKED",
+    "theme_alpine_rebuild": {
+      "status": "PASS",
+      "sha256": "c31c31ae1f4cdf8cee9de431b986fa8752f70f2d4be665f166b85ee0b5670f57",
+      "host_ctest_passed": 2
+    },
+    "theme_guest_activation": "NOT_RUN",
+    "guest_qt_window_screenshot": "NOT_RUN",
+    "btop_regression": "NOT_RUN",
+    "git_regression": "NOT_RUN",
+    "persistent_kv_regression": "NOT_RUN",
+    "storage_authorization_regression": "NOT_RUN"
+  }
+}

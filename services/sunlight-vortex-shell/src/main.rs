@@ -5830,17 +5830,7 @@ fn lookup_user_by_uid(uid: u32) -> Option<(String, String)> {
         if uname.is_empty() {
             return None;
         }
-        let home_dir = {
-            let parsed = sanitize_ascii(home);
-            if parsed.is_empty() {
-                let mut h = String::from("/home/");
-                h.push_str(&uname);
-                h
-            } else {
-                parsed
-            }
-        };
-        return Some((uname, home_dir));
+        return Some((uname, sanitize_ascii(home)));
     }
     None
 }
@@ -5848,10 +5838,21 @@ fn lookup_user_by_uid(uid: u32) -> Option<(String, String)> {
 fn resolve_desktop_paths() -> DesktopPaths {
     let hostname = read_hostname();
     let uid = libc::getuid() as u32;
+    let account = lookup_user_by_uid(uid);
+    if let Some((_, home)) = &account {
+        if home.starts_with('/') {
+            provision_theme_directory(home);
+        }
+    }
     if uid == 0 {
         return root_desktop_paths(hostname);
     }
-    if let Some((username, home_dir)) = lookup_user_by_uid(uid) {
+    if let Some((username, home_dir)) = account {
+        let home_dir = if home_dir.is_empty() {
+            join_path("/home", &username)
+        } else {
+            home_dir
+        };
         let desktop_dir = join_path(&home_dir, "Desktop");
         let trash_dir = join_path(&home_dir, ".local/share/Trash");
         return DesktopPaths {
@@ -5864,6 +5865,19 @@ fn resolve_desktop_paths() -> DesktopPaths {
     }
     debug_log("[VORTEX] TODO(user): desktop path fallback to /root/Desktop\n");
     root_desktop_paths(hostname)
+}
+
+fn provision_theme_directory(home: &str) {
+    for relative in [".theme", ".theme/sunlight-theme", ".theme/sunlight-theme/qt"] {
+        let path = join_path(home, relative);
+        match libc::mkdir(path.as_bytes(), 0o700) {
+            Ok(()) | Err(libc::Errno::Exists) => {}
+            Err(_) => {
+                debug_log("[VORTEX] theme directory create failed\n");
+                break;
+            }
+        }
+    }
 }
 
 fn ensure_directory(path: &str) {

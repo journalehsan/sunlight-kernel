@@ -195,7 +195,11 @@ def resolve(bundle, install, library_dirs, plugins, interpreters):
                 edge.update(to=target, via=alias)
                 definition = visit(alias, legacy, shared=True)
                 expected = posixpath.basename(name)
-                if definition["soname"] not in (None, expected):
+                # PT_INTERP identifies a path. musl also serves as libc and
+                # declares the libc SONAME, independently of its loader path.
+                if kind == "interpreter" and definition["interpreter"]:
+                    raise ValueError(f"{alias}: interpreter has its own PT_INTERP")
+                if kind == "needed" and definition["soname"] not in (None, expected):
                     raise ValueError(f"{alias}: expected SONAME {expected}, got {definition['soname']}")
                 missing = set(item["version_requirements"].get(expected, [])) - set(
                     definition["version_definitions"])

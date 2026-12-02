@@ -675,6 +675,7 @@ impl RetainedStorage {
         registration: sunlight_ipc::vfs_rpc::registration::Registration,
         bytes: &[u8],
         log: fn(&str),
+        files_settled: impl FnOnce() -> bool,
     ) -> Option<bool> {
         use sunlight_ipc::vfs_rpc::file_transport as api;
         let request = api::Request::decode(bytes).ok()?;
@@ -721,7 +722,7 @@ impl RetainedStorage {
             }
             api::SETTLE_SHUTDOWN => {
                 let result = (|| {
-                    if !retained.is_empty() {
+                    if !retained.is_empty() || !files_settled() {
                         return Err(16);
                     }
                     let owner = namespace.attachment_owner().map_err(storage_errno)?;

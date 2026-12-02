@@ -67,6 +67,9 @@ pub(crate) enum FileOperation<'a> {
         mode: u64,
     },
     PublishPrivate { token: u64, paths: &'a str, replace: bool },
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    PublishRuntime { token: u64, artifact: u64 },
+    RetireRuntime { token: u64, generation: u64 },
     Read {
         token: u64,
         length: usize,
@@ -134,6 +137,8 @@ impl FileOperation<'_> {
             Self::InventoryStorage { index } => index,
             Self::Open { anchor, .. } => anchor,
             Self::PublishPrivate { token, .. } => token,
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            Self::PublishRuntime { token, .. } | Self::RetireRuntime { token, .. } => token,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
             Self::Pread { token, .. } => token,
             #[cfg(feature = "vfs_c2e_candidate")]
@@ -174,6 +179,9 @@ impl FileOperation<'_> {
             Self::UnmountStorage { .. } => api::UNMOUNT_STORAGE,
             Self::Open { .. } => api::OPEN,
             Self::PublishPrivate { .. } => api::PUBLISH_PRIVATE,
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            Self::PublishRuntime { .. } => api::PUBLISH_RUNTIME,
+            Self::RetireRuntime { .. } => api::RETIRE_RUNTIME,
             Self::Read { .. } => api::READ,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
             Self::Pread { .. } => api::PREAD,
@@ -288,6 +296,10 @@ impl Runtime {
                 && !publication.replied
                 && now_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS
             {
+                #[cfg(feature = "vfs_c2j3a_candidate")]
+                if publication.op == api::SETTLE_SHUTDOWN {
+                    crate::serial_println!("[VFS-SHUTDOWN] timed out waiting for quiescence or settlement");
+                }
                 #[cfg(feature = "vfs_c1e1_test")]
                 publication.cancel_storage();
                 publication.failed = true;
@@ -388,9 +400,19 @@ impl Runtime {
         }
         #[cfg(feature = "vfs_c2j3a_candidate")]
         if crate::vfs_n1j_test::shutdown_started() {
+            if option_env!("SUNLIGHT_QT19_TRACE") == Some("1") && operation.op() == api::SETTLE_SHUTDOWN {
+                for pending in self.file_publications.iter().flatten() {
+                    crate::serial_println!(
+                        "[QT19-SHUTDOWN] pending id={} op={} owner={:?} epoch={} token={} dispatched={} replied={} failed={} compensation={} started={}",
+                        pending.id, pending.op, pending.identity.caller,
+                        pending.identity.registration.epoch, pending.token, pending.dispatched,
+                        pending.replied, pending.failed, pending.compensation, pending.started_tick,
+                    );
+                }
+            }
             match operation.op() {
-                api::SETTLE_SHUTDOWN if self.file_publications.iter().all(Option::is_none)
-                    && crate::process::fd_table::FdTable::service_description_counts() == (0, 0) => {}
+                api::SETTLE_SHUTDOWN if !self.file_publications.iter().flatten()
+                    .any(|pending| pending.op == api::SETTLE_SHUTDOWN) => {}
                 api::ABORT_STORAGE | api::CLOSE => {}
                 _ => return Err(Error::Busy),
             }
@@ -485,6 +507,13 @@ impl Runtime {
             }
             FileOperation::PublishPrivate { token, paths, replace } => {
                 (api::PUBLISH_PRIVATE, *token, u64::from(*replace), 0, paths.as_bytes(), None)
+            }
+            #[cfg(feature = "vfs_c2j3a_candidate")]
+            FileOperation::RetireRuntime { token, generation } => {
+                (api::RETIRE_RUNTIME, *token, *generation, 0, &[][..], None)
+            }
+            FileOperation::PublishRuntime { token, artifact } => {
+                (api::PUBLISH_RUNTIME, *token, *artifact, 0, &[][..], None)
             }
             FileOperation::Read { token, length } => {
                 (api::READ, *token, 0, *length as u64, &[][..], None)
@@ -718,11 +747,25 @@ impl Runtime {
         {
             return Err(Error::Identity);
         }
+        #[cfg(feature = "vfs_c2j3a_candidate")]
+        let shutdown_ready = self.file_publications.iter().flatten()
+            .find(|pending| pending.op == api::SETTLE_SHUTDOWN && !pending.replied)
+            .is_some_and(|shutdown| {
+                self.file_publications.iter().flatten().all(|pending| pending.id == shutdown.id)
+                    && crate::process::fd_table::FdTable::service_description_counts() == (0, 0)
+            });
         let Some(publication) = self
             .file_publications
             .iter_mut()
             .flatten()
             .filter(|p| p.identity.registration == registration && !p.replied && !p.dispatched)
+            .filter(|p| {
+                #[cfg(feature = "vfs_c2j3a_candidate")]
+                if p.op == api::SETTLE_SHUTDOWN {
+                    return shutdown_ready;
+                }
+                true
+            })
             .min_by_key(|p| p.id)
         else {
             return Ok(None);
@@ -838,7 +881,13 @@ impl Runtime {
             return Err(Error::Identity);
         }
         let publication = self.file_publications[slot].as_ref().unwrap();
-        if publication.private && publication.op != api::CLOSE
+        let bootstrap_expired = matches!(publication.op, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME)
+            && (!sched.processes.iter().any(|process| !process.is_exiting()
+                && process.uid == 0 && process_identity(process) == publication.identity.caller
+                && sched.supervision.is_bootstrap(Scheduler::supervision_identity(process)))
+                || self.registry.active() != Some(registration)
+                || sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS);
+        if bootstrap_expired || publication.private && publication.op != api::CLOSE
             && (self.registry.active() != Some(registration)
                 || !private_caller_live(publication.identity, sched)
                 || sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS)

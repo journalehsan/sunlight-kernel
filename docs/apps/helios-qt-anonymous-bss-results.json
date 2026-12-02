@@ -1,0 +1,77 @@
+{
+  "qualification": "HELIOS-QT-07",
+  "evidence_root": "target/helios-qt-07",
+  "fixed_anonymous": {
+    "status": "PASS",
+    "request": {
+      "address": "0x1006073000",
+      "length": 1875968,
+      "prot": "0x3",
+      "flags": "0x32",
+      "fd": -1,
+      "offset": 0,
+      "original_errno": 12,
+      "original_rejection": "map_fixed_transaction anonymous page-count preflight, also bounded by Table<8,32>::reserve_mapping",
+      "replaced_view": ["0x1005f6a000", "0x100623d000"],
+      "replacement_end_exclusive": "0x100623d000"
+    },
+    "anonymous_ceiling_pages": 1024,
+    "private_file_ceiling_bytes": 50331648,
+    "boundary_cases": [
+      {"pages": 31, "status": "PASS"},
+      {"pages": 32, "status": "PASS"},
+      {"pages": 33, "status": "PASS"},
+      {"pages": 458, "status": "PASS"},
+      {"pages": 1024, "status": "PASS"},
+      {"pages": 1025, "status": "PASS", "expected_errno": 12}
+    ],
+    "protection": {"status": "PASS", "scope": "Writes across the RW replacement, then mprotect to read-only and read back; no negative write-fault probe."},
+    "rollback": {
+      "status": "PASS",
+      "cases": [
+        {"pages": 459, "successful_allocations_before_failure": 1, "phase": "page table preparation"},
+        {"pages": 460, "successful_allocations_before_failure": 17, "phase": "replacement frame allocation after table attachment"}
+      ],
+      "free_frames_restored": 835434,
+      "owned_frames_restored": 688,
+      "regions_restored": 14,
+      "file_and_hole_preserved": true,
+      "evidence": "measured/fixture/serial.log"
+    },
+    "measurements": [
+      {"pages": 458, "temporary_new_frames": 458, "committed_new_frames": 458, "owned_after_commit": 1147, "peak_descriptor_payload_bytes": 109920},
+      {"pages": 1024, "temporary_new_frames": 1024, "committed_new_frames": 1024, "owned_after_commit": 1713, "peak_descriptor_payload_bytes": 245760}
+    ],
+    "process_exit": {"status": "PASS", "user_frames_reaped": 1147, "page_tables_reaped": 15, "swap_blocks_reaped": 0}
+  },
+  "qalculate": {
+    "status": "PARTIAL",
+    "evidence": "ordinary/serial.log",
+    "libqt6gui": {"status": "PASS"},
+    "gallium": {"status": "PASS", "initial_bytes": 45821952, "fixed_overlay_bytes": [25538560, 17223680, 2961408]},
+    "bss_replay": {"status": "PASS", "returned": "0x1006073000", "pages": 458},
+    "dynamic_relocation": {"status": "BLOCKED", "exit": 127},
+    "first_blocker": {"status": "FAIL", "library": "libnghttp2.so.14", "needed_by": "libcurl.so.4", "errno": 12, "initial_view_bytes": 139264, "inferred_overlay_address": "0x100657a000", "inferred_overlay_length": 57344, "inferred_overlay_offset": 16384},
+    "later_file_ceiling_rejection": {"status": "BLOCKED", "matching_elf": "libLLVM.so.22.1", "requested_bytes": 191827968, "ceiling_bytes": 50331648},
+    "process_exit": {"status": "PASS", "user_frames_reaped": 27461, "page_tables_reaped": 65, "swap_blocks_reaped": 0},
+    "ordinary_application_shutdown": {"status": "NOT_RUN", "reason": "Initial driver timed out on nonexistent post-application control /bin/hello."},
+    "diagnostic_replay": {"status": "PASS", "scope": "Same application outcome and clean shutdown", "fixed_region_preflight_rejection_observed": false, "exact_enomem_source_confirmed": false, "vfs_descriptions": 0, "vfs_references": 0, "qemu_exit": 0, "evidence": "next/ordinary/serial.log"},
+    "qt_initialization": {"status": "NOT_RUN"},
+    "wayland_selection": {"status": "NOT_RUN"},
+    "window_and_interaction": {"status": "NOT_RUN"}
+  },
+  "regression": {
+    "release_build": {"status": "PASS"},
+    "ownership_guards_before_after": {"status": "PASS", "strict_findings": 0, "new_findings": 0},
+    "large_file_cases": {"status": "PASS", "bytes": [16773120, 16777216, 16781312, 45821952], "evidence": "fixture/serial.log"},
+    "musl_interpreter_handoff": {"status": "PASS"},
+    "minimal_dynamic": {"status": "PASS", "exit": 42},
+    "external_shared_library": {"status": "PASS", "exit": 42},
+    "missing_library_control": {"status": "PASS", "exit": 127, "library": "libqt05.so"},
+    "native_static": {"status": "PASS", "command": "/bin/stat /mnt/muslprobe", "exit": 0},
+    "helios_static": {"status": "PASS", "command": "/bin/hello-linux", "exit": 0},
+    "host": {"status": "FAIL", "passed": 564, "failed": 1, "failed_test": "boot_root_seed_precedes_registration_and_writable_service_publication", "evidence": "host.log"},
+    "fixture_and_control_shutdown": {"status": "PASS", "vfs_descriptions": 0, "vfs_references": 0, "qemu_exit": 0},
+    "historical_ramfs": {"status": "BLOCKED", "entries": 659, "limit": 647, "guest_status": "NOT_RUN"}
+  }
+}

@@ -1,5 +1,8 @@
 # Qalculate SunApp staging
 
+The [HELIOS-QT-01 report](../docs/audit/helios-qt-01.md) records the current
+artifact availability, release launch gates and Qt theme qualification.
+
 From the workspace root, use the retained host build and its pinned package
 snapshot. The staging tool needs Python 3.11+, GNU readelf, and the matching
 pacman package set for provenance, license files and library symlinks. Package

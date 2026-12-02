@@ -42,6 +42,11 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
         }
     }
 
+    #[cfg(feature = "vfs-c1e2-test")]
+    pub fn shutdown_files_settled(&self) -> bool {
+        self.entries.iter().flatten().all(|entry| entry.files.is_empty())
+    }
+
     #[cfg(feature = "vfs-d2b-test")]
     pub fn set_fixture_endpoint(&mut self, endpoint: sunlight_ipc::EndpointId) {
         self.fixture_endpoint = Some(endpoint);
@@ -335,6 +340,42 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
             .ok_or(Error::Identity)
     }
 
+    /// Local deployment hook. The trusted caller must authenticate a
+    /// publication capability and bind its policy to these exact paths and
+    /// this descriptor in `authorize_commit`. A descriptor alone is not
+    /// publication authority.
+    pub fn publish_runtime(
+        &mut self,
+        registration: Registration,
+        owner: Caller,
+        token: u64,
+        source: &str,
+        destination: &str,
+        authorize_commit: impl FnOnce() -> bool,
+    ) -> Result<(), Error> {
+        self.file_entry_mut(registration)?
+            .files
+            .publish_runtime(owner, token, source, destination, authorize_commit)
+            .map_err(Error::Filesystem)
+    }
+
+    /// Local withdrawal hook. Authority must be verified by the trusted
+    /// deployment caller; the descriptor identifies the exact incarnation.
+    pub fn retire_runtime(
+        &mut self,
+        registration: Registration,
+        owner: Caller,
+        token: u64,
+        name: &str,
+        authorize: impl FnOnce() -> bool,
+    ) -> Result<(), Error> {
+        let entry = self.file_entry_mut(registration)?;
+        if !authorize() {
+            return Err(Error::Identity);
+        }
+        entry.files.retire_runtime(owner, token, name).map_err(Error::Filesystem)
+    }
+
     /// Descriptor calls require an independently authenticated owner identity.
     /// Namespace withdrawal does not revoke an already-open description; caller
     /// and service retirement do. Tokens never expose backend handle numbers.
@@ -460,6 +501,31 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
         bytes: &[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES],
     ) -> bool {
         use sunlight_ipc::vfs_rpc::file_transport as api;
+        if let Ok(request) = api::Request::decode(bytes) {
+            if matches!(request.op, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME) {
+                if request.registration != registration { return false; }
+                let Ok(entry) = self.file_entry_mut(registration) else { return false };
+                let mut reply = |errno, result0, result1| {
+                    let bytes = api::Reply {
+                        registration, caller: request.caller, request_id: request.request_id,
+                        op: request.op, errno, result0, result1, length: 0, payload: &[],
+                    }.encode().expect("runtime publication reply");
+                    control.file_reply(registration.epoch, &bytes)
+                };
+                let mut accepted = None;
+                let acknowledge = |object, mount| *accepted.insert(reply(0, object, mount));
+                let result = if request.op == api::RETIRE_RUNTIME {
+                    entry.files.retire_verified(request.caller, request.token, request.arg0, acknowledge)
+                } else {
+                    entry.files.publish_verified(request.caller, request.token, request.arg0, acknowledge)
+                };
+                return match (accepted, result) {
+                    (Some(accepted), _) => accepted,
+                    (None, Err(error)) => reply(errno_for(&Error::Filesystem(error)), 0, 0),
+                    _ => unreachable!("publication requires acknowledgment"),
+                };
+            }
+        }
         #[cfg(feature = "vfs-c2e-candidate")]
         if let Ok(request) = api::Request::decode(bytes) {
             if request.op == api::PUBLISH_PRIVATE {

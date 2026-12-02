@@ -402,7 +402,7 @@ impl AddressSpace {
     }
 
     pub fn preflight_unmap(&self, start: u64, end: u64) -> Result<UnmapPlan, MappingError> {
-        self.with_ledger(|ledger| ledger.preflight_unmap(start, end))
+        self.with_ledger_mut(|ledger| ledger.preflight_unmap(start, end))
             .and_then(|result| result.map_err(Self::map_ledger_error))
     }
 

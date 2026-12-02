@@ -13,6 +13,9 @@ struct EmbeddedBinary<'a> {
 
 fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_QT18_CENSUS");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_QT19_TRACE");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_QT19_SHUTDOWN_AFTER_CYCLES");
     if let Some(path) = env::var_os("SUNLIGHT_COMPATBENCH_ELF") {
         println!("cargo:rerun-if-changed={}", Path::new(&path).display());
     }

@@ -13,6 +13,28 @@ pub const ABORT_PREPARATION: u64 = 6;
 pub const PUBLISH_PREPARATION: u64 = 7;
 /// Return the reserved source for the implicit /mnt producer, or zero.
 pub const AUTOMATIC_MNT_SOURCE: u64 = 8;
+pub const PUBLISH_RUNTIME: u64 = 9;
+pub const RETIRE_RUNTIME: u64 = 10;
+
+pub mod runtime_resource {
+    pub const ID: u64 = 1;
+    pub const REPLACEMENT_ID: u64 = 2;
+    pub const REPLACEMENT_INPUT: &str = "/mnt/mapnext";
+    pub const REPLACEMENT_SHA256: [u8; 32] = [
+        83, 108, 224, 198, 39, 222, 78, 211, 118, 142, 23, 115, 252, 93, 215, 241,
+        22, 45, 116, 221, 205, 106, 21, 128, 87, 115, 148, 200, 99, 84, 193, 191,
+    ];
+    pub const INPUT: &str = "/mnt/mapdata";
+    pub const STAGE: &str = "/root/.runtime-resource.stage";
+    pub const DESTINATION: &str = "/run/runtime-resource";
+    pub const SIZE: usize = 18_664;
+    pub const SHA256: [u8; 32] = [
+        0xf2, 0x83, 0x68, 0x54, 0xe3, 0xdc, 0x0d, 0x4a,
+        0xf0, 0x0f, 0xf2, 0x06, 0x81, 0xa1, 0x6f, 0xaa,
+        0x08, 0x99, 0x5a, 0x93, 0xc3, 0xfb, 0x42, 0xfb,
+        0x9d, 0xf0, 0x22, 0xd7, 0x09, 0xbe, 0xc5, 0xf5,
+    ];
+}
 pub const AUTOMATIC_MNT_TARGET: &str = "/mnt";
 pub const PROTECTED_BOOT_HANDOFF_SYSCALL: u64 = 0xf1cf;
 pub const PROTECTED_BOOT_ATTACHMENT: u64 = 1;

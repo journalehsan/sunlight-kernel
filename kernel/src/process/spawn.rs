@@ -154,6 +154,8 @@ pub fn exec_into_process(
     activate_on_success: bool,
 ) -> Result<u64, SpawnError> {
     exec_into_process_inner(
+        #[cfg(feature = "vfs_c2e_candidate")]
+        None,
         bytes,
         process,
         pmm,
@@ -161,6 +163,31 @@ pub fn exec_into_process(
         argv,
         envp,
         activate_on_success,
+        &mut || Ok(()),
+        #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
+        None,
+    )
+}
+
+#[cfg(feature = "vfs_c2e_candidate")]
+pub(crate) fn spawn_authenticated_image(
+    bytes: &[u8],
+    interpreter: &super::elf_loader::MuslInterpreter,
+    process: &mut Process,
+    pmm: &mut PhysicalMemoryManager,
+    hhdm: VirtAddr,
+    argv: &[&[u8]],
+    envp: &[&[u8]],
+) -> Result<u64, SpawnError> {
+    exec_into_process_inner(
+        Some(interpreter),
+        bytes,
+        process,
+        pmm,
+        hhdm,
+        argv,
+        envp,
+        false,
         &mut || Ok(()),
         #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
         None,
@@ -177,6 +204,8 @@ pub(super) fn load_pending_image(
     checkpoint: &mut impl FnMut() -> Result<(), SpawnError>,
 ) -> Result<u64, SpawnError> {
     exec_into_process_inner(
+        #[cfg(feature = "vfs_c2e_candidate")]
+        None,
         bytes,
         process,
         pmm,
@@ -191,6 +220,7 @@ pub(super) fn load_pending_image(
 }
 
 fn exec_into_process_inner(
+    #[cfg(feature = "vfs_c2e_candidate")] interpreter: Option<&super::elf_loader::MuslInterpreter>,
     bytes: &[u8],
     process: &mut Process,
     pmm: &mut PhysicalMemoryManager,
@@ -254,10 +284,23 @@ fn exec_into_process_inner(
     let result = if activate_on_success && bytes == super::elf_loader::handoff::tls::APP {
         Err(SpawnError::ElfLoadFailed)
     } else {
-        build_exec_image(bytes, process, pmm, hhdm_offset, argv, envp, checkpoint, fault)
+        build_exec_image(
+            #[cfg(feature = "vfs_c2e_candidate")]
+            interpreter,
+            bytes,
+            process,
+            pmm,
+            hhdm_offset,
+            argv,
+            envp,
+            checkpoint,
+            fault,
+        )
     };
     #[cfg(not(all(debug_assertions, feature = "helios_dynamic_elf_tls_fixture")))]
     let result = build_exec_image(
+        #[cfg(feature = "vfs_c2e_candidate")]
+        interpreter,
         bytes,
         process,
         pmm,
@@ -312,6 +355,7 @@ fn exec_into_process_inner(
     // Completion receipts belong to the retired image; failed exec above
     // preserves them along with the original VM.
     process.clear_futex_wait();
+    process.proc_executable = None;
 
     let mut fenced_vfs_exec = None;
     if activate_on_success {
@@ -435,6 +479,7 @@ fn exec_into_process_inner(
 }
 
 fn build_exec_image(
+    #[cfg(feature = "vfs_c2e_candidate")] interpreter: Option<&super::elf_loader::MuslInterpreter>,
     bytes: &[u8],
     process: &mut Process,
     pmm: &mut PhysicalMemoryManager,
@@ -446,11 +491,30 @@ fn build_exec_image(
         super::elf_loader::handoff::Fault,
     >,
 ) -> Result<u64, SpawnError> {
+    #[cfg(feature = "vfs_c2e_candidate")]
+    let handoff = interpreter
+        .map(|ld| ld.load(bytes, process, pmm, hhdm_offset))
+        .transpose()
+        .map_err(|error| {
+            crate::serial_println!("[MUSL] image rejected pid={} error={:?}", process.pid, error);
+            SpawnError::ElfLoadFailed
+        })?;
+    #[cfg(not(feature = "vfs_c2e_candidate"))]
+    let handoff: Option<super::elf_loader::Handoff> = None;
     #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
-    let handoff = super::elf_loader::handoff::load(bytes, process, pmm, hhdm_offset, fault,
-        #[cfg(feature = "helios_dynamic_elf_shared_fixture")]
-        argv.first().and_then(|path| super::elf_loader::handoff::trusted_library(path)),
-    )
+    let handoff = if handoff.is_some() {
+        handoff
+    } else {
+        super::elf_loader::handoff::load(
+            bytes,
+            process,
+            pmm,
+            hhdm_offset,
+            fault,
+            #[cfg(feature = "helios_dynamic_elf_shared_fixture")]
+            argv.first()
+                .and_then(|path| super::elf_loader::handoff::trusted_library(path)),
+        )
         .map_err(|stage| {
             crate::serial_println!(
                 "[HELIOS-HANDOFF] rejected stage={} pid={}",
@@ -458,11 +522,9 @@ fn build_exec_image(
                 process.pid
             );
             SpawnError::ElfLoadFailed
-        })?;
-    #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
+        })?
+    };
     let dynamic_entry = handoff.as_ref().map(|image| image.entry);
-    #[cfg(not(all(debug_assertions, feature = "helios_dynamic_elf_handoff")))]
-    let dynamic_entry = None;
     let entry = match dynamic_entry {
         Some(entry) => entry,
         None => super::elf_loader::load_elf(bytes, process, pmm, hhdm_offset)
@@ -513,12 +575,8 @@ fn build_exec_image(
     // null-derefs on first `Layout::split` (helios-note page fault at 0x48).
     let mut auxv = heapless::Vec::<(u64, u64), 11>::new();
     if process.is_linux_compat() {
-        #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
-        let metadata = handoff
-            .as_ref()
+        let metadata = handoff.as_ref()
             .map(|image| (image.header, image.phdr, image.app_entry));
-        #[cfg(not(all(debug_assertions, feature = "helios_dynamic_elf_handoff")))]
-        let metadata: Option<(sunlight_elf::ElfHeader, u64, u64)> = None;
         let metadata = metadata.or_else(|| {
             sunlight_elf::parse_elf_header(bytes)
                 .ok()
@@ -544,20 +602,17 @@ fn build_exec_image(
             None => (),
         }
     }
-    #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
     if let Some(image) = &handoff {
-        use super::elf_loader::handoff::Fault;
-        let fail_auxv = fault == Some(Fault::Auxv);
-        #[cfg(feature = "helios_dynamic_elf_shared_fixture")]
-        let fail_auxv = fail_auxv || fault == Some(Fault::Shared(super::elf_loader::handoff::SharedFault::Auxv));
-        let capacity = if fail_auxv {
-            0
-        } else {
-            auxv.capacity()
-        };
-        if auxv.len() >= capacity {
-            crate::serial_println!("[HELIOS-HANDOFF] rejected stage=auxv pid={}", process.pid);
-            return Err(SpawnError::NoMemory);
+        #[cfg(all(debug_assertions, feature = "helios_dynamic_elf_handoff"))]
+        {
+            use super::elf_loader::handoff::Fault;
+            let fail_auxv = fault == Some(Fault::Auxv);
+            #[cfg(feature = "helios_dynamic_elf_shared_fixture")]
+            let fail_auxv = fail_auxv || fault == Some(Fault::Shared(super::elf_loader::handoff::SharedFault::Auxv));
+            if fail_auxv {
+                crate::serial_println!("[HELIOS-HANDOFF] rejected stage=auxv pid={}", process.pid);
+                return Err(SpawnError::NoMemory);
+            }
         }
         auxv.push((sunlight_compat_linux::abi::AT_BASE, image.base))
             .map_err(|_| SpawnError::NoMemory)?;
@@ -581,15 +636,21 @@ fn build_exec_image(
     } else {
         stack_floor
     };
-    let stack = setup_exec_stack(argv, envp, &auxv, process, hhdm_offset, stack_floor, checkpoint)
-        .inspect_err(|_error| {
-            if dynamic_entry.is_some() {
-                crate::serial_println!(
-                    "[HELIOS-HANDOFF] rejected stage=initial stack pid={}",
-                    process.pid
-                );
-            }
-        })?;
+    #[cfg(feature = "vfs_c2e_candidate")]
+    let execfn = interpreter.map(|ld| ld.executable_path.as_bytes());
+    #[cfg(not(feature = "vfs_c2e_candidate"))]
+    let execfn = None;
+    let stack = setup_exec_stack(
+        argv, envp, &auxv, execfn, process, hhdm_offset, stack_floor, checkpoint,
+    )
+    .inspect_err(|_error| {
+        if dynamic_entry.is_some() {
+            crate::serial_println!(
+                "[HELIOS-HANDOFF] rejected stage=initial stack pid={}",
+                process.pid
+            );
+        }
+    })?;
 
     #[cfg(all(debug_assertions, feature = "helios_runtime_c_startup"))]
     let stack = if bytes == c_startup::IMAGE {
@@ -916,6 +977,8 @@ pub(crate) fn test_handoff_rollback() {
             };
             assert_eq!(
                 exec_into_process_inner(
+                    #[cfg(feature = "vfs_c2e_candidate")]
+                    None,
                     bytes,
                     &mut child,
                     &mut pmm,
@@ -1197,7 +1260,7 @@ pub(crate) fn test_main_stack(hhdm: VirtAddr) {
         let seed = native_stack_seed(argv, envp).unwrap();
         assert_eq!(seed, 5);
         map_main_stack(&mut process, &mut pmm, hhdm, Some(seed)).unwrap();
-        let stack = setup_exec_stack(argv, envp, &[], &mut process, hhdm, floor, &mut || Ok(())).unwrap();
+        let stack = setup_exec_stack(argv, envp, &[], None, &mut process, hhdm, floor, &mut || Ok(())).unwrap();
         assert_eq!(stack.rsp % 16, 0);
         let mut words = [0; 80];
         crate::memory::user::copy_from_process_bytes(&process, hhdm, stack.rsp, &mut words).unwrap();
@@ -1341,6 +1404,7 @@ fn setup_exec_stack(
     argv: &[&[u8]],
     envp: &[&[u8]],
     auxv: &[(u64, u64)],
+    execfn: Option<&[u8]>,
     process: &mut Process,
     hhdm_offset: VirtAddr,
     stack_floor: u64,
@@ -1395,6 +1459,10 @@ fn setup_exec_stack(
     //                + caller auxv pairs + AT_EXECFN + AT_RANDOM + AT_NULL.
     // AT_EXECFN is emitted only when the caller already supplied a Linux auxv.
     let emit_execfn = !auxv.is_empty();
+    let execfn_ptr = match execfn {
+        Some(path) => copy_string(&mut cursor, path)?,
+        None => argv_addrs.first().copied().unwrap_or(0),
+    };
     let extra_auxv = 2 + usize::from(emit_execfn); // RANDOM, NULL, optional EXECFN
     let auxv_words = (auxv.len() + extra_auxv) * 2;
     let table_words = 1 + argv.len() + 1 + envp.len() + 1 + auxv_words;
@@ -1426,7 +1494,6 @@ fn setup_exec_stack(
         table.extend_from_slice(&aval.to_le_bytes());
     }
     if emit_execfn {
-        let execfn_ptr = argv_addrs.first().copied().unwrap_or(0);
         table.extend_from_slice(&sunlight_compat_linux::abi::AT_EXECFN.to_le_bytes());
         table.extend_from_slice(&execfn_ptr.to_le_bytes());
     }

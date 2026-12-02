@@ -422,6 +422,16 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                         return Ok(crate::open::File::new(Arc::clone(fs), handle).staging(staging));
                     }
                 }
+                #[cfg(feature = "vfs-c2e-candidate")]
+                let runtime_stage = if path == sunlight_ipc::storage::runtime_resource::STAGE
+                    && options.create_mode.is_some() && options.exclusive && options.write
+                    && namespace.handle_path(self.root, &mut [0; 1]) == Ok(1)
+                {
+                    let mut name = alloc::string::String::new();
+                    name.try_reserve_exact(path.len()).map_err(|_| FsError::NoMemory)?;
+                    name.push_str(path);
+                    Some(name)
+                } else { None };
                 let handle = namespace.open_file_guarded_beneath(
                     self.root,
                     cwd,
@@ -487,6 +497,8 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                     None
                 };
                 let file = crate::open::File::new(Arc::clone(fs), handle);
+                #[cfg(feature = "vfs-c2e-candidate")]
+                let file = match runtime_stage { Some(path) => file.staging(path), None => file };
                 Ok(match snapshot {
                     Some((bytes, stat)) => file.executable(bytes, stat),
                     None => file,

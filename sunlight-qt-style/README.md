@@ -124,3 +124,15 @@ This is an example layout only. The SDK configuration, bundle paths and
 runtime loader must be verified with the actual SunApp tooling. The SDK
 rebuild and a native side-by-side visual comparison are not covered by
 the Linux smoke test.
+
+## Platform theme
+
+The optional platform-theme module supplies startup palette and font
+defaults through Qt QPA. It uses the layout in the
+[Sunlight Theme documentation](../docs/apps/sunlight-theme.md).
+
+Enable `SUNLIGHT_BUILD_QT_PLATFORM_THEME=ON` with the exact Qt runtime's
+GuiPrivate development package, then use the same build and install
+commands above. With testing enabled, CTest checks the adapter in separate
+offscreen Qt processes with temporary homes, including explicit application
+overrides and fallback. The host test uses the build-tree module.

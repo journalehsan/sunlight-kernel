@@ -1,0 +1,112 @@
+{
+  "qualification": "HELIOS-QT-08",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-08",
+  "diagnosis": {
+    "status": "PASS",
+    "baseline_status": "FAIL",
+    "pid": 37,
+    "syscall": "mmap",
+    "address": "0x100657a000",
+    "length": 57344,
+    "protection": "0x5",
+    "flags": "0x12",
+    "fd": 3,
+    "descriptor_path": "/mnt/qt/lib/libnghttp2.so.14",
+    "descriptor_token": null,
+    "descriptor_path_evidence": "Loader error, initial file mapping length, staged ELF program headers",
+    "offset": 16384,
+    "original_internal_error": "LedgerCapacityExhausted",
+    "errno": 12,
+    "producer": "Authenticated service mmap initial fixed replacement preflight, before Staging::new",
+    "classification": "Cumulative live mapping policy records reached fixed capacity",
+    "evidence": "diagnostic/ordinary/serial.log"
+  },
+  "accounting": {
+    "status": "PARTIAL",
+    "before_failure": {
+      "tracked_physical_frames": 972350,
+      "free_physical_frames": 808607,
+      "nonfree_physical_frames_system_wide": 163743,
+      "kernel_heap_free_bytes": 11899224,
+      "ledger_occupancy": 256,
+      "ledger_capacity": 256,
+      "file_staging_frames_for_failed_request": 0,
+      "pte_retirement_reservations_for_failed_request": 0
+    },
+    "gallium_initial_mapping": {
+      "staged_frames": 10729,
+      "resident_pages": 11187,
+      "staging_index_bytes": 89496
+    },
+    "baseline_reap": {
+      "reclaimed_user_frames": 27461,
+      "reclaimed_page_tables": 65,
+      "reclaimed_swap_blocks": 0,
+      "ipc_entries_cleared": 0
+    },
+    "not_measured_per_checkpoint": [
+      "Private and shared pages",
+      "Live page tables",
+      "Largest kernel heap allocation",
+      "VFS heap and page pool",
+      "Open descriptions, retained references, and executable/mapping acquisitions",
+      "Full transient VM transaction peak and exact startup-to-reap deltas"
+    ]
+  },
+  "correction": {
+    "status": "PASS",
+    "region_record_payload_cap_bytes_per_image": 16384,
+    "private_file_span_cap_bytes": 50331648,
+    "fixed_anonymous_cap_pages": 1024,
+    "temporary_diagnostics_removed": true,
+    "release_build": "PASS",
+    "host_vm_tests_passed": 228
+  },
+  "baseline_application": {
+    "status": "PARTIAL",
+    "exit_code": 127,
+    "gallium": "PASS",
+    "gallium_bss_458_pages": "PASS",
+    "release_shutdown": "PASS",
+    "descriptions_at_s5": 0,
+    "references_at_s5": 0,
+    "qemu_exit": 0
+  },
+  "corrected_application": {
+    "status": "PARTIAL",
+    "libnghttp2": "PASS",
+    "gallium_and_458_page_bss": "PASS",
+    "dynamic_relocation": "BLOCKED",
+    "next_blocker": {"status": "BLOCKED", "library": "libLLVM.so.22.1", "requested_bytes": 191827968, "ceiling_bytes": 50331648},
+    "exit_code": 127,
+    "reap": {"user_frames": 29457, "page_tables": 69, "swap_blocks": 0, "ipc_entries_cleared": 0},
+    "qt_initialization": "NOT_RUN",
+    "wayland_selection": "NOT_RUN",
+    "window_screenshot_and_interaction": "NOT_RUN",
+    "release_shutdown": {"status": "PASS", "descriptions_at_s5": 0, "references_at_s5": 0, "qemu_exit": 0},
+    "evidence": "corrected/ordinary/serial.log"
+  },
+  "regression": {
+    "ownership_guards": {"status": "PASS", "strict_findings_before_after": [0, 0], "new_findings_before_after": [0, 0]},
+    "fixed_anonymous_boundary_cases": {"status": "PASS", "pages": [31, 32, 33, 458, 1024, 1025], "expected_errno_for_1025": 12, "evidence": "corrected/fixture/serial.log"},
+    "large_file_fixture": {"status": "PASS", "bytes": [16773120, 16777216, 16781312, 45821952], "evidence": "corrected/fixture/serial.log"},
+    "fixture_shutdown": {"status": "PASS", "descriptions_at_s5": 0, "references_at_s5": 0, "qemu_exit": 0},
+    "native_static": {"status": "PASS", "exit": 0},
+    "helios_static": {"status": "PASS", "exit": 0},
+    "musl_dynamic": {"status": "PASS", "exit": 42},
+    "shared_library": {"status": "PASS", "exit": 42},
+    "missing_shared_library": {"status": "PASS", "exit": 127},
+    "vfs_boot_root": {
+      "status": "FAIL",
+      "diagnosis_status": "PASS",
+      "test": "boot_root_seed_precedes_registration_and_writable_service_publication",
+      "default_host": "98 pass, 1 fail; isolated failure also reproduced",
+      "default_failure": "RESOLVE_PATH feature-disabled; no reply",
+      "candidate_failure": "Readable /etc/gitconfig exists; stale ENOENT assertion",
+      "original_evidence": "../helios-qt-07/host.log",
+      "reproduction": ["host-default.log", "host-isolated.log", "host-candidate.log"]
+    },
+    "historical_ramfs": {"status": "BLOCKED", "entries": 659, "limit": 647, "guest": "NOT_RUN"}
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "milestone": "HELIOS-QT-04",
+  "status": "PASS",
+  "scope": "Ordinary authenticated release spawn of the unchanged QT-03 musl probe",
+  "guest": {
+    "configuration": "Default release features, OVMF, QEMU TCG, two vCPUs, offline",
+    "iso_sha256": "d88ffa52f251b418cc84d4e71197b2e7466f22f75de8f43ff6330a2ad7f50fff",
+    "kernel_sha256": "a6dcb902911ea21ddbd41ba3ece80465f3775d8c478328357aa65c09d7c29474",
+    "boot_and_login": "PASS",
+    "acquisition": {
+      "application": {
+        "status": "PASS",
+        "bytes": 18408,
+        "sha256": "47b8a41f021508fe41b646810a6058af48793016239326cfbffa3fe4925851b8"
+      },
+      "interpreter": {
+        "status": "PASS",
+        "bytes": 670312,
+        "sha256": "095b047c631447e4fa50401fa7ffce01f678587040d65ba18c574981dc630de5"
+      },
+      "dso": {
+        "status": "PASS",
+        "bytes": 16400,
+        "sha256": "1697aabd3a026b18f119feff8eb371fc0d8583ee4f15a3da6bb7ccd31bd2fdf3"
+      }
+    },
+    "private_construction": "PASS",
+    "authenticated_publication": {
+      "status": "PASS",
+      "pids": [
+        38,
+        39
+      ]
+    },
+    "interpreter_entry": {
+      "status": "PASS",
+      "rip": "0x8006c185",
+      "cs": "0x2b",
+      "cpl": 3
+    },
+    "application_entry": {
+      "status": "PASS",
+      "rip": "0x20001050",
+      "cs": "0x2b",
+      "cpl": 3
+    },
+    "auxv": {
+      "AT_BASE": "0x80000000",
+      "AT_PHDR": "0x20000040",
+      "AT_PHENT": 56,
+      "AT_PHNUM": 13,
+      "AT_ENTRY": "0x20001050"
+    },
+    "output": "musl dynamic baseline: symbol, data and BSS OK",
+    "exit_statuses": [
+      42,
+      42
+    ],
+    "static_native": {
+      "status": "PASS",
+      "exit_status": 0
+    },
+    "static_helios": {
+      "status": "PASS",
+      "exit_status": 0
+    },
+    "shutdown": {
+      "status": "PASS",
+      "service_descriptions": 0,
+      "service_refs": 0,
+      "qemu_exit_status": 0,
+      "fat_checks": "PASS"
+    }
+  },
+  "first_release_attempt": {
+    "status": "FAIL",
+    "pid": 37,
+    "exit_status": 127,
+    "first_error": "Error loading shared library libhelios-baseline.so: No such file or directory",
+    "source": [
+      "kernel/src/arch/x86_64/syscall_procfs.rs:71",
+      "musl-1.2.6/ldso/dynlink.c:886"
+    ],
+    "follow_on_error": "ELF RELRO mprotect refused",
+    "follow_on_source": "kernel/src/process/mmap.rs:1646",
+    "reaped_user_frames": 687,
+    "reaped_page_tables": 12
+  },
+  "lifecycle": {
+    "missing_interpreter": {
+      "status": "PASS",
+      "errno": 2,
+      "published": false
+    },
+    "altered_interpreter_same_size": {
+      "status": "PASS",
+      "stage": "SHA-256",
+      "published": false
+    },
+    "malformed_elf": {
+      "status": "PASS",
+      "error": "InvalidEntry",
+      "free_frames_before": 835968,
+      "free_frames_after": 835968,
+      "owned_frames": 0,
+      "regions": 0,
+      "root_reclaimed": true,
+      "published": false
+    },
+    "interpreter_mapping_allocation_failure": {
+      "status": "PASS",
+      "instrumented": true,
+      "successful_allocations_before_fault": 3,
+      "free_frames_before": 835967,
+      "free_frames_after": 835967,
+      "owned_frames": 0,
+      "regions": 0,
+      "root_reclaimed": true,
+      "published": false
+    },
+    "successful_reap": {
+      "status": "PASS",
+      "reclaimed_user_frames_each": 694,
+      "reclaimed_page_tables_each": 14,
+      "instrumented_residual_owned_frames_each": 0,
+      "instrumented_residual_regions_each": 0,
+      "root_reclaimed": true,
+      "kernel_stack_live": false,
+      "cleanup_pending": false
+    },
+    "acquisition_and_descriptor_settlement": "PASS"
+  },
+  "regressions": {
+    "strict_vfs_ownership": {
+      "status": "PASS",
+      "findings": 0
+    },
+    "no_growth_vfs_ownership": {
+      "status": "PASS",
+      "findings": 0
+    },
+    "elf": {
+      "status": "PASS",
+      "tests": 14
+    },
+    "helios_abi": {
+      "status": "PASS",
+      "tests": 32
+    },
+    "kernel_vm_and_lifecycle": {
+      "status": "PASS",
+      "tests": 227
+    },
+    "vfs_registration_and_transport": {
+      "status": "PASS",
+      "tests": 123
+    },
+    "descriptor": {
+      "status": "PASS",
+      "tests": 21
+    },
+    "release_default": "PASS",
+    "release_no_default_features": "PASS",
+    "historical_orphan_lifecycle": {
+      "status": "BLOCKED",
+      "guest": "NOT_RUN",
+      "source": "sunlight-fs/src/ramfs.rs:3460",
+      "reason": "INITRAMFS.len() <= RAMFS_MAX_ENTRIES compile-time assertion"
+    },
+    "dynamic_exec_replacement": "NOT_RUN",
+    "broader_application_matrix": "NOT_RUN"
+  },
+  "evidence": {
+    "release": "target/helios-qt-04/final/",
+    "first_attempt": "target/helios-qt-04/run-1/serial.log",
+    "instrumented": "target/helios-qt-04/fault/serial.log",
+    "instrumented_build_recipe": "target/helios-qt-04/build-fault.sh",
+    "historical_build": "target/helios-qt-04/build-lifecycle.log"
+  }
+}

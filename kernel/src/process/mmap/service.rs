@@ -8,7 +8,10 @@ use crate::process::fd_table::{release_service, retain_service, service_descript
 use read_progress::{apply_reply, ReadProgress};
 use sunlight_ipc::vfs_rpc::{file_transport::IO_BYTES, lifecycle::Caller};
 
-const MAX_SPAN: u64 = 1024 * 1024;
+// One pending transaction can stage one private image span. Keep the staging
+// pages out of the kernel heap, which also serves executable acquisition.
+const MAX_SPAN: u64 = 184 * 1024 * 1024;
+pub(super) const MAX_FIXED_SPAN: u64 = 106 * 1024 * 1024;
 static NEXT_FAULT: spin::Mutex<Option<(Caller, u64)>> = spin::Mutex::new(None);
 static PENDING: spin::Mutex<Option<Transaction>> = spin::Mutex::new(None);
 
@@ -40,9 +43,81 @@ struct Transaction {
     file: RetainedFile,
     args: [u64; 6],
     base: u64,
-    bytes: Vec<u8>,
+    bytes: Staging,
     done: usize,
     fault: u64,
+}
+
+struct Staging {
+    frames: alloc::collections::VecDeque<PhysAddr>,
+    hhdm: VirtAddr,
+    len: usize,
+}
+
+impl Staging {
+    fn new(len: usize) -> Result<Self, MmapError> {
+        let hhdm = crate::HHDM_REQ
+            .response()
+            .ok_or(MmapError::InternalInvariant)?
+            .offset;
+        let mut frames = alloc::collections::VecDeque::new();
+        frames
+            .try_reserve_exact(len / 4096)
+            .map_err(|_| MmapError::NoMemory)?;
+        Ok(Self {
+            frames,
+            hhdm: VirtAddr::new(hhdm),
+            len,
+        })
+    }
+
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    fn append(
+        &mut self,
+        done: &mut usize,
+        requested: usize,
+        reported: u64,
+        payload: &[u8],
+    ) -> Result<ReadProgress, MmapError> {
+        if reported != payload.len() as u64 || payload.len() > requested {
+            return Err(MmapError::FileIo);
+        }
+        if payload.is_empty() {
+            return Ok(ReadProgress::Complete);
+        }
+        let mut within = *done % 4096;
+        if within == 0 {
+            let frame = crate::PMM.lock().alloc_frame().ok_or(MmapError::NoMemory)?;
+            self.frames.push_back(frame);
+            unsafe {
+                core::ptr::write_bytes((self.hhdm + frame.as_u64()).as_mut_ptr::<u8>(), 0, 4096)
+            };
+        }
+        let frame = self.frames.back().ok_or(MmapError::InternalInvariant)?;
+        let page = unsafe {
+            core::slice::from_raw_parts_mut((self.hhdm + frame.as_u64()).as_mut_ptr(), 4096)
+        };
+        apply_reply(page, &mut within, requested, reported, payload)
+            .map_err(|_| MmapError::FileIo)?;
+        *done += payload.len();
+        Ok(if *done == self.len {
+            ReadProgress::Complete
+        } else {
+            ReadProgress::More
+        })
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let mut pmm = crate::PMM.lock();
+        for frame in self.frames.drain(..) {
+            pmm.free_frame(frame);
+        }
+    }
 }
 
 pub(crate) fn retire(caller: Caller) {
@@ -51,15 +126,20 @@ pub(crate) fn retire(caller: Caller) {
         fault.take();
     }
     drop(fault);
-    let mut pending = PENDING.lock();
-    if pending.as_ref().is_some_and(|tx| tx.caller == caller) {
-        let _retired = pending.take();
-        #[cfg(feature = "vfs_d2b_test")]
-        if let Some(tx) = _retired {
-            let bytes = tx.done;
-            drop(tx);
-            lifecycle::retired(caller, bytes);
+    let retired = {
+        let mut pending = PENDING.lock();
+        if pending.as_ref().is_some_and(|tx| tx.caller == caller) {
+            pending.take()
+        } else {
+            None
         }
+    };
+    if let Some(tx) = retired {
+        #[cfg(feature = "vfs_d2b_test")]
+        let bytes = tx.done;
+        drop(tx);
+        #[cfg(feature = "vfs_d2b_test")]
+        lifecycle::retired(caller, bytes);
     }
 }
 
@@ -81,7 +161,9 @@ fn preflight(args: [u64; 6], sched: &mut Scheduler) -> Result<(u64, u64), MmapEr
     {
         return Err(MmapError::InvalidAddress);
     }
-    if span > MAX_SPAN {
+    let limit = if flags & MAP_FIXED != 0 { MAX_FIXED_SPAN } else { MAX_SPAN };
+    if span > limit {
+        crate::serial_println!("[VFS-D2A] private span {} exceeds {}", span, limit);
         return Err(MmapError::NoMemory);
     }
     let owner = sched.current_memory_owner();
@@ -167,11 +249,7 @@ impl Transaction {
             return Err(MmapError::FileIo);
         }
         let (base, span) = preflight(args, sched)?;
-        let mut bytes = Vec::new();
-        bytes
-            .try_reserve_exact(span as usize)
-            .map_err(|_| MmapError::NoMemory)?;
-        bytes.resize(span as usize, 0);
+        let bytes = Staging::new(span as usize)?;
         retain_service(entry.handle);
         Ok(Self {
             caller,
@@ -199,7 +277,7 @@ impl Transaction {
         caps: &crate::capability::CapabilityBroker,
     ) -> Result<Option<u64>, MmapError> {
         loop {
-            let length = (self.bytes.len() - self.done).min(IO_BYTES);
+            let length = (self.bytes.len() - self.done).min(IO_BYTES).min(4096 - self.done % 4096);
             if length == 0 {
                 break;
             }
@@ -239,15 +317,12 @@ impl Transaction {
                     if self.fault == 1 && self.done > 0 {
                         return Err(MmapError::FileIo);
                     }
-                    if apply_reply(
-                        &mut self.bytes,
+                    if self.bytes.append(
                         &mut self.done,
                         length,
                         reply.result0,
                         &reply.payload,
-                    )
-                    .map_err(|_| MmapError::FileIo)?
-                        == ReadProgress::Complete
+                    )? == ReadProgress::Complete
                     {
                         break;
                     }
@@ -262,16 +337,26 @@ impl Transaction {
         }
         let flags = flags as u32;
         let addr = if flags == MAP_PRIVATE { 0 } else { addr };
-        let mut populate = |index: u64, frame: PhysAddr, hhdm: VirtAddr| {
-            let start = index as usize * 4096;
-            // The eager mapper owns this frame exclusively until publication.
-            let dst = unsafe {
-                core::slice::from_raw_parts_mut((hhdm + frame.as_u64()).as_mut_ptr(), 4096)
-            };
-            dst.copy_from_slice(&self.bytes[start..start + 4096]);
+        let staged = self.bytes.frames.len();
+        let mut populate = |_: u64, frame: PhysAddr, hhdm: VirtAddr, pmm: &mut PhysicalMemoryManager| {
+            if let Some(source) = self.bytes.frames.pop_front() {
+                unsafe {
+                    core::ptr::copy_nonoverlapping(
+                        (hhdm + source.as_u64()).as_ptr::<u8>(),
+                        (hhdm + frame.as_u64()).as_mut_ptr(),
+                        4096,
+                    )
+                };
+                pmm.free_frame(source);
+            }
             Ok(())
         };
         let mut pmm = crate::PMM.lock();
+        if length >= 48 * 1024 * 1024 {
+            crate::serial_println!("[PRIVATE-MMAP] staging pid={} addr={:#x} len={} prot={} flags={} fd={} off={} staged={} free_frames={} heap_free={}",
+                self.caller.pid, addr, length, prot, flags, self.args[4], self.args[5], staged,
+                pmm.free_page_count(), crate::memory::heap::heap_stats().free);
+        }
         #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         let counts = |sched: &Scheduler, pmm: &PhysicalMemoryManager| {
             let owner = sched.current_memory_owner();
@@ -305,15 +390,20 @@ impl Transaction {
             MappingKind::Anonymous,
             false,
             Some(&mut populate),
-            true,
         );
         #[cfg(all(debug_assertions, feature = "mm2a_test_injection"))]
         if allocation_limit.is_some() {
             pmm.clear_test_allocation_failure();
             assert_eq!(result, Err(MmapError::NoMemory));
-            assert_eq!(before, counts(sched, &pmm));
+            let mut expected = before;
+            expected.0 += staged - self.bytes.frames.len();
+            assert_eq!(expected, counts(sched, &pmm));
         }
         let mapped = result?;
+        if self.bytes.len() >= 16 * 1024 * 1024 {
+            crate::serial_println!("[PRIVATE-MMAP] pid={} hint={:#x} length={} flags={:#x} fd={} token={} epoch={} staged_pages={} resident_pages={} index_bytes={}",
+                self.caller.pid, self.args[0], length, flags, self.args[4], self.file.token, self.file.epoch, staged, self.bytes.len()/4096, self.bytes.frames.capacity()*core::mem::size_of::<PhysAddr>());
+        }
         crate::serial_println!(
             "[VFS-D2A] committed pid={} base={:#x} span={} bytes={} offset={} prot={:#x}",
             self.caller.pid,
@@ -340,7 +430,30 @@ pub(crate) fn step_if_owned(
     if !replay && !service_fd {
         return None;
     }
-    Some((linux, step(args, &mut sched)))
+    let result = step(args, &mut sched);
+    if option_env!("SUNLIGHT_HELIOS_QT11_TRACE") == Some("1")
+        && linux
+        && (result.is_err() || (args[1] == 18_664 && matches!(result, Ok(Some(_)))))
+    {
+        let descriptor = sched.current_shared_process().fd_table.get(args[4] as i32)
+            .filter(|entry| entry.handle.is_service())
+            .and_then(|entry| service_description(entry.handle.service_index()));
+        crate::serial_println!(
+            "[QT11] service mmap pid={} args={:x?} description={:?} result={:?}",
+            caller.pid, args, descriptor, result
+        );
+        let space = &sched.current_memory_owner().address_space;
+        let start = args[0];
+        let end = start.saturating_add(args[1].saturating_add(4095) & !4095);
+        for index in 0..space.region_count() {
+            if let Some(region) = space.region_at(index) {
+                if region.start < end && start < region.end {
+                    crate::serial_println!("[QT11] overlap {:?}", region);
+                }
+            }
+        }
+    }
+    Some((linux, result))
 }
 
 fn step(args: [u64; 6], sched: &mut Scheduler) -> Result<Option<u64>, MmapError> {

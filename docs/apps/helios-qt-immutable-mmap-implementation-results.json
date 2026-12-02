@@ -1,0 +1,31 @@
+{
+  "phase": "HELIOS-QT-21",
+  "result": "PARTIAL",
+  "ordinary_release_immutable_map_shared": "NOT_RUN",
+  "authenticated_vm_page_acquisition": "PARTIAL",
+  "checks": {
+    "filesystem_host": {"result": "PASS", "passed": 139},
+    "sealed_tmpfs_host_page_selection_and_tail": "PASS",
+    "host_provider_address_identity_and_open_handle_generation_retention": "PASS",
+    "host_inode_and_frame_settlement": "PASS",
+    "ownership_strict": "PASS",
+    "ownership_no_growth": "PASS",
+    "kernel_ipc_vm_and_lifecycle_regression": "NOT_RUN"
+  },
+  "guest": {
+    "generic_musl_fixture": "NOT_RUN",
+    "cross_process_physical_frame_identity": "NOT_RUN",
+    "generation_retention_after_descriptor_close": "NOT_RUN",
+    "partial_unmap_exec_exit_and_allocation_rollback": "NOT_RUN",
+    "inode_frame_slot_region_and_reference_settlement": "NOT_RUN",
+    "release_shutdown": "NOT_RUN",
+    "qalculate": "BLOCKED",
+    "qalculate_gate": "Generic release fixture has not passed"
+  },
+  "historical_debts": {
+    "deterministic_pending_read": "NOT_RUN",
+    "deterministic_close_acknowledgement": "NOT_RUN",
+    "independent_deferred_retirement": "NOT_RUN",
+    "boot_root_host_case": "NOT_RUN"
+  }
+}

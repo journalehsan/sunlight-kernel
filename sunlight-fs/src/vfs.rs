@@ -1777,6 +1777,67 @@ impl<D: BlockDevice> Vfs<D> {
         }
     }
 
+    /// Commit a separately staged tmpfs inode as the named immutable object.
+    /// The Ring 3 owner supplies authority through the commit acknowledgement.
+    pub fn publish_runtime_if(
+        &mut self,
+        handle: FileHandle,
+        source: &str,
+        destination: &str,
+        acknowledge: impl FnOnce() -> bool,
+    ) -> Result<(), FsError> {
+        let (mount, local_handle) = self.unpack_handle(handle)?;
+        let (source_mount, source) = self.resolve_mount(source)?;
+        let (destination_mount, destination) = self.resolve_mount_for_create(destination)?;
+        if source_mount != mount || destination_mount != mount {
+            return Err(FsError::BadHandle);
+        }
+        match &mut self.mounts[mount].as_mut().ok_or(FsError::BadHandle)?.fs {
+            FsNode::Ram(fs) => fs.publish_runtime_if(local_handle, source, destination, acknowledge),
+            FsNode::Fat(_) => Err(FsError::Unsupported),
+        }
+    }
+
+    /// Borrow exactly one data page from a sealed runtime inode. The borrow
+    /// does not grant authority to keep the page address after closing the
+    /// handle or to install a writable mapping.
+    pub fn sealed_file_page(
+        &self,
+        handle: FileHandle,
+        offset: usize,
+    ) -> Result<&[u8; sunlight_mm::PAGE_SIZE], FsError> {
+        let (mount, local_handle) = self.unpack_handle(handle)?;
+        match &self.mounts[mount].as_ref().ok_or(FsError::BadHandle)?.fs {
+            FsNode::Ram(fs) => fs.sealed_file_page(local_handle, offset),
+            FsNode::Fat(_) => Err(FsError::Unsupported),
+        }
+    }
+
+    pub fn tmpfs_resources(&self, handle: FileHandle) -> Option<(usize, usize, usize)> {
+        let (mount, _) = self.unpack_handle(handle).ok()?;
+        match &self.mounts[mount].as_ref()?.fs {
+            FsNode::Ram(fs) => {
+                let (bytes, inodes) = fs.usage();
+                Some((inodes, bytes / sunlight_mm::PAGE_SIZE, fs.metadata_frames()))
+            }
+            FsNode::Fat(_) => None,
+        }
+    }
+
+    /// Withdraw exactly the named sealed inode, preserving already open handles.
+    pub fn retire_runtime_if(&mut self, handle: FileHandle, name: &str,
+        acknowledge: impl FnOnce() -> bool) -> Result<(), FsError> {
+        let (mount, local_handle) = self.unpack_handle(handle)?;
+        let (named_mount, name) = self.resolve_mount(name)?;
+        if named_mount != mount {
+            return Err(FsError::BadHandle);
+        }
+        match &mut self.mounts[mount].as_mut().ok_or(FsError::BadHandle)?.fs {
+            FsNode::Ram(fs) => fs.retire_runtime(local_handle, name, acknowledge),
+            FsNode::Fat(_) => Err(FsError::Unsupported),
+        }
+    }
+
     fn prepare_private_publication<'a>(
         &mut self, old_path: &'a str, new_path: &'a str, uid: u32, gid: u32,
         mode: u16, replace: bool,

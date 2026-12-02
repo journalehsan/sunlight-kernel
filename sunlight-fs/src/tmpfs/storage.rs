@@ -166,6 +166,13 @@ impl TmpfsInode {
     pub fn allocated_pages(&self) -> usize {
         self.pages.len
     }
+
+    pub(super) fn file_page(&self, offset: usize) -> Result<&[u8; PAGE_SIZE], FsError> {
+        if offset % PAGE_SIZE != 0 || offset >= self.size {
+            return Err(FsError::InvalidPath);
+        }
+        Ok(unsafe { &*self.pages.data_ptr(offset / PAGE_SIZE).cast() })
+    }
     pub fn read_at(&self, offset: usize, buffer: &mut [u8]) -> Result<usize, FsError> {
         if self.mode & mode::S_IFDIR != 0 {
             return Err(FsError::IsDir);

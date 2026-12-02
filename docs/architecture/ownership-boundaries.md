@@ -91,3 +91,15 @@ remaining kernel namespace read for executable acquisition. The kernel
 still loads immutable embedded images; mutable acquisition uses the existing
 authenticated service route. Strict ownership and guarded boot remain open
 gates while the other legacy consumers and early FAT accesses remain.
+
+[HELIOS-QT-14](../apps/helios-qt-runtime-generation.md) adds a local Ring 3
+VFS primitive for publishing a sealed tmpfs inode. The VFS owns publication,
+name resolution and descriptor retention. Release publication authorization
+and generation-specific VM retention are outstanding; no new Ring 0
+filesystem or deployment owner is introduced.
+
+[HELIOS-QT-15](../apps/helios-qt-authenticated-publication.md) connects the
+bootstrap init image to sealed publication through the authenticated file
+channel. Ring 3 selects the release resource and verifies the staged inode
+against its pinned digest. The kernel authenticates the bootstrap caller,
+descriptor authority and completion. VM generation retention remains open.

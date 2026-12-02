@@ -1,0 +1,174 @@
+{
+  "milestone": "HELIOS-QT-05",
+  "status": "PARTIAL",
+  "evidence_root": "target/helios-qt-05",
+  "runtime": "Alpine 3.24; Qalculate Qt 5.11.0; Qt 6.11.1; musl 1.2.6-r3",
+  "release_replay": "reconfirm/serial.log",
+  "exact_reap_replay": "final/serial.log",
+  "artifacts": "artifact-sha256.log",
+  "fixture": {
+    "status": "PASS",
+    "rebuild_identical": true,
+    "elf": "fixture.readelf",
+    "needed": "libqt05.so",
+    "runpath": "$ORIGIN",
+    "exit_status": 42,
+    "checks": [
+      "constructor",
+      "cross-DSO call",
+      "initialized data",
+      "BSS",
+      "data symbol relocation",
+      "destructor",
+      "VFS-backed R/RX/R/RW mappings",
+      "RELRO sealed read-only"
+    ],
+    "missing_library": {
+      "status": "PASS",
+      "exit_status": 127,
+      "diagnostic": "Error loading shared library libqt05.so: No such file or directory (needed by /mnt/nodso/dsoprobe)"
+    }
+  },
+  "qalculate": {
+    "status": "PARTIAL",
+    "guest_path": "/mnt/qt/qalculate-qt",
+    "LD_LIBRARY_PATH": "/mnt/qt/lib",
+    "first_configured_attempt": {
+      "status": "FAIL",
+      "reason": "1 MiB service-backed private mmap cap",
+      "evidence": "candidate/with-library-path/serial.log"
+    },
+    "libQt6Gui": {
+      "status": "PASS",
+      "scope": "guest resolution, file mappings and fixed anonymous BSS only",
+      "identity": "staged file length and all PT_LOAD offsets and spans",
+      "mappings": [
+        [
+          "R",
+          0,
+          9748480,
+          9668472
+        ],
+        [
+          "RX",
+          1126400,
+          7045120,
+          7045120
+        ],
+        [
+          "R",
+          8171520,
+          1294336,
+          1294336
+        ],
+        [
+          "RW",
+          9465856,
+          282624,
+          202616
+        ]
+      ],
+      "columns": [
+        "protection",
+        "file_offset",
+        "span_bytes",
+        "file_bytes"
+      ],
+      "anonymous_bss_bytes": 81920
+    },
+    "startup": {
+      "status": "FAIL",
+      "exit_status": 127
+    },
+    "first_remaining_blocker": {
+      "status": "BLOCKED",
+      "soname": "libgallium-26.1.6.so",
+      "needed_by": [
+        "libEGL.so.1",
+        "libGL.so.1"
+      ],
+      "requested_bytes": 45821952,
+      "limit_bytes": 16777216,
+      "errno": "ENOMEM",
+      "elf": "gallium.readelf"
+    },
+    "complete_relocation": "NOT_RUN",
+    "tls_threads_futex": "NOT_RUN",
+    "qt_initialization": "NOT_RUN",
+    "wayland_plugin": "NOT_RUN",
+    "sunlight_display_window": "NOT_RUN",
+    "screenshot": null
+  },
+  "settlement": {
+    "status": "PASS",
+    "instrumented_pids": {
+      "qalculate": 37,
+      "unchanged_probe": 40,
+      "positive_fixture": 41,
+      "negative_fixture": 42
+    },
+    "owned_frames_remaining": 0,
+    "regions_remaining": 0,
+    "root_reclaimed": true,
+    "stack_live": false,
+    "cleanup_pending": false,
+    "qalculate_user_frames_reaped": 16308,
+    "qalculate_page_tables_reaped": 43,
+    "pre_s5_descriptions": 0,
+    "pre_s5_refs": 0,
+    "retained_dma_bytes_per_parent": 20480,
+    "qemu_exit_status": 0,
+    "fat_readonly_checks": "PASS"
+  },
+  "regressions": {
+    "ownership_guards": {
+      "status": "PASS",
+      "evidence": [
+        "before-strict.log",
+        "before-no-growth.log",
+        "after-strict.log",
+        "after-no-growth.log"
+      ]
+    },
+    "host": {
+      "status": "PASS",
+      "elf": 14,
+      "helios_abi": 32,
+      "kernel_vm_lifecycle": 228,
+      "vfs_registration_transport": 123,
+      "fd_description": 21,
+      "fat": 16,
+      "evidence": [
+        "reconfirm/host.log",
+        "reconfirm/registration.log",
+        "reconfirm/fd.log"
+      ]
+    },
+    "static_native": {
+      "status": "PASS",
+      "exit_status": 0
+    },
+    "static_helios": {
+      "status": "PASS",
+      "exit_status": 0
+    },
+    "unchanged_musl": {
+      "status": "PASS",
+      "exit_status": 42
+    },
+    "private_mmap_lifecycle": {
+      "status": "PASS",
+      "evidence": "d2b-isolated/serial.log"
+    },
+    "historical_orphan_lifecycle": {
+      "status": "BLOCKED",
+      "ramfs_entries": 659,
+      "ramfs_limit": 647,
+      "guest": "NOT_RUN",
+      "evidence": [
+        "lifecycle-build.log",
+        "lifecycle-count.log"
+      ]
+    }
+  }
+}

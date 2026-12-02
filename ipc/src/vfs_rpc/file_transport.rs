@@ -45,6 +45,8 @@ pub const SYNC: u64 = 26;
 pub const READ_DIRECTORY_FD: u64 = 27;
 pub const RESOLVE_PATH: u64 = 28;
 pub const CHMOD: u64 = 29;
+pub const PUBLISH_RUNTIME: u64 = 30;
+pub const RETIRE_RUNTIME: u64 = 31;
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub fn directory_record_len(name_len: usize) -> usize {
@@ -125,7 +127,7 @@ pub const EMPTY: u64 = 1;
 /// the range alone.
 fn is_file_op(op: u64) -> bool {
     (OPEN..=TRANSFER).contains(&op)
-        || matches!(op, PREAD | SYNC | READ_DIRECTORY_FD | PUBLISH_PRIVATE | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
+        || matches!(op, PREAD | SYNC | READ_DIRECTORY_FD | PUBLISH_PRIVATE | PUBLISH_RUNTIME | RETIRE_RUNTIME | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
             | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN) || retained_path(op)
 }
 
@@ -283,6 +285,15 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         return Err(ProtocolError::Encoding);
     }
     match request.op {
+        PUBLISH_RUNTIME | RETIRE_RUNTIME => {
+            if request.token == 0 || request.arg0 == 0 || request.arg1 != 0
+                || request.length != 0 || request.namespace_id != 0
+                || request.namespace_generation != 0 || request.receipt_id != 0
+                || request.receipt_generation != 0 || request.uid != 0 || request.gid != 0
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
         UNMOUNT_STORAGE | INVENTORY_STORAGE | SETTLE_SHUTDOWN => {
             if request.arg0 != 0 || request.arg1 != 0 || request.length != 0
                 || request.namespace_id != 0 || request.namespace_generation != 0
@@ -754,6 +765,7 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
+        PUBLISH_RUNTIME | RETIRE_RUNTIME if reply.result0 != 0 && reply.result1 != 0 && reply.length == 0 => {}
         _ => return Err(ProtocolError::Operation),
     }
     Ok(())

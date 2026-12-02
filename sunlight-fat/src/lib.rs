@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn read_at_honors_offset_across_cluster_boundary() {
-        let data = pattern(2000);
+        let data = pattern(129 * 512);
         let mut builder = FatImageBuilder::new(1);
         builder.add_file(builder.root(), "BIG.BIN", &data);
         let mut image = builder.build();
@@ -104,7 +104,7 @@ mod tests {
         let mut fat = Fat32::mount(MemDisk::new(&mut image)).expect("mount");
         let stat = fat.stat_path(b"/BIG.BIN").expect("stat");
         assert!(!stat.is_dir);
-        assert_eq!(stat.size, 2000);
+        assert_eq!(stat.size as usize, data.len());
 
         // Offset 700 crosses the first cluster boundary (512).
         let mut out = [0u8; 1000];
@@ -114,9 +114,18 @@ mod tests {
         assert_eq!(n, 1000);
         assert_eq!(&out[..], &data[700..1700]);
 
+        // The chain starts at cluster 3. This read follows entries on both
+        // sides of the FAT sector boundary at cluster 128.
+        let offset = 124 * 512 + 400;
+        let n = fat
+            .read_at(stat.first_cluster, stat.size, offset, &mut out)
+            .expect("read_at across FAT sectors");
+        assert_eq!(n, out.len());
+        assert_eq!(&out[..], &data[offset..offset + n]);
+
         // Reading past EOF returns 0 bytes.
         assert_eq!(
-            fat.read_at(stat.first_cluster, stat.size, 2000, &mut out),
+            fat.read_at(stat.first_cluster, stat.size, data.len(), &mut out),
             Some(0)
         );
     }

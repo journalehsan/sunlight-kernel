@@ -766,7 +766,8 @@ fn drain_files(state: &mut State) {
         let before = state.vfs.lock().open_handle_count();
         #[cfg(feature = "vfs-c1e2-test")]
         if let Some(accepted) =
-            state.storage.dispatch(&state.namespace, registration, &frame, debug_log)
+            state.storage.dispatch(&state.namespace, registration, &frame, debug_log,
+                || state.retention.shutdown_files_settled())
         {
             if !accepted {
                 break;
@@ -2201,20 +2202,21 @@ fn unpack_data(msg: &IpcMsg, out: &mut [u8]) {
     }
 }
 
+const TMPFS_CHUNK_BYTES: usize = u128::BITS as usize * sunlight_mm::PAGE_SIZE;
+
+struct TmpfsChunk {
+    base: u64,
+    used: u128,
+}
+
+static TMPFS_CHUNKS: spin::Mutex<Vec<TmpfsChunk>> = spin::Mutex::new(Vec::new());
+
 fn init_tmpfs_pages() {
     use sunlight_mm::PAGE_SIZE;
-    const CHUNK_BYTES: usize = u128::BITS as usize * PAGE_SIZE;
-
-    struct Chunk {
-        base: u64,
-        used: u128,
-    }
-
-    static CHUNKS: spin::Mutex<Vec<Chunk>> = spin::Mutex::new(Vec::new());
-
+    const CHUNK_BYTES: usize = TMPFS_CHUNK_BYTES;
     fn allocate() -> Option<u64> {
         use sunlight_libc::mman::*;
-        let mut chunks = CHUNKS.lock();
+        let mut chunks = TMPFS_CHUNKS.lock();
         if let Some(chunk) = chunks.iter_mut().find(|chunk| chunk.used != u128::MAX) {
             let slot = chunk.used.trailing_ones();
             chunk.used |= 1 << slot;
@@ -2239,11 +2241,14 @@ fn init_tmpfs_pages() {
                 return None;
             }
         };
-        chunks.push(Chunk { base, used: 1 });
+        chunks.push(TmpfsChunk { base, used: 1 });
+        if option_env!("SUNLIGHT_QT18_CENSUS") == Some("1") {
+            debug_log(&alloc::format!("[RUNTIME-POOL] map base={base:#x} pages=128"));
+        }
         Some(base)
     }
     unsafe fn free(address: u64) {
-        let mut chunks = CHUNKS.lock();
+        let mut chunks = TMPFS_CHUNKS.lock();
         let index = chunks
             .iter()
             .position(|chunk| address.wrapping_sub(chunk.base) < CHUNK_BYTES as u64)
@@ -2256,10 +2261,18 @@ fn init_tmpfs_pages() {
         if chunk.used == 0 {
             sunlight_libc::mman::munmap(chunk.base as *mut u8, CHUNK_BYTES)
                 .expect("empty tmpfs chunk must unmap");
+            if option_env!("SUNLIGHT_QT18_CENSUS") == Some("1") {
+                debug_log(&alloc::format!("[RUNTIME-POOL] unmap base={:#x} pages=128", chunk.base));
+            }
             chunks.swap_remove(index);
             if chunks.is_empty() {
                 *chunks = Vec::new();
             }
+        }
+        if option_env!("SUNLIGHT_QT18_CENSUS") == Some("1") {
+            let used: usize = chunks.iter().map(|chunk| chunk.used.count_ones() as usize).sum();
+            let total = chunks.len() * u128::BITS as usize;
+            debug_log(&alloc::format!("[RUNTIME-POOL] after free used={used} free={} total={total}", total - used));
         }
     }
     unsafe fn direct_map(address: u64) -> *mut u8 {

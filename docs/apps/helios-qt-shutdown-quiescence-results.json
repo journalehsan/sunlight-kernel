@@ -1,0 +1,90 @@
+{
+  "phase": "HELIOS-QT-20",
+  "result": "PARTIAL",
+  "evidence_root": "target/helios-qt-20",
+  "diagnosis": {
+    "result": "PASS",
+    "qt19_lifecycle_failure": "target/helios-qt-19/phase-a/serial.log:2959",
+    "undispatched_close_ids": [33206, 33207, 33208, 33209, 33210],
+    "first_refusal": "publish_file rejects SETTLE_SHUTDOWN while CLOSE slots are occupied",
+    "qt19_full_failure_publication_state": "UNKNOWN"
+  },
+  "ordinary_release": {
+    "build": "PASS",
+    "1_vcpu": {
+      "result": "PASS",
+      "serial": "release-up/serial.log",
+      "request_descriptions": 1,
+      "request_references": 1,
+      "final_descriptions": 0,
+      "final_references": 0,
+      "settled_leases": [1, 2],
+      "acpi_s5": true,
+      "qemu_exit": 0
+    },
+    "2_vcpus": "NOT_RUN",
+    "4_vcpus": "NOT_RUN"
+  },
+  "qualification": {
+    "A_pending_read_reply": "PARTIAL",
+    "B_zero_references_pending_closes": {
+      "result": "PARTIAL",
+      "1_vcpu": {
+        "result": "PASS",
+        "serial": "phase-a-up/serial.log:2959",
+        "undispatched_close_ids": [33206, 33207, 33208, 33209, 33210],
+        "settled_leases": [1, 2],
+        "acpi_s5": true,
+        "qemu_exit": 0
+      },
+      "2_vcpus": {
+        "result": "PASS",
+        "serial": "phase-a-2/serial.log:2965",
+        "undispatched_close_ids": [33209, 33210],
+        "settled_leases": [1, 2],
+        "acpi_s5": true,
+        "qemu_exit": 0
+      },
+      "4_vcpus": {
+        "result": "PASS",
+        "serial": "phase-a-4/serial.log:2979",
+        "undispatched_close_ids": [33207, 33208, 33209, 33210],
+        "settled_leases": [1, 2],
+        "acpi_s5": true,
+        "qemu_exit": 0
+      }
+    },
+    "C_request_after_close_acks": {
+      "result": "PARTIAL",
+      "observed_empty_queue_at_request": "full-traced-4/serial.log:4390",
+      "independent_close_ack_census": "NOT_RUN"
+    },
+    "D_intentionally_unresolved": {
+      "result": "PASS",
+      "1_vcpu": {"result": "PASS", "serial": "held-1/serial.log:460"},
+      "2_vcpus": {"result": "PASS", "serial": "held-2/serial.log:467"},
+      "4_vcpus": {"result": "PASS", "serial": "held-4/serial.log:481"}
+    },
+    "E_independent_deferred_progress": "NOT_RUN",
+    "F_matched_full_workload": {
+      "result": "PASS",
+      "untraced_1_vcpu": {"result": "PASS", "serial": "full-untraced-1/serial.log:4183"},
+      "untraced_2_vcpus": {"result": "PASS", "serial": "full-untraced-2/serial.log:4184"},
+      "untraced_4_vcpus": {"result": "PASS", "serial": "full-untraced-4/serial.log:4198"},
+      "traced_1_vcpu": {"result": "PASS", "serial": "full-traced-1/serial.log:4369"},
+      "traced_2_vcpus": {"result": "PASS", "serial": "full-traced-2/serial.log:4376"},
+      "traced_4_vcpus": {"result": "PASS", "serial": "full-traced-4/serial.log:4390"}
+    }
+  },
+  "checks": {
+    "ownership_strict": "PASS",
+    "ownership_no_growth": "PASS",
+    "qt18_preserved_evidence_hashes": "PASS",
+    "kernel_host": {"result": "PASS", "passed": 228},
+    "ipc_host": {"result": "PASS", "passed": 176},
+    "filesystem_host": {"result": "PASS", "passed": 139},
+    "vfs_host": {"result": "FAIL", "passed": 99, "failed": 1, "historical_failure": "boot_root_seed_precedes_registration_and_writable_service_publication"}
+  },
+  "immutable_map_shared": "NOT_RUN",
+  "qalculate": "NOT_RUN"
+}

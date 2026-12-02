@@ -6,8 +6,13 @@ use alloc::{string::String, vec::Vec};
 use core::sync::atomic::{AtomicBool, Ordering};
 use sunlight_ipc::vfs_rpc::file_transport as api;
 
+#[cfg(not(test))]
+pub(crate) use super::file::Error;
+
 pub(crate) type Authority = (AdmissionIdentity, Receipt);
 
+// One active launch may hold an app snapshot and the fixed-size musl runtime.
+const MUSL_INTERPRETER_BYTES: usize = 670_312;
 static BUFFER_LIVE: AtomicBool = AtomicBool::new(false);
 
 pub(crate) struct BufferSlot;
@@ -64,6 +69,7 @@ pub(crate) fn settle(caller: super::Caller) {
 pub(crate) struct Source {
     pub(crate) path: String,
     pub(crate) authority: (AdmissionIdentity, Receipt),
+    pub(crate) application: Option<(String, Vec<u8>)>,
     token: u64,
     bytes: Vec<u8>,
     size: usize,
@@ -77,6 +83,7 @@ impl Source {
         Self {
             path,
             authority,
+            application: None,
             token: 0,
             bytes: Vec::new(),
             size: 0,
@@ -84,6 +91,16 @@ impl Source {
             #[cfg(test)]
             fail_reserve: false,
         }
+    }
+
+    pub(crate) fn select_interpreter(&mut self, path: String, application: Vec<u8>) {
+        self.application = Some((core::mem::replace(&mut self.path, path), application));
+        self.token = 0;
+        self.size = 0;
+    }
+
+    pub(crate) fn launch_path(&self) -> &str {
+        self.application.as_ref().map_or(&self.path, |(path, _)| path)
     }
 
     pub(crate) fn step(
@@ -121,15 +138,19 @@ impl Source {
             }
             self.token = reply.result0;
             self.size = reply.result1 as usize;
-            let slot = BufferSlot::acquire()?;
             #[cfg(test)]
             if self.fail_reserve {
                 return Err(file::Error::Capacity);
             }
+            if self.buffer_slot.is_none() {
+                self.buffer_slot = Some(BufferSlot::acquire()?);
+            }
+            if self.application.is_some() && self.size != MUSL_INTERPRETER_BYTES {
+                return Err(file::Error::Protocol);
+            }
             self.bytes
                 .try_reserve_exact(self.size)
                 .map_err(|_| file::Error::Capacity)?;
-            self.buffer_slot = Some(slot);
             #[cfg(not(test))]
             crate::serial_println!("[EXEC] snapshot={} loader_capacity={} path={}", self.size, self.bytes.capacity(), self.path);
         }
