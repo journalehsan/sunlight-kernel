@@ -956,6 +956,7 @@ fn mapping_error(error: MappingError) -> MmapError {
 }
 
 const MAX_FIXED_ANONYMOUS_PAGES: usize = 1024;
+const MAX_FIXED_SPAN: u64 = 106 * 1024 * 1024;
 
 fn map_fixed_transaction(
     start: u64,
@@ -971,7 +972,7 @@ fn map_fixed_transaction(
     use crate::memory::retirement::{Backing, MappingPage, OWNERS};
     let count = usize::try_from(count).map_err(|_| MmapError::NoMemory)?;
     let max_pages = if populate.is_some() {
-        (service::MAX_FIXED_SPAN / 4096) as usize
+        (MAX_FIXED_SPAN / 4096) as usize
     } else {
         MAX_FIXED_ANONYMOUS_PAGES
     };

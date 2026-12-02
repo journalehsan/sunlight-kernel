@@ -1685,6 +1685,10 @@ pub fn handle_ipc_recv(
         return Err(IpcError::InvalidArgument);
     }
 
+    #[cfg(feature = "cpu_accounting_diag")]
+    if sched.processes[idx].trusted_vfs_service {
+        crate::telemetry::vfs_activity::receive(receiver_pid, false);
+    }
     if let Some((_generation, timeout_endpoint)) = sched.processes[idx].ipc_recv_timeout {
         if timeout_endpoint != endpoint_id {
             return Err(IpcError::InvalidArgument);
@@ -1742,7 +1746,7 @@ pub fn handle_ipc_recv(
         return Ok(msg.msg);
     }
     if let Some(msg) =
-        vfs_registration::take_control_wakeup(&sched.processes[idx], endpoint_id, sched.global_tick)
+        vfs_registration::take_control_wakeup(&sched.processes[idx], endpoint_id, sched.global_tick, true)
     {
         sched.processes[idx].ipc_next_deadline_tick = None;
         sched.set_ipc_recv_deadline(idx, None);
@@ -1772,12 +1776,17 @@ pub fn handle_ipc_try_recv(
         return Err(IpcError::InvalidArgument);
     }
     let Some(msg) = bus.pop_pending(endpoint_id) else {
-        return vfs_registration::take_control_wakeup(
+        let hint = vfs_registration::take_control_wakeup(
             &sched.processes[idx],
             endpoint_id,
             sched.global_tick,
-        )
-        .ok_or(IpcError::WouldBlock);
+            false,
+        );
+        #[cfg(feature = "cpu_accounting_diag")]
+        if hint.is_none() && sched.processes[idx].trusted_vfs_service {
+            crate::telemetry::vfs_activity::receive(receiver_pid, true);
+        }
+        return hint.ok_or(IpcError::WouldBlock);
     };
     set_reply_target(sched, receiver_pid, endpoint_id, msg.call);
     Ok(msg.msg)
@@ -2053,6 +2062,11 @@ pub fn handle_ipc_reply_wait(
         .find(|p| p.pid == server_pid)
         .is_some_and(|p| p.pending_reply_wait.is_some());
 
+    #[cfg(feature = "cpu_accounting_diag")]
+    if server.trusted_vfs_service {
+        crate::telemetry::vfs_activity::receive(server_pid, false);
+    }
+
     if !already_waiting {
         #[cfg(feature = "scheduler_timer_trace")]
         if let Some(idx) = sched
@@ -2088,7 +2102,7 @@ pub fn handle_ipc_reply_wait(
             return Ok(msg.msg);
         }
 
-        if let Some(msg) = vfs_registration::take_control_wakeup(server, endpoint_id, now_tick) {
+        if let Some(msg) = vfs_registration::take_control_wakeup(server, endpoint_id, now_tick, true) {
             server.ipc_endpoint = Some(endpoint_id);
             server.pending_reply_wait = None;
             return Ok(msg);

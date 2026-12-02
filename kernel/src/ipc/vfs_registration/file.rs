@@ -69,6 +69,7 @@ pub(crate) enum FileOperation<'a> {
     PublishPrivate { token: u64, paths: &'a str, replace: bool },
     #[cfg(feature = "vfs_c2j3a_candidate")]
     PublishRuntime { token: u64, artifact: u64 },
+    #[cfg(feature = "vfs_c2j3a_candidate")]
     RetireRuntime { token: u64, generation: u64 },
     Read {
         token: u64,
@@ -181,6 +182,7 @@ impl FileOperation<'_> {
             Self::PublishPrivate { .. } => api::PUBLISH_PRIVATE,
             #[cfg(feature = "vfs_c2j3a_candidate")]
             Self::PublishRuntime { .. } => api::PUBLISH_RUNTIME,
+            #[cfg(feature = "vfs_c2j3a_candidate")]
             Self::RetireRuntime { .. } => api::RETIRE_RUNTIME,
             Self::Read { .. } => api::READ,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
@@ -512,6 +514,7 @@ impl Runtime {
             FileOperation::RetireRuntime { token, generation } => {
                 (api::RETIRE_RUNTIME, *token, *generation, 0, &[][..], None)
             }
+            #[cfg(feature = "vfs_c2j3a_candidate")]
             FileOperation::PublishRuntime { token, artifact } => {
                 (api::PUBLISH_RUNTIME, *token, *artifact, 0, &[][..], None)
             }
@@ -734,6 +737,35 @@ impl Runtime {
         .map_err(|_| Error::Protocol)
     }
 
+    /// Wake readiness and NEXT must select the same work. In-flight
+    /// mutations cannot be pulled again until explicitly made retryable.
+    pub(super) fn pullable_file(&self, registration: Registration) -> Option<usize> {
+        self.file_publications
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, publication)| Some((slot, publication.as_ref()?)))
+            .filter(|(_, publication)| {
+                if publication.identity.registration != registration
+                    || publication.replied
+                    || publication.dispatched
+                {
+                    return false;
+                }
+                #[cfg(feature = "vfs_c2j3a_candidate")]
+                if publication.op == api::SETTLE_SHUTDOWN {
+                    return self
+                        .file_publications
+                        .iter()
+                        .flatten()
+                        .all(|pending| pending.id == publication.id)
+                        && crate::process::fd_table::FdTable::service_description_counts() == (0, 0);
+                }
+                true
+            })
+            .min_by_key(|(_, publication)| publication.id)
+            .map(|(slot, _)| slot)
+    }
+
     pub(super) fn next_file(
         &mut self,
         registration: Registration,
@@ -747,29 +779,10 @@ impl Runtime {
         {
             return Err(Error::Identity);
         }
-        #[cfg(feature = "vfs_c2j3a_candidate")]
-        let shutdown_ready = self.file_publications.iter().flatten()
-            .find(|pending| pending.op == api::SETTLE_SHUTDOWN && !pending.replied)
-            .is_some_and(|shutdown| {
-                self.file_publications.iter().flatten().all(|pending| pending.id == shutdown.id)
-                    && crate::process::fd_table::FdTable::service_description_counts() == (0, 0)
-            });
-        let Some(publication) = self
-            .file_publications
-            .iter_mut()
-            .flatten()
-            .filter(|p| p.identity.registration == registration && !p.replied && !p.dispatched)
-            .filter(|p| {
-                #[cfg(feature = "vfs_c2j3a_candidate")]
-                if p.op == api::SETTLE_SHUTDOWN {
-                    return shutdown_ready;
-                }
-                true
-            })
-            .min_by_key(|p| p.id)
-        else {
+        let Some(slot) = self.pullable_file(registration) else {
             return Ok(None);
         };
+        let publication = self.file_publications[slot].as_mut().unwrap();
         if publication.buffer.len() != api::FRAME_BYTES {
             return Err(Error::Protocol);
         }
@@ -981,6 +994,8 @@ impl Runtime {
             crate::serial_println!("[BOOT-IO] service close acknowledged pid={} epoch={} errno={}",
                 reply.caller.pid, registration.epoch, reply.errno);
         }
+        #[cfg(feature = "cpu_accounting_diag")]
+        crate::telemetry::vfs_activity::completed(reply.caller.pid, reply.op);
         if kernel_origin {
             // No caller owns this terminal result; the reply itself discharges
             // the transfer/close obligation and releases the publication slot.

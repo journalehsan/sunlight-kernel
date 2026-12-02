@@ -707,10 +707,117 @@ pub unsafe fn commit_telemetry_snapshot(snap: &TelemetrySnapshot) {
     TELEMETRY.sequence = seq.wrapping_add(1);
 }
 
+#[cfg(feature = "cpu_accounting_diag")]
+pub(crate) mod vfs_activity {
+    use super::TelemetrySnapshot;
+    use spin::Mutex;
+    use x86_64::instructions::interrupts::without_interrupts;
+
+    #[derive(Clone, Copy)]
+    struct Window {
+        hints: u64,
+        empty_hint: u64,
+        empty_try: u64,
+        bytes: u64,
+        completions: [(u64, u64, u64); 64],
+        ungrouped: u64,
+    }
+
+    impl Window {
+        const ZERO: Self = Self {
+            hints: 0, empty_hint: 0, empty_try: 0, bytes: 0,
+            completions: [(0, 0, 0); 64], ungrouped: 0,
+        };
+    }
+
+    static STATE: Mutex<(Option<usize>, Window)> = Mutex::new((None, Window::ZERO));
+
+    pub fn hint(pid: usize, blocking: bool) {
+        without_interrupts(|| {
+            let mut state = STATE.lock();
+            state.0 = blocking.then_some(pid);
+            state.1.hints += 1;
+        });
+    }
+
+    // The next receive ends the previous hint's drain turn. Successful
+    // retention, stat or file pulls clear the marker before then.
+    pub fn receive(pid: usize, empty_try: bool) {
+        without_interrupts(|| {
+            let mut state = STATE.lock();
+            if state.0 == Some(pid) {
+                state.0 = None;
+                state.1.empty_hint += 1;
+            }
+            state.1.empty_try += u64::from(empty_try);
+        });
+    }
+
+    pub fn copied(pid: usize, bytes: usize, pulled: bool) {
+        without_interrupts(|| {
+            let mut state = STATE.lock();
+            state.1.bytes += bytes as u64;
+            if pulled && state.0 == Some(pid) {
+                state.0 = None;
+            }
+        });
+    }
+
+    pub fn completed(pid: u64, opcode: u64) {
+        without_interrupts(|| {
+            let mut state = STATE.lock();
+            if let Some(row) = state.1.completions.iter_mut()
+                .find(|row| row.2 == 0 || (row.0, row.1) == (pid, opcode))
+            {
+                *row = (pid, opcode, row.2 + 1);
+            } else {
+                state.1.ungrouped += 1;
+            }
+        });
+    }
+
+    pub(super) fn report(snap: &TelemetrySnapshot) {
+        use sunlight_ipc::cpu_accounting::{rate, usage_bp};
+        static mut PREVIOUS: (u64, u32, u64, u64) = (0, 0, 0, 0);
+        // Called exclusively by the BSP telemetry sampler.
+        let (last, pid, generation, runtime) = unsafe { PREVIOUS };
+        let now = snap.sample_time_ns;
+        let dt = now.saturating_sub(last);
+        if dt == 0 {
+            return;
+        }
+        let window = core::mem::replace(&mut STATE.lock().1, Window::ZERO);
+        let Some(task) = snap.procs.iter().find(|p| {
+            p.name.starts_with(b"vfs_server\0") && !p.is_finished_or_cleanup
+        }) else {
+            return;
+        };
+        unsafe { PREVIOUS = (now, task.pid, task.audit_generation, task.cpu_ticks); }
+        if (task.pid, task.audit_generation) != (pid, generation) {
+            return;
+        }
+        let runtime_ns = task.cpu_ticks.saturating_sub(runtime);
+        let completed = window.completions.iter().map(|row| row.2).sum::<u64>() + window.ungrouped;
+        crate::serial_println!("[VFS-ACTIVITY] at_ns={} dt_ns={} runtime_ns={} cores={} cpu_bp={} vfs_wake_hints_per_sec={} vfs_drain_empty_per_sec_try_recv={} vfs_drain_empty_per_sec_blocking={} vfs_transport_bytes_per_sec={} vfs_requests_completed_per_sec={} ungrouped={}",
+            now, dt, runtime_ns, snap.core_count,
+            usage_bp(runtime_ns, dt.saturating_mul(snap.core_count as u64)),
+            rate(window.hints, dt), rate(window.empty_try, dt), rate(window.empty_hint, dt),
+            rate(window.bytes, dt), rate(completed, dt), window.ungrouped);
+        for (client, opcode, count) in window.completions.into_iter().filter(|row| row.2 != 0) {
+            crate::serial_println!("[VFS-ACTIVITY] at_ns={} client_pid={} file_opcode={} completed={} vfs_requests_completed_per_sec={}",
+                now, client, opcode, count, rate(count, dt));
+        }
+        if window.empty_hint != 0 {
+            crate::serial_println!("[VFS-ACTIVITY] warning: {} control hints yielded no NEXT items (work can expire before the drain)", window.empty_hint);
+        }
+    }
+}
+
 /// Opt-in, bounded five-second reports, outside scheduler/PMM locks. Rates
 /// derive from counter deltas, never from the number of log records emitted.
 #[cfg(feature = "cpu_accounting_diag")]
 pub fn report_cpu_sample(snap: &TelemetrySnapshot) {
+    vfs_activity::report(snap);
     use sunlight_ipc::cpu_accounting::{rate, usage_bp};
     static mut PREV: [CpuCounters; MAX_CORES] = [CpuCounters::ZERO; MAX_CORES];
     static mut PIDS: [u32; MAX_PROCESSES] = [0; MAX_PROCESSES];

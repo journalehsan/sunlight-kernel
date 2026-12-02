@@ -7141,6 +7141,8 @@ fn sys_vfs_stat(frame: &mut SyscallFrame) -> u64 {
                         crate::ipc::stat_copy_failed(pid, frame.r8, &mut sched, &caps);
                         return error;
                     }
+                    #[cfg(feature = "cpu_accounting_diag")]
+                    crate::telemetry::vfs_activity::copied(pid, packet.len(), true);
                     0
                 }
                 Ok(None) => api::EMPTY,
@@ -7171,7 +7173,11 @@ fn sys_vfs_stat(frame: &mut SyscallFrame) -> u64 {
             let caps = crate::capability::CAP_BROKER.lock();
             let pid = sched.current_pid();
             match crate::ipc::vfs_complete_stat(pid, frame.r8, reply, &mut sched, &caps) {
-                Ok(()) => 0,
+                Ok(()) => {
+                    #[cfg(feature = "cpu_accounting_diag")]
+                    crate::telemetry::vfs_activity::copied(pid, bytes.len(), false);
+                    0
+                }
                 Err(_) => api::INVALID,
             }
         }
@@ -7263,19 +7269,27 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
                     return error;
                 }
             }
-            let result = {
+            let (_pid, result) = {
                 let mut sched = crate::sched::SCHEDULER.lock();
                 let caps = crate::capability::CAP_BROKER.lock();
                 let pid = sched.current_pid();
-                crate::ipc::vfs_file_control(pid, frame.rdi, frame.r8, bytes, &mut sched, &caps)
+                (pid, crate::ipc::vfs_file_control(pid, frame.rdi, frame.r8, bytes, &mut sched, &caps))
             };
             return match result {
                 Ok(crate::ipc::FileControl::Filled) => match copy_to_user(frame.rsi, bytes) {
-                    Ok(()) => 0,
+                    Ok(()) => {
+                        #[cfg(feature = "cpu_accounting_diag")]
+                        crate::telemetry::vfs_activity::copied(_pid, bytes.len(), true);
+                        0
+                    }
                     Err(error) => error,
                 },
                 Ok(crate::ipc::FileControl::Empty) => file::EMPTY,
-                Ok(crate::ipc::FileControl::Acked) => 0,
+                Ok(crate::ipc::FileControl::Acked) => {
+                    #[cfg(feature = "cpu_accounting_diag")]
+                    crate::telemetry::vfs_activity::copied(_pid, bytes.len(), false);
+                    0
+                }
                 Err(_) => u64::MAX,
             };
         }
@@ -7327,11 +7341,12 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
             Err(_) => u64::MAX,
         };
     }
-    let result = {
+    let (_pid, result) = {
         let sched = crate::sched::SCHEDULER.lock();
         let caps = crate::capability::CAP_BROKER.lock();
-        crate::ipc::vfs_retention_control(
-            sched.current_pid(),
+        let pid = sched.current_pid();
+        (pid, crate::ipc::vfs_retention_control(
+            pid,
             frame.rdi,
             frame.r8,
             if api::has_input(frame.rdi) {
@@ -7341,11 +7356,15 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
             },
             &sched,
             &caps,
-        )
+        ))
     };
     match result {
         Ok(Some(bytes)) => match copy_to_user(frame.rsi, &bytes[..length]) {
-            Ok(()) => 0,
+            Ok(()) => {
+                #[cfg(feature = "cpu_accounting_diag")]
+                crate::telemetry::vfs_activity::copied(_pid, length, frame.rdi == api::NEXT);
+                0
+            }
             Err(error) => {
                 if frame.rdi == api::NEXT {
                     crate::ipc::vfs_registration::spawn::copy_failed(&bytes);
@@ -7354,7 +7373,13 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
             }
         },
         Ok(None) if frame.rdi == api::NEXT => api::EMPTY,
-        Ok(None) => 0,
+        Ok(None) => {
+            #[cfg(feature = "cpu_accounting_diag")]
+            if api::has_input(frame.rdi) {
+                crate::telemetry::vfs_activity::copied(_pid, input.len(), false);
+            }
+            0
+        }
         Err(_) => u64::MAX,
     }
 }

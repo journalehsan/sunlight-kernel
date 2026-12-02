@@ -11,7 +11,6 @@ use sunlight_ipc::vfs_rpc::{file_transport::IO_BYTES, lifecycle::Caller};
 // One pending transaction can stage one private image span. Keep the staging
 // pages out of the kernel heap, which also serves executable acquisition.
 const MAX_SPAN: u64 = 184 * 1024 * 1024;
-pub(super) const MAX_FIXED_SPAN: u64 = 106 * 1024 * 1024;
 static NEXT_FAULT: spin::Mutex<Option<(Caller, u64)>> = spin::Mutex::new(None);
 static PENDING: spin::Mutex<Option<Transaction>> = spin::Mutex::new(None);
 

@@ -16,19 +16,11 @@ impl RemoteRegistration {
 }
 
 impl Runtime {
-    /// Any unreplied file publication (descriptor op or kernel-origin transfer)
-    /// is real work the service must pull. Without this the copied file channel
-    /// would only run when some unrelated wakeup happened to arrive.
-    fn file_ready(&self, registration: Registration) -> bool {
-        self.file_publications.iter().flatten().any(|publication| {
-            publication.identity.registration == registration && !publication.replied
-        })
-    }
-
     fn remote_ready(&self, remote: &RemoteRegistration, now_tick: u64) -> bool {
         remote.control_ready(now_tick)
             || (remote.last_wake_tick != Some(now_tick) && self.stat_ready(remote.registration))
-            || (remote.last_wake_tick != Some(now_tick) && self.file_ready(remote.registration))
+            || (remote.last_wake_tick != Some(now_tick)
+                && self.pullable_file(remote.registration).is_some())
     }
 
     fn wake_owner(&self, process: &crate::process::Process, endpoint: u32, now_tick: u64) -> bool {
@@ -76,10 +68,16 @@ pub(in crate::ipc) fn take_control_wakeup(
     process: &crate::process::Process,
     endpoint: u32,
     now_tick: u64,
+    _blocking: bool,
 ) -> Option<IpcMsg> {
-    RUNTIME
+    let hint = RUNTIME
         .lock()
-        .take_control_wakeup(process, endpoint, now_tick)
+        .take_control_wakeup(process, endpoint, now_tick);
+    #[cfg(feature = "cpu_accounting_diag")]
+    if hint.is_some() {
+        crate::telemetry::vfs_activity::hint(process.pid, _blocking);
+    }
+    hint
 }
 
 fn wake_control_receivers_runtime(runtime: &Runtime, sched: &mut Scheduler, now_tick: u64) {
