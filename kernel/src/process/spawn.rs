@@ -124,6 +124,14 @@ pub fn trusted_service_identity_for_path(path: &str) -> u64 {
     }
 }
 
+pub(crate) fn session_image_identity(sessiond: bool, path: &str) -> u64 {
+    match (sessiond, path) {
+        (true, "/bin/sunlight-vortex-shell") => sunlight_ipc::service_identity::VORTEX_SHELL,
+        (true, "/bin/wayland") => sunlight_ipc::service_identity::WAYLAND,
+        _ => 0,
+    }
+}
+
 const LOCK_PRESENTER_ENTRY_MAGIC: u64 = 0x4C4F_434B_5052_4553;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1701,11 +1709,7 @@ pub(crate) fn spawn_with_session_attachment(
                 process.restrict_account_member_roles();
                 // Only SessionD's embedded Vortex child gets this identity.
                 // Inherited session launches do not authorize preview reads.
-                if path == "/bin/sunlight-vortex-shell"
-                    && sched.current_process().trusted_session_service
-                {
-                    process.service_identity = sunlight_ipc::service_identity::VORTEX_SHELL;
-                }
+                process.service_identity = session_image_identity(sched.current_process().trusted_session_service, path);
             }
             Err(_) => {
                 unsafe {
@@ -1825,6 +1829,13 @@ pub(crate) fn prepare_capability_child(
     // USER, HOME, SHELL). Username resolution from /etc/passwd happens in
     // userspace via VFS; the kernel only knows the uid here.
     process.env = env.unwrap_or_else(|| super::env::EnvMap::with_defaults(uid, ""));
+    if session_image_identity(sched.current_process().trusted_session_service, path) != 0 {
+        if let Some(attachment) = attachment {
+            let reference = attachment.reference();
+            process.env.set("XDG_RUNTIME_DIR", &alloc::format!("/run/user/{uid}"));
+            process.env.set("WAYLAND_DISPLAY", &alloc::format!("wayland-{}-{}", reference.id, reference.epoch));
+        }
+    }
     process.service_lookup_restrictions = service_lookup_restrictions;
 
     let envp_strings = process.env.to_envp();
@@ -2141,6 +2152,7 @@ pub fn embedded_bytes_for_path(path: &str) -> Result<&'static [u8], SpawnError> 
         "/bin/fetch" | "/usr/bin/fetch" => Ok(crate::SUNLIGHT_FETCH_ELF_BYTES),
         // Storage Manager (whitelisted protected FS writes for services such as sunlight-kv).
         "/sbin/sunlight-sm" | "/usr/sbin/sunlight-sm" => Ok(crate::SUNLIGHT_SM_ELF_BYTES),
+        "/bin/wayland" => Ok(crate::WAYLAND_ELF_BYTES),
         // Solar HTTP server with SBSP scripting engine.
         "/sbin/solar" | "/usr/sbin/solar" => Ok(crate::SOLAR_ELF_BYTES),
         // GUI Phase 3+ : Display server (compositor) + eyes tracker demo client.

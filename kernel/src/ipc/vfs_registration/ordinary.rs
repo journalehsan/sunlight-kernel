@@ -24,7 +24,7 @@ pub(crate) enum Launch {
     Capability {
         attachment: Option<LaunchAttachment>,
         tracked: bool,
-        vortex: bool,
+        identity: u64,
     },
 }
 
@@ -262,7 +262,7 @@ pub(crate) fn resume(
         Ok(slot) => {
             let mut launch = launch;
             if let Launch::Capability {
-                attachment, vortex, ..
+                attachment, identity, ..
             } = &mut *launch
             {
                 if let Some(attachment) = attachment.take() {
@@ -271,9 +271,7 @@ pub(crate) fn resume(
                         .expect("session validated under the same guards");
                     let child = &mut sched.processes[slot];
                     child.account_membership = Some(reference);
-                    if *vortex {
-                        child.service_identity = sunlight_ipc::service_identity::VORTEX_SHELL;
-                    }
+                    child.service_identity = *identity;
                 }
             }
             Some(Ok(Progress::Published(slot, launch)))

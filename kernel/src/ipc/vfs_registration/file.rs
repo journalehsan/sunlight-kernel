@@ -26,7 +26,7 @@ pub(super) struct Publication {
     failed: bool,
     woken: bool,
     started_tick: u64,
-    token: u64,
+    pub(super) token: u64,
     compensation: bool,
     writev_fd: Option<i32>,
     executable: bool,
@@ -34,6 +34,73 @@ pub(super) struct Publication {
     buffer: alloc::vec::Vec<u8>,
     observation: Option<(Receipt, alloc::vec::Vec<u8>, [u64; 2])>,
     dispatched: bool,
+    cleanup: Option<Cleanup>,
+    frames: Option<super::physical::Frames>,
+    detached: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cleanup {
+    Reserved,
+    Dispatched,
+    Acquired,
+    Mapped,
+    ReleasePending,
+    AwaitingAcknowledgement,
+}
+
+impl Publication {
+    fn mapping_settled(&self) -> bool {
+        if self.cleanup == Some(Cleanup::Mapped) {
+            return !self.frames.as_ref().expect("mapped backing missing frames").live(self.id);
+        }
+        false
+    }
+    pub(super) fn owns_backing(&self, registration: Registration) -> bool {
+        self.identity.registration == registration && self.cleanup.is_some()
+    }
+
+    fn fail_backing(&mut self) {
+        self.failed = true;
+        self.replied = true;
+        self.woken = false;
+        if self.cleanup == Some(Cleanup::Reserved) {
+            self.cleanup = None;
+        }
+    }
+
+    fn release_backing(&mut self) {
+        if let Some(frames) = self.frames.take() {
+            frames.release(self.id);
+        }
+        let bytes = self.backing_release_frame();
+        self.buffer.copy_from_slice(&bytes);
+        self.cleanup = Some(Cleanup::ReleasePending);
+        self.dispatched = false;
+    }
+
+    fn backing_release_frame(&self) -> [u8; api::FRAME_BYTES] {
+        api::Request {
+            registration: self.identity.registration,
+            caller: self.identity.caller,
+            request_id: self.id,
+            op: api::RELEASE_BACKING,
+            token: 0,
+            arg0: 0,
+            arg1: 0,
+            length: 0,
+            namespace_id: 0,
+            namespace_generation: 0,
+            receipt_id: 0,
+            receipt_generation: 0,
+            directory_generation: 0,
+            uid: 0,
+            gid: 0,
+            payload: &[],
+        }
+        .encode()
+        .expect("reserved backing identity encodes its release")
+    }
 }
 
 impl Publication {
@@ -45,6 +112,8 @@ impl Publication {
 /// One caller-owned file request. Borrowed paths and payloads stay valid only
 /// for the duration of the syscall that admits them.
 pub(crate) enum FileOperation<'a> {
+    #[allow(dead_code)]
+    AcquireBacking { token: u64, offset: u64, length: u64 },
     ObserveMount { path: Option<&'a str> },
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     MutateNamespace { op: u64, flags: u64, anchor: u64, paths: &'a str, storage_admin: bool },
@@ -149,6 +218,7 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c2e_candidate")]
             Self::ReadDirectory { .. } | Self::ResolvePath { .. } => 0,
             Self::Read { token, .. }
+            | Self::AcquireBacking { token, .. }
             | Self::Write { token, .. }
             | Self::Writev { token, .. }
             | Self::Seek { token, .. }
@@ -185,6 +255,7 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c2j3a_candidate")]
             Self::RetireRuntime { .. } => api::RETIRE_RUNTIME,
             Self::Read { .. } => api::READ,
+            Self::AcquireBacking { .. } => api::ACQUIRE_BACKING,
             #[cfg(any(test, feature = "vfs_c2e_candidate", all(debug_assertions, any(feature = "vfs_d1b_test", feature = "vfs_service_private_mmap"))))]
             Self::Pread { .. } => api::PREAD,
             Self::Write { .. } | Self::Writev { .. } => api::WRITE,
@@ -293,8 +364,29 @@ impl Runtime {
     }
 
     fn expire_files(&mut self, now_tick: u64) {
+        for slot in &mut self.file_publications {
+            let Some(publication) = slot.as_mut().filter(|p| p.cleanup.is_some()) else {
+                continue;
+            };
+            if publication.mapping_settled() {
+                publication.release_backing();
+            }
+            if now_tick.wrapping_sub(publication.started_tick) < TIMEOUT_TICKS {
+                continue;
+            }
+            match publication.cleanup {
+                Some(Cleanup::AwaitingAcknowledgement) => {
+                    publication.cleanup = Some(Cleanup::ReleasePending);
+                }
+                Some(Cleanup::Dispatched | Cleanup::Reserved) if !publication.replied => {
+                    publication.fail_backing();
+                }
+                _ => {}
+            }
+        }
         for publication in self.file_publications.iter_mut().flatten() {
-            if !publication.compensation
+            if publication.cleanup.is_none()
+                && !publication.compensation
                 && !publication.replied
                 && now_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS
             {
@@ -331,7 +423,7 @@ impl Runtime {
             // new operation while the service finishes the teardown.
             .position(|p| {
                 p.as_ref()
-                    .is_some_and(|p| p.identity.caller == caller && p.op != api::CLOSE)
+                    .is_some_and(|p| p.identity.caller == caller && p.op != api::CLOSE && !p.detached)
             })
     }
 
@@ -436,6 +528,12 @@ impl Runtime {
             .iter()
             .position(Option::is_none)
             .ok_or(Error::Capacity)?;
+        if operation.op() == api::ACQUIRE_BACKING
+            && self.file_publications.iter().flatten().filter(|p| p.cleanup.is_some()).count()
+                >= api::BACKING_CAPACITY
+        {
+            return Err(Error::Capacity);
+        }
         // Leave request capacity for I/O and publication while protected
         // descriptions reserve their exact CLOSE frames.
         if operation.op() == api::OPEN && operation.private()
@@ -520,6 +618,9 @@ impl Runtime {
             }
             FileOperation::Read { token, length } => {
                 (api::READ, *token, 0, *length as u64, &[][..], None)
+            }
+            FileOperation::AcquireBacking { token, offset, length } => {
+                (api::ACQUIRE_BACKING, *token, *offset, *length, &[][..], None)
             }
             #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::ReadDirectoryFd { token, length } => {
@@ -638,6 +739,9 @@ impl Runtime {
             buffer,
             observation,
             dispatched: false,
+            cleanup: (op == api::ACQUIRE_BACKING).then_some(Cleanup::Reserved),
+            frames: None,
+            detached: false,
         });
         // Completion and teardown cannot observe a published request with an
         // unparked caller: publication and the parking transition are atomic
@@ -696,6 +800,9 @@ impl Runtime {
             writev_fd: None,
             observation: None,
             dispatched: false,
+            cleanup: None,
+            frames: None,
+            detached: false,
             replied: false,
             failed: false,
             woken: true,
@@ -745,10 +852,15 @@ impl Runtime {
             .enumerate()
             .filter_map(|(slot, publication)| Some((slot, publication.as_ref()?)))
             .filter(|(_, publication)| {
-                if publication.identity.registration != registration
-                    || publication.replied
-                    || publication.dispatched
-                {
+                if publication.identity.registration != registration {
+                    return false;
+                }
+                if let Some(cleanup) = publication.cleanup {
+                    return publication.mapping_settled() || cleanup == Cleanup::ReleasePending
+                        || cleanup == Cleanup::Reserved && !publication.replied
+                            && self.registry.active() == Some(registration);
+                }
+                if publication.replied || publication.dispatched {
                     return false;
                 }
                 #[cfg(feature = "vfs_c2j3a_candidate")]
@@ -766,10 +878,20 @@ impl Runtime {
             .map(|(slot, _)| slot)
     }
 
+    #[cfg(test)]
     pub(super) fn next_file(
         &mut self,
         registration: Registration,
         output: &mut [u8; api::FRAME_BYTES],
+    ) -> Result<Option<u64>, Error> {
+        self.next_file_at(registration, output, 0)
+    }
+
+    pub(super) fn next_file_at(
+        &mut self,
+        registration: Registration,
+        output: &mut [u8; api::FRAME_BYTES],
+        now_tick: u64,
     ) -> Result<Option<u64>, Error> {
         if !self
             .remote
@@ -783,12 +905,26 @@ impl Runtime {
             return Ok(None);
         };
         let publication = self.file_publications[slot].as_mut().unwrap();
+        if publication.mapping_settled() {
+            publication.release_backing();
+        }
         if publication.buffer.len() != api::FRAME_BYTES {
             return Err(Error::Protocol);
         }
         output.copy_from_slice(&publication.buffer);
-        publication.dispatched =
-            api::namespace_mutation(publication.op) || matches!(publication.op, api::PUBLISH_STORAGE | api::PUBLISH_PRIVATE);
+        match publication.cleanup {
+            Some(Cleanup::Reserved) => publication.cleanup = Some(Cleanup::Dispatched),
+            Some(Cleanup::ReleasePending) => {
+                publication.cleanup = Some(Cleanup::AwaitingAcknowledgement);
+                publication.started_tick = now_tick;
+                publication.dispatched = true;
+            }
+            _ => {}
+        }
+        if publication.cleanup.is_none() {
+            publication.dispatched = api::namespace_mutation(publication.op)
+                || matches!(publication.op, api::PUBLISH_STORAGE | api::PUBLISH_PRIVATE);
+        }
         let id = publication.id;
         #[cfg(feature = "vfs_c1e10_test")]
         if publication.op == api::PUBLISH_STORAGE {
@@ -805,6 +941,183 @@ impl Runtime {
             }
         }
         Ok(Some(id))
+    }
+
+    fn detach_backing(slot: &mut Option<Publication>) {
+        let publication = slot.as_mut().unwrap();
+        publication.detached = true;
+        match publication.cleanup {
+            None | Some(Cleanup::Reserved) => *slot = None,
+            Some(Cleanup::Acquired) => publication.release_backing(),
+            _ => {}
+        }
+    }
+
+    pub(super) fn backing_copy_failed(&mut self, bytes: &[u8; api::FRAME_BYTES]) {
+        let Ok(request) = api::Request::decode(bytes) else { return };
+        if !matches!(request.op, api::ACQUIRE_BACKING | api::RELEASE_BACKING) {
+            return;
+        }
+        let Some(slot) = self.file_publications.iter_mut().find(|slot| {
+            slot.as_ref().is_some_and(|publication| {
+                publication.id == request.request_id
+                    && publication.identity.registration == request.registration
+                    && publication.identity.caller == request.caller
+            })
+        }) else { return };
+        let publication = slot.as_mut().unwrap();
+        match (request.op, publication.cleanup) {
+            (api::ACQUIRE_BACKING, Some(Cleanup::Dispatched)) => {
+                if publication.detached {
+                    *slot = None;
+                } else if publication.failed {
+                    publication.cleanup = None;
+                } else {
+                    publication.cleanup = Some(Cleanup::Reserved);
+                }
+            }
+            (api::RELEASE_BACKING, Some(Cleanup::AwaitingAcknowledgement)) => {
+                publication.cleanup = Some(Cleanup::ReleasePending);
+            }
+            _ => {}
+        }
+        self.collect_remote();
+    }
+
+    pub(super) fn cancel_backing(
+        &mut self,
+        registration: Registration,
+        caller: Caller,
+        request_id: u64,
+    ) -> Result<(), Error> {
+        let slot = self.file_publications.iter_mut().find(|slot| {
+            slot.as_ref().is_some_and(|publication| {
+                publication.id == request_id
+                    && publication.identity.registration == registration
+                    && publication.identity.caller == caller
+                    && publication.op == api::ACQUIRE_BACKING
+            })
+        }).ok_or(Error::Identity)?;
+        Self::detach_backing(slot);
+        Ok(())
+    }
+
+    fn take_backing(&mut self, slot: usize) -> Option<FileCompletion> {
+        let publication = self.file_publications[slot].as_mut()?;
+        let (errno, result0) = if publication.failed {
+            (5, 0)
+        } else {
+            let reply = api::Reply::decode(&publication.buffer).ok()?;
+            (reply.errno, reply.result0)
+        };
+        let completion = FileCompletion {
+            op: api::ACQUIRE_BACKING,
+            errno,
+            result0,
+            result1: 0,
+            registration_epoch: publication.identity.registration.epoch,
+            payload: alloc::vec::Vec::new(),
+        };
+        publication.detached = true;
+        match publication.cleanup {
+            None => self.file_publications[slot] = None,
+            _ => {}
+        }
+        Some(completion)
+    }
+
+    fn reply_backing(
+        &mut self,
+        reply: api::Reply<'_>,
+        bytes: &[u8; api::FRAME_BYTES],
+        sched: &mut Scheduler,
+    ) -> Result<(), Error> {
+        let slot = self.file_publications.iter_mut().find(|slot| {
+            slot.as_ref().is_some_and(|publication| {
+                publication.id == reply.request_id
+                    && publication.identity.registration == reply.registration
+                    && publication.identity.caller == reply.caller
+                    && publication.op == api::ACQUIRE_BACKING
+            })
+        }).ok_or(Error::Identity)?;
+        let publication = slot.as_mut().unwrap();
+        match publication.cleanup {
+            Some(Cleanup::Dispatched) if reply.op == api::ACQUIRE_BACKING => {
+                if !publication.detached
+                    && sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS
+                {
+                    publication.fail_backing();
+                }
+                publication.cleanup = (reply.errno == 0).then_some(Cleanup::Acquired);
+                if reply.errno == 0 && !publication.detached && !publication.failed {
+                    publication.frames = api::Request::decode(&publication.buffer).ok()
+                        .filter(|_| self.registry.active() == Some(reply.registration))
+                        .and_then(|request| super::physical::Frames::acquire(sched, &request, &reply));
+                    if publication.frames.is_none() {
+                        publication.fail_backing();
+                    }
+                }
+                if reply.errno == 0 && (publication.detached || publication.failed) {
+                    publication.release_backing();
+                } else if publication.detached {
+                    *slot = None;
+                } else if !publication.failed {
+                    publication.buffer.copy_from_slice(bytes);
+                    publication.replied = true;
+                }
+            }
+            Some(Cleanup::AwaitingAcknowledgement | Cleanup::ReleasePending)
+                if reply.op == api::RELEASE_BACKING && publication.dispatched =>
+            {
+                if reply.errno != 0 {
+                    publication.cleanup = Some(Cleanup::ReleasePending);
+                    return Err(Error::Protocol);
+                }
+                if publication.detached {
+                    *slot = None;
+                } else {
+                    publication.cleanup = None;
+                }
+            }
+            _ => return Err(Error::Identity),
+        }
+        self.collect_remote();
+        self.wake_file_callers(sched);
+        Ok(())
+    }
+
+    #[cfg(not(test))]
+    pub(super) fn map_backing(&mut self, identity: AdmissionIdentity, sched: &mut Scheduler, id: u64, qualify_rollback: bool) -> Option<u64> {
+        self.transfer_to_vm(identity, id, |frames|
+            frames.install(&mut sched.current_shared_process_mut().address_space, id, qualify_rollback))
+    }
+
+    fn transfer_to_vm(&mut self, identity: AdmissionIdentity, id: u64,
+        install: impl FnOnce(&mut super::physical::Frames) -> Option<u64>) -> Option<u64> {
+        let publication = self.file_publications.iter_mut().flatten().find(|publication|
+            publication.id == id && publication.identity.caller == identity.caller
+                && publication.identity.registration == identity.registration && publication.detached
+                && !publication.failed && publication.cleanup == Some(Cleanup::Acquired))?;
+        let base = install(publication.frames.as_mut()?)?;
+        publication.cleanup = Some(Cleanup::Mapped);
+        Some(base)
+    }
+
+    pub(super) fn release_backing(
+        &mut self,
+        registration: Registration,
+        caller: Caller,
+        request_id: u64,
+    ) -> Result<(), Error> {
+        let publication = self.file_publications.iter_mut().flatten().find(|publication| {
+            publication.id == request_id
+                && publication.identity.registration == registration
+                && publication.identity.caller == caller
+                && publication.detached
+                && publication.cleanup == Some(Cleanup::Acquired)
+        }).ok_or(Error::Identity)?;
+        publication.release_backing();
+        Ok(())
     }
 
     #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
@@ -864,6 +1177,9 @@ impl Runtime {
         if reply.registration != registration {
             return Err(Error::Identity);
         }
+        if matches!(reply.op, api::ACQUIRE_BACKING | api::RELEASE_BACKING) {
+            return self.reply_backing(reply, bytes, sched);
+        }
         let slot = self
             .file_publications
             .iter()
@@ -894,12 +1210,15 @@ impl Runtime {
             return Err(Error::Identity);
         }
         let publication = self.file_publications[slot].as_ref().unwrap();
+        #[cfg(feature = "vfs_c2j3a_candidate")]
         let bootstrap_expired = matches!(publication.op, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME)
             && (!sched.processes.iter().any(|process| !process.is_exiting()
                 && process.uid == 0 && process_identity(process) == publication.identity.caller
                 && sched.supervision.is_bootstrap(Scheduler::supervision_identity(process)))
                 || self.registry.active() != Some(registration)
                 || sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS);
+        #[cfg(not(feature = "vfs_c2j3a_candidate"))]
+        let bootstrap_expired = matches!(publication.op, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME);
         if bootstrap_expired || publication.private && publication.op != api::CLOSE
             && (self.registry.active() != Some(registration)
                 || !private_caller_live(publication.identity, sched)
@@ -1084,6 +1403,9 @@ impl Runtime {
             observation: None,
             writev_fd: None,
             dispatched: false,
+            cleanup: None,
+            frames: None,
+            detached: false,
             replied: false,
             failed: false,
             woken: false,
@@ -1100,8 +1422,11 @@ impl Runtime {
     pub(super) fn take_file(&mut self, caller: Caller, op: u64) -> Option<FileCompletion> {
         let slot = self.file_publications.iter().position(|p| {
             p.as_ref()
-                .is_some_and(|p| p.identity.caller == caller && p.op == op && p.replied)
+                .is_some_and(|p| p.identity.caller == caller && p.op == op && p.replied && !p.detached)
         })?;
+        if op == api::ACQUIRE_BACKING {
+            return self.take_backing(slot);
+        }
         let publication = self.file_publications[slot].take().unwrap();
         if publication.failed {
             return Some(FileCompletion {
@@ -1198,6 +1523,10 @@ impl Runtime {
             else {
                 continue;
             };
+            if publication.op == api::ACQUIRE_BACKING || publication.cleanup.is_some() {
+                Self::detach_backing(&mut self.file_publications[slot]);
+                continue;
+            }
             if publication.holds_private_close() {
                 // The authenticated file-owner retirement barrier settles
                 // descriptors that the caller did not close explicitly.
@@ -1228,7 +1557,14 @@ impl Runtime {
                 .as_mut()
                 .filter(|p| p.identity.registration == expected)
             {
-                if matches!(publication.op, api::CLOSE | api::TRANSFER) {
+                if publication.op == api::ACQUIRE_BACKING {
+                    if !publication.detached {
+                        publication.fail_backing();
+                    }
+                    if publication.cleanup == Some(Cleanup::Acquired) {
+                        publication.release_backing();
+                    }
+                } else if matches!(publication.op, api::CLOSE | api::TRANSFER) {
                     *slot = None;
                 } else {
                     publication.failed = true;
@@ -1241,7 +1577,7 @@ impl Runtime {
 
     pub(super) fn wake_file_callers(&mut self, sched: &mut Scheduler) {
         for publication in self.file_publications.iter_mut().flatten() {
-            if publication.woken || !publication.replied {
+            if publication.woken || !publication.replied || publication.detached {
                 continue;
             }
             if let Some(idx) = sched
@@ -1483,6 +1819,19 @@ pub(crate) fn file_call(
         return Err(Error::Identity);
     }
     runtime.publish_file(identity, operation, receipt, sched)?;
+    #[cfg(not(test))]
+    if option_env!("SUNLIGHT_QT27_CASE") == Some("faults") && op == api::ACQUIRE_BACKING {
+        static CANCELLED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+        if !CANCELLED.swap(true, core::sync::atomic::Ordering::AcqRel) {
+            let slot = runtime.caller_publication(caller).unwrap();
+            let id = runtime.file_publications[slot].as_ref().unwrap().id;
+            runtime.cancel_backing(identity.registration, caller, id)?;
+            assert!(runtime.file_publications[slot].is_none());
+            sched.processes[idx].state = ProcessState::Running;
+            crate::serial_println!("[QT27] cancelled before dispatch id={id}");
+            return Err(Error::NotReady);
+        }
+    }
     Ok(FileCall::Pending)
 }
 

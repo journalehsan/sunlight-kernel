@@ -47,6 +47,16 @@ pub const RESOLVE_PATH: u64 = 28;
 pub const CHMOD: u64 = 29;
 pub const PUBLISH_RUNTIME: u64 = 30;
 pub const RETIRE_RUNTIME: u64 = 31;
+pub const ACQUIRE_BACKING: u64 = 32;
+pub const RELEASE_BACKING: u64 = 33;
+pub const BACKING_CAPACITY: usize = 32;
+pub const BACKING_PAGES: usize = 64;
+
+pub fn backing_page_count(offset: u64, length: u64) -> Option<usize> {
+    offset.checked_add(length)?;
+    let count = length.div_ceil(4096);
+    (offset % 4096 == 0 && (1..=BACKING_PAGES as u64).contains(&count)).then_some(count as usize)
+}
 pub const DIRECTORY_ENTRY_BYTES: usize = 80;
 
 pub fn directory_record_len(name_len: usize) -> usize {
@@ -128,7 +138,8 @@ pub const EMPTY: u64 = 1;
 fn is_file_op(op: u64) -> bool {
     (OPEN..=TRANSFER).contains(&op)
         || matches!(op, PREAD | SYNC | READ_DIRECTORY_FD | PUBLISH_PRIVATE | PUBLISH_RUNTIME | RETIRE_RUNTIME | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
-            | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN) || retained_path(op)
+            | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN | ACQUIRE_BACKING | RELEASE_BACKING)
+        || retained_path(op)
 }
 
 pub const HEADER_WORDS: usize = 22;
@@ -285,6 +296,18 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         return Err(ProtocolError::Encoding);
     }
     match request.op {
+        ACQUIRE_BACKING | RELEASE_BACKING => {
+            if request.length != 0 || request.namespace_id != 0
+                || request.namespace_generation != 0 || request.receipt_id != 0
+                || request.receipt_generation != 0 || request.uid != 0 || request.gid != 0
+                || (request.op == ACQUIRE_BACKING && (request.token == 0 || request.arg1 == 0
+                    || backing_page_count(request.arg0, request.arg1).is_none()))
+                || (request.op == RELEASE_BACKING
+                    && (request.token != 0 || request.arg0 != 0 || request.arg1 != 0))
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
         PUBLISH_RUNTIME | RETIRE_RUNTIME => {
             if request.token == 0 || request.arg0 == 0 || request.arg1 != 0
                 || request.length != 0 || request.namespace_id != 0
@@ -760,12 +783,15 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
-        TRUNCATE | CLOSE | PUBLISH_PRIVATE | SYNC => {
+        TRUNCATE | CLOSE | PUBLISH_PRIVATE | SYNC | RELEASE_BACKING => {
             if reply.result0 != 0 || reply.result1 != 0 || reply.length != 0 {
                 return Err(ProtocolError::Encoding);
             }
         }
         PUBLISH_RUNTIME | RETIRE_RUNTIME if reply.result0 != 0 && reply.result1 != 0 && reply.length == 0 => {}
+        ACQUIRE_BACKING if reply.result0 == reply.request_id && reply.result1 == 0
+            && (8..=BACKING_PAGES * 8).contains(&reply.length)
+            && reply.length % 8 == 0 && reply.length == reply.payload.len() => {}
         _ => return Err(ProtocolError::Operation),
     }
     Ok(())

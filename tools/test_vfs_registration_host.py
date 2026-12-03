@@ -12,6 +12,55 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE = r'''
 extern crate alloc;
+#[cfg(test)]
+#[macro_export]
+macro_rules! serial_println {
+    ($($args:tt)*) => { let _ = format_args!($($args)*); };
+}
+#[cfg(test)]
+mod memory {
+    #[path = "ACCOUNTING_PATH"]
+    pub mod accounting;
+    #[path = "PMM_PATH"]
+    pub mod pmm;
+}
+#[cfg(test)]
+mod backing_test_vm {
+    use super::memory::pmm::{KernelReservedSpan, PhysicalMemoryManager};
+    use std::{cell::RefCell, collections::BTreeMap};
+    pub type Frame = x86_64::PhysAddr;
+    thread_local! {
+        pub static LIVE_VIEW: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+        pub static BEFORE_RETAIN: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::new(None);
+        static VM: RefCell<(PhysicalMemoryManager, BTreeMap<u64, Frame>)> = {
+            let mut pmm = PhysicalMemoryManager::new();
+            let entry = limine::memmap::Entry { base: 0, length: 128 * 4096,
+                type_: limine::memmap::MEMMAP_USABLE };
+            unsafe { pmm.init(&[&entry], KernelReservedSpan { phys_start: 0, phys_end: 0, frame_count: 0 }); }
+            RefCell::new((pmm, BTreeMap::new()))
+        };
+    }
+    pub fn resolve(process: &crate::sched::Process, address: u64) -> Option<Frame> {
+        if address == 0xf000 { return None; }
+        VM.with_borrow_mut(|(pmm, pages)| {
+            if let Some(frame) = pages.get(&address) { return Some(*frame); }
+            let owner = if address == 0xe000 { 0 } else { process.pid as u32 };
+            let frame = pmm.alloc_frame_owned(owner)?;
+            pages.insert(address, frame);
+            Some(frame)
+        })
+    }
+    pub fn retain(owner: u32, frames: &[Frame], _: u64) -> bool {
+        if let Some(hook) = BEFORE_RETAIN.take() { hook(); }
+        VM.with_borrow_mut(|(pmm, _)| pmm.retain_backing_frames(owner, frames))
+    }
+    pub fn release(frames: &[Frame], _: u64) {
+        VM.with_borrow_mut(|(pmm, _)| pmm.release_backing_frames(frames));
+    }
+    pub fn count() -> usize {
+        VM.with_borrow(|(pmm, _)| pmm.backing_reference_count())
+    }
+}
 // Mounted filesystems belong to the host harness, never kernel test boot code.
 fn mounted_namespace() -> sunlight_vfs_server::directory::DirectoryNamespace {
     let mut fs = sunlight_fs::Vfs::new();
@@ -319,12 +368,15 @@ def main():
             '[package]\nname = "vfs-registration-host"\nversion = "0.0.0"\n'
             'edition = "2021"\n[workspace]\n[features]\nvfs_c2e_candidate = []\n[dependencies]\nspin = "0.9"\n'
             f'sunlight-ipc = {{ path = "{ROOT / "ipc"}" }}\n'
+            'x86_64 = { version = "0.15", default-features = false }\nlimine = "0.6"\n'
             f'sunlight-elf = {{ path = "{ROOT / "sunlight-elf"}" }}\n'
             f'sunlight-fs = {{ path = "{ROOT / "sunlight-fs"}" }}\n'
             f'sunlight-mm = {{ path = "{ROOT / "sunlight-mm"}", features = ["testutil"] }}\n'
             f'sunlight-vfs-server = {{ path = "{ROOT / "services/vfs_server"}", features = ["vfs-c2e-candidate"] }}\n'
             f'sunlight-compat-linux = {{ path = "{ROOT / "compat-linux"}" }}\n')
         (work / 'src/lib.rs').write_text(SOURCE.replace(
+            'ACCOUNTING_PATH', str(ROOT / 'kernel/src/memory/accounting.rs')).replace(
+            'PMM_PATH', str(ROOT / 'kernel/src/memory/pmm.rs')).replace(
             'ADAPTER_PATH', str(ROOT / 'kernel/src/ipc/vfs_registration.rs')).replace(
             'RESOURCES_PATH', str(ROOT / 'kernel/src/ipc/vfs_resources.rs')).replace(
             'DELIVERY_PATH', str(ROOT / 'kernel/src/capability/delivery.rs')).replace(
@@ -334,7 +386,7 @@ def main():
         subprocess.run([
             'cargo', 'test', '--manifest-path', str(work / 'Cargo.toml'),
             '--target', 'x86_64-unknown-linux-gnu', '--target-dir', str(target), '--offline',
-            '--features', 'vfs_c2e_candidate',
+            '--features', 'vfs_c2e_candidate', '--', '--test-threads=1',
         ], cwd=ROOT, check=True, timeout=120)
 
 

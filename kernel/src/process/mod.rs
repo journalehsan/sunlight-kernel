@@ -82,6 +82,7 @@ pub struct LinuxProcessState {
     pub brk_base: u64,
     pub brk_current: u64,
     pub poll_wake_tick: Option<u64>,
+    pub poll_deadline_ns: Option<u64>,
     pub pselect_deadline_ns: Option<u64>,
     /// (eventfd pool index, required write value, waiting to write).
     pub eventfd_wait: Option<(u32, u64, bool)>,
@@ -103,6 +104,7 @@ impl LinuxProcessState {
             brk_base: 0,
             brk_current: 0,
             poll_wake_tick: None,
+            poll_deadline_ns: None,
             pselect_deadline_ns: None,
             eventfd_wait: None,
             pipe_wait: None,

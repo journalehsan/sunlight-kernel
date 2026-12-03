@@ -746,6 +746,7 @@ pub static INITRAMFS: &[RamEntry] = &[
     // The kernel only supplies this fixture alias in an explicit runtime test image.
     RamEntry::file("/bin/storage-unprivileged", 0, 0, mode::FILE_755, b"#!/kernel/storage-unprivileged\n"),
     RamEntry::dir("/run", 0, 0, mode::DIR_755),
+    RamEntry::dir("/run/user", 0, 0, mode::DIR_755),
     RamEntry::dir("/state", 0, 0, mode::DIR_755),
     RamEntry::dir("/state/sunlightd", 0, 0, mode::DIR_700),
     RamEntry::dir("/state/sunlight-kv", 0, 0, mode::DIR_700),

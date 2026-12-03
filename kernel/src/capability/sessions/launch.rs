@@ -13,6 +13,7 @@ pub(crate) struct LaunchAttachment {
 }
 
 impl LaunchAttachment {
+    pub(crate) fn reference(&self) -> SessionRef { self.reference }
     #[cfg(all(debug_assertions, feature = "session_launch_test"))]
     pub(crate) fn with_test_failure(mut self, stage: u8) -> Self {
         self.test_failure = stage;

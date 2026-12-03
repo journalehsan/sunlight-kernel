@@ -9,7 +9,10 @@ use std::{
     collections::HashMap,
     sync::atomic::{AtomicU64, Ordering},
 };
-use sunlight_ipc::{endpoint_create, ipc_recv, ipc_reply_and_wait, nameserver_register, IpcMsg};
+use sunlight_ipc::{
+    endpoint_create, ipc_complete_deferred_reply, ipc_defer_reply, ipc_recv, ipc_reply_result,
+    nameserver_register, IpcMsg,
+};
 
 /// Kernel endpoint queue depth for the docserv endpoint
 /// (`kernel/src/ipc/mod.rs::ENDPOINT_QUEUE_CAPACITY`). Reported so
@@ -189,8 +192,15 @@ pub fn run_native(mut service: DocService) -> Result<()> {
     #[cfg(feature = "native-heap-probe")]
     heap_probe_sample("ready");
     let mut pending: HashMap<u64, Vec<u8>> = HashMap::new();
-    let mut message = ipc_recv(endpoint);
     loop {
+        let message = ipc_recv(endpoint);
+        let token = match ipc_defer_reply() {
+            Ok(token) => token,
+            Err(_) => {
+                let _ = ipc_reply_result(IpcMsg::with_label(ERROR));
+                continue;
+            }
+        };
         service.reap_closed_clients(sunlight_ipc::process_is_alive);
         pending.retain(|&owner, _| sunlight_ipc::process_is_alive(owner));
         service.note_pending_reply_bytes(pending.values().map(Vec::len).sum::<usize>() as u64);
@@ -203,7 +213,9 @@ pub fn run_native(mut service: DocService) -> Result<()> {
         };
         #[cfg(feature = "native-heap-probe")]
         heap_probe_sample("rpc");
-        message = ipc_reply_and_wait(endpoint, reply);
+        if ipc_complete_deferred_reply(token, reply).is_err() {
+            pending.remove(&message.badge);
+        }
     }
 }
 

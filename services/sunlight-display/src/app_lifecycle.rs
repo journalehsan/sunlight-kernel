@@ -61,7 +61,7 @@ impl AppTracker {
         }
     }
 
-    pub fn register_window(&mut self, pid: u64, win_id: u64, app_name: &str, is_desktop: bool) {
+    pub fn register_window(&mut self, pid: u64, win_id: u64, app_name: &str, system_owner: bool) {
         if let Some(app) = self.apps.iter_mut().find(|a| a.pid == pid) {
             app.windows.push(win_id);
             app.state = AppState::Running;
@@ -74,7 +74,7 @@ impl AppTracker {
             return;
         }
 
-        let policy = lifecycle_policy(app_name, is_desktop, pid);
+        let policy = lifecycle_policy(app_name, system_owner, pid);
 
         let mut app = AppInstance {
             app_name: String::from(app_name),

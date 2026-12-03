@@ -7,6 +7,14 @@ use super::accounting::{self, PhysicalMemoryClass};
 const FRAME_SIZE: usize = 4096;
 pub(crate) const MAX_FRAMES: usize = 4 * 1024 * 1024; // 16 GiB (bitmap-tracked region)
 const BITMAP_SIZE: usize = MAX_FRAMES / 8;
+const MAX_BACKING_FRAMES: usize = 64;
+
+#[derive(Clone, Copy)]
+struct BackingReference {
+    frame: usize,
+    count: usize,
+    owner_released: bool,
+}
 
 static mut BITMAP: [u8; BITMAP_SIZE] = [0; BITMAP_SIZE];
 /// Packed: high 8 bits = PhysicalMemoryClass, low 24 bits = owner PID.
@@ -28,6 +36,7 @@ extern "C" {
 
 pub struct PhysicalMemoryManager {
     scan_cursor: usize,
+    backing_references: [Option<BackingReference>; MAX_BACKING_FRAMES],
     #[cfg(feature = "mm2a_test_injection")]
     test_allocations_before_failure: Option<usize>,
 }
@@ -65,6 +74,7 @@ impl PhysicalMemoryManager {
     pub const fn new() -> Self {
         Self {
             scan_cursor: 0,
+            backing_references: [None; MAX_BACKING_FRAMES],
             #[cfg(feature = "mm2a_test_injection")]
             test_allocations_before_failure: None,
         }
@@ -385,12 +395,89 @@ impl PhysicalMemoryManager {
         None
     }
 
-    /// Free a previously allocated frame. Decrements the stored primary class.
+    pub(crate) fn backing_reference_count(&self) -> usize {
+        self.backing_references.iter().flatten().map(|reference| reference.count as usize).sum()
+    }
+
+    /// Retain a batch of private frames. The caller must hold the provider's
+    /// VM identity stable from translation through this call.
+    #[allow(dead_code)]
+    pub(crate) fn retain_backing_frames(&mut self, owner: u32, frames: &[PhysAddr]) -> bool {
+        if owner == PMM_OWNER_KERNEL || frames.is_empty() || frames.len() > MAX_BACKING_FRAMES {
+            return false;
+        }
+        for (index, &address) in frames.iter().enumerate() {
+            if !self.retain_backing_frame(owner, address) {
+                for &retained in frames[..index].iter().rev() {
+                    self.release_backing_frame(retained);
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    fn retain_backing_frame(&mut self, owner: u32, address: PhysAddr) -> bool {
+        if address.as_u64() % FRAME_SIZE as u64 != 0
+            || self.owner_of(address) != Some(owner)
+            || self.class_of(address) != Some(PhysicalMemoryClass::UserPrivate)
+        {
+            return false;
+        }
+        let frame = (address.as_u64() / FRAME_SIZE as u64) as usize;
+        if let Some(reference) = self.backing_references.iter_mut().flatten().find(|r| r.frame == frame) {
+            if reference.owner_released {
+                return false;
+            }
+            let Some(count) = reference.count.checked_add(1) else {
+                return false;
+            };
+            reference.count = count;
+            return true;
+        }
+        let Some(slot) = self.backing_references.iter_mut().find(|slot| slot.is_none()) else {
+            return false;
+        };
+        *slot = Some(BackingReference { frame, count: 1, owner_released: false });
+        true
+    }
+
+    /// The caller releases these references before relinquishing the VFS hold.
+    #[allow(dead_code)]
+    pub(crate) fn release_backing_frames(&mut self, frames: &[PhysAddr]) {
+        for &address in frames.iter().rev() {
+            self.release_backing_frame(address);
+        }
+    }
+
+    fn release_backing_frame(&mut self, address: PhysAddr) {
+        assert_eq!(address.as_u64() % FRAME_SIZE as u64, 0, "unaligned backing release");
+        let frame = (address.as_u64() / FRAME_SIZE as u64) as usize;
+        let slot = self.backing_references.iter_mut().find(|slot| {
+            slot.is_some_and(|reference| reference.frame == frame)
+        }).expect("backing reference must be live");
+        let reference = slot.as_mut().unwrap();
+        reference.count -= 1;
+        if reference.count == 0 {
+            let owner_released = reference.owner_released;
+            *slot = None;
+            if owner_released {
+                self.free_frame(address);
+            }
+        }
+    }
+
+    /// Release the allocation owner. Physical reuse waits for backing references.
     #[allow(dead_code)]
     pub fn free_frame(&mut self, addr: PhysAddr) {
+        let frame = (addr.as_u64() / FRAME_SIZE as u64) as usize;
+        if let Some(reference) = self.backing_references.iter_mut().flatten().find(|r| r.frame == frame) {
+            assert!(!reference.owner_released, "duplicate owner release for retained frame");
+            reference.owner_released = true;
+            return;
+        }
         #[cfg(all(debug_assertions, feature = "kfp2a2_fault_test"))]
         unsafe { kfp_event(addr.as_u64(), true); }
-        let frame = (addr.as_u64() / FRAME_SIZE as u64) as usize;
         if frame < MAX_FRAMES {
             unsafe {
                 let packed = FRAME_OWNER[frame];
@@ -575,6 +662,59 @@ impl PhysicalMemoryManager {
             free_ops,
             alloc_ops.saturating_sub(free_ops)
         );
+    }
+}
+
+#[cfg(test)]
+mod backing_tests {
+    use super::*;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    #[test]
+    fn backing_batch_lifecycle() {
+        let _guard = accounting::TEST_COUNTERS.lock().unwrap();
+        let mut pmm = PhysicalMemoryManager::new();
+        let entry = Entry {
+            base: 0,
+            length: (2 * FRAME_SIZE) as u64,
+            type_: limine::memmap::MEMMAP_USABLE,
+        };
+        unsafe {
+            pmm.init(&[&entry], KernelReservedSpan {
+                phys_start: 0,
+                phys_end: 0,
+                frame_count: 0,
+            });
+        }
+        let owner = 42;
+        let first = pmm.alloc_frame_owned(owner).unwrap();
+        let second = pmm.alloc_frame_owned(owner).unwrap();
+        let batch = [first, second];
+        let invalid = PhysAddr::new(second.as_u64() + 1);
+
+        assert!(!pmm.retain_backing_frames(owner, &[first; MAX_BACKING_FRAMES + 1]));
+        assert!(!pmm.retain_backing_frames(owner, &[first, invalid]));
+        assert!(pmm.backing_references.iter().all(Option::is_none));
+        assert!(pmm.retain_backing_frames(owner, &batch));
+        assert!(pmm.retain_backing_frames(owner, &batch));
+
+        for frame in batch {
+            pmm.free_frame(frame);
+        }
+        assert!(pmm.alloc_frame_owned(owner).is_none());
+        assert!(!pmm.retain_backing_frames(owner, &batch));
+        assert!(catch_unwind(AssertUnwindSafe(|| pmm.free_frame(first))).is_err());
+        assert!(catch_unwind(AssertUnwindSafe(|| pmm.release_backing_frames(&[invalid]))).is_err());
+        pmm.release_backing_frames(&batch);
+        assert!(pmm.alloc_frame_owned(owner).is_none());
+        pmm.release_backing_frames(&batch);
+        assert_eq!(pmm.free_page_count(), 2);
+        assert!(pmm.backing_references.iter().all(Option::is_none));
+        assert!(catch_unwind(AssertUnwindSafe(|| pmm.release_backing_frames(&batch))).is_err());
+        assert_eq!(pmm.alloc_frames_owned(2, owner), Some(first));
+        pmm.free_frame(second);
+        pmm.free_frame(first);
+        assert_eq!(pmm.stats(), (2, 2));
     }
 }
 

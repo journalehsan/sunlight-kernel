@@ -1,5 +1,11 @@
 # Kernel and user-space ownership
 
+The [authenticated desktop Wayland endpoint](../apps/helios-qt-production-wayland.md)
+uses sessiond for service lifetime, VFS for the private runtime directory,
+the ring-3 Wayland process for protocol handling, and display for presentation.
+The kernel authenticates socket admission against the existing Account session
+and embedded service identity.
+
 This source audit covers the November 28, 2026 working tree around
 `d72ff2d3e`, including the VFS changes in progress. The ordinary build refers
 to [`tools/build.sh`](../../tools/build.sh#L171) with its usual options. The
@@ -97,6 +103,18 @@ VFS primitive for publishing a sealed tmpfs inode. The VFS owns publication,
 name resolution and descriptor retention. Release publication authorization
 and generation-specific VM retention are outstanding; no new Ring 0
 filesystem or deployment owner is introduced.
+
+[HELIOS-QT-28](../apps/helios-qt-physical-backing-acquisition.md) retains
+physical frames behind an authenticated sealed-range hold. VFS selects and
+holds the original provider slots. Only the kernel walks the registered
+service image's page tables and takes PMM references; the same publication
+owns those references and the subsequent acknowledged VFS release.
+
+[HELIOS-QT-29](../apps/helios-qt-vm-backing-lifetime.md) transfers the
+acquisition to read-only user mappings. The address-space ledger determines
+when the last range disappears; the kernel then drops the retained frames
+and queues release on the original registration. VFS still owns the sealed
+inode, generation, provider slots and release acknowledgement.
 
 [HELIOS-QT-15](../apps/helios-qt-authenticated-publication.md) connects the
 bootstrap init image to sealed publication through the authenticated file

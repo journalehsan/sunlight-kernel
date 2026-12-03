@@ -8737,7 +8737,8 @@ pub extern "C" fn _start() -> ! {
                             owner_pid,
                             id,
                             window_title_str(&config.title),
-                            is_desktop_window,
+                            is_desktop_window || sunlight_ipc::validate_session_caller(
+                                owner_pid, sunlight_ipc::SESSION_CALLER_WAYLAND),
                         );
                         launch_trace::log_phase_now(
                             trace,

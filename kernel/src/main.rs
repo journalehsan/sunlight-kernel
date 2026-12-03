@@ -130,10 +130,10 @@ static PTY_SERVER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/pty_server");
 static NET_SERVER_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/net_server");
-#[cfg(not(feature = "vfs_c2k2b2_candidate"))]
+#[cfg(not(any(feature = "vfs_c2k2b2_candidate", feature = "document_service")))]
 static SUNLIGHTD_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlightd");
-#[cfg(feature = "vfs_c2k2b2_candidate")]
+#[cfg(any(feature = "vfs_c2k2b2_candidate", feature = "document_service"))]
 static SUNLIGHTD_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sunlightd"));
 static TIMEZONE_SERVICE_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/timezone_service");
@@ -323,6 +323,8 @@ static RUNAS_ELF_BYTES: &[u8] = embedded_service_bytes!("../../target/x86_64-unk
 // Storage Manager (sunlight-sm) for controlled protected writes.
 static SUNLIGHT_SM_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-sm");
+static WAYLAND_ELF_BYTES: &[u8] =
+    embedded_service_bytes!("../../target/x86_64-unknown-none/release/wayland");
 // Solar HTTP server with SBSP scripting engine.
 static SOLAR_ELF_BYTES: &[u8] = embedded_service_bytes!("../../target/x86_64-unknown-none/release/solar");
 // sunlight-sunsay: native Rust proof-of-life binary (std smoke test, Phase 1).

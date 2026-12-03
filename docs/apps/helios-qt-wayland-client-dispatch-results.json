@@ -1,0 +1,37 @@
+{
+  "milestone": "HELIOS-QT-32",
+  "artifact_root": "target/helios-qt-32",
+  "candidate": {
+    "package": "wayland-libs-client-1.25.0-r0",
+    "libwayland_client_sha256_on_disk_and_host": "611dc1178c2369292b74040040dd152b7884a865eccc2c8b74e9eaff3d2f2839",
+    "qalculate_sha256_on_disk_and_host": "28654b15b6ff7cc1cec7e95f0aa7848dd2473f57cbdab819149807d4f68643ac"
+  },
+  "host_integration": {
+    "logs": ["host.log", "host-gdb.log"],
+    "client_runtime": "candidate Alpine loader and DSOs, Linux host compositor",
+    "ppoll": {"number":271,"nfds":1,"fd":3,"events":1,"timespec":null,"sigmask":null,"sigsetsize":8,"result":1,"revents":1},
+    "callback_id":3, "roundtrip":75, "required_globals_mask":7, "exit":0
+  },
+  "reproduction": {
+    "log":"trace/serial.log", "stderr":"trace/roundtrip.ppm", "pid":39,
+    "ppoll_args_hex":["7fffffffeb40","1","0","0","8","0"],
+    "fd":3, "events":1, "initial_ready_count":0, "initial_revents":0,
+    "continuation":{"rip_after_syscall":"800698ca","rewound_rip":"800698c8","rax":0},
+    "response_order":"registry and callback writes after park, before replay",
+    "replayed_syscall":0, "replay_result":0, "revents":0, "dispatch_ret":0,
+    "assertion":"wayland-client.c:2216", "exit":134, "user_frames_reaped":719, "page_tables_reaped":14
+  },
+  "implementation":"poll and ppoll park atomically, preserve syscall number, re-evaluate descriptor_events, preserve absolute finite deadline and supported signal delivery",
+  "qalculate_before_fix":{"log":"trace-qt/serial.log","pid":39,"ppoll_args_hex":["7fffffffe180","1","0","0","8","0"],"fd":3,"events":1,"revents":0,"rip_before_after_hex":["800698ca","800698c8"],"rax_at_park":0,"syscall_after_response":0,"return":0,"exit":134},
+  "unit_tests":{"kernel":241,"ipc":176,"compat_linux":32,"sessiond":27,"display":2,"failures":0},
+  "ownership_guards":{"remaining":0,"growth":0},
+  "native_1vcpu":{"log":"final-1/serial.log","screenshot":"final-1/roundtrip.ppm","roundtrip":5,"globals_mask":7,"wlround_exit":0,"pollwait_exit":0,"independent_frames_verified":2,"unrelated_session_refused":true,"leases_settled":[1,2],"pre_s5_descriptions":0,"pre_s5_refs":0,"retained_dma_per_parent":20480,"acpi_s5":true,"qemu_exit":0},
+  "final_fixture_matrix": {
+    "logs":["final-1/serial.log","final-2/serial.log","final-4/serial.log"],
+    "passed_on_vcpus":[1,2,4],
+    "per_run":{"wlround_frames_tables":[713,14],"pollwait_frames_tables":[687,12],"pollwait_worker_frames_tables":[[0,0],[0,0],[0,0]],"wayland_frames_tables":[2568,13],"wire_client_and_denied_client_frames_tables_each":[523,8],"swap_blocks_and_ipc_cleared_each":[0,0],"leases_settled":[1,2],"retained_dma_each":20480,"pre_s5_refs":0,"pre_s5_descriptions":0,"acpi_s5":true,"qemu_exit":0},
+    "socket_probe":["zero timeout","immediate writable","finite expiration","infinite and finite waits followed by delayed data","two ready descriptors","ignored negative descriptor","POLLNVAL","peer HUP and POLLIN","SIGUSR1 EINTR"]
+  },
+  "qalculate_after_fix":{"log":"final-qt/serial.log","stderr_capture":"final-qt/qt-stderr.ppm","pid":39,"ppoll_number_at_park_and_replay":271,"ppoll_result":1,"revents":1,"dispatch_assertion":"passed","registry_bind":"not individually confirmed","platform_initialization":"failed during shell integration discovery","plugin":"/mnt/qt/plugins/wayland-shell-integration/libxdg-shell.so","mapping_error":"Not supported","backing_op":32,"request":160095,"errno":95,"surface":"not reached","configure_ack":"not reached","buffer":"not reached","qt_frame":"not reached","interactions":"not run","exit":134,"reaped_frames_tables":[76653,161],"swap_blocks":0,"ipc_cleared":0,"leases_settled":[1,2],"retained_dma_per_parent":20480,"pre_s5_descriptions":0,"pre_s5_refs":0,"acpi_s5":true,"qemu_exit":0},
+  "outstanding_debts":["non-root session","nonempty runtime-directory retirement","historical boot-root seed","dynamic exec replacement"]
+}

@@ -1,12 +1,19 @@
 #include <stdint.h>
+#ifdef SUNLIGHT_SESSION_CLIENT
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#endif
 
 enum { WIDTH = 256, HEIGHT = 160, STRIDE = WIDTH * 4 + 16,
        OFFSET = 4096 + 13, POOL = OFFSET + STRIDE * HEIGHT };
 
+#ifndef SUNLIGHT_SESSION_CLIENT
 static const struct {
     uint16_t family;
     char path[38];
 } address = {1, "/sunlight/native-unix/wayland-fixture"};
+#endif
 
 static long syscall6(long number, long arg0, long arg1, long arg2,
                      long arg3, long arg4, long arg5)
@@ -54,12 +61,22 @@ static void capture_log(const char *message)
     capture_native(99, (long)message, length);
 }
 
+#ifndef SUNLIGHT_SESSION_CLIENT
 static void capture_pause(void)
 {
     call(24, 0, 0, 0);
 }
 
 #include "helios-capture-ack.h"
+#else
+static void capture_ack(unsigned frame)
+{
+    if (frame < 3) {
+        capture_log(frame == 1 ? "[WL-CLIENT] capture frame 1\n" : "[WL-CLIENT] capture frame 2\n");
+        hold(2500);
+    }
+}
+#endif
 
 static void transfer(const void *data, unsigned len, int writing)
 {
@@ -169,15 +186,34 @@ static void paint(volatile unsigned char *map, unsigned frame)
     }
 }
 
+#ifdef SUNLIGHT_SESSION_CLIENT
+int main(int argc, char **argv)
+{
+    struct { uint16_t family; char path[108]; } address = {1, ""};
+    const char *directory = getenv("XDG_RUNTIME_DIR"), *display = getenv("WAYLAND_DISPLAY");
+    int negative = argc == 2;
+    require(negative || (directory && display), "[WL-CLIENT] FAIL missing environment\n");
+    int length = negative ? snprintf(address.path, sizeof address.path, "%s", argv[1]) :
+        snprintf(address.path, sizeof address.path, "%s/%s", directory, display);
+    require(length > 0 && (size_t)length < sizeof address.path, "[WL-CLIENT] FAIL address\n");
+#else
 __attribute__((force_align_arg_pointer, noreturn))
 void _start(void)
 {
+#endif
     stream = call(41, 1, 1, 0);
     require(stream >= 0, "[WL-CLIENT] FAIL socket");
     long status;
     long started = call(native(86), 0, 0, 0);
     do {
         status = call(42, stream, (long)&address, sizeof address);
+#ifdef SUNLIGHT_SESSION_CLIENT
+        if (negative) {
+            require(status == -111, "[WL-CLIENT] FAIL unrelated session admission\n");
+            capture_log("[WL-CLIENT] unrelated session refused\n");
+            return 0;
+        }
+#endif
         if (status == 0) break;
         call(24, 0, 0, 0);
     } while (call(native(86), 0, 0, 0) - started < 15000);

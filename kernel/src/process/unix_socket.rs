@@ -25,6 +25,7 @@ struct UnixSocket {
     /// True after `listen` published the path for connection lookup.
     listening: bool,
     allowed_uid: Option<u32>,
+    session: Option<sunlight_ipc::account_session::SessionRef>,
     /// Pending connections as socketpair indices owned by this listener.
     pending: VecDeque<u32>,
     /// Open descriptors (plus queued endpoints) referencing this entry.
@@ -40,6 +41,7 @@ pub fn create() -> u32 {
         path: None,
         listening: false,
         allowed_uid: None,
+        session: None,
         pending: VecDeque::new(),
         refs: 1,
     })
@@ -56,10 +58,12 @@ fn insert(pool: &mut Vec<Option<UnixSocket>>, socket: UnixSocket) -> u32 {
     }
 }
 
-pub fn register_native(path: Vec<u8>, uid: u32) -> Result<u32, u32> {
-    if !path.starts_with(NATIVE_PREFIX) || path.len() == NATIVE_PREFIX.len()
-        || path.contains(&0)
-    {
+pub fn register_native(path: Vec<u8>, uid: u32, session: Option<sunlight_ipc::account_session::SessionRef>) -> Result<u32, u32> {
+    if let Some(reference) = session {
+        if path != alloc::format!("/run/user/{uid}/wayland-{}-{}", reference.id, reference.epoch).as_bytes() {
+            return Err(abi::EACCES);
+        }
+    } else if !path.starts_with(NATIVE_PREFIX) || path.len() == NATIVE_PREFIX.len() || path.contains(&0) {
         return Err(abi::EINVAL);
     }
     let mut pool = SOCKETS.lock();
@@ -70,6 +74,7 @@ pub fn register_native(path: Vec<u8>, uid: u32) -> Result<u32, u32> {
         path: Some(path),
         listening: true,
         allowed_uid: Some(uid),
+        session,
         pending: VecDeque::new(),
         refs: 1,
     }))
@@ -122,7 +127,7 @@ pub fn bind(idx: u32, path: Vec<u8>) -> Result<(), u32> {
     if path.is_empty() {
         return Err(abi::EINVAL);
     }
-    if path.starts_with(NATIVE_PREFIX) {
+    if path.starts_with(NATIVE_PREFIX) || path.starts_with(b"/run/user/") && path.rsplit(|&c| c == b'/').next().is_some_and(|name| name.starts_with(b"wayland-")) {
         return Err(abi::EACCES);
     }
     let mut pool = SOCKETS.lock();
@@ -170,14 +175,14 @@ pub fn listen(idx: u32, backlog: i32) -> Result<(), u32> {
 }
 
 /// Resolve, authorize and enqueue without releasing the name table lock.
-pub fn connect(path: &[u8], uid: u32) -> Result<(u32, u32), u32> {
+pub fn connect(path: &[u8], uid: u32, session: Option<sunlight_ipc::account_session::SessionRef>) -> Result<(u32, u32), u32> {
     let mut pool = SOCKETS.lock();
     let (idx, socket) = pool.iter_mut().enumerate().find_map(|(idx, slot)| {
         let socket = slot.as_mut()?;
         (socket.listening && socket.path.as_deref() == Some(path))
             .then_some((idx, socket))
     }).ok_or(abi::ECONNREFUSED)?;
-    if socket.allowed_uid.is_some_and(|allowed| allowed != uid) {
+    if socket.allowed_uid.is_some_and(|allowed| allowed != uid) || socket.session.is_some() && socket.session != session {
         return Err(abi::ECONNREFUSED);
     }
     if socket.pending.len() >= DEFAULT_BACKLOG {

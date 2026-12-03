@@ -349,9 +349,11 @@ impl Runtime {
     }
 
     fn collect_remote(&mut self) {
+        let publications = &self.file_publications;
         for slot in &mut self.remote {
             if slot.as_ref().is_some_and(|r| {
                 r.retired
+                    && !publications.iter().flatten().any(|p| p.owns_backing(r.registration))
                     && if r.image_retired {
                         // Service-backed objects are gone. Local continuations
                         // retain their bindings until their own terminal cleanup.
@@ -498,6 +500,11 @@ impl Runtime {
         self.namespaces.retire_registration(expected);
         self.pending.retire_service(expected.service());
         self.retire_file_registration(expected);
+        #[cfg(not(test))]
+        if option_env!("SUNLIGHT_QT27_CASE") == Some("withdraw") {
+            let retained = self.file_publications.iter().flatten().filter(|p| p.owns_backing(expected)).count();
+            crate::serial_println!("[QT27] registration retired obligations={retained}");
+        }
         for remote in self.remote.iter_mut().flatten() {
             if remote.registration == expected {
                 remote.retired = true;
@@ -688,6 +695,8 @@ pub(crate) mod spawn;
 pub(crate) mod executable;
 #[path = "vfs_registration/file.rs"]
 mod file;
+#[path = "vfs_registration/physical.rs"]
+mod physical;
 #[cfg(feature = "vfs_c1e1_test")]
 pub(crate) use file::acquire_storage;
 #[cfg(feature = "vfs_c1e2_test")]
@@ -723,6 +732,52 @@ pub(crate) use stat::{
     Error as StatError, StatCall,
 };
 pub(crate) use transport::{control, file_control, initial_cwd, FileControl};
+
+pub(crate) fn backing_copy_failed(
+    bytes: &[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES],
+) {
+    RUNTIME.lock().backing_copy_failed(bytes);
+}
+
+#[allow(dead_code)]
+pub(crate) fn release_backing(
+    registration: Registration, caller: Caller, request_id: u64,
+) -> Result<(), file::Error> {
+    RUNTIME.lock().release_backing(registration, caller, request_id)
+}
+
+#[cfg(all(not(test), feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn map_backing(sched: &mut Scheduler, caps: &CapabilityBroker, id: u64, qualify_rollback: bool) -> Option<u64> {
+    let identity = capture(sched.current_pid(), sched, caps).ok()?;
+    RUNTIME.lock().map_backing(identity, sched, id, qualify_rollback)
+}
+
+#[cfg(all(not(test), feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn backing_obligations() -> usize {
+    RUNTIME.lock().file_publications.iter().flatten().filter(|publication|
+        publication.owns_backing(publication.identity.registration)).count()
+}
+
+#[cfg(all(not(test), feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn pending_backing_descriptor(caller: Caller) -> Option<(u64, u64)> {
+    let runtime = RUNTIME.lock();
+    let publication = runtime.file_publications[runtime.caller_publication(caller)?].as_ref()?;
+    (publication.op == sunlight_ipc::vfs_rpc::file_transport::ACQUIRE_BACKING)
+        .then_some((publication.token, publication.identity.registration.epoch))
+}
+
+#[cfg(all(not(test), feature = "vfs_c2j3a_candidate"))]
+pub(crate) fn release_caller_backing(sched: &Scheduler, caps: &CapabilityBroker, id: u64) -> bool {
+    let Ok(identity) = capture(sched.current_pid(), sched, caps) else { return false };
+    release_backing(identity.registration, identity.caller, id).is_ok()
+}
+
+#[allow(dead_code)]
+pub(crate) fn cancel_backing(
+    registration: Registration, caller: Caller, request_id: u64,
+) -> Result<(), file::Error> {
+    RUNTIME.lock().cancel_backing(registration, caller, request_id)
+}
 
 #[path = "vfs_registration/wakeup.rs"]
 mod wakeup;

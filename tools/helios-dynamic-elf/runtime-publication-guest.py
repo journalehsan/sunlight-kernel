@@ -12,6 +12,11 @@ for name in ("boot", "state", "aux", "vars", "output"):
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--altered", action="store_true")
 mode.add_argument("--retirement", action="store_true")
+mode.add_argument("--linux-mmap", action="store_true")
+mode.add_argument("--qalculate", action="store_true")
+mode.add_argument("--session-wayland", action="store_true")
+mode.add_argument("--session-lifecycle", action="store_true")
+mode.add_argument("--session-roundtrip", action="store_true")
 mode.add_argument("--expect-held-description", action="store_true")
 mode.add_argument("--pre-login-shutdown", action="store_true",
                   help="expect the diagnostic init to shut down after lifecycle cycles")
@@ -21,6 +26,7 @@ parser.add_argument("--cycles", action="store_true")
 parser.add_argument("--probe-count", type=int, choices=range(9), default=8,
                     help="run only this many retirement regression probes before shutdown")
 args = parser.parse_args()
+session_test = args.session_wayland or args.session_lifecycle or args.session_roundtrip
 if args.pre_login_shutdown and not args.cycles:
     parser.error("--pre-login-shutdown requires --cycles")
 args.output.mkdir(parents=True, exist_ok=False)
@@ -57,7 +63,10 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
 
     def type_text(text):
         for char in text:
-            key({" ": "spc", "/": "slash", "-": "minus", ".": "dot", "\n": "ret"}.get(char, char))
+            if char.isupper() or char in "_>":
+                key("shift", {"_": "minus", ">": "dot"}.get(char, char.lower()))
+            else:
+                key({" ": "spc", "/": "slash", "-": "minus", ".": "dot", "=": "equal", "\n": "ret"}.get(char, char))
 
     def wait(marker, timeout=150):
         deadline = time.monotonic() + timeout
@@ -82,7 +91,8 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
             wait("[RUNTIME-CYCLES] complete cycles=100", timeout=900)
             assert serial.read_text(errors="replace").count("[RUNTIME-CYCLES] settled") == 100
         else:
-            wait("[RUNTIME] publication failed" if args.altered else "[RUNTIME] verified resource published")
+            wait("[RUNTIME] publication failed" if args.altered else "[RUNTIME] verified resource published",
+                 timeout=420 if args.linux_mmap or args.qalculate or session_test else 150)
         if args.pre_login_shutdown:
             wait("[VFS-SHUTDOWN] settlement confirmed before ACPI S5")
             assert guest.wait(timeout=20) == 0
@@ -93,6 +103,49 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
         key("ret")
         type_text("root\n")
         wait("[SESSION] switched to F2 GraphicalDesktop")
+        if session_test:
+            import re
+            import sys
+            from PIL import Image
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from helios_wayland_gate import pattern, pixel_hash, PIXEL_HASHES
+            wait("[WAYLAND] ready ", timeout=30)
+            address = re.search(r"\[WAYLAND\] ready (/run/user/[0-9]+/wayland-[0-9]+-[0-9]+)",
+                                serial.read_text(errors="replace")).group(1)
+            key("meta_l", "k")
+            type_text("terminal\n")
+            wait("shell_spawned", timeout=40)
+            time.sleep(2)
+            type_text("/mnt/wlclient\n")
+            for frame in (1, 2):
+                wait(f"[WL-CLIENT] capture frame {frame}", timeout=45)
+                shot = (args.output / f"frame-{frame}.ppm").resolve()
+                request("screendump", filename=str(shot))
+                image = Image.open(shot).convert("RGB")
+                origin = pattern(image, frame)
+                assert origin and pixel_hash(image, origin) == PIXEL_HASHES[False][frame-1]
+            wait("[WL-FIXTURE] SGP close returned")
+            if args.session_roundtrip:
+                type_text("export LD_LIBRARY_PATH=/mnt/qt/lib\n")
+                type_text("/mnt/wlround\n")
+                wait("name='wlround' reason=exit", timeout=120)
+                request("screendump", filename=str((args.output / "roundtrip.ppm").resolve()))
+                type_text("/mnt/pollwait\n")
+                wait("/mnt/pollwait fg pid=", timeout=90)
+                poll_pid = re.search(r"/mnt/pollwait fg pid=(\d+)", serial.read_text(errors="replace")).group(1)
+                wait(f"process_mark_finished pid={poll_pid} name='pollwait'", timeout=90)
+        if args.session_wayland:
+            for setting in ("LD_LIBRARY_PATH=/mnt/qt/lib", "QT_QPA_PLATFORM=wayland",
+                            "QT_QPA_PLATFORM_PLUGIN_PATH=/run", "QT_DEBUG_PLUGINS=1",
+                            "QT_QUICK_BACKEND=software", "WAYLAND_DEBUG=1"):
+                type_text("export " + setting + "\n")
+            type_text("/mnt/qt/qalculate-qt 2> /tmp/qtstderr\n")
+            wait("'qalculate-qt' idx=", timeout=120)
+            wait("name='qalculate-qt' reason=exit", timeout=3000)
+            request("screendump", filename=str((args.output / "qalculate.ppm").resolve()))
+            type_text("cat /tmp/qtstderr\n")
+            time.sleep(2)
+            request("screendump", filename=str((args.output / "qt-stderr.ppm").resolve()))
         key("ctrl", "f1")
         wait("[SESSION] switched to F1 TTY/Login")
         type_text("root")
@@ -100,10 +153,49 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
         key("spc")
         key("ret")
         wait("[TTY-IPC] shell cap lookup succeeded")
-        if args.altered:
+        if session_test:
+            type_text("/mnt/wlclient " + address + "\n")
+            wait("[WL-CLIENT] unrelated session refused")
+            assert "name='wayland' reason=" not in serial.read_text(errors="replace")
+            session_id = address.rsplit("/", 1)[1].split("-")[1]
+            type_text("sunlight-sessionctl logout " + session_id + "\n")
+            wait("[SESSION-FOUNDATION] LOGOUT PASS", timeout=30)
+            type_text("stat " + address.rsplit("/", 1)[0] + "\n")
+            wait("exit: stat " + address.rsplit("/", 1)[0] + " -> 1")
+            if args.session_lifecycle:
+                for command, status in (("/mnt/muslprobe", 42), ("/mnt/dsoprobe", 42),
+                                        ("/mnt/abortcheck default", 134), ("/mnt/abortcheck blocked", 134),
+                                        ("/mnt/abortcheck ignored", 134)):
+                    type_text(command + "\n")
+                    wait(f"exit: {command} -> {status}")
+        elif args.altered:
             for name in ("/run/runtime-resource", "/root/.runtime-resource.stage"):
                 type_text(f"stat {name}\n")
                 wait(f"exit: stat {name} -> 1")
+        elif args.qalculate:
+            type_text("cmp /mnt/qt/plugins/platforms/libqwayland.so /run/libqwayland.so\n")
+            wait("exit: cmp /mnt/qt/plugins/platforms/libqwayland.so /run/libqwayland.so -> 0")
+            for setting in ("LD_LIBRARY_PATH=/mnt/qt/lib", "QT_QPA_PLATFORM=wayland",
+                            "QT_QPA_PLATFORM_PLUGIN_PATH=/run", "QT_DEBUG_PLUGINS=1"):
+                type_text("export " + setting + "\n")
+            launch = "/mnt/qt/qalculate-qt 2> /tmp/qtstderr"
+            type_text(launch + "\n")
+            wait("exit: " + launch + " ->", timeout=3000)
+            type_text("cat /tmp/qtstderr\n")
+            wait("exit: cat /tmp/qtstderr -> 0")
+            request("screendump", filename=str((args.output / "qt-stderr.ppm").resolve()))
+        elif args.linux_mmap:
+            fixture = "/mnt/mapguest /run/runtime-resource"
+            for command, status in ((fixture, 0), (fixture + " exit", 0),
+                                    (fixture + " store", 139), (fixture + " exec", 0)):
+                type_text(command + "\n")
+                wait(f"exit: {command} ->")
+                assert f"exit: {command} -> {status}" in serial.read_text(errors="replace")
+            for command, status in (("/mnt/muslprobe", 42), ("/mnt/dsoprobe", 42),
+                                    ("/mnt/abortcheck default", 134), ("/mnt/abortcheck blocked", 134),
+                                    ("/mnt/abortcheck ignored", 134)):
+                type_text(command + "\n")
+                wait(f"exit: {command} -> {status}")
         elif args.retirement:
             probes = (("/mnt/authdeny", 0), ("stat /run/runtime-resource", 1),
                       ("/mnt/muslprobe", 42), ("/mnt/dsoprobe", 42),
@@ -118,6 +210,15 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
         type_text("shutdown\n")
         wait("[VFS-SHUTDOWN] settlement confirmed before ACPI S5")
         assert guest.wait(timeout=20) == 0
+        if args.session_roundtrip:
+            observed = serial.read_text(errors="replace")
+            for name in ("wlround", "pollwait"):
+                pid = re.search(rf"/mnt/{name} fg pid=(\d+)", observed).group(1)
+                assert f"process_mark_finished pid={pid} name='{name}' reason=exit code=0" in observed, name
+            for lease in (1, 2):
+                assert f"released lease={lease}" in observed
+                assert re.search(rf"pre-S5 parent={lease} status=Vacant .*unresolved=false", observed)
+            assert "pre-S5 descriptions=0 refs=0" in observed and "[ACPI] Writing S5" in observed
     finally:
         if guest.poll() is None:
             guest.terminate()

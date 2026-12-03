@@ -60,6 +60,7 @@ use sunlight_vfs_server::directory::attachment::{RetainedStorage, StorageDevice}
 use sunlight_fs::NullDevice as StorageDevice;
 
 struct State {
+    desktop_runtime: Option<(u64, u64, u32)>,
     #[cfg(feature = "stat-failure-test")]
     stat_failure: stat_failure_probe::Probe,
     // Bound only through the service-only kernel snapshot syscall. Ordinary
@@ -200,6 +201,7 @@ pub extern "C" fn _start() -> ! {
     let namespace = sunlight_vfs_server::directory::DirectoryNamespace::mount_owner(vfs)
         .expect("service mounted namespace ownership");
     let mut state = State {
+        desktop_runtime: None,
         #[cfg(feature = "stat-failure-test")]
         stat_failure: stat_failure_probe::Probe::default(),
         retention: sunlight_vfs_server::runtime::Runtime::new(),
@@ -211,6 +213,9 @@ pub extern "C" fn _start() -> ! {
     };
     #[cfg(feature = "vfs-d2b-test")]
     state.retention.set_fixture_endpoint(ep);
+    if option_env!("SUNLIGHT_QT27_CASE") == Some("withdraw") {
+        sunlight_vfs_server::runtime::qt27_withdraw_endpoint(ep);
+    }
     assert!(alloc::sync::Arc::ptr_eq(
         &state.vfs,
         &state.namespace.shared()
@@ -908,6 +913,26 @@ fn handle_request(state: &mut State, msg: IpcMsg) -> IpcMsg {
         request
     };
     match msg.label {
+        VfsMsg::SESSION_RUNTIME_CREATE | VfsMsg::SESSION_RUNTIME_RETIRE => {
+            if !sunlight_ipc::validate_session_caller(msg.badge, sunlight_ipc::SESSION_CALLER_SESSION_SERVICE) {
+                return error_reply(FsError::PermissionDenied);
+            }
+            let (Ok(uid), Ok(gid)) = (u32::try_from(msg.words[2]), u32::try_from(msg.words[3])) else {
+                return error_reply(FsError::InvalidPath);
+            };
+            let owner = (msg.words[0], msg.words[1], uid);
+            if msg.label == VfsMsg::SESSION_RUNTIME_CREATE && state.desktop_runtime.is_none() {
+                match state.vfs.lock().mkdir(&alloc::format!("/run/user/{uid}"), uid, gid, 0o700) {
+                    Ok(()) => { state.desktop_runtime = Some(owner); ok_reply() }
+                    Err(error) => error_reply(error),
+                }
+            } else if msg.label == VfsMsg::SESSION_RUNTIME_RETIRE && state.desktop_runtime == Some(owner) {
+                match state.vfs.lock().retire_session_directory(uid) {
+                    Ok(()) => { state.desktop_runtime = None; ok_reply() }
+                    Err(error) => error_reply(error),
+                }
+            } else { error_reply(FsError::Busy) }
+        }
         VfsMsg::AUTHORIZE_EXEC => match decoded_path(&msg.words) {
             Some(path)
                 if msg.cap_count == 1
@@ -1251,6 +1276,7 @@ fn write_handle(state: &mut State, raw: FileHandle, offset: usize, buf: &[u8]) -
 // change the directory chain that grants the staging operation its scope.
 fn protected_mutation(path: &str) -> bool {
     matches!(path, "/" | "/etc" | "/etc/sunlight")
+        || path == "/run/user" || path.starts_with("/run/user/")
         || sunlight_ipc::vfs_rpc::file_transport::private_child(path)
 }
 

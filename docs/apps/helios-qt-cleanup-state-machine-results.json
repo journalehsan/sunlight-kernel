@@ -1,0 +1,66 @@
+{
+  "milestone": "HELIOS-QT-26",
+  "implementation": {
+    "status": "PASS",
+    "backing_record_capacity": 32,
+    "publication_pool_capacity": 64,
+    "settlement": "Exact authenticated release acknowledgement; a definitive acquisition refusal creates no hold.",
+    "registration_retirement": "Preserves unresolved records. Replacement registrations cannot settle them."
+  },
+  "integration": {
+    "status": "PASS",
+    "environment": "Host test harness using the production kernel adapter and VFS service dispatcher",
+    "exchange": "Retained a sealed range, closed its source descriptor, retired its caller, acknowledged release, verified baseline handle count, and replayed release without changing that count."
+  },
+  "verification": {
+    "direct_transport_and_integration": {
+      "command": "python3 tools/test_vfs_registration_host.py",
+      "status": "PASS",
+      "passed": 130,
+      "failed": 0,
+      "new_tests": 7,
+      "coverage": [
+        "Capacity exhaustion before dispatch",
+        "Normal acquisition and acknowledged release",
+        "Cancellation before dispatch",
+        "Cancellation after dispatch",
+        "Caller retirement followed by late completion",
+        "Timeout followed by late completion and release before caller resumes",
+        "Duplicate acquisition completion",
+        "Temporary release failure, failed copy, and acknowledgement timeout",
+        "Duplicate acknowledgement",
+        "Registration retirement with unresolved ownership",
+        "Final exact settlement and rejection of a replacement registration"
+      ]
+    },
+    "file_codec": {
+      "command": "cargo test --offline -p sunlight-ipc --lib --target x86_64-unknown-linux-gnu vfs_rpc::file_transport",
+      "status": "PASS",
+      "passed": 11
+    },
+    "ownership_check": {
+      "command": "python3 tools/audit_vfs_cutover.py --check",
+      "status": "PASS",
+      "remaining": 0
+    },
+    "ownership_no_growth": {
+      "command": "python3 tools/audit_vfs_cutover.py --no-growth",
+      "status": "PASS",
+      "new": 0
+    },
+    "ordinary_kernel_check": {
+      "command": "cargo check --offline -p sunlight-kernel",
+      "status": "PASS"
+    },
+    "candidate_kernel_check": {
+      "command": "cargo check --offline -p sunlight-kernel --features vfs_c2j3a_candidate",
+      "status": "PASS"
+    }
+  },
+  "native_qualification": {
+    "status": "NOT_RUN",
+    "reason": "Outside this milestone"
+  },
+  "commit": "NOT_CREATED",
+  "push": "NOT_RUN"
+}

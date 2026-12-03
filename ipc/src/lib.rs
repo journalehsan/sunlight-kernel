@@ -270,6 +270,7 @@ pub mod service_identity {
     /// Kernel-provenance identity of the embedded hardware keyboard driver.
     pub const KEYBOARD: u64 = super::name_to_u64("keyboard");
     pub const VORTEX_SHELL: u64 = super::name_to_u64("vortex-shell");
+    pub const WAYLAND: u64 = super::name_to_u64("wayland");
     /// Key for the TLS/network service (`sunlight-tls`).
     pub const TLS: u64 = super::name_to_u64("sunlight-tls");
     /// Key for the authentication broker (`sunlight-uac`).
@@ -1501,6 +1502,8 @@ pub mod VfsMsg {
     /// One-use delegated read/execute policy check; path words[0..4), cap[0].
     /// Does not open a file, spawn a process, or change credentials.
     pub const AUTHORIZE_EXEC: u64 = 17;
+    pub const SESSION_RUNTIME_CREATE: u64 = 18;
+    pub const SESSION_RUNTIME_RETIRE: u64 = 19;
     pub const DATA_SHARED: u64 = 31; // large read reply carries cap in caps[0]
 }
 
@@ -2361,6 +2364,7 @@ pub const SESSION_CALLER_SESSION_SERVICE: u64 = 2;
 /// Kernel-attested embedded PS/2 input driver.
 pub const SESSION_CALLER_KEYBOARD_SERVICE: u64 = 3;
 pub const SESSION_CALLER_VORTEX_SHELL: u64 = 4;
+pub const SESSION_CALLER_WAYLAND: u64 = 5;
 pub const SESSION_PROTOCOL_VERSION: u16 = 1;
 pub const SESSION_ENDPOINT: &str = "sunlight.session.v1";
 pub const SESSION_COMPONENT_APP_ID_MAX: usize = 32;
@@ -2588,6 +2592,7 @@ impl SessionAction {
 
 #[allow(non_snake_case)]
 pub mod SessionMsg {
+    pub const WAYLAND_READY: u64 = 0xC123;
     /// Read-only active graphical identity; never returns a closed session.
     pub const SESSION_CURRENT_IDENTITY: u64 = 0xC121;
     /// TTY-only login: words[0] is the tab id (0..255), caps[0] the

@@ -183,6 +183,17 @@ pub struct ReclaimStats {
 pub(crate) type CreatedMappingTables = [Option<(*mut PageTableEntry, PhysAddr)>; 3];
 
 impl AddressSpace {
+    pub(crate) fn immutable_region_count() -> usize {
+        REGION_LEDGERS.lock().iter().map(|slot| (0..slot.ledger.len()).filter(|&index|
+            slot.ledger.record_at(index).is_some_and(|region| matches!(region.backing, RegionBacking::Immutable(_))))
+            .count()).sum()
+    }
+    pub(crate) fn immutable_view_live(handle: SharedAddressSpaceHandle, id: u64) -> bool {
+        let slots = REGION_LEDGERS.lock();
+        let slot = &slots[handle.ledger.slot as usize];
+        slot.identity == handle.identity && (0..slot.ledger.len()).any(|index|
+            slot.ledger.record_at(index).is_some_and(|region| region.backing == RegionBacking::Immutable(id)))
+    }
     /// Create a new address space, copying kernel higher-half mappings.
     /// SAFETY: `hhdm_offset` must be the correct HHDM base.
     pub unsafe fn new(pmm: &mut PhysicalMemoryManager, hhdm_offset: VirtAddr) -> Self {
@@ -1483,6 +1494,18 @@ impl AddressSpace {
         pmm: &mut crate::memory::pmm::PhysicalMemoryManager,
         hhdm_offset: VirtAddr,
     ) -> Result<VirtAddr, crate::memory::shared::SharedMemError> {
+        self.install_shared_region(frames, backing, protection, pmm, hhdm_offset, false)
+    }
+
+    pub(crate) unsafe fn install_shared_region(
+        &mut self,
+        frames: &[PhysFrame<Size4KiB>],
+        backing: RegionBacking,
+        protection: RegionProtection,
+        pmm: &mut PhysicalMemoryManager,
+        hhdm_offset: VirtAddr,
+        qualify_rollback: bool,
+    ) -> Result<VirtAddr, crate::memory::shared::SharedMemError> {
         if !matches!(
             protection,
             RegionProtection::READ_ONLY | RegionProtection::READ_WRITE
@@ -1491,6 +1514,10 @@ impl AddressSpace {
         }
         const PAGE_SIZE: u64 = 4096;
         let n = frames.len();
+        let immutable = matches!(backing, RegionBacking::Immutable(_));
+        if immutable && protection != RegionProtection::READ_ONLY {
+            return Err(crate::memory::shared::SharedMemError::InvalidArgument);
+        }
         if n == 0 {
             return Err(crate::memory::shared::SharedMemError::InvalidArgument);
         }
@@ -1511,7 +1538,9 @@ impl AddressSpace {
             protection,
             MappingKind::SharedMemory,
             RegionPolicy::SHARED.union(RegionPolicy::OWNER_MANAGED).union(
-                if matches!(backing, RegionBacking::Memfd { .. }) {
+                if immutable {
+                    RegionPolicy::MAY_UNMAP
+                } else if matches!(backing, RegionBacking::Memfd { .. }) {
                     RegionPolicy::NO_MERGE
                 } else {
                     RegionPolicy::empty()
@@ -1538,17 +1567,24 @@ impl AddressSpace {
             }
         }
 
+        let qualification = qualify_rollback && matches!(option_env!("SUNLIGHT_QT27_CASE"), Some("vm" | "linux-cycle"));
+        let baseline = qualification.then(|| (pmm.stats(), self.region_count(), pmm.backing_reference_count()));
         let mut installed = 0usize;
         for (i, frame) in frames.iter().enumerate() {
             let v = base + (i as u64) * PAGE_SIZE;
             let page = Page::<Size4KiB>::from_start_address(v)
                 .map_err(|_| crate::memory::shared::SharedMemError::InvalidAddress)?;
-            if let Err(error) = self.map_page(page, *frame, flags, pmm, hhdm_offset) {
+            let result = if qualification && i == 2 {
+                Err(MappingError::PageTableAllocationFailed)
+            } else {
+                self.map_page(page, *frame, flags, pmm, hhdm_offset)
+            };
+            if let Err(error) = result {
                 for rollback_index in (0..installed).rev() {
                     let Ok(rollback_page) = Page::<Size4KiB>::from_start_address(
                         base + (rollback_index as u64) * PAGE_SIZE,
                     ) else {
-                        assert!(!matches!(backing, RegionBacking::Memfd { .. }),
+                        assert!(!immutable && !matches!(backing, RegionBacking::Memfd { .. }),
                             "memfd map rollback lost its leaf");
                         ROLLBACK_INVARIANT_FAILURES.fetch_add(1, Ordering::Relaxed);
                         continue;
@@ -1558,12 +1594,21 @@ impl AddressSpace {
                         .rollback_mapped_page(rollback_page, rollback_frame, pmm, hhdm_offset)
                         .is_err()
                     {
-                        assert!(!matches!(backing, RegionBacking::Memfd { .. }),
+                        assert!(!immutable && !matches!(backing, RegionBacking::Memfd { .. }),
                             "memfd map rollback lost its frame");
                         ROLLBACK_INVARIANT_FAILURES.fetch_add(1, Ordering::Relaxed);
                     }
                 }
                 self.cancel_region(reservation);
+                if let Some(baseline) = baseline {
+                    assert_eq!(installed, 2);
+                    assert_eq!(baseline, (pmm.stats(), self.region_count(), pmm.backing_reference_count()));
+                    assert_eq!(self.shared_bump()?, base_u64);
+                    for index in 0..n {
+                        assert!(!self.is_occupied(Page::containing_address(base + index as u64 * PAGE_SIZE), hhdm_offset));
+                    }
+                    crate::serial_println!("[QT29] rollback verified installed=2 pages={} base={:#x}", n, base_u64);
+                }
                 return Err(crate::memory::shared::SharedMemError::from(error));
             }
             installed += 1;
@@ -1576,13 +1621,13 @@ impl AddressSpace {
                 .map_err(|_| crate::memory::shared::SharedMemError::InternalInvariant)?;
                 let rollback_frame = frames[rollback_index].start_address();
                 let result = self.rollback_mapped_page(rollback_page, rollback_frame, pmm, hhdm_offset);
-                assert!(result.is_ok() || !matches!(backing, RegionBacking::Memfd { .. }),
+                assert!(result.is_ok() || (!immutable && !matches!(backing, RegionBacking::Memfd { .. })),
                     "memfd map commit rollback lost its frame");
                 result.map_err(crate::memory::shared::SharedMemError::from)?;
             }
             return Err(crate::memory::shared::SharedMemError::from(error));
         }
-        self.commit_shared_bump(base_u64, end)?;
+        self.commit_shared_bump(base_u64, end).expect("shared cursor changed during mapping transaction");
         for _ in 0..installed {
             crate::memory::security::note_nx_shm_mapping();
         }

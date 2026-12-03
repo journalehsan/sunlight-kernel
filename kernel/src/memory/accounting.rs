@@ -710,10 +710,14 @@ pub fn run_memory_accounting_gate(pmm: &mut super::pmm::PhysicalMemoryManager) {
 // ── Host unit tests (std) ───────────────────────────────────────────────────
 
 #[cfg(test)]
+pub(super) static TEST_COUNTERS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    fn reset_counters() {
+    fn reset_counters() -> std::sync::MutexGuard<'static, ()> {
+        let guard = super::TEST_COUNTERS.lock().unwrap();
         for c in CLASS_FRAMES.iter() {
             c.store(0, Ordering::Relaxed);
         }
@@ -726,11 +730,12 @@ mod tests {
         DIAG_INVALID_FREE.store(0, Ordering::Relaxed);
         DIAG_INVALID_RECLASS.store(0, Ordering::Relaxed);
         DIAG_UNDERFLOW_BLOCKED.store(0, Ordering::Relaxed);
+        guard
     }
 
     #[test]
     fn alloc_increments_one_class() {
-        reset_counters();
+        let _guard = reset_counters();
         note_alloc(PhysicalMemoryClass::UserPrivate, 4);
         assert_eq!(class_frame_count(PhysicalMemoryClass::UserPrivate), 4);
         assert_eq!(class_frame_count(PhysicalMemoryClass::SharedMemory), 0);
@@ -738,7 +743,7 @@ mod tests {
 
     #[test]
     fn free_decrements_correct_class() {
-        reset_counters();
+        let _guard = reset_counters();
         note_alloc(PhysicalMemoryClass::PageTable, 3);
         note_free(PhysicalMemoryClass::PageTable, 2);
         assert_eq!(class_frame_count(PhysicalMemoryClass::PageTable), 1);
@@ -746,14 +751,14 @@ mod tests {
 
     #[test]
     fn failed_semantics_zero_frames_noop() {
-        reset_counters();
+        let _guard = reset_counters();
         note_alloc(PhysicalMemoryClass::KernelHeap, 0);
         assert_eq!(class_frame_count(PhysicalMemoryClass::KernelHeap), 0);
     }
 
     #[test]
     fn invalid_free_does_not_underflow() {
-        reset_counters();
+        let _guard = reset_counters();
         note_free(PhysicalMemoryClass::UserPrivate, 1);
         assert_eq!(class_frame_count(PhysicalMemoryClass::UserPrivate), 0);
         assert!(diagnostic_underflow_blocked() >= 1);
@@ -761,7 +766,7 @@ mod tests {
 
     #[test]
     fn reclass_preserves_total() {
-        reset_counters();
+        let _guard = reset_counters();
         note_alloc(PhysicalMemoryClass::OtherAccounted, 10);
         note_reclass(
             PhysicalMemoryClass::OtherAccounted,
@@ -774,7 +779,7 @@ mod tests {
 
     #[test]
     fn shm_unique_not_multiplied() {
-        reset_counters();
+        let _guard = reset_counters();
         // One SHM object of 8 frames mapped by five tasks → still 8 frames.
         note_alloc(PhysicalMemoryClass::SharedMemory, 8);
         assert_eq!(
@@ -785,7 +790,7 @@ mod tests {
 
     #[test]
     fn cache_not_inferred_from_residual() {
-        reset_counters();
+        let _guard = reset_counters();
         // 100 frames managed, 10 free, 20 user private → residual unclassified
         note_alloc(PhysicalMemoryClass::UserPrivate, 20);
         let snap = capture_snapshot(100, 10, 1, 1, 0, 0, 0, 0);
@@ -798,7 +803,7 @@ mod tests {
 
     #[test]
     fn conservation_with_unclassified() {
-        reset_counters();
+        let _guard = reset_counters();
         note_alloc(PhysicalMemoryClass::KernelHeap, 5);
         let snap = capture_snapshot(20, 10, 0, 0, 0, 1, 0, 0);
         // free 10 + heap 5 + unclassified 5 = 20
@@ -808,7 +813,7 @@ mod tests {
 
     #[test]
     fn ramfs_static_carved_from_kernel_image() {
-        reset_counters();
+        let _guard = reset_counters();
         // 100 frames of kernel image, 10 pages of static RAMFS.
         note_alloc(PhysicalMemoryClass::ReservedKernelImage, 100);
         set_ramfs_static_file_bytes(10 * FRAME_BYTES);
@@ -827,7 +832,7 @@ mod tests {
 
     #[test]
     fn zram_logical_not_in_physical_sum() {
-        reset_counters();
+        let _guard = reset_counters();
         note_alloc(PhysicalMemoryClass::CompressedMemory, 2);
         let snap = capture_snapshot(50, 40, 0, 0, 0, 0, 100 * FRAME_BYTES, 2 * FRAME_BYTES);
         assert_eq!(snap.zram_physical_bytes, 2 * FRAME_BYTES);

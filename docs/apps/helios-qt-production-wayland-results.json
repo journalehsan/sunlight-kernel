@@ -1,0 +1,43 @@
+{
+  "milestone": "HELIOS-QT-31",
+  "release_profile": "ordinary kernel with SUNLIGHT_QT27_CASE=wayland; debug fixture disabled",
+  "host": {"ownership_remaining": 0, "ownership_growth": 0, "kernel": 241, "ipc": 176, "sessiond": 27, "display_library": 2, "wayland_client_library_host_test": "duplicate panic_impl; native client exercised instead"},
+  "first_login": {"log": "target/helios-qt-31/login/serial.log", "failure": "sessiond lacked VFS lookup"},
+  "first_frame_run": {
+    "log": "target/helios-qt-31/login3/serial.log",
+    "endpoint": "/run/user/0/wayland-1-1",
+    "launch": "graphical terminal; inherited environment",
+    "globals": ["wl_compositor", "wl_shm", "xdg_wm_base"],
+    "configure_ack": 1,
+    "frame_captures": ["target/helios-qt-31/login3/frame-1.ppm", "target/helios-qt-31/login3/frame-2.ppm"],
+    "pixel_sha256": ["ba4fb4c5d41af6e67d919507a5a9b5a9dcc964997eb7e79ec8fb445f672b83d7", "e15522ab2f0cb1759724f5aa2211c642e26c3952ba5e785f9d19d217936b9558"],
+    "client": {"pid": 38, "exit": 0, "reaped_user_frames": 523, "reaped_page_tables": 8},
+    "server": {"pid": 34, "exit": 137, "reason": "display last-window policy", "reaped_user_frames": 2568, "reaped_page_tables": 13}
+  },
+  "historical_debts": ["boot_root_seed_precedes_registration_and_writable_service_publication", "dynamic exec replacement of /mnt/muslprobe"],
+  "qualified_lifecycle": {
+    "log": "target/helios-qt-31/lifecycle/serial.log",
+    "screenshots": ["target/helios-qt-31/lifecycle/frame-1.ppm", "target/helios-qt-31/lifecycle/frame-2.ppm"],
+    "sessiond_readiness_acknowledged": true,
+    "same_uid_unrelated_session": "ECONNREFUSED while listener alive",
+    "client_and_denied_client": {"pids": [38,40], "reaped_user_frames_each": 523, "reaped_page_tables_each": 8, "swap_blocks_each": 0, "ipc_cleared_each": 0},
+    "server": {"pid": 34, "retired_on_logout": true, "reaped_user_frames": 2568, "reaped_page_tables": 13, "swap_blocks": 0, "ipc_cleared": 0},
+    "runtime_directory_after_logout": "stat exited 1",
+    "settled_storage_leases": [1,2], "retained_dma_bytes_per_parent": 20480,
+    "pre_s5_descriptions": 0, "pre_s5_refs": 0, "acpi_s5": true, "qemu_exit": 0,
+    "dynamic_musl_and_dso_exit": [42,42], "sigabrt_default_blocked_ignored": [134,134,134]
+  },
+  "qalculate": {
+    "log": "target/helios-qt-31/login4/serial.log",
+    "guest_stderr_capture": "target/helios-qt-31/login4/qt-stderr.ppm",
+    "path": "/mnt/qt/qalculate-qt", "pid": 39,
+    "loaded_plugin": "/run/libqwayland.so", "connection": "PASS",
+    "requests": ["wl_display@1.get_registry(2)", "wl_display@1.sync(3)"],
+    "responses": ["registry@2.global(1,wl_compositor,1)", "registry@2.global(2,wl_shm,1)", "registry@2.global(3,xdg_wm_base,1)", "callback@3.done(0)", "display@1.delete_id(3)"],
+    "client_registry_dispatch": "NOT_CONFIRMED",
+    "blocker": "libwayland-client 1.25.0, ../src/wayland-client.c:2216: wl_display_dispatch_queue: ret == -1 || ret > 0",
+    "surface": "NOT_REACHED", "exit": 134, "reaped_frames": 76657, "page_tables": 161,
+    "storage_leases_settled": [1,2], "acpi_s5": true, "qemu_exit": 0
+  },
+  "window_interactions": "NOT_RUN"
+}

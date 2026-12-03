@@ -47,11 +47,15 @@ fn main() -> anyhow::Result<()> {
         };
         let path = "/tmp/docserv-fixture.pdf";
         std::fs::write(path, include_bytes!("../tests/fixtures/sample.pdf"))?;
-        std::thread::Builder::new().spawn(|| {
-            if let Err(error) = sunlight_docserv::service::run_native(Default::default()) {
-                eprintln!("[DOCSERV] service failed: {error:#}");
+        if cfg!(feature = "native-smoke") || cfg!(feature = "native-hayro-smoke") {
+            if NativeClient::connect().is_err() {
+                std::thread::Builder::new().spawn(|| {
+                    if let Err(error) = sunlight_docserv::service::run_native(Default::default()) {
+                        eprintln!("[DOCSERV] service failed: {error:#}");
+                    }
+                })?;
             }
-        })?;
+        }
         let started = std::time::Instant::now();
         let mut client = loop {
             match NativeClient::connect() {

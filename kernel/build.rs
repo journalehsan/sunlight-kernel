@@ -14,6 +14,8 @@ struct EmbeddedBinary<'a> {
 fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT18_CENSUS");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_QT27");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_QT27_CASE");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT19_TRACE");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT19_SHUTDOWN_AFTER_CYCLES");
     if let Some(path) = env::var_os("SUNLIGHT_COMPATBENCH_ELF") {
@@ -869,10 +871,17 @@ fn main() {
             package: "sunlightd",
             output: "sunlightd",
             rustflags: service_rustflags,
-            args: if env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some() {
-                &["--release", "--features", "vfs-persistent-kv"]
-            } else {
-                &["--release"]
+            args: match (
+                env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some(),
+                env::var_os("CARGO_FEATURE_DOCUMENT_SERVICE").is_some(),
+                env::var_os("CARGO_FEATURE_DOCUMENT_UI_GATE").is_some(),
+            ) {
+                (true, _, true) => &["--release", "--features", "vfs-persistent-kv,document-ui-gate"],
+                (true, true, false) => &["--release", "--features", "vfs-persistent-kv,document-service"],
+                (true, false, false) => &["--release", "--features", "vfs-persistent-kv"],
+                (false, _, true) => &["--release", "--features", "document-ui-gate"],
+                (false, true, false) => &["--release", "--features", "document-service"],
+                (false, false, false) => &["--release"],
             },
         },
         EmbeddedBinary {
@@ -1279,6 +1288,12 @@ fn main() {
             args: &["--bin", "su2", "--release"],
         },
         EmbeddedBinary {
+            package: "helios-wayland-fixture",
+            output: "wayland",
+            rustflags: service_rustflags,
+            args: &["--bin", "wayland", "--release"],
+        },
+        EmbeddedBinary {
             package: "sunlight-sm",
             output: "sunlight-sm",
             rustflags: service_rustflags,
@@ -1461,7 +1476,9 @@ fn main() {
             );
             continue;
         }
-        let isolated = (env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some()
+        let isolated = (bin.output == "sunlightd"
+            && env::var_os("CARGO_FEATURE_DOCUMENT_SERVICE").is_some())
+            || (env::var_os("CARGO_FEATURE_VFS_C2K2B2_CANDIDATE").is_some()
             && matches!(bin.output, "sunlight-kv" | "sunlightd"))
             || (env::var_os("CARGO_FEATURE_VFS_C2K2B2_NATIVE_TEST").is_some()
                 && bin.output == "sunlight-account-broker");
@@ -1480,6 +1497,11 @@ fn main() {
             continue;
         }
         let path = release_dir.join(bin.output);
+        if matches!(bin.output, "sunlight-sessiond" | "wayland") {
+            println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
+            build_package(workspace_root, &scratch_target_dir, &release_dir, bin);
+            continue;
+        }
         let needs_build = !path.exists() || !userspace_elf_looks_valid(&path);
         if needs_build {
             if path.exists() {

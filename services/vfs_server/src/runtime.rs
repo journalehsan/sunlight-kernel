@@ -13,10 +13,21 @@ use sunlight_ipc::vfs_rpc::{
     retention::{wire, Receipt, Scope},
 };
 
+type BackingHold<Device> = (Caller, u64, crate::open::File<Device>, alloc::vec::Vec<u8>);
+
+static QT27_ACKS: spin::Mutex<([Option<(Registration, Caller, u64)>; 4], bool)> =
+    spin::Mutex::new(([None; 4], false));
+static QT27_ENDPOINT: spin::Mutex<Option<sunlight_ipc::EndpointId>> = spin::Mutex::new(None);
+
+pub fn qt27_withdraw_endpoint(endpoint: sunlight_ipc::EndpointId) {
+    *QT27_ENDPOINT.lock() = Some(endpoint);
+}
+
 struct Entry<const P: usize, const L: usize, Device: BlockDevice> {
     registration: Registration,
     policy: Policy<P, L, Device>,
     files: crate::open::Table<L, Device>,
+    backing: alloc::vec::Vec<BackingHold<Device>>,
 }
 
 /// Keep this owner for the entire service process lifetime. Retired policies
@@ -44,7 +55,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
 
     #[cfg(feature = "vfs-c1e2-test")]
     pub fn shutdown_files_settled(&self) -> bool {
-        self.entries.iter().flatten().all(|entry| entry.files.is_empty())
+        self.entries.iter().flatten().all(|entry| entry.files.is_empty() && entry.backing.is_empty())
     }
 
     #[cfg(feature = "vfs-d2b-test")]
@@ -77,6 +88,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
             registration,
             policy,
             files: crate::open::Table::new(),
+            backing: alloc::vec::Vec::new(),
         })
         .map_err(|_| Error::Filesystem(FsError::NoMemory))?;
         self.entries[slot] = Some(entry);
@@ -502,6 +514,107 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
     ) -> bool {
         use sunlight_ipc::vfs_rpc::file_transport as api;
         if let Ok(request) = api::Request::decode(bytes) {
+            if option_env!("SUNLIGHT_QT27_CASE") == Some("capacity") && request.op == api::STAT {
+                let mut acks = QT27_ACKS.lock();
+                if acks.0.iter().all(Option::is_some) && !acks.1 {
+                    for (reg, caller, id) in acks.0.iter().flatten() {
+                        let ack = api::Reply { registration: *reg, caller: *caller, request_id: *id,
+                            op: api::RELEASE_BACKING, errno: 0, result0: 0, result1: 0, length: 0, payload: &[] }.encode().unwrap();
+                        assert!(control.file_reply(reg.epoch, &ack));
+                    }
+                    acks.1 = true;
+                    sunlight_ipc::debug_log("[QT27] four delayed acknowledgements accepted");
+                }
+            }
+            if matches!(request.op, api::ACQUIRE_BACKING | api::RELEASE_BACKING) {
+                if request.registration != registration { return false; }
+                let entry = if request.op == api::ACQUIRE_BACKING {
+                    self.file_entry_mut(registration).ok()
+                } else {
+                    self.entries.iter_mut().flatten()
+                        .find(|entry| entry.registration == registration)
+                        .map(|entry| &mut **entry)
+                };
+                let Some(entry) = entry else { return false };
+                let key = (request.caller, request.request_id);
+                let existing = entry.backing.iter().position(|(caller, id, ..)| (*caller, *id) == key);
+                #[cfg(target_os = "none")]
+                if option_env!("SUNLIGHT_QT27_CASE") == Some("withdraw") && request.op == api::RELEASE_BACKING {
+                    assert!(existing.is_some());
+                    assert!(sunlight_ipc::endpoint_destroy(QT27_ENDPOINT.lock().take().unwrap()));
+                    sunlight_ipc::debug_log("[QT27] service endpoint withdrawn with hold retained");
+                    return false;
+                }
+                let result = if request.op == api::RELEASE_BACKING {
+                    if let Some(index) = existing {
+                        entry.backing[index].2.trace_backing("release");
+                        drop(entry.backing.swap_remove(index));
+                    }
+                    Ok(0)
+                } else if existing.is_some() {
+                    Ok(request.request_id)
+                } else if entry.backing.len() >= api::BACKING_CAPACITY
+                    || entry.backing.try_reserve(1).is_err()
+                {
+                    Err(FsError::NoMemory)
+                } else {
+                    entry.files.retain_backing(key.0, request.token, request.arg0 as usize, request.arg1 as usize)
+                        .and_then(|hold| {
+                            let count = api::backing_page_count(request.arg0, request.arg1).ok_or(FsError::InvalidPath)?;
+                            let pages = hold.backing_addresses(request.arg0 as usize, count)?;
+                            hold.trace_backing("acquire");
+                            entry.backing.push((key.0, key.1, hold, pages));
+                            Ok(key.1)
+                        })
+                };
+                let (errno, result0) = match result {
+                    Ok(value) => (0, value),
+                    Err(error) => (errno_for(&Error::Filesystem(error)), 0),
+                };
+                let payload = if result0 != 0 {
+                    entry.backing[existing.unwrap_or(entry.backing.len() - 1)].3.as_slice()
+                } else { &[] };
+                let reply = api::Reply {
+                    registration, caller: key.0, request_id: key.1,
+                    op: request.op, errno, result0, result1: 0, length: payload.len(), payload,
+                }.encode().expect("validated backing reply");
+                if option_env!("SUNLIGHT_QT27_CASE") == Some("capacity") && request.op == api::RELEASE_BACKING {
+                    let mut acks = QT27_ACKS.lock();
+                    if !acks.1 {
+                        let identity = Some((registration, key.0, key.1));
+                        if !acks.0.contains(&identity) {
+                            *acks.0.iter_mut().find(|item| item.is_none()).unwrap() = identity;
+                        }
+                        return true;
+                    }
+                }
+                #[cfg(target_os = "none")]
+                if option_env!("SUNLIGHT_QT27_CASE") == Some("child") && key.0.pid != 1
+                    && request.op == api::ACQUIRE_BACKING {
+                    let start = sunlight_ipc::monotonic_millis();
+                    while unsafe { sunlight_libc::sys::syscall2(
+                        sunlight_ipc::storage::PROTECTED_BOOT_HANDOFF_SYSCALL, 2703, key.0.pid) } == 0 {
+                        assert!(sunlight_ipc::monotonic_millis() - start < 15000);
+                        sunlight_ipc::process_yield();
+                    }
+                }
+                if option_env!("SUNLIGHT_QT27_CASE") == Some("faults") {
+                    let mut wrong = api::Reply::decode(&reply).unwrap();
+                    wrong.registration.epoch += 1;
+                    assert!(!control.file_reply(registration.epoch, &wrong.encode().unwrap()));
+                }
+                let accepted = control.file_reply(registration.epoch, &reply);
+                if option_env!("SUNLIGHT_QT27_CASE") == Some("faults") {
+                    assert!(accepted && !control.file_reply(registration.epoch, &reply));
+                    sunlight_ipc::debug_log("[QT27] mismatched registration and duplicate rejected");
+                }
+                if option_env!("SUNLIGHT_QT27") == Some("1") {
+                    sunlight_ipc::debug_log(&alloc::format!(
+                        "[QT27-VFS] reg={registration:?} caller={:?} id={} op={} errno={errno} accepted={accepted} holds={}",
+                        key.0, key.1, request.op, entry.backing.len()));
+                }
+                return accepted;
+            }
             if matches!(request.op, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME) {
                 if request.registration != registration { return false; }
                 let Ok(entry) = self.file_entry_mut(registration) else { return false };

@@ -33,6 +33,11 @@ fn runtime_generation_seals_aliases_and_retains_replaced_inode() {
     assert_eq!(fs.write(alias, 0, &expected[..1]), Ok(1));
     fs.publish_runtime_if(staging, "/staging", "/runtime", || true).unwrap();
     let opened = fs.open("/runtime").unwrap();
+    let hold = fs.retain_sealed_file_range(opened, 0, expected.len()).unwrap();
+    assert_eq!(
+        fs.retain_sealed_file_range(opened, 0, expected.len() + 1),
+        Err(FsError::InvalidPath)
+    );
     let last_offset = 4 * PAGE_SIZE;
     let last_page = fs.sealed_file_page(opened, last_offset).unwrap();
     let tail = expected.len() - last_offset;
@@ -67,6 +72,9 @@ fn runtime_generation_seals_aliases_and_retains_replaced_inode() {
     fs.close(alias).unwrap();
     assert_eq!(testutil::live_frames(), baseline + 8);
     fs.close(opened).unwrap();
+    assert_eq!(fs.sealed_file_page(hold, 0).unwrap().as_ptr(), original_page);
+    assert_eq!(testutil::live_frames(), baseline + 8);
+    fs.close(hold).unwrap();
     assert_eq!(testutil::live_frames(), baseline + 2);
     assert_eq!(fs.retire_runtime(next, "/runtime", || false), Err(FsError::OperationNotPermitted));
     fs.retire_runtime(next, "/runtime", || true).unwrap();

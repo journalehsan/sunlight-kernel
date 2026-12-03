@@ -2325,6 +2325,63 @@ struct CwdChannel<'a> {
     legacy: Option<&'a mut sunlight_fs::Vfs>,
     file: Option<[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES]>,
 }
+
+#[cfg(feature = "vfs_c2e_candidate")]
+#[test]
+fn sealed_backing_exchange_survives_descriptor_close_and_caller_retirement() {
+    use super::super::file::FileOperation;
+    use sunlight_ipc::vfs_rpc::file_transport as wire;
+    use sunlight_vfs_server::open::Access;
+
+    let (mut kernel, mut sched, caps, identity) = setup();
+    let registration = identity.registration;
+    let mut service = Service::<4, 4, 2>::new();
+    service.bind(registration).unwrap();
+    let namespace = crate::mounted_namespace();
+    {
+        let shared = namespace.shared();
+        let mut fs = shared.lock();
+        let staging = fs.create_file_exclusive("/staging", identity.uid, identity.gid, 0o600).unwrap();
+        assert_eq!(fs.write(staging, 0, &[7; 8193]).unwrap(), 8193);
+        fs.publish_runtime_if(staging, "/staging", "/runtime", || true).unwrap();
+        fs.close(staging).unwrap();
+    }
+    kernel.queue_namespace(identity, LOOKUP_METADATA).unwrap();
+    let retain = call(&mut kernel, &sched, &caps, 3, api::NEXT, registration.epoch, &[])
+        .unwrap().unwrap();
+    let Frame::Retain { scope, .. } = Frame::decode(&retain).unwrap() else { panic!() };
+    service.install(registration, scope, &namespace, "/", "/").unwrap();
+    let Frame::Retained(receipt) = service.request(registration, &retain).unwrap() else { panic!() };
+    let baseline = namespace.shared().lock().open_handle_count();
+    let token = service.open_file(registration, receipt, "runtime",
+        sunlight_fs::Credential { uid: identity.uid, gid: identity.gid },
+        Access::Read, || true).unwrap();
+    sched.processes[1].state = crate::sched::ProcessState::Running;
+    kernel.publish_file(identity, FileOperation::AcquireBacking {
+        token, offset: 0, length: 8193,
+    }, None, &mut sched).unwrap();
+    let mut channel = CwdChannel {
+        kernel: &mut kernel, sched: &mut sched, caps: &caps,
+        reject_commit: false, legacy: None, file: None,
+    };
+    let mut packet = [0; wire::FRAME_BYTES];
+    let id = channel.kernel.next_file(registration, &mut packet).unwrap().unwrap();
+    assert!(service.dispatch_file(&mut channel, registration, &packet));
+    assert_eq!(channel.kernel.take_file(identity.caller, wire::ACQUIRE_BACKING).unwrap().result0, id);
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline + 2);
+    service.close_file(registration, identity.caller, token).unwrap();
+    channel.kernel.retire_process(identity.caller);
+    service.retire_file_owner(identity.caller);
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline + 1);
+    assert_eq!(channel.kernel.next_file(registration, &mut packet), Ok(Some(id)));
+    assert_eq!(wire::Request::decode(&packet).unwrap().op, wire::RELEASE_BACKING);
+    assert!(service.dispatch_file(&mut channel, registration, &packet));
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
+    assert!(!service.dispatch_file(&mut channel, registration, &packet));
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
+    assert!(channel.kernel.file_publications.iter().all(Option::is_none));
+}
+
 impl sunlight_vfs_server::runtime::control::Control for CwdChannel<'_> {
     #[cfg(feature = "vfs_c2e_candidate")]
     fn file_reply(&mut self, epoch: u64, bytes: &[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES]) -> bool {

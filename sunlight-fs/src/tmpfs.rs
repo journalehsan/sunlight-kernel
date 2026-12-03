@@ -159,6 +159,20 @@ impl Tmpfs {
         self.entries.len() + self.dynamic.entries.len()
     }
 
+    pub(crate) fn retire_empty_directory(&mut self, path: &str) -> Result<(), FsError> {
+        let index = self.entry_idx(path)?;
+        if index == usize::MAX || index < self.entries.len() || !self.is_dir(index) {
+            return Err(FsError::OperationNotPermitted);
+        }
+        if (0..self.all_entry_count()).any(|child| self.entry_path(child)
+            .is_some_and(|name| name.strip_prefix(path).is_some_and(|rest| rest.starts_with('/')))) {
+            return Err(FsError::Busy);
+        }
+        self.unlink_dynamic_entry(index);
+        self.stamp_parent(path, (self.clock)());
+        Ok(())
+    }
+
     fn entry_idx(&self, path: &str) -> Result<usize, FsError> {
         validate_path(path)?;
         if path == "/" && !self.entries.iter().any(|e| e.path == "/") {
@@ -515,6 +529,24 @@ impl Tmpfs {
             return Err(FsError::Unsupported);
         }
         self.dynamic.entries[index - self.entries.len()].data.file_page(offset)
+    }
+
+    pub(crate) fn retain_sealed_file_range(
+        &mut self,
+        handle: FileHandle,
+        offset: usize,
+        length: usize,
+    ) -> Result<FileHandle, FsError> {
+        let index = self.handle_entry_idx(handle)?;
+        if !self.runtime_sealed(index) {
+            return Err(FsError::Unsupported);
+        }
+        let end = offset.checked_add(length).ok_or(FsError::InvalidPath)?;
+        let storage = &self.dynamic.entries[index - self.entries.len()].data;
+        if length == 0 || offset % PAGE_SIZE != 0 || end > storage.size() {
+            return Err(FsError::InvalidPath);
+        }
+        self.alloc_handle(index)
     }
 
     pub(crate) fn runtime_sealed_path(&self, path: &str) -> Result<bool, FsError> {

@@ -201,6 +201,44 @@ fn apply_fstab() -> Result<(), i64> {
 
 fn run(args: &[&[u8]]) -> Result<(), i64> {
     match args {
+        [b"qt29-done"] if option_env!("SUNLIGHT_QT27_CASE") == Some("vm") => {
+            sunlight_ipc::debug_log("[QT29] replacement exec image entered");
+        }
+        [mode @ (b"qt29-exec" | b"qt29-exit")] if option_env!("SUNLIGHT_QT27_CASE") == Some("vm") => {
+            use api::runtime_resource as manifest;
+            use sunlight_libc as libc;
+            let handoff = |op, value, argument| unsafe {
+                sys::syscall3(api::PROTECTED_BOOT_HANDOFF_SYSCALL, op, value, argument) as i64
+            };
+            let fd = libc::open(manifest::DESTINATION.as_bytes()).map_err(|_| -9)?;
+            let id = handoff(2701, fd.0.into(), 0);
+            assert!(id > 0);
+            let base = handoff(2901, 0, id as u64);
+            assert!(base > 0);
+            libc::close(fd).unwrap();
+            handoff(2902, 0, 0);
+            while handoff(2903, 0, 0) == 0 { sunlight_ipc::process_yield(); }
+            let original = *mode == b"qt29-exec";
+            let input = libc::open(if original { manifest::INPUT } else { manifest::REPLACEMENT_INPUT }.as_bytes()).unwrap();
+            let mut bytes = [0; 512];
+            for offset in (0..manifest::SIZE).step_by(bytes.len()) {
+                let count = bytes.len().min(manifest::SIZE - offset);
+                assert_eq!(libc::read(input, &mut bytes[..count]), Ok(count));
+                assert_eq!(unsafe { core::slice::from_raw_parts((base as usize + offset) as *const u8, count) }, &bytes[..count]);
+            }
+            libc::close(input).unwrap();
+            if original {
+                sunlight_ipc::debug_log("[QT29] exec original exact after retirement");
+                libc::exec(b"/bin/storagectl", &[b"storagectl", b"qt29-done"]).unwrap();
+            } else {
+                sunlight_ipc::debug_log("[QT29] exit replacement exact after retirement");
+            }
+        }
+        [b"qt27-acquire"] if option_env!("SUNLIGHT_QT27") == Some("1") => {
+            let fd = sunlight_libc::open(api::runtime_resource::DESTINATION.as_bytes()).map_err(|_| -9)?;
+            unsafe { sys::syscall3(api::PROTECTED_BOOT_HANDOFF_SYSCALL, 2701, fd.0.into(), 0); }
+            return Err(-5);
+        }
         [b"fstab"] => apply_fstab()?,
         [b"devices", b"--json"] => sunlight_utils::storage_inventory::inventory(&mut Output, true)?,
         [b"devices"] => {

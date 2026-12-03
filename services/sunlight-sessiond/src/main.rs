@@ -109,6 +109,7 @@ impl SessionStats {
 }
 
 struct ActiveSession {
+    wayland: Option<(u64, u64)>,
     record: SessionRecord,
     username: [u8; USERNAME_MAX],
     username_len: usize,
@@ -653,6 +654,11 @@ fn begin_stop(session: &mut ActiveSession, now: u64) {
         }
     }
     session.record.state = SessionState::Stopping;
+    if let Some((pid, generation)) = session.wayland {
+        if session_query_process(pid).is_some_and(|process| process.generation == generation) {
+            let _ = kill(pid, 9);
+        }
+    }
     session.shell_stop_deadline_ms = now.saturating_add(LOGOUT_GRACE_MS);
     if let Some(frozen) = session.frozen.as_mut() {
         stop_optionals(frozen);
@@ -666,6 +672,13 @@ fn begin_stop(session: &mut ActiveSession, now: u64) {
 }
 
 fn finalize_stop(state: &mut ServiceState) {
+    if let Some(active) = state.active.as_ref() {
+        if active.wayland.is_some_and(|(pid, generation)| session_query_process(pid)
+            .is_some_and(|process| process.generation == generation) && process_is_alive(pid))
+            || !runtime_directory(&active.record, sunlight_ipc::VfsMsg::SESSION_RUNTIME_RETIRE) {
+            return;
+        }
+    }
     if let Some(active) = state.active.take() {
         let record = active.record;
         let _ = sunlight_ipc::account_session::transition(
@@ -735,6 +748,7 @@ fn supervise(state: &mut ServiceState) {
     // Deferred AfterShellReady optionals (Welcome, fixtures, …).
     tick_deferred_optionals(state, now);
     if let Some(active) = state.active.as_mut() {
+        if active.record.state == SessionState::Stopped { finalize_stop(state); return; }
         let session_state = active.record.state;
         let stopping = session_state == SessionState::Stopping;
         if let (Some(frozen), profile) = (active.frozen.as_mut(), &mut active.profile) {
@@ -1173,6 +1187,7 @@ fn create_session(state: &mut ServiceState, msg: IpcMsg) -> IpcMsg {
     let _ = record.transition(SessionState::Preparing);
     let _ = record.transition(SessionState::StartingRequiredComponents);
     let mut active = ActiveSession {
+        wayland: None,
         record,
         username,
         username_len,
@@ -1186,10 +1201,17 @@ fn create_session(state: &mut ServiceState, msg: IpcMsg) -> IpcMsg {
         profile_degraded,
         system_release_generation: state.system_release_generation,
     };
+    if !runtime_directory(&active.record, sunlight_ipc::VfsMsg::SESSION_RUNTIME_CREATE) {
+        write_log("[WAYLAND] runtime directory creation failed\n");
+        return error(SessionMsg::ERR_INVALID_STATE);
+    }
     if spawn_shell(&manifest_copy, &mut active, now).is_err() {
+        let _ = runtime_directory(&active.record, sunlight_ipc::VfsMsg::SESSION_RUNTIME_RETIRE);
         active.record.state = SessionState::Failed;
         state.stats.sessions_failed = state.stats.sessions_failed.saturating_add(1);
     } else {
+        active.wayland = config_ops::spawn_optional("/bin/wayland", "Wayland", uid, gid, reference).ok();
+        if active.wayland.is_none() { write_log("[WAYLAND] session service launch failed\n"); }
         state.stats.components_launched = state.stats.components_launched.saturating_add(1);
     }
     state.stats.sessions_created = state.stats.sessions_created.saturating_add(1);
@@ -1197,6 +1219,14 @@ fn create_session(state: &mut ServiceState, msg: IpcMsg) -> IpcMsg {
     state.active = Some(active);
     pending_authority.0 = None;
     create_reply(&state.active.as_ref().unwrap().record)
+}
+
+fn runtime_directory(record: &SessionRecord, operation: u64) -> bool {
+    let reference = account_session_reference(record);
+    nameserver_lookup("vfs").is_some_and(|endpoint| ipc_call_timeout(endpoint,
+        IpcMsg::with_label(operation).word(0, reference.id).word(1, reference.epoch)
+            .word(2, record.uid as u64).word(3, record.gid as u64), 2000)
+        .is_ok_and(|reply| reply.label == sunlight_ipc::VfsMsg::REPLY && reply.words[0] == 0))
 }
 
 fn authorize_session_control(
@@ -1718,6 +1748,14 @@ pub extern "C" fn _start() -> ! {
             }
         };
         reply = match message.label {
+            SessionMsg::WAYLAND_READY => {
+                if state.active.as_ref().and_then(|active| active.wayland)
+                    .zip(session_query_process(message.badge))
+                    .is_some_and(|((pid, generation), caller)| caller.pid == pid && caller.generation == generation) {
+                    write_log("[WAYLAND] sessiond acknowledged listener\n");
+                    IpcMsg::with_label(SessionMsg::REPLY)
+                } else { error(SessionMsg::ERR_STALE) }
+            }
             SessionMsg::SESSION_CREATE => create_session(&mut state, message),
             SessionMsg::SESSION_CREATE_TTY => create_tty_session(&mut state, message),
             SessionMsg::SESSION_CURRENT_IDENTITY => match state.active.as_ref() {

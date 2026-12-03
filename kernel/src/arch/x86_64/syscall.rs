@@ -604,6 +604,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
     }
     let mut num = frame.rax;
     let original_linux_num = num;
+    let entry_ip = frame.rcx;
     let original_args = [
         frame.rdi, frame.rsi, frame.rdx, frame.r10, frame.r8, frame.r9,
     ];
@@ -1425,7 +1426,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         1003 => sys_linux_set_robust_list(frame),
         1004 => sys_linux_rseq(frame),
         1005 => linux_errno(38),
-        1006 => sys_linux_poll(frame),
+        1006 => sys_linux_poll(frame, user_rsp),
         1007 => sys_linux_rt_sigaction(frame),
         1008 => sys_linux_rt_sigprocmask(frame),
         1009 => sys_linux_tkill(frame),
@@ -1482,7 +1483,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         1044 => sys_linux_recvfrom(frame),
         1045 => sys_linux_sendto(frame),
         1046 => sys_linux_fchmod(frame),
-        1047 => sys_linux_ppoll(frame),
+        1047 => sys_linux_ppoll(frame, user_rsp),
         1048 => sys_linux_clock_nanosleep(frame),
         1049 => sys_linux_readv(frame),
         1050..=1058 if !linux_compat => u64::MAX,
@@ -1655,6 +1656,14 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         });
     }
 
+    if option_env!("SUNLIGHT_QT32_TRACE").is_some() && linux_compat
+        && (matches!(original_linux_num, 7 | 271) || original_linux_num == 0 && original_args[1] == 1 && original_args[2] == 0)
+    {
+        let mut pollfd = [0; 8];
+        let _ = crate::memory::user::copy_from_current(original_args[0], &mut pollfd);
+        crate::serial_println!("[QT32] pid={} nr={} args={:x?} ip={:x}->{:x} result={} pollfd={:02x?}",
+            _entry_pid, original_linux_num, original_args, entry_ip, frame.rcx, result as i64, pollfd);
+    }
     // Release abandoned copied VFS resources outside lifecycle locks. Caller
     // retirement schedules this work; live continuations keep their results.
     crate::ipc::cleanup_vfs_abandoned();
@@ -2129,9 +2138,9 @@ fn handle_spawn_call(frame: &mut SyscallFrame, msg: IpcMsg) -> u64 {
         child.vfs_file_routed = parent.vfs_file_routed;
         #[cfg(all(debug_assertions, feature = "vfs_c1a_test"))]
         select_c1a_file_probe(&path, parent, &mut child);
-        let vortex = parent.trusted_session_service && path == "/bin/sunlight-vortex-shell";
+        let identity = crate::process::spawn::session_image_identity(parent.trusted_session_service, &path);
         let result = ordinary::stage(
-            *child, ordinary::Launch::Capability { attachment, tracked, vortex },
+            *child, ordinary::Launch::Capability { attachment, tracked, identity },
             &mut sched, &mut pmm, hhdm, &caps,
         );
         drop(caps);
@@ -2359,6 +2368,7 @@ fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
         && !caller.trusted_lock_service
         && !caller.trusted_tty_session_service
         && !caller.trusted_display_service
+        && !(caller.trusted_vfs_service && kind == ::sunlight_ipc::SESSION_CALLER_SESSION_SERVICE)
     {
         return 0;
     }
@@ -2372,9 +2382,11 @@ fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
     match kind {
         ::sunlight_ipc::SESSION_CALLER_TTY_SERVICE => u64::from(target.trusted_tty_session_service),
         ::sunlight_ipc::SESSION_CALLER_SESSION_SERVICE => u64::from(target.trusted_session_service),
-        ::sunlight_ipc::SESSION_CALLER_VORTEX_SHELL => u64::from(
+        ::sunlight_ipc::SESSION_CALLER_VORTEX_SHELL | ::sunlight_ipc::SESSION_CALLER_WAYLAND => u64::from(
             caller.trusted_display_service
-                && target.service_identity == ::sunlight_ipc::service_identity::VORTEX_SHELL
+                && target.service_identity == if kind == ::sunlight_ipc::SESSION_CALLER_WAYLAND {
+                    ::sunlight_ipc::service_identity::WAYLAND
+                } else { ::sunlight_ipc::service_identity::VORTEX_SHELL }
                 && !target.is_exiting()
                 && target.account_membership.is_some_and(|reference| {
                     crate::capability::CAP_BROKER
@@ -6271,13 +6283,72 @@ fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
 fn sys_protected_boot_handoff(frame: &mut SyscallFrame) -> u64 {
     use ::sunlight_ipc::storage as api;
     use crate::ipc::FileOperation;
+    use core::sync::atomic::{AtomicU64, Ordering};
+    static WAITING: AtomicU64 = AtomicU64::new(0);
+    static RESUME: AtomicU64 = AtomicU64::new(0);
+    if option_env!("SUNLIGHT_QT27") == Some("1") && frame.rdi == 2703 {
+        if !crate::sched::with_scheduler(|s| s.current_process().trusted_vfs_service) {
+            return (-1i64) as u64;
+        }
+        WAITING.store(frame.rsi, Ordering::Release);
+        return u64::from(RESUME.load(Ordering::Acquire) == frame.rsi);
+    }
     if !crate::sched::with_scheduler(|sched| {
         let process = sched.current_process();
+        if option_env!("SUNLIGHT_QT27") == Some("1") && matches!(frame.rdi, 2701 | 2901 | 2902 | 2903) &&
+            process.uid == 0 && process.ppid == 1 && process.name_str() == "storagectl" {
+            return true;
+        }
         process.uid == 0 && sched.supervision.is_bootstrap(
             crate::sched::Scheduler::supervision_identity(process),
         )
     }) {
         return (-1i64) as u64;
+    }
+    if option_env!("SUNLIGHT_QT27") == Some("1") {
+        match frame.rdi {
+            2900 | 2901 if option_env!("SUNLIGHT_QT27_CASE") == Some("vm") => return crate::sched::with_scheduler(|sched|
+                crate::ipc::vfs_registration::map_backing(sched, &crate::capability::CAP_BROKER.lock(), frame.rdx, frame.rdi == 2900)
+                    .unwrap_or((-5i64) as u64)),
+            2902 if option_env!("SUNLIGHT_QT27_CASE") == Some("vm") => {
+                WAITING.store(crate::sched::with_scheduler(|s| s.current_pid()) as u64, Ordering::Release);
+                return RESUME.load(Ordering::Acquire);
+            }
+            2903 if option_env!("SUNLIGHT_QT27_CASE") == Some("vm") => return RESUME.load(Ordering::Acquire),
+            2904 if matches!(option_env!("SUNLIGHT_QT27_CASE"), Some("vm" | "linux-cycle")) => return crate::sched::with_scheduler(|_| {
+                let obligations = crate::ipc::vfs_registration::backing_obligations();
+                if obligations != 0 { return 1; }
+                let regions = crate::process::address_space::AddressSpace::immutable_region_count();
+                let pmm = crate::PMM.lock();
+                let original = pmm.owned_frame_count(frame.rsi as u32);
+                let replacement = pmm.owned_frame_count(frame.rdx as u32);
+                let refs = pmm.backing_reference_count();
+                crate::serial_println!("[QT29] final obligations={} mapped_regions={} pmm_refs={} child_owned_frames=[{},{}]",
+                    obligations, regions, refs, original, replacement);
+                assert_eq!((regions, refs, original, replacement), (0, 0, 0, 0));
+                0
+            }),
+            2704 => return WAITING.load(Ordering::Acquire),
+            2705 => { RESUME.store(frame.rdx, Ordering::Release); return 0; }
+            2701 => {
+                let Ok(fd) = i32::try_from(frame.rsi) else { return (-9i64) as u64 };
+                let Some((token, authority, rights)) = service_fd(fd) else { return (-9i64) as u64 };
+                if !rights.contains(crate::process::fd_table::CapRights::new(
+                    crate::process::fd_table::CapRights::READ)) { return (-13i64) as u64; }
+                return service_file(frame, FileOperation::AcquireBacking {
+                    token, offset: 0, length: api::runtime_resource::SIZE as u64,
+                }, Some(authority), None, |_, reply| {
+                    if reply.errno == 0 { reply.result0 } else { (-(reply.errno as i64)) as u64 }
+                });
+            }
+            2702 => return crate::sched::with_scheduler(|sched| {
+                let caps = crate::capability::CAP_BROKER.lock();
+                if crate::ipc::vfs_registration::release_caller_backing(sched, &caps, frame.rdx) {
+                    0
+                } else { (-5i64) as u64 }
+            }),
+            _ => {}
+        }
     }
     if matches!(frame.rdi, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME) {
         use crate::process::fd_table::CapRights;
@@ -7276,13 +7347,24 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
                 (pid, crate::ipc::vfs_file_control(pid, frame.rdi, frame.r8, bytes, &mut sched, &caps))
             };
             return match result {
-                Ok(crate::ipc::FileControl::Filled) => match copy_to_user(frame.rsi, bytes) {
+                Ok(crate::ipc::FileControl::Filled) => match {
+                    static FAILED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+                    if option_env!("SUNLIGHT_QT27_CASE") == Some("faults")
+                        && file::Request::decode(bytes).is_ok_and(|r| r.op == file::RELEASE_BACKING)
+                        && !FAILED.swap(true, core::sync::atomic::Ordering::AcqRel) {
+                        crate::serial_println!("[QT27] release copy failure injected");
+                        Err(ERR_EIO)
+                    } else { copy_to_user(frame.rsi, bytes) }
+                } {
                     Ok(()) => {
                         #[cfg(feature = "cpu_accounting_diag")]
                         crate::telemetry::vfs_activity::copied(_pid, bytes.len(), true);
                         0
                     }
-                    Err(error) => error,
+                    Err(error) => {
+                        crate::ipc::vfs_registration::backing_copy_failed(bytes);
+                        error
+                    }
                 },
                 Ok(crate::ipc::FileControl::Empty) => file::EMPTY,
                 Ok(crate::ipc::FileControl::Acked) => {
@@ -8849,8 +8931,10 @@ mod native_poll_tests {
     }
 }
 
-fn sys_linux_poll(frame: &mut SyscallFrame) -> u64 {
-    sys_linux_poll_with_timeout(frame, frame.rdx as i32)
+fn sys_linux_poll(frame: &mut SyscallFrame, user_rsp: u64) -> u64 {
+    let ms = frame.rdx as i32;
+    let (deadline, _) = resume_linux_poll(frame, user_rsp);
+    sys_linux_poll_with_timeout(frame, user_rsp, deadline, (ms >= 0).then(|| ms as u64 * 1_000_000), None)
 }
 
 /// x86-64 pselect6 takes three arrays of 64-bit bitmaps and a pointer
@@ -9047,170 +9131,127 @@ fn finish_pselect_signal<G>(guard: G, outcome: Result<Option<[u64; 20]>, i32>) -
     }
 }
 
-/// Linux ppoll uses a timespec pointer instead of poll's millisecond value.
-/// The signal mask is validated but has no effect until userspace signal
-/// delivery is implemented.
-fn sys_linux_ppoll(frame: &mut SyscallFrame) -> u64 {
-    if frame.r10 != 0 {
-        if frame.r8 != 8 {
-            return linux_errno(22);
-        }
-        let mut mask = [0u8; 8];
-        if crate::memory::user::copy_from_current(frame.r10, &mut mask).is_err() {
-            return linux_errno(14);
-        }
-    }
-    let timeout_ms = if frame.rdx == 0 {
-        -1
+fn sys_linux_ppoll(frame: &mut SyscallFrame, user_rsp: u64) -> u64 {
+    let (deadline, saved_mask) = resume_linux_poll(frame, user_rsp);
+    let duration = if frame.rdx == 0 {
+        None
     } else {
-        let mut wire = [0u8; 16];
+        let mut wire = [0; 16];
         if crate::memory::user::copy_from_current(frame.rdx, &mut wire).is_err() {
             return linux_errno(14);
         }
-        let seconds = i64::from_ne_bytes(wire[0..8].try_into().unwrap());
-        let nanos = i64::from_ne_bytes(wire[8..16].try_into().unwrap());
+        let seconds = i64::from_ne_bytes(wire[..8].try_into().unwrap());
+        let nanos = i64::from_ne_bytes(wire[8..].try_into().unwrap());
         if seconds < 0 || !(0..1_000_000_000).contains(&nanos) {
             return linux_errno(22);
         }
-        (seconds as u128 * 1_000 + (nanos as u128 + 999_999) / 1_000_000).min(i32::MAX as u128)
-            as i32
+        Some((seconds as u64).saturating_mul(1_000_000_000).saturating_add(nanos as u64))
     };
-    sys_linux_poll_with_timeout(frame, timeout_ms)
-}
-
-fn sys_linux_poll_with_timeout(frame: &mut SyscallFrame, timeout_ms: i32) -> u64 {
-    let fds_ptr = frame.rdi;
-    let nfds = frame.rsi as usize;
-
-    if nfds == 0 {
-        if timeout_ms != 0 {
-            block_linux_poll_timeout(timeout_ms);
+    let mut mask = saved_mask;
+    if mask.is_none() && frame.r10 != 0 {
+        if frame.r8 != 8 {
+            return linux_errno(22);
         }
-        return 0;
-    }
-
-    if nfds > 1024 {
-        return linux_errno(22); // EINVAL
-    }
-
-    let Some(bytes) = nfds.checked_mul(8) else {
-        return linux_errno(22); // EINVAL
-    };
-    if crate::memory::user::UserRange::new(fds_ptr, bytes).is_err() {
-        return linux_errno(14); // EFAULT
-    }
-
-    let mut pollfds = alloc::vec![0u8; bytes];
-    if crate::memory::user::copy_from_current(fds_ptr, &mut pollfds).is_err() {
-        return linux_errno(14);
-    }
-    let tab = {
-        let mut sched = crate::sched::SCHEDULER.lock();
-        let process = sched.current_process_mut();
-        if process.is_linux_compat()
-            && process.name[..4].eq_ignore_ascii_case(b"note")
-            && process
-                .linux_state()
-                .map(|state| !state.note_ready_logged)
-                .unwrap_or(false)
-        {
-            if let Some(state) = process.linux_state_mut() {
-                state.note_ready_logged = true;
-            }
-            crate::serial_println!("[HELIOS-NOTE] interactive-ready");
-        }
-        sched
-            .current_shared_process()
-            .fd_table
-            .get(0)
-            .map(|e| {
-                if e.handle.is_tty_stdin() {
-                    e.handle.tty_tab() as usize
-                } else {
-                    0
-                }
-            })
-            .unwrap_or(0)
-    };
-
-    let mut ready_count = {
-        let sched = crate::sched::SCHEDULER.lock();
-        linux_poll_ready(&sched, tab, &mut pollfds, nfds)
-    };
-    if crate::memory::user::copy_to_current(fds_ptr, &pollfds).is_err() {
-        return linux_errno(14);
-    }
-
-    if ready_count == 0 && timeout_ms != 0 {
-        let blocked = {
-            let mut sched = crate::sched::SCHEDULER.lock();
-            // Recheck and register while holding the producer's scheduler
-            // lock, so a pipe/eventfd/TTY wake cannot pass the empty test.
-            ready_count = linux_poll_ready(&sched, tab, &mut pollfds, nfds);
-            if ready_count == 0 {
-                sched.block_current_linux_poll(linux_poll_timeout_ticks(timeout_ms));
-                true
-            } else {
-                false
-            }
-        };
-        if blocked {
-            if timeout_ms < 0 {
-                frame.rcx = frame.rcx.saturating_sub(2);
-            }
-            crate::sched::request_reschedule_after_sysret();
-        } else if crate::memory::user::copy_to_current(fds_ptr, &pollfds).is_err() {
+        let mut bytes = [0; 8];
+        if crate::memory::user::copy_from_current(frame.r10, &mut bytes).is_err() {
             return linux_errno(14);
         }
+        mask = Some(u64::from_ne_bytes(bytes));
     }
-
-    ready_count
+    sys_linux_poll_with_timeout(frame, user_rsp, deadline, duration, mask)
 }
 
-fn linux_poll_ready(
-    sched: &crate::sched::Scheduler,
-    tab: usize,
-    pollfds: &mut [u8],
-    nfds: usize,
+fn resume_linux_poll(frame: &SyscallFrame, user_rsp: u64) -> (Option<u64>, Option<u64>) {
+    let mut sched = sched::SCHEDULER.lock();
+    let task = sched.current_process_mut();
+    let saved = task.linux_state_mut().and_then(|state| state.poll_deadline_ns.take());
+    if let Some(wait) = task.linux_signal.wait.take() {
+        let outcome = pselect_signal_context(&mut sched, frame, user_rsp, wait.original);
+        sched = finish_pselect_signal(sched, outcome);
+        sched.current_process_mut().signal_state.set_blocked_mask(wait.original);
+        return (saved, Some(wait.temporary));
+    }
+    (saved, None)
+}
+
+fn sys_linux_poll_with_timeout(
+    frame: &mut SyscallFrame, user_rsp: u64, saved: Option<u64>, duration: Option<u64>, temporary: Option<u64>,
 ) -> u64 {
-    let has_input = crate::process::tty_io::has_stdin(tab);
-    let mut ready_count = 0u64;
-    for i in 0..nfds {
-        let fd = i32::from_ne_bytes(pollfds[i * 8..i * 8 + 4].try_into().unwrap());
-        let events = i16::from_ne_bytes(pollfds[i * 8 + 4..i * 8 + 6].try_into().unwrap());
-        let mut revents: i16 = 0;
-
-        let (readable, writable) = if fd == 0 && has_input {
-            (true, false)
-        } else {
-            sched
-                .current_shared_process()
-                .fd_table
-                .get(fd)
-                .map(|e| {
-                    crate::process::epoll::fd_ready(fd, e.handle, sched.current_shared_process())
-                })
-                .unwrap_or((false, false))
-        };
-        if events & 0x0001 != 0 && readable {
-            revents |= 0x0001;
-        }
-        if events & 0x0004 != 0 && writable {
-            revents |= 0x0004;
-        }
-        if revents != 0 {
-            ready_count += 1;
-        }
-        pollfds[i * 8 + 6..i * 8 + 8].copy_from_slice(&revents.to_ne_bytes());
+    use crate::memory::user::{copy_from_current, copy_to_current, validate_current_write};
+    use crate::process::epoll::{descriptor_events, POLLIN, POLLPRI, POLLOUT, POLLERR, POLLHUP, POLLNVAL};
+    use super::linux_signal::{masked_wait_supported, MaskedWait};
+    if frame.rsi > 1024 {
+        return linux_errno(22);
+    }
+    let bytes = frame.rsi as usize * 8;
+    let mut records = alloc::vec![0; bytes];
+    if bytes != 0 && (copy_from_current(frame.rdi, &mut records).is_err()
+        || validate_current_write(frame.rdi, bytes).is_err()) {
+        return linux_errno(14);
     }
 
-    ready_count
-}
+    let mut sched = sched::SCHEDULER.lock();
+    let task = sched.current_process_mut();
+    if task.name[..4].eq_ignore_ascii_case(b"note") {
+        if let Some(state) = task.linux_state_mut() {
+            if !state.note_ready_logged {
+                state.note_ready_logged = true;
+                crate::serial_println!("[HELIOS-NOTE] interactive-ready");
+            }
+        }
+    }
+    let process = sched.current_shared_process();
+    let mut count = 0;
+    for record in records.chunks_exact_mut(8) {
+        let fd = i32::from_ne_bytes(record[..4].try_into().unwrap());
+        let requested = i16::from_ne_bytes(record[4..6].try_into().unwrap());
+        let events = if fd < 0 {
+            0
+        } else if let Some(entry) = process.fd_table.get(fd) {
+            descriptor_events(fd, entry.handle, process)
+                & ((requested & (POLLIN | POLLPRI | POLLOUT)) | POLLERR | POLLHUP | POLLNVAL)
+        } else {
+            POLLNVAL
+        };
+        record[6..].copy_from_slice(&events.to_ne_bytes());
+        count += u64::from(events != 0);
+    }
 
-fn block_linux_poll_timeout(timeout_ms: i32) {
-    let ticks = linux_poll_timeout_ticks(timeout_ms);
-    crate::sched::with_scheduler(|sched| sched.block_current_linux_poll(ticks));
-    crate::sched::request_reschedule_after_sysret();
+    let now = crate::timekeeping::monotonic_ns();
+    let deadline = saved.or_else(|| duration.map(|ns| now.saturating_add(ns)));
+    if count == 0 && deadline.is_none_or(|end| now < end) {
+        let task = sched.current_process_mut();
+        if masked_wait_supported(task) {
+            let original = task.signal_state.get_blocked_mask();
+            let temporary = temporary.unwrap_or(original);
+            task.signal_state.set_blocked_mask(temporary);
+            let outcome = pselect_signal_context(&mut sched, frame, user_rsp, original);
+            sched = finish_pselect_signal(sched, outcome);
+            sched.current_process_mut().linux_signal.wait = Some(MaskedWait { original, temporary });
+        } else if temporary.is_some() {
+            return linux_errno(95);
+        }
+        let ticks = deadline.map_or(u64::MAX, |end| {
+            (end - now).div_ceil(1_000_000_000 / crate::timekeeping::TICK_HZ)
+        });
+        sched.current_process_mut().linux_state_mut().unwrap().poll_deadline_ns = deadline;
+        sched.block_current_linux_poll(ticks);
+        frame.rcx = frame.rcx.saturating_sub(2);
+        crate::sched::request_park_after_sysret();
+        return frame.rax;
+    }
+    drop(sched);
+    if bytes != 0 && copy_to_current(frame.rdi, &records).is_err() {
+        return linux_errno(14);
+    }
+    if frame.rax == 271 && frame.rdx != 0 {
+        let ns = deadline.unwrap().saturating_sub(crate::timekeeping::monotonic_ns());
+        let mut wire = [0; 16];
+        wire[..8].copy_from_slice(&(ns / 1_000_000_000).to_ne_bytes());
+        wire[8..].copy_from_slice(&(ns % 1_000_000_000).to_ne_bytes());
+        let _ = copy_to_current(frame.rdx, &wire);
+    }
+    count
 }
 
 fn linux_poll_timeout_ticks(timeout_ms: i32) -> u64 {
@@ -9827,10 +9868,18 @@ fn sys_native_unix_listen(frame: &SyscallFrame) -> u64 {
         return linux_errno(abi::EFAULT as u64);
     }
     let mut sched = crate::sched::SCHEDULER.lock();
-    if sched.current_shared_process().uid != 0 {
-        return linux_errno(abi::EACCES as u64);
-    }
-    let index = match unix_socket::register_native(name.to_vec(), frame.rdx as u32) {
+    let caller = sched.current_shared_process();
+    let (uid, session) = if name.starts_with(b"/run/user/") {
+        let Some(reference) = caller.account_membership else { return linux_errno(abi::EACCES as u64); };
+        if caller.service_identity != ::sunlight_ipc::service_identity::WAYLAND ||
+            !crate::capability::CAP_BROKER.lock().session_allocation_live(reference, crate::timekeeping::global_ticks()) {
+            return linux_errno(abi::EACCES as u64);
+        }
+        (caller.uid, Some(reference))
+    } else if caller.uid == 0 {
+        (frame.rdx as u32, None)
+    } else { return linux_errno(abi::EACCES as u64); };
+    let index = match unix_socket::register_native(name.to_vec(), uid, session) {
         Ok(index) => index,
         Err(errno) => return linux_errno(errno as u64),
     };
@@ -10192,8 +10241,11 @@ fn sys_linux_connect(frame: &mut SyscallFrame) -> u64 {
     if crate::process::unix_socket::is_listening(index) {
         return linux_errno(sunlight_compat_linux::abi::EINVAL as u64);
     }
+    let caller = sched.current_shared_process();
+    let session = caller.account_membership.filter(|reference| path.starts_with(b"/run/user/") &&
+        crate::capability::CAP_BROKER.lock().session_allocation_live(*reference, crate::timekeeping::global_ticks()));
     let (listener, pair) = match crate::process::unix_socket::connect(
-        &path, sched.current_shared_process().uid,
+        &path, caller.uid, session,
     ) {
         Ok(connection) => connection,
         Err(errno) => return linux_errno(errno as u64),
@@ -10954,6 +11006,54 @@ fn sys_linux_mmap(frame: &mut SyscallFrame) -> u64 {
         return linux_errno(22);
     };
     use crate::process::mmap::{MAP_ANONYMOUS, MAP_FIXED, MAP_FIXED_NOREPLACE, MAP_PRIVATE};
+    #[cfg(feature = "vfs_c2j3a_candidate")]
+    if native_flags == crate::process::mmap::MAP_SHARED {
+        use crate::process::fd_table::CapRights;
+        let pending = crate::sched::with_scheduler(|sched| {
+            let caller = crate::ipc::vfs_process_identity(sched.current_process());
+            crate::ipc::vfs_registration::pending_backing_descriptor(caller)
+                .map(|(token, epoch)| (token, (caller, epoch)))
+        });
+        let description = pending.map(Ok).or_else(|| {
+            service_fd(frame.r8 as i32).map(|(token, authority, rights)| {
+                rights.contains(CapRights::new(CapRights::READ))
+                    .then_some((token, authority)).ok_or(13)
+            })
+        });
+        if let Some(description) = description {
+            let (token, authority) = match description {
+                Ok(value) => value,
+                Err(errno) => return linux_errno(errno),
+            };
+            let length = frame.rsi;
+            let offset = frame.r9;
+            if offset > i64::MAX as u64 || offset % 4096 != 0 || length == 0
+                || offset.checked_add(length).is_none() {
+                return linux_errno(22);
+            }
+            if frame.rdx & 2 != 0 { return linux_errno(13); }
+            if frame.rdi != 0 || frame.rdx != 1
+                || ::sunlight_ipc::vfs_rpc::file_transport::backing_page_count(offset, length).is_none() {
+                return linux_errno(95);
+            }
+            return service_file(frame, crate::ipc::FileOperation::AcquireBacking { token, offset, length },
+                Some(authority), None, |_, reply| {
+                    if reply.errno != 0 { return linux_errno(reply.errno); }
+                    crate::sched::with_scheduler(|sched| {
+                        let caps = crate::capability::CAP_BROKER.lock();
+                        static FAIL_FIRST: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(true);
+                        let inject = option_env!("SUNLIGHT_QT27_CASE") == Some("linux-cycle")
+                            && FAIL_FIRST.swap(false, core::sync::atomic::Ordering::Relaxed);
+                        let mapped = crate::ipc::vfs_registration::map_backing(
+                            sched, &caps, reply.result0, inject);
+                        if mapped.is_none() {
+                            crate::ipc::vfs_registration::release_caller_backing(sched, &caps, reply.result0);
+                        }
+                        mapped.unwrap_or(linux_errno(12))
+                    })
+                });
+        }
+    }
     let file_hint = native_flags & (MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_FIXED_NOREPLACE)
         == MAP_PRIVATE;
     if frame.rdi == 0 || file_hint {

@@ -1673,6 +1673,15 @@ impl<D: BlockDevice> Vfs<D> {
             .mkdir(local_path, uid, gid, mode)
     }
 
+    pub fn retire_session_directory(&mut self, uid: u32) -> Result<(), FsError> {
+        let path = alloc::format!("/run/user/{uid}");
+        let (index, local) = self.resolve_mount(&path)?;
+        match &mut self.mounts[index].as_mut().ok_or(FsError::NotFound)?.fs {
+            FsNode::Ram(fs) => fs.retire_empty_directory(local),
+            _ => Err(FsError::Unsupported),
+        }
+    }
+
     pub fn chmod(&mut self, path: &str, mode: u16) -> Result<(), FsError> {
         let (mount_idx, local_path) = self.resolve_mount(path)?;
         self.mounts[mount_idx]
@@ -1809,6 +1818,27 @@ impl<D: BlockDevice> Vfs<D> {
         let (mount, local_handle) = self.unpack_handle(handle)?;
         match &self.mounts[mount].as_ref().ok_or(FsError::BadHandle)?.fs {
             FsNode::Ram(fs) => fs.sealed_file_page(local_handle, offset),
+            FsNode::Fat(_) => Err(FsError::Unsupported),
+        }
+    }
+
+    /// Hold a sealed inode independently of the source description. The
+    /// returned handle consumes one bounded tmpfs handle slot and must be
+    /// closed after the last consumer has stopped using the provider pages.
+    pub fn retain_sealed_file_range(
+        &mut self,
+        handle: FileHandle,
+        offset: usize,
+        length: usize,
+    ) -> Result<FileHandle, FsError> {
+        let (mount, local_handle) = self.unpack_handle(handle)?;
+        let mount = self.mounts[mount].as_mut().ok_or(FsError::BadHandle)?;
+        match &mut mount.fs {
+            FsNode::Ram(fs) => {
+                let retained = fs.retain_sealed_file_range(local_handle, offset, length)?;
+                mount.open_handles += 1;
+                Ok(pack_handle(mount.tag as usize, retained))
+            }
             FsNode::Fat(_) => Err(FsError::Unsupported),
         }
     }

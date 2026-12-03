@@ -42,6 +42,28 @@ pub(crate) struct File<Device: BlockDevice> {
     executable: Option<(Snapshot, FileStat)>,
 }
 impl<Device: BlockDevice> File<Device> {
+    pub(crate) fn backing_addresses(&self, offset: usize, count: usize) -> Result<alloc::vec::Vec<u8>, FsError> {
+        let mut bytes = alloc::vec::Vec::new();
+        bytes.try_reserve_exact(count * 8).map_err(|_| FsError::NoMemory)?;
+        let fs = self.filesystem.lock();
+        for index in 0..count {
+            let page = fs.sealed_file_page(self.handle, offset + index * 4096)?;
+            bytes.extend_from_slice(&(page.as_ptr() as u64).to_le_bytes());
+        }
+        Ok(bytes)
+    }
+
+    pub(crate) fn trace_backing(&self, phase: &str) {
+        if option_env!("SUNLIGHT_QT27") != Some("1") { return; }
+        let mut fs = self.filesystem.lock();
+        let pages: [usize; 5] = core::array::from_fn(|index| {
+            fs.sealed_file_page(self.handle, index * 4096).expect("sealed provider page").as_ptr() as usize
+        });
+        let object = fs.metadata_handle(self.handle).unwrap().object_id;
+        sunlight_ipc::debug_log(&alloc::format!(
+            "[QT27-PAGES] {phase} object={object:?} slots={pages:?} resources={:?}",
+            fs.tmpfs_resources(self.handle)));
+    }
     pub(crate) fn new(filesystem: Arc<Mutex<Vfs<Device>>>, handle: FileHandle) -> Self {
         Self {
             filesystem, handle, directory: false, executable: None,
@@ -122,6 +144,11 @@ impl<Device: BlockDevice> Drop for File<Device> {
                 fs.tmpfs_resources(self.handle)));
         fs.close(self.handle)
             .expect("private open handle remains owned");
+        if option_env!("SUNLIGHT_QT27") == Some("1") {
+            if let Some(counts) = fs.tmpfs_resources(self.handle) {
+                sunlight_ipc::debug_log(&alloc::format!("[QT27-CLOSE] resources={counts:?}"));
+            }
+        }
         #[cfg(all(feature = "vfs-c2e-candidate", target_os = "none"))]
         if let Some((object, Some(before))) = before {
             if let Some(after) = fs.tmpfs_resources(self.handle) {
@@ -250,9 +277,10 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
     ) -> Result<(), FsError> {
         use sha2::{Digest, Sha256};
         use sunlight_ipc::storage::runtime_resource as manifest;
-        let digest = match artifact {
-            manifest::ID => manifest::SHA256,
-            manifest::REPLACEMENT_ID => manifest::REPLACEMENT_SHA256,
+        let (digest, destination) = match artifact {
+            manifest::ID => (manifest::SHA256, manifest::DESTINATION),
+            manifest::REPLACEMENT_ID => (manifest::REPLACEMENT_SHA256, manifest::DESTINATION),
+            manifest::WAYLAND_PLUGIN_ID => (manifest::WAYLAND_PLUGIN_SHA256, manifest::WAYLAND_PLUGIN_PATH),
             _ => return Err(FsError::PermissionDenied),
         };
         let description = self.description(owner, token)?.lock();
@@ -278,7 +306,7 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         if <[u8; 32]>::from(hash.finalize()) != digest {
             return Err(FsError::InsecureMetadata);
         }
-        fs.publish_runtime_if(file.handle, manifest::STAGE, manifest::DESTINATION,
+        fs.publish_runtime_if(file.handle, manifest::STAGE, destination,
             || acknowledge(generation, metadata.mount_id))
     }
 
@@ -294,8 +322,25 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         if metadata.object_id.and_then(|id| id.checked_add(1)) != Some(expected) {
             return Err(FsError::BadHandle);
         }
-        fs.retire_runtime_if(file.handle, sunlight_ipc::storage::runtime_resource::DESTINATION,
+        use sunlight_ipc::storage::runtime_resource as manifest;
+        let name = if fs.metadata(manifest::DESTINATION).is_ok_and(|named|
+            named.mount_id == metadata.mount_id && named.object_id == metadata.object_id) {
+            manifest::DESTINATION
+        } else { manifest::WAYLAND_PLUGIN_PATH };
+        fs.retire_runtime_if(file.handle, name,
             || acknowledge(expected, metadata.mount_id))
+    }
+
+    pub(crate) fn retain_backing(
+        &self, owner: Caller, token: u64, offset: usize, length: usize,
+    ) -> Result<File<Device>, FsError> {
+        let description = self.description(owner, token)?.lock();
+        if !description.access.read() {
+            return Err(FsError::PermissionDenied);
+        }
+        let file = &description.file;
+        let handle = file.filesystem.lock().retain_sealed_file_range(file.handle, offset, length)?;
+        Ok(File::new(Arc::clone(&file.filesystem), handle))
     }
 
     pub(crate) fn retire_runtime(

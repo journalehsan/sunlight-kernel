@@ -1,0 +1,177 @@
+{
+  "milestone": "HELIOS-QT-28",
+  "status": "PASS",
+  "production": "authenticated provider translation and QT-23 PMM batch retention; QT-26 publication owns cleanup",
+  "artifact_bytes": 18664,
+  "artifact_sha256": [
+    "f2836854e3dc0d4af00ff20681a16faa08995a93c3fb42fb9df022d709bec5f5",
+    "536ce0c627de4ed3768e1773fc5dd7f1162d74ddcd6a1580577394c86354c1bf"
+  ],
+  "host": {
+    "registration_pmm_suite": 144,
+    "codec": 11,
+    "ordinary_release_check": "PASS",
+    "strict_ownership_remaining": 0,
+    "ownership_growth": 0,
+    "translation": "modeled on host; real registered service page tables in release guests"
+  },
+  "native": {
+    "boot_disk_sha256": "6ab6cc4db48d87e2fb6a2f78577f34cf49ec76e16e9a609d3d15a4fd608b5c2e",
+    "runs": [
+      {
+        "vcpus": 1,
+        "status": "PASS",
+        "serial": "target/helios-qt-28/normal1.log",
+        "serial_sha256": "aca69b885125d51eda7b4e7cf1978af4e09b6a1cf3d5863b726e9078f28e07c3",
+        "qemu_exit": 0,
+        "acquisitions": [
+          {
+            "request": 53,
+            "frames": [
+              "0x7ed2000",
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000"
+            ]
+          },
+          {
+            "request": 54,
+            "frames": [
+              "0x7ed2000",
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000"
+            ]
+          },
+          {
+            "request": 99,
+            "frames": [
+              "0x7ed8000",
+              "0x7ed9000",
+              "0x7eda000",
+              "0x7edb000",
+              "0x7edc000"
+            ]
+          }
+        ]
+      },
+      {
+        "vcpus": 2,
+        "status": "PASS",
+        "serial": "target/helios-qt-28/normal2.log",
+        "serial_sha256": "1c1153b4ac207fb0d04aa88c36c7b01b53b9c4ded0c3263f2d8d04e29de9eb63",
+        "qemu_exit": 0,
+        "acquisitions": [
+          {
+            "request": 53,
+            "frames": [
+              "0x74a3000",
+              "0x74a4000",
+              "0x74a5000",
+              "0x74a6000",
+              "0x74a7000"
+            ]
+          },
+          {
+            "request": 54,
+            "frames": [
+              "0x74a3000",
+              "0x74a4000",
+              "0x74a5000",
+              "0x74a6000",
+              "0x74a7000"
+            ]
+          },
+          {
+            "request": 99,
+            "frames": [
+              "0x74a9000",
+              "0x74aa000",
+              "0x74ab000",
+              "0x74ac000",
+              "0x74ad000"
+            ]
+          }
+        ]
+      },
+      {
+        "vcpus": 4,
+        "status": "PASS",
+        "serial": "target/helios-qt-28/normal4.log",
+        "serial_sha256": "e2bfac6ba05e92c5732dbc7d1174596a79881fd6539161eeadd0227d82918b96",
+        "qemu_exit": 0,
+        "acquisitions": [
+          {
+            "request": 53,
+            "frames": [
+              "0x7ed2000",
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000"
+            ]
+          },
+          {
+            "request": 54,
+            "frames": [
+              "0x7ed2000",
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000"
+            ]
+          },
+          {
+            "request": 99,
+            "frames": [
+              "0x7ed8000",
+              "0x7ed9000",
+              "0x7eda000",
+              "0x7edb000",
+              "0x7edc000"
+            ]
+          }
+        ]
+      }
+    ],
+    "observed_in_each": {
+      "pmm_reference_counts": [
+        5,
+        10,
+        15,
+        10,
+        5,
+        0
+      ],
+      "vfs_hold_counts": [
+        1,
+        2,
+        3,
+        2,
+        1,
+        0
+      ],
+      "old_frame_lists_identical": true,
+      "replacement_frames_and_slots_disjoint": true,
+      "descriptors_closed_before_frame_release": true,
+      "backing_obligations": 0,
+      "descriptions": 0,
+      "description_references": 0,
+      "tmpfs_baseline_and_final": [
+        622,
+        3,
+        3
+      ],
+      "settled_storage_leases": [
+        1,
+        2
+      ],
+      "unresolved_storage_parents": 0,
+      "acpi_s5": true
+    },
+    "excluded_attempt": "early-timeout.log: 100 second firmware timeout, no kernel evidence"
+  },
+  "scope": "No VM mapping lease, Linux MAP_SHARED, or Qalculate startup"
+}

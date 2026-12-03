@@ -62,6 +62,10 @@ pub mod entropy {
 #[cfg(test)]
 pub mod memory {
     pub use crate::shared_lifetime;
+    #[path = "../memory/accounting.rs"]
+    mod accounting;
+    #[path = "../memory/pmm.rs"]
+    mod pmm;
     #[path = "../memory/shared_quota.rs"]
     pub mod shared_quota;
     pub mod security {
@@ -376,6 +380,28 @@ mod tests {
         suffix.commit_unmap(plan);
         assert_eq!(suffix.record_at(0).unwrap().start, 0x2000);
         assert_eq!(suffix.record_at(0).unwrap().end, 0x5000);
+    }
+
+    #[test]
+    fn immutable_view_splits_and_survives_rejected_replacement() {
+        let mut ledger = RegionLedger::new();
+        let original = MappingRegion::new(0x8000, 0xd000, RegionProtection::READ_ONLY,
+            MappingKind::SharedMemory, RegionPolicy::SHARED.union(RegionPolicy::MAY_UNMAP),
+            RegionBacking::Immutable(91)).unwrap();
+        insert(&mut ledger, original);
+        let plan = ledger.preflight_unmap(0x9000, 0xa000).unwrap();
+        ledger.commit_unmap(plan);
+        for address in [0x8000, 0xa000, 0xc000] {
+            let view = ledger.lookup_address(address).unwrap();
+            assert_eq!(view.backing, original.backing);
+            assert!(!view.permits_protection(RegionProtection::READ_WRITE));
+            assert!(ledger.preflight_replace(anonymous(address, address + 4096)).is_err());
+        }
+        assert!(ledger.lookup_address(0x9000).is_none());
+        let plan = ledger.preflight_unmap(original.start, original.end).unwrap();
+        assert_eq!(plan.effects().pages_covered, 4);
+        ledger.commit_unmap(plan);
+        assert_eq!(ledger.len(), 0);
     }
 
     #[test]

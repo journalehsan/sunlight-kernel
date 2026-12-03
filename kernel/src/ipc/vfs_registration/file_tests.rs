@@ -1,6 +1,260 @@
 use super::*;
 use crate::sched::{AddressSpace, Foreground, Process};
 
+fn reserve_backing(runtime: &mut Runtime, sched: &mut Scheduler, identity: AdmissionIdentity) -> u64 {
+    reserve_range(runtime, sched, identity, 4096)
+}
+
+fn reserve_range(runtime: &mut Runtime, sched: &mut Scheduler, identity: AdmissionIdentity, length: u64) -> u64 {
+    if sched.processes.len() == 1 {
+        let mut service = sched.processes[0].clone();
+        service.pid = identity.registration.owner.pid as usize;
+        service.foreground.incarnation = identity.registration.owner.incarnation;
+        service.address_space.generation = identity.registration.owner.address_space_generation;
+        service.trusted_vfs_service = true;
+        sched.processes.push(service);
+    }
+    sched.processes[0].state = ProcessState::Running;
+    runtime.publish_file(identity, FileOperation::AcquireBacking {
+        token: 18, offset: 0, length,
+    }, None, sched).unwrap();
+    let slot = runtime.caller_publication(identity.caller).unwrap();
+    runtime.file_publications[slot].as_ref().unwrap().id
+}
+
+fn pull_backing(runtime: &mut Runtime, identity: AdmissionIdentity, id: u64, op: u64) {
+    let mut bytes = [0; api::FRAME_BYTES];
+    assert_eq!(runtime.next_file(identity.registration, &mut bytes), Ok(Some(id)));
+    let request = api::Request::decode(&bytes).unwrap();
+    assert_eq!((request.registration, request.caller, request.request_id, request.op),
+        (identity.registration, identity.caller, id, op));
+}
+
+#[test]
+fn physical_retirement_cannot_cross_validation_to_retain() {
+    let (mut runtime, mut sched, identity) = setup();
+    let id = reserve_backing(&mut runtime, &mut sched, identity);
+    pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+    let sched = alloc::rc::Rc::new(spin::Mutex::new(sched));
+    let retirement = sched.clone();
+    crate::backing_test_vm::BEFORE_RETAIN.set(Some(Box::new(move || {
+        assert!(retirement.try_lock().is_none());
+        assert_eq!(crate::backing_test_vm::count(), 0);
+    })));
+    let reply = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+    runtime.reply_file(identity.registration, &reply, &mut sched.lock()).unwrap();
+    assert!(crate::backing_test_vm::BEFORE_RETAIN.take().is_none());
+    assert_eq!(crate::backing_test_vm::count(), 1);
+    let mut guard = sched.lock();
+    let service = process_identity(&guard.processes[1]);
+    guard.processes[1].exiting = true;
+    runtime.retire_process(service);
+    assert_eq!(crate::backing_test_vm::count(), 0);
+    assert!(runtime.file_publications.iter().flatten().any(|p| p.owns_backing(identity.registration)));
+}
+
+#[test]
+fn physical_completion_owns_exact_batch_until_release() {
+    for case in ["normal", "stale-vm", "retiring", "withdrawn", "unmapped", "unaligned",
+        "wrong-owner-last", "alias", "short"] {
+        let (mut runtime, mut sched, identity) = setup();
+        let id = reserve_range(&mut runtime, &mut sched, identity, 18664);
+        pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+        let mut pages = vec![0x1000u64, 0x2000, 0x3000, 0x4000, 0x5000];
+        match case {
+            "stale-vm" => sched.processes[1].address_space.generation += 1,
+            "retiring" => sched.processes[1].exiting = true,
+            "withdrawn" => runtime.retire_registration(identity.registration),
+            "unmapped" => pages[4] = 0xf000,
+            "unaligned" => pages[4] += 1,
+            "wrong-owner-last" => pages[4] = 0xe000,
+            "alias" => pages[4] = pages[0],
+            "short" => { pages.pop(); }
+            _ => {}
+        }
+        let bytes: Vec<u8> = pages.iter().flat_map(|page| page.to_le_bytes()).collect();
+        let reply = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &bytes);
+        runtime.reply_file(identity.registration, &reply, &mut sched).unwrap();
+        assert_eq!(runtime.reply_file(identity.registration, &reply, &mut sched), Err(Error::Identity));
+        let completion = runtime.take_file(identity.caller, api::ACQUIRE_BACKING).unwrap();
+        assert_eq!(completion.errno == 0, case == "normal", "{case}");
+        if case == "normal" {
+            assert_eq!(crate::backing_test_vm::count(), 5);
+            runtime.release_backing(identity.registration, identity.caller, id).unwrap();
+        }
+        assert_eq!(crate::backing_test_vm::count(), 0, "{case}");
+        pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+        assert_eq!(runtime.file_publications.iter().flatten().count(), 1);
+        let ack = reply_frame(identity, id, api::RELEASE_BACKING, 0, 0, &[]);
+        runtime.reply_file(identity.registration, &ack, &mut sched).unwrap();
+        assert!(runtime.file_publications.iter().all(Option::is_none));
+    }
+}
+
+#[test]
+fn backing_capacity_rejects_before_dispatch() {
+    let (mut runtime, mut sched, identity) = setup();
+    for _ in 0..api::BACKING_CAPACITY {
+        let id = reserve_backing(&mut runtime, &mut sched, identity);
+        pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+        runtime.retire_file_publications(identity.caller);
+    }
+    sched.processes[0].state = ProcessState::Running;
+    assert_eq!(runtime.publish_file(identity, FileOperation::AcquireBacking {
+        token: 18, offset: 0, length: 1,
+    }, None, &mut sched), Err(Error::Capacity));
+    assert_eq!(runtime.pullable_file(identity.registration), None);
+}
+
+#[test]
+fn backing_normal_release_requires_exact_dispatched_ack_and_retries() {
+    let (mut runtime, mut sched, identity) = setup();
+    let id = reserve_backing(&mut runtime, &mut sched, identity);
+    let acquired = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+    assert_eq!(runtime.reply_file(identity.registration, &acquired, &mut sched), Err(Error::Identity));
+    pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+    runtime.reply_file(identity.registration, &acquired, &mut sched).unwrap();
+    assert_eq!(runtime.reply_file(identity.registration, &acquired, &mut sched), Err(Error::Identity));
+    assert_eq!(runtime.take_file(identity.caller, api::ACQUIRE_BACKING).unwrap().result0, id);
+    runtime.release_backing(identity.registration, identity.caller, id).unwrap();
+    let ack = reply_frame(identity, id, api::RELEASE_BACKING, 0, 0, &[]);
+    assert_eq!(runtime.reply_file(identity.registration, &ack, &mut sched), Err(Error::Identity));
+    pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+    let refusal = reply_frame(identity, id, api::RELEASE_BACKING, 5, 0, &[]);
+    assert_eq!(runtime.reply_file(identity.registration, &refusal, &mut sched), Err(Error::Protocol));
+    pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+    runtime.expire_files(TIMEOUT_TICKS);
+    pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+    let mut other = identity;
+    other.caller.incarnation += 1;
+    let wrong = reply_frame(other, id, api::RELEASE_BACKING, 0, 0, &[]);
+    assert_eq!(runtime.reply_file(identity.registration, &wrong, &mut sched), Err(Error::Identity));
+    runtime.reply_file(identity.registration, &ack, &mut sched).unwrap();
+    assert_eq!(runtime.reply_file(identity.registration, &ack, &mut sched), Err(Error::Identity));
+    assert!(runtime.file_publications.iter().all(Option::is_none));
+}
+
+#[test]
+fn backing_cancel_before_and_after_dispatch() {
+    for dispatched in [false, true] {
+        let (mut runtime, mut sched, identity) = setup();
+        let id = reserve_backing(&mut runtime, &mut sched, identity);
+        if dispatched {
+            pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+        }
+        runtime.cancel_backing(identity.registration, identity.caller, id).unwrap();
+        assert_eq!(runtime.pullable_file(identity.registration), None);
+        let acquired = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+        if dispatched {
+            runtime.reply_file(identity.registration, &acquired, &mut sched).unwrap();
+            pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+        } else {
+            assert_eq!(runtime.reply_file(identity.registration, &acquired, &mut sched), Err(Error::Identity));
+            assert!(runtime.file_publications.iter().all(Option::is_none));
+        }
+    }
+}
+
+#[test]
+fn backing_late_completion_after_caller_retirement_or_timeout() {
+    for timeout in [false, true] {
+        let (mut runtime, mut sched, identity) = setup();
+        let id = reserve_backing(&mut runtime, &mut sched, identity);
+        pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+        if timeout {
+            sched.global_tick = TIMEOUT_TICKS;
+            runtime.expire_files(sched.global_tick);
+        } else {
+            runtime.retire_process(identity.caller);
+            sched.processes.clear();
+        }
+        let acquired = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+        runtime.reply_file(identity.registration, &acquired, &mut sched).unwrap();
+        pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+        let ack = reply_frame(identity, id, api::RELEASE_BACKING, 0, 0, &[]);
+        runtime.reply_file(identity.registration, &ack, &mut sched).unwrap();
+        if timeout {
+            assert_eq!(runtime.take_file(identity.caller, api::ACQUIRE_BACKING).unwrap().errno, 5);
+        }
+        assert!(runtime.file_publications.iter().all(Option::is_none));
+    }
+}
+
+#[test]
+fn backing_copy_failure_preserves_retry_and_never_replays_delivered_acquire() {
+    let (mut runtime, mut sched, identity) = setup();
+    let id = reserve_backing(&mut runtime, &mut sched, identity);
+    let mut packet = [0; api::FRAME_BYTES];
+    assert_eq!(runtime.next_file(identity.registration, &mut packet), Ok(Some(id)));
+    runtime.backing_copy_failed(&packet);
+    pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+    let acquired = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+    runtime.reply_file(identity.registration, &acquired, &mut sched).unwrap();
+    runtime.backing_copy_failed(&packet);
+    assert_eq!(runtime.pullable_file(identity.registration), None);
+    runtime.retire_process(identity.caller);
+    assert_eq!(runtime.next_file(identity.registration, &mut packet), Ok(Some(id)));
+    runtime.backing_copy_failed(&packet);
+    pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+    let ack = reply_frame(identity, id, api::RELEASE_BACKING, 0, 0, &[]);
+    runtime.reply_file(identity.registration, &ack, &mut sched).unwrap();
+    assert!(runtime.file_publications.iter().all(Option::is_none));
+}
+
+#[test]
+fn mapped_backing_survives_caller_and_registration_retirement_until_vm_settlement() {
+    let (mut runtime, mut sched, identity) = setup();
+    let id = reserve_backing(&mut runtime, &mut sched, identity);
+    pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+    let acquired = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+    runtime.reply_file(identity.registration, &acquired, &mut sched).unwrap();
+    assert_eq!(runtime.take_file(identity.caller, api::ACQUIRE_BACKING).unwrap().result0, id);
+    assert_eq!(runtime.transfer_to_vm(identity, id, |_| None), None);
+    let mut stale = identity;
+    stale.caller.address_space_generation += 1;
+    assert_eq!(runtime.transfer_to_vm(stale, id, |_| panic!("stale VM granted a view")), None);
+    assert_eq!(runtime.transfer_to_vm(identity, id, |_| {
+        crate::backing_test_vm::LIVE_VIEW.set(Some(id));
+        Some(0x8000)
+    }), Some(0x8000));
+    assert_eq!(runtime.release_backing(identity.registration, identity.caller, id), Err(Error::Identity));
+    runtime.retire_process(identity.caller);
+    runtime.retire_registration(identity.registration);
+    let replacement = runtime.register(identity.registration.owner).unwrap();
+    runtime.expire_files(TIMEOUT_TICKS);
+    assert_eq!(runtime.pullable_file(identity.registration), None);
+    assert_eq!(crate::backing_test_vm::count(), 1);
+    crate::backing_test_vm::LIVE_VIEW.set(None);
+    assert_eq!(runtime.pullable_file(replacement), None);
+    pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+    assert_eq!(crate::backing_test_vm::count(), 0);
+    let ack = reply_frame(identity, id, api::RELEASE_BACKING, 0, 0, &[]);
+    assert_eq!(runtime.reply_file(replacement, &ack, &mut sched), Err(Error::Identity));
+    runtime.reply_file(identity.registration, &ack, &mut sched).unwrap();
+    assert!(runtime.file_publications.iter().all(Option::is_none));
+}
+
+#[test]
+fn backing_registration_retirement_preserves_unresolved_release() {
+    let (mut runtime, mut sched, identity) = setup();
+    let id = reserve_backing(&mut runtime, &mut sched, identity);
+    pull_backing(&mut runtime, identity, id, api::ACQUIRE_BACKING);
+    let acquired = reply_frame(identity, id, api::ACQUIRE_BACKING, 0, id, &[]);
+    runtime.reply_file(identity.registration, &acquired, &mut sched).unwrap();
+    runtime.retire_process(identity.caller);
+    pull_backing(&mut runtime, identity, id, api::RELEASE_BACKING);
+    runtime.retire_registration(identity.registration);
+    runtime.expire_files(TIMEOUT_TICKS);
+    let replacement = runtime.register(identity.registration.owner).unwrap();
+    assert_eq!(runtime.pullable_file(replacement), None);
+    assert_eq!(runtime.file_publications.iter().flatten().count(), 1);
+    let ack = reply_frame(identity, id, api::RELEASE_BACKING, 0, 0, &[]);
+    assert_eq!(runtime.reply_file(replacement, &ack, &mut sched), Err(Error::Identity));
+    assert_eq!(runtime.file_publications.iter().flatten().count(), 1);
+    runtime.reply_file(identity.registration, &ack, &mut sched).unwrap();
+    assert!(runtime.file_publications.iter().all(Option::is_none));
+}
+
 fn setup() -> (Runtime, Scheduler, AdmissionIdentity) {
     let mut runtime = Runtime::new();
     let registration = runtime
@@ -86,6 +340,10 @@ fn reply_frame(
     result0: u64,
     payload: &[u8],
 ) -> [u8; api::FRAME_BYTES] {
+    let page = 4096u64.to_le_bytes();
+    let payload = if op == api::ACQUIRE_BACKING && errno == 0 && payload.is_empty() {
+        &page[..]
+    } else { payload };
     api::Reply {
         registration: identity.registration,
         caller: identity.caller,

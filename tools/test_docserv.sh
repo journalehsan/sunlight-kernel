@@ -2,13 +2,9 @@
 set -euo pipefail
 
 # Focused guest gate. Build docserv with tools/build_docserv.sh first.
-supervisor_features=document-service-gate
-if [[ "${DOCSERV_TEST_UI:-0}" == 1 ]]; then supervisor_features=document-ui-gate; fi
 if [[ "${DOCSERV_TEST_UI:-0}" == 1 ]]; then
     bash tools/build_svg_apps.sh -p sunlight-files --features document-thumbnail-smoke
 fi
-env RUSTFLAGS='-C link-arg=-Tservices/user-space.ld -C relocation-model=static -C target-cpu=x86-64-v2 -C no-redzone' \
-    cargo build -p sunlightd --release --features "$supervisor_features"
 kernel_features=key_inject,document_service
 if [[ "${DOCSERV_BACKEND:-hayro}" == hayro ]]; then kernel_features+=,native_document_service; fi
 if [[ "${DOCSERV_TEST_POSTSCRIPT:-0}" == 1 ]]; then kernel_features+=,document_postscript; fi
@@ -16,7 +12,7 @@ if [[ "${DOCSERV_TEST_POSTSCRIPT:-0}" == 1 ]]; then kernel_features+=,document_p
 injection_phase=document-service
 if [[ "${DOCSERV_TEST_UI:-0}" == 1 ]]; then
     injection_phase=desktop_login
-    kernel_features+=,document_viewer
+    kernel_features+=,document_ui_gate
     if [[ "${DOCVIEW_BACKEND:-helios}" == native ]]; then kernel_features+=,native_document_viewer; fi
 fi
 env SUNLIGHT_INJECT_PHASE="$injection_phase" \

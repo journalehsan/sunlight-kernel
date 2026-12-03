@@ -1,0 +1,196 @@
+{
+  "milestone": "HELIOS-QT-29",
+  "status": "PASS",
+  "implementation": "Original PMM-retained frames installed through the shared VM mapper; generation-checked ledger controls release",
+  "host": {
+    "ordinary_release_check": "PASS",
+    "kernel_vm_shm_pmm_lifecycle": 241,
+    "registration": 145,
+    "ipc": 176,
+    "strict_ownership_remaining": 0,
+    "ownership_growth": 0
+  },
+  "native": {
+    "elf_sha256": "282225c6999305c8a2f467560f402e2adf0a3f505bd31ce714d92992fe903982",
+    "boot_disk_sha256": "ce402acd8e808d29c4193a5c8094cfeee68aba1e59b1fc50cd5e746df2537dde",
+    "artifact_bytes": 18664,
+    "original_sha256": "f2836854e3dc0d4af00ff20681a16faa08995a93c3fb42fb9df022d709bec5f5",
+    "replacement_sha256": "536ce0c627de4ed3768e1773fc5dd7f1162d74ddcd6a1580577394c86354c1bf",
+    "runs": [
+      {
+        "vcpus": 1,
+        "status": "PASS",
+        "serial": "target/helios-qt-29/qualified/normal1.log",
+        "serial_sha256": "be261cc54047058d7f8cfe96931773c1dac118d4f595007192248129eabf75f0",
+        "qemu_exit": 0,
+        "mappings": [
+          {
+            "request": 53,
+            "vm": 24,
+            "base": "0x300000000",
+            "frames": [
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000",
+              "0x7ed7000"
+            ]
+          },
+          {
+            "request": 57,
+            "vm": 30,
+            "base": "0x300000000",
+            "frames": [
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000",
+              "0x7ed7000"
+            ]
+          },
+          {
+            "request": 102,
+            "vm": 32,
+            "base": "0x300000000",
+            "frames": [
+              "0x7ed9000",
+              "0x7eda000",
+              "0x7edb000",
+              "0x7edc000",
+              "0x7edd000"
+            ]
+          }
+        ]
+      },
+      {
+        "vcpus": 2,
+        "status": "PASS",
+        "serial": "target/helios-qt-29/qualified/normal2.log",
+        "serial_sha256": "d2cf86689471603ace2dcafcd5fe6906ae0a5f3dfb5ddffeb5fa376540bb083b",
+        "qemu_exit": 0,
+        "mappings": [
+          {
+            "request": 53,
+            "vm": 24,
+            "base": "0x300000000",
+            "frames": [
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000",
+              "0x7ed7000"
+            ]
+          },
+          {
+            "request": 57,
+            "vm": 30,
+            "base": "0x300000000",
+            "frames": [
+              "0x7ed3000",
+              "0x7ed4000",
+              "0x7ed5000",
+              "0x7ed6000",
+              "0x7ed7000"
+            ]
+          },
+          {
+            "request": 102,
+            "vm": 32,
+            "base": "0x300000000",
+            "frames": [
+              "0x7ed9000",
+              "0x7eda000",
+              "0x7edb000",
+              "0x7edc000",
+              "0x7edd000"
+            ]
+          }
+        ]
+      },
+      {
+        "vcpus": 4,
+        "status": "PASS",
+        "serial": "target/helios-qt-29/qualified/normal4.log",
+        "serial_sha256": "e4d1559916ecd856f4120f9ae2b2ef23f85af36d73a0265b11f73b063499f231",
+        "qemu_exit": 0,
+        "mappings": [
+          {
+            "request": 53,
+            "vm": 24,
+            "base": "0x300000000",
+            "frames": [
+              "0x788f000",
+              "0x7890000",
+              "0x7891000",
+              "0x7892000",
+              "0x7893000"
+            ]
+          },
+          {
+            "request": 57,
+            "vm": 30,
+            "base": "0x300000000",
+            "frames": [
+              "0x788f000",
+              "0x7890000",
+              "0x7891000",
+              "0x7892000",
+              "0x7893000"
+            ]
+          },
+          {
+            "request": 102,
+            "vm": 32,
+            "base": "0x300000000",
+            "frames": [
+              "0x7895000",
+              "0x7896000",
+              "0x7897000",
+              "0x7898000",
+              "0x7899000"
+            ]
+          }
+        ]
+      }
+    ],
+    "each_run": {
+      "rollback_after_installed_leaves": 2,
+      "retained_frame_reference_sequence": [
+        5,
+        10,
+        15,
+        10,
+        5,
+        0
+      ],
+      "final_backing_obligations": 0,
+      "final_immutable_regions": 0,
+      "final_child_owned_frames": [
+        0,
+        0
+      ],
+      "final_vfs_holds": 0,
+      "final_descriptions": 0,
+      "final_description_references": 0,
+      "final_tmpfs_inode_data_index": [
+        622,
+        3,
+        3
+      ],
+      "settled_leases": [
+        1,
+        2
+      ],
+      "ordinary_acpi_s5": true
+    }
+  },
+  "limitations": [
+    "Shared-region fixed replacement is rejected; no Linux MAP_SHARED integration.",
+    "Write denial verified by PTE inspection and attempted syscall copy into the mapping; no deliberate ring-3 store fault.",
+    "Mapped registration withdrawal tested on host; native fixture retires a published file generation.",
+    "Native artifact maps offset zero."
+  ],
+  "excluded_runs": [
+    "First development run hit QT-27 child-delay hook; retained at target/helios-qt-29/normal1.log. Subsequent pre-final runs excluded from final image results."
+  ]
+}

@@ -19,6 +19,15 @@ pub const RETIRE_RUNTIME: u64 = 10;
 pub mod runtime_resource {
     pub const ID: u64 = 1;
     pub const REPLACEMENT_ID: u64 = 2;
+    pub const WAYLAND_PLUGIN_ID: u64 = 3;
+    pub const WAYLAND_PLUGIN_INPUT: &str = "/mnt/qt/plugins/platforms/libqwayland.so";
+    pub const WAYLAND_PLUGIN_PATH: &str = "/run/libqwayland.so";
+    pub const WAYLAND_PLUGIN_SHA256: [u8; 32] = [
+        0x17, 0x6f, 0xec, 0xf2, 0xd8, 0x29, 0x24, 0x16,
+        0x46, 0x52, 0xe1, 0xf4, 0x50, 0xb3, 0xc5, 0x25,
+        0x9c, 0xf3, 0xae, 0xf4, 0xfe, 0x33, 0xe3, 0x0c,
+        0x78, 0xe6, 0x8a, 0x93, 0x19, 0xb6, 0x11, 0xc3,
+    ];
     pub const REPLACEMENT_INPUT: &str = "/mnt/mapnext";
     pub const REPLACEMENT_SHA256: [u8; 32] = [
         83, 108, 224, 198, 39, 222, 78, 211, 118, 142, 23, 115, 252, 93, 215, 241,

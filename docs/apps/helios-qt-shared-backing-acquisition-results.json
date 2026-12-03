@@ -4,7 +4,8 @@
   "implementation": {
     "authenticated_page_acquisition": "BLOCKED",
     "mapping_lifetime_enforcement": "BLOCKED",
-    "reason": "No production integration landed; service descriptors still reject shared mmap."
+    "provider_inode_hold": "PARTIAL",
+    "reason": "A bounded VFS hold retains the inode independently of the source description. The kernel does not acquire or release it; service descriptors still reject shared mmap."
   },
   "checks": {
     "ownership_strict": "PASS",

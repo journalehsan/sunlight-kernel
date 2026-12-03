@@ -1,11 +1,17 @@
 # HELIOS-QT-22: authenticated shared backing acquisition
 
-**PARTIAL.** This run verified the existing host baseline. The production
-acquisition and mapping lifetime changes were not implemented. The ordinary
-release guest acceptance gate remains open.
+**PARTIAL.** The VFS can now keep a sealed inode alive independently of
+the description used to request the hold. Kernel-authenticated acquisition
+and VM ownership are still missing. The ordinary release guest acceptance
+gate remains open.
 
 `map_shared_fd` still accepts only the shared-page descriptor and memfd.
 The QT-21 page lookup still returns a borrow scoped to the VFS operation.
+The new provider hold validates a nonempty range with an aligned start
+against the sealed inode's logical size and takes one slot from the
+existing bounded, generation-checked handle table. The handle retains the
+whole inode until closed; it does not grant mapping rights or implement
+partial release.
 The VFS provider supplies slots from anonymous mappings in the service's
 address space. Keeping a physical frame alive alone would still allow VFS
 to recycle its slot. Reusing the memfd mapping path as-is would also leave

@@ -1,0 +1,41 @@
+{
+  "milestone": "HELIOS-QT-24",
+  "status": "PARTIAL",
+  "production_acquire_release": "BLOCKED",
+  "production_pmm_caller": "BLOCKED",
+  "missing": [
+    "Correlated acquire and acknowledged release on the existing authenticated file transport, with ownership of abandoned holds",
+    "Service VM identity and backing mapping validation held through PMM batch retention"
+  ],
+  "verification": {
+    "ownership_check": "PASS",
+    "ownership_no_growth": "PASS",
+    "host_kernel_memory": {"status": "PASS", "tests": 19},
+    "direct_pmm_batch_lifecycle": "PASS",
+    "existing_file_transport_codec": {"status": "PASS", "tests": 11},
+    "existing_sealed_inode_lifecycle": {"status": "PASS", "tests": 1}
+  },
+  "native": {
+    "status": "NOT_RUN",
+    "artifact_bytes": 18664,
+    "expected_original_frames": 5,
+    "independent_acquisition_frame_identity": "NOT_RUN",
+    "descriptor_close_replacement_retirement": "NOT_RUN",
+    "invalid_and_stale_replies": "NOT_RUN",
+    "partial_acquisition_rollback": "NOT_RUN",
+    "acknowledged_hold_release": "NOT_RUN",
+    "frame_inode_slot_reference_settlement": "NOT_RUN",
+    "ordinary_release_shutdown": "NOT_RUN",
+    "both_storage_leases_settled": "NOT_RUN",
+    "acpi_s5": "NOT_RUN",
+    "qemu_exit_zero": "NOT_RUN"
+  },
+  "qalculate": "NOT_RUN",
+  "status_meanings": {
+    "PASS": "Ran and passed",
+    "PARTIAL": "Only part of the milestone was completed",
+    "FAIL": "Ran and failed",
+    "BLOCKED": "Required source integration is missing",
+    "NOT_RUN": "No execution evidence"
+  }
+}

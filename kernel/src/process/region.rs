@@ -108,6 +108,7 @@ pub enum RegionBacking {
     SharedMemory(u64),
     FdSharedPage,
     Memfd { description: u32, first_page: u16 },
+    Immutable(u64),
     Internal(u64),
 }
 
@@ -393,7 +394,8 @@ impl RegionLedger {
             if overlap_start >= overlap_end {
                 continue;
             }
-            if !matches!(region.kind, MappingKind::Anonymous | MappingKind::Brk)
+            if !(matches!(region.kind, MappingKind::Anonymous | MappingKind::Brk)
+                || matches!((region.kind, region.backing), (MappingKind::SharedMemory, RegionBacking::Immutable(_))))
                 || !region.policy.contains(RegionPolicy::MAY_UNMAP)
             {
                 return Err(LedgerError::PolicyRejected);

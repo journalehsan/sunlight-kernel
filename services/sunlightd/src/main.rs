@@ -554,6 +554,7 @@ User=root
 Capability=logging
 Capability=spawn-user
 Capability=session-lock
+Capability=vfs
 StandardOutput=journal
 StandardError=journal
 

@@ -566,7 +566,7 @@ pub(crate) fn file_control(
         runtime.revalidate_storage_files(sched);
     }
     match operation {
-        file::NEXT => match runtime.next_file(registration, bytes) {
+        file::NEXT => match runtime.next_file_at(registration, bytes, sched.global_tick) {
             Ok(Some(_)) => Ok(FileControl::Filled),
             Ok(None) => Ok(FileControl::Empty),
             Err(_) => Err(IpcError::InvalidCapability),

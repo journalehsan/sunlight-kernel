@@ -1465,7 +1465,11 @@ pub fn sys_munmap(
             for (release_index, removed_page) in removed[..removed_len].iter().enumerate() {
                 match removed_page.ownership {
                     RemovedOwnership::Present(frame) => {
-                        pmm.free_frame(frame);
+                        let region = sched.current_process().address_space.lookup_region(removed_page.address)
+                            .expect("withdrawn leaf lost its region");
+                        if !matches!(region.backing, RegionBacking::Immutable(_)) {
+                            pmm.free_frame(frame);
+                        }
                     }
                     RemovedOwnership::Swapped(block_id) => {
                         let hhdm_offset =
@@ -1529,6 +1533,16 @@ fn expected_anonymous_leaf(
     pmm: &PhysicalMemoryManager,
     hhdm_offset: VirtAddr,
 ) -> Result<Option<ExpectedMapping>, MmapError> {
+    if matches!((region.kind, region.backing), (MappingKind::SharedMemory, RegionBacking::Immutable(_))) {
+        let page = Page::containing_address(VirtAddr::new(address));
+        let (frame, flags) = unsafe { address_space.lookup_entry(page, hhdm_offset) }
+            .ok_or(MmapError::InternalInvariant)?;
+        if flags - (PageTableFlags::ACCESSED | PageTableFlags::DIRTY)
+            != PageTableFlags::PRESENT | PageTableFlags::USER_ACCESSIBLE | PageTableFlags::NO_EXECUTE {
+            return invariant_rejection();
+        }
+        return Ok(Some(ExpectedMapping::Present { frame, flags }));
+    }
     let owner = match (region.kind, region.policy, region.backing) {
         (
             MappingKind::Anonymous | MappingKind::Brk,

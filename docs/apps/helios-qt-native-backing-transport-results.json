@@ -1,0 +1,154 @@
+{
+  "milestone": "HELIOS-QT-27",
+  "status": "PASS",
+  "implementation": {
+    "status": "QT-26 production ownership unchanged; opt-in qualification instrumentation added",
+    "baseline": "HELIOS-QT-26",
+    "capacity": 32,
+    "ordinary_release_check": "PASS"
+  },
+  "artifacts": {
+    "bytes_per_generation": 18664,
+    "expected_original_pages": 5,
+    "gen1_sha256": "f2836854e3dc0d4af00ff20681a16faa08995a93c3fb42fb9df022d709bec5f5",
+    "gen2_sha256": "536ce0c627de4ed3768e1773fc5dd7f1162d74ddcd6a1580577394c86354c1bf"
+  },
+  "host_integration": {
+    "status": "PASS",
+    "transport_tests_passed": 130,
+    "codec_tests_passed": 11,
+    "ownership_check": {
+      "status": "PASS",
+      "remaining": 0
+    },
+    "ownership_no_growth": {
+      "status": "PASS",
+      "new": 0
+    }
+  },
+  "native_qualification": {
+    "status": "PASS",
+    "acceptance_met": true,
+    "build": "cargo build --offline --release -p sunlight-kernel; ordinary default features; opt-in SUNLIGHT_QT27",
+    "physical_frame_retains": 0,
+    "normal_workload_by_vcpu": {
+      "1": "PASS",
+      "2": "PASS",
+      "4": "PASS"
+    },
+    "normal_request": 53,
+    "old_object": 624,
+    "original_service_virtual_pages": [
+      68719505408,
+      68719509504,
+      68719513600,
+      68719517696,
+      68719521792
+    ],
+    "caller_exit": {
+      "child_pid": 6,
+      "incarnation": 53,
+      "image": 30,
+      "request": 54,
+      "reaped_before_reply": true,
+      "caller_independent_release": true
+    },
+    "faults": {
+      "before_dispatch_cancelled": 53,
+      "successful_request": 54,
+      "release_copy_failures_injected": 1,
+      "duplicate_acquire_and_ack": "rejected",
+      "mismatched_registration": "rejected"
+    },
+    "capacity": {
+      "records": 32,
+      "service_holds_at_limit": 28,
+      "delayed_authenticated_acknowledgements": 4,
+      "excess_request_dispatched": false,
+      "reused_request_id": 86
+    },
+    "success_settlement": {
+      "backing_obligations": 0,
+      "vfs_holds": 0,
+      "descriptions": 0,
+      "references": 0,
+      "baseline_and_final_tmpfs": {
+        "inodes": 622,
+        "data_pages": 3,
+        "index_pages": 3
+      },
+      "released_leases": [
+        1,
+        2
+      ],
+      "unresolved_transport_parents": 0,
+      "acpi_s5": true
+    },
+    "withdrawal": {
+      "registration_retired": true,
+      "obligations": 1,
+      "service_hold_retained": true,
+      "shutdown_rejected": true,
+      "acpi_s5": false,
+      "termination": "QEMU monitor quit after negative assertion"
+    },
+    "runs": [
+      {
+        "serial": "target/helios-qt-27/normal1.log",
+        "sha256": "229efe48d0d76497b047e043d4562d4c24f1e42b8f0722e521a6cfa548e46b5b",
+        "status": "PASS",
+        "guest_qemu_exit": 0
+      },
+      {
+        "serial": "target/helios-qt-27/normal2.log",
+        "sha256": "b051b7314340aea3c0d22f5cce93c7948c2b4051cc616e17b985a1b87136e8b8",
+        "status": "PASS",
+        "guest_qemu_exit": 0
+      },
+      {
+        "serial": "target/helios-qt-27/normal4.log",
+        "sha256": "91558b6f37d232264da13a881ad36ed84ae84094d1f2da29ff4795a336e9732c",
+        "status": "PASS",
+        "guest_qemu_exit": 0
+      },
+      {
+        "serial": "target/helios-qt-27/child1.log",
+        "sha256": "7bb779a736737cf15a34c06a423e371ad7e353215574976504dd8de6973122b3",
+        "status": "PASS",
+        "guest_qemu_exit": 0
+      },
+      {
+        "serial": "target/helios-qt-27/cap1.log",
+        "sha256": "d9ae326ed6f0019d6e6881e5fbac081201ba13b93da6a0a2b49d379e36204103",
+        "status": "PASS",
+        "guest_qemu_exit": 0
+      },
+      {
+        "serial": "target/helios-qt-27/faults1.log",
+        "sha256": "33ac3f270bcf69dfc208e7e2c75b3a1f4f8e19cc812fbd5582be350c3c1da39f",
+        "status": "PASS",
+        "guest_qemu_exit": 0
+      },
+      {
+        "serial": "target/helios-qt-27/withdraw-final1.log",
+        "sha256": "2b22d54a18640ea2d0e1ffbb112332008f4ce0656c6934bbc0a3651f1ab08b31",
+        "status": "EXPECTED_REFUSAL",
+        "guest_qemu_exit": null
+      },
+      {
+        "serial": "target/helios-qt-27/withdraw1.log",
+        "sha256": "d2d893bfeca26c48f19735c611312fae2676d91e0683c82ff1c9d5c28435fb42",
+        "status": "FIXTURE_ERROR",
+        "reason": "endpoint number used in place of owned capability; superseded"
+      },
+      {
+        "serial": "target/helios-qt-27/serial1.log",
+        "sha256": "06870dde3ec42848d296273be189eeca967b091e52c59703d793ca5440e045f7",
+        "status": "PROVIDER_LIMIT",
+        "reason": "request 82 returned EMFILE after 29 simultaneous provider holds"
+      }
+    ]
+  },
+  "commit": "NOT_CREATED",
+  "push": "NOT_RUN"
+}
