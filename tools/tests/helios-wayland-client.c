@@ -1,4 +1,7 @@
 #include <stdint.h>
+#ifdef SUNLIGHT_RIGHTS_BATCH
+#include <sys/socket.h>
+#endif
 #ifdef SUNLIGHT_SESSION_CLIENT
 #include <stdlib.h>
 #include <stdio.h>
@@ -148,6 +151,39 @@ static void bind_globals(void)
     expect(4, 0, 12, 1);
 }
 
+#ifdef SUNLIGHT_RIGHTS_BATCH
+static unsigned batch_size;
+static void create_pool(int fd)
+{
+    uint32_t wire[1032] = {4, header(16, 0), 9, POOL,
+        9, header(32, 0), 10, POOL - 4, WIDTH, HEIGHT, STRIDE, 1};
+    unsigned words = 12;
+    while (words * 4 < batch_size) {
+        uint32_t damage[] = {6, header(24, 2), 0, 0, WIDTH, HEIGHT};
+        memcpy(wire + words, damage, sizeof damage);
+        words += 6;
+    }
+    struct iovec iov = {wire, batch_size};
+    union { struct cmsghdr align; char bytes[CMSG_SPACE(sizeof(fd))]; } control = {0};
+    struct msghdr msg = {.msg_iov=&iov, .msg_iovlen=1, .msg_control=control.bytes,
+                         .msg_controllen=CMSG_LEN(sizeof(fd))};
+    struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
+    cmsg->cmsg_len = msg.msg_controllen;
+    cmsg->cmsg_level = SOL_SOCKET;
+    cmsg->cmsg_type = SCM_RIGHTS;
+    memcpy(CMSG_DATA(cmsg), &fd, sizeof(fd));
+    long count;
+    do {
+        count = call(46, stream, (long)&msg, 0x4040);
+        if (count == -11) call(24, 0, 0, 0);
+    } while (count == -11 && capture_native(86, 0, 0) < io_deadline);
+    char result[100];
+    snprintf(result, sizeof result, "[RIGHTS-BATCH] requested=%u returned=%ld\n", batch_size, count);
+    capture_log(result);
+    require(count > 0 && count <= batch_size, "[RIGHTS-BATCH] FAIL sendmsg\n");
+    transfer((unsigned char *)wire + count, words * 4 - count, 1);
+}
+#else
 static void create_pool(int fd)
 {
     uint32_t packet[] = {4, header(16, 0), 9, POOL};
@@ -169,6 +205,7 @@ static void create_pool(int fd)
     hold(30);
     transfer(bytes + 6, sizeof packet - 6, 1);
 }
+#endif
 
 static void paint(volatile unsigned char *map, unsigned frame)
 {
@@ -192,6 +229,13 @@ int main(int argc, char **argv)
     struct { uint16_t family; char path[108]; } address = {1, ""};
     const char *directory = getenv("XDG_RUNTIME_DIR"), *display = getenv("WAYLAND_DISPLAY");
     int negative = argc == 2;
+#ifdef SUNLIGHT_RIGHTS_BATCH
+    require(argc == 2, "[RIGHTS-BATCH] supply size\n");
+    batch_size = strtoul(argv[1], NULL, 10);
+    require(batch_size == 16 || batch_size == 17 || batch_size == 48 ||
+            batch_size == 292 || batch_size == 4096, "[RIGHTS-BATCH] invalid size\n");
+    negative = 0;
+#endif
     require(negative || (directory && display), "[WL-CLIENT] FAIL missing environment\n");
     int length = negative ? snprintf(address.path, sizeof address.path, "%s", argv[1]) :
         snprintf(address.path, sizeof address.path, "%s/%s", directory, display);
@@ -236,7 +280,9 @@ void _start(void)
     create_pool((int)fd);
     require(call(3, fd, 0, 0) == 0, "[WL-CLIENT] FAIL close memfd");
 
+#ifndef SUNLIGHT_RIGHTS_BATCH
     request(9, 0, 10, POOL - 4, WIDTH, HEIGHT, STRIDE, 1);
+#endif
     request(9, 0, 11, OFFSET, WIDTH, HEIGHT, STRIDE, 1);
     request(9, 0, 12, OFFSET, WIDTH, HEIGHT, STRIDE, 1);
     request(6, 1, 10, 0, 0);

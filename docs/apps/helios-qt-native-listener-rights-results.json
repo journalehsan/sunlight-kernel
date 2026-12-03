@@ -1,0 +1,24 @@
+{
+  "milestone": "HELIOS-QT-44",
+  "status": "PARTIAL",
+  "diagnosis": {"status":"PASS","serial":"target/helios-qt-43/qt-replay/serial.log:4908","pid":39,"socket_fd":3,"socket_handle":33554432,"outgoing_ring":1,"iov_lengths":[48],"flags":16448,"control_length":20,"cmsg_length":20,"level":1,"type":1,"donor_fd":13,"donor_handle":3145729,"branch":"payload-limit","errno":95},
+  "fixture": {
+    "requested_bytes":[48,16,17,292,4096],
+    "one":{"status":"PASS","initial_returns":[48,16,17,292,4084],"log":"target/helios-qt-44/stamped/serial.log"},
+    "two":{"status":"PASS","initial_returns":[48,16,17,292,4096],"log":"target/helios-qt-44/cpu2/serial.log","leases_released":2,"s5":true,"qemu_exit":0},
+    "four":{"status":"PASS","initial_returns":[48,16,17,292,4084],"log":"target/helios-qt-44/cpu4/serial.log","leases_released":2,"s5":true,"qemu_exit":0},
+    "content_evidence":"Parsed requests and two rendered frame hashes after donor close; no raw receiver byte comparison.",
+    "startup_unstamped":"FAIL",
+    "forced_eagain_and_cancel":"NOT_RUN",
+    "allocation_failure_injection":"NOT_RUN"
+  },
+  "host":{"release_build":"PASS","strict_guard":"PASS","no_growth_guard":"PASS","descriptor_tests":21,"ipc_unit_tests":176,"ipc_integration_tests":9,"wayland_geometry_region_tests":6},
+  "qt":"PARTIAL",
+  "baseline_fixture":{"status":"PASS","observed_return":-95,"size":48,"log":"target/helios-qt-44/baseline/serial.log"},
+  "qt_log":"target/helios-qt-44/qt-wayland/serial.log",
+  "qt_frame":{"status":"PASS","pool_bytes":163840,"surface":6,"buffer":11,"hash":"10c4dd0f","screenshot":"target/helios-qt-44/qt-wayland/qtframe.png","glyphs":"FAIL","release_receipt":"BLOCKED"},
+  "qalculate":"PARTIAL",
+  "qalculate_log":"target/helios-qt-44/qal/serial.log",
+  "exact_resource_settlement":"BLOCKED",
+  "socketpair_rights":"Unsupported separately; unchanged."
+}

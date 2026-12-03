@@ -4,8 +4,7 @@ use spin::Mutex;
 use super::fd_table::{FdTable, QueuedSharedPage};
 use sunlight_compat_linux::abi;
 
-const PIPE_BUFFER_SIZE: usize = 4096;
-pub const RIGHTS_PAYLOAD_MAX: usize = 16;
+pub const PIPE_BUFFER_SIZE: usize = 4096;
 const PIPE_FLAG: u32 = 0x8000_0000;
 const PIPE_WRITE_FLAG: u32 = 0x4000_0000;
 
@@ -51,22 +50,23 @@ pub fn rights_stream(index: u32, endpoint: usize, sending: bool) -> Option<u32> 
     (pair.native_listener && endpoint == usize::from(!sending)).then_some(pair.incoming[1])
 }
 
-pub fn send_right(pool_idx: u32, owner: u32, payload: &[u8], right: QueuedSharedPage) -> Result<(), u32> {
+pub fn send_right(pool_idx: u32, owner: u32, payload: &[u8], right: QueuedSharedPage) -> Result<usize, u32> {
     let mut pool = PIPE_POOL.lock();
     let pipe = pool.get_mut(pool_idx as usize).and_then(Option::as_mut).ok_or(abi::EPIPE)?;
     if pipe.rights_owner != Some(owner) || !pipe.has_readers() || !pipe.has_writers() {
         return Err(abi::EPIPE);
     }
-    if pipe.rights.is_some() || payload.len() > PIPE_BUFFER_SIZE - pipe.data_len {
+    let count = payload.len().min(PIPE_BUFFER_SIZE - pipe.data_len);
+    if pipe.rights.is_some() || count == 0 {
         return Err(abi::EAGAIN);
     }
     pipe.rights = Some((pipe.write_pos, right));
-    for &byte in payload {
+    for &byte in &payload[..count] {
         pipe.buffer[pipe.write_pos] = byte;
         pipe.write_pos = (pipe.write_pos + 1) % PIPE_BUFFER_SIZE;
     }
-    pipe.data_len += payload.len();
-    Ok(())
+    pipe.data_len += count;
+    Ok(count)
 }
 
 pub fn recv_right(pool_idx: u32, owner: u32, table: &mut FdTable) -> Result<(i32, u8), u32> {

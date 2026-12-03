@@ -10004,11 +10004,16 @@ fn sys_linux_sendmsg(frame: &mut SyscallFrame) -> u64 {
         return error;
     }
     let length = u64::from_le_bytes(iov[8..].try_into().unwrap());
-    if !(1..=pipe::RIGHTS_PAYLOAD_MAX as u64).contains(&length) {
-        return unsupported;
+    if length == 0 {
+        return 0;
     }
-    let mut payload = [0; pipe::RIGHTS_PAYLOAD_MAX];
-    let payload = &mut payload[..length as usize];
+    let staged = length.min(pipe::PIPE_BUFFER_SIZE as u64) as usize;
+    let mut payload = alloc::vec::Vec::new();
+    if payload.try_reserve_exact(staged).is_err() {
+        return linux_errno(abi::ENOMEM as u64);
+    }
+    payload.resize(staged, 0);
+    let payload = payload.as_mut_slice();
     if let Err(error) = copy_from_user(u64::from_le_bytes(iov[..8].try_into().unwrap()), payload) {
         return error;
     }
@@ -10031,12 +10036,13 @@ fn sys_linux_sendmsg(frame: &mut SyscallFrame) -> u64 {
         Ok(right) => right,
         Err(error) => return linux_errno(error as u64),
     };
-    if let Err(error) = pipe::send_right(ring, handle.socket_index(), payload, right) {
-        return linux_errno(error as u64);
-    }
+    let sent = match pipe::send_right(ring, handle.socket_index(), payload, right) {
+        Ok(sent) => sent,
+        Err(error) => return linux_errno(error as u64),
+    };
     crate::process::epoll::refresh_after_io(handle, process);
     sched.wake_linux_pipe(ring);
-    length
+    sent as u64
 }
 
 fn sys_linux_recvmsg(frame: &mut SyscallFrame) -> u64 {

@@ -1,0 +1,25 @@
+{
+  "task": "HELIOS-QT-43",
+  "status": "PARTIAL",
+  "alpine_fixture": "PASS",
+  "alpine_payload_lengths": [15, 16, 17, 292, 4096],
+  "guest_prechange_socketpair_transfer": "FAIL",
+  "guest_prechange_socketpair_diagnosis": {
+    "status": "PASS",
+    "vcpus": 1,
+    "errno": 95,
+    "native_listener_only": [15, 16],
+    "rights_payload_max": [17, 292, 4096]
+  },
+  "authentic_guest_qt_rejection_diagnosis": "BLOCKED",
+  "production_correction": "NOT_RUN",
+  "postchange_native_qualification": {"1": "NOT_RUN", "2": "NOT_RUN", "4": "NOT_RUN"},
+  "qt_first_frame": "BLOCKED",
+  "qt_buffer_release": "NOT_RUN",
+  "qalculate_first_frame": "NOT_RUN",
+  "qalculate_interaction": "NOT_RUN",
+  "resource_settlement": "BLOCKED",
+  "storage_leases_settled": null,
+  "acpi_s5": "NOT_RUN",
+  "ordinary_qemu_exit_code": null
+}
