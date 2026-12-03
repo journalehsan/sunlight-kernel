@@ -17,16 +17,23 @@ mode.add_argument("--qalculate", action="store_true")
 mode.add_argument("--session-wayland", action="store_true")
 mode.add_argument("--session-lifecycle", action="store_true")
 mode.add_argument("--session-roundtrip", action="store_true")
+mode.add_argument("--size-drag", action="store_true")
 mode.add_argument("--expect-held-description", action="store_true")
 mode.add_argument("--pre-login-shutdown", action="store_true",
                   help="expect the diagnostic init to shut down after lifecycle cycles")
 parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
 parser.add_argument("--smp", type=int, choices=(1, 2, 4), default=1)
 parser.add_argument("--cycles", action="store_true")
+parser.add_argument("--regions", action="store_true",
+                    help="run the Alpine libwayland region fixture before the application")
+parser.add_argument("--sizes", action="store_true",
+                    help="exercise two XDG roles and four isolated invalid-size clients")
+parser.add_argument("--geometry", action="store_true",
+                    help="exercise committed XDG geometry with the Alpine libwayland client")
 parser.add_argument("--probe-count", type=int, choices=range(9), default=8,
                     help="run only this many retirement regression probes before shutdown")
 args = parser.parse_args()
-session_test = args.session_wayland or args.session_lifecycle or args.session_roundtrip
+session_test = args.session_wayland or args.session_lifecycle or args.session_roundtrip or args.size_drag
 if args.pre_login_shutdown and not args.cycles:
     parser.error("--pre-login-shutdown requires --cycles")
 args.output.mkdir(parents=True, exist_ok=False)
@@ -120,11 +127,57 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
             for frame in (1, 2):
                 wait(f"[WL-CLIENT] capture frame {frame}", timeout=45)
                 shot = (args.output / f"frame-{frame}.ppm").resolve()
-                request("screendump", filename=str(shot))
-                image = Image.open(shot).convert("RGB")
-                origin = pattern(image, frame)
-                assert origin and pixel_hash(image, origin) == PIXEL_HASHES[False][frame-1]
+                deadline = time.monotonic() + 3
+                while True:
+                    request("screendump", filename=str(shot))
+                    image = Image.open(shot).convert("RGB")
+                    origin = pattern(image, frame)
+                    if origin and pixel_hash(image, origin) == PIXEL_HASHES[False][frame-1]:
+                        break
+                    if time.monotonic() >= deadline:
+                        raise AssertionError(f"frame {frame} pixel mismatch")
+                    time.sleep(.1)
             wait("[WL-FIXTURE] SGP close returned")
+            if args.size_drag:
+                from helios_size_drag import exercise
+                type_text("export LD_LIBRARY_PATH=/mnt/qt/lib\n")
+                type_text("/mnt/wlround drag\n")
+                wait("[WAYLAND] title=Size fixture")
+                try:
+                    exercise(request, args.output)
+                except (AssertionError, RuntimeError) as error:
+                    (args.output / "drag-error.txt").write_text(str(error))
+                wait("name='wlround' reason=exit", timeout=130)
+            if args.regions:
+                type_text("export LD_LIBRARY_PATH=/mnt/qt/lib\n")
+                type_text("/mnt/wlround regions\n")
+                wait("name='wlround' reason=exit", timeout=120)
+                observed = serial.read_text(errors="replace").split("/mnt/wlround fg pid=", 1)[1]
+                assert "name='wlround' reason=exit code=0" in observed
+                for marker, count in (
+                    ("committed surface=3 input=Some(2166136261) opaque=811c9dc5", 2),
+                    ("committed surface=3 input=Some(2533597154) opaque=811c9dc5", 2),
+                    ("committed surface=5 input=None opaque=97039fe2", 2),
+                    ("committed surface=3 input=None opaque=811c9dc5", 2),
+                    ("committed surface=5 input=None opaque=811c9dc5", 2),
+                    ("disconnect: invalid wl_region", 1),
+                    ("disconnect: region rectangle limit", 1),
+                    ("client teardown objects=5 regions=1 surfaces=2", 2),
+                ):
+                    assert observed.count(marker) == count, marker
+            if args.sizes:
+                type_text("export LD_LIBRARY_PATH=/mnt/qt/lib\n")
+                type_text("/mnt/wlround sizes\n")
+                deadline = time.monotonic() + 120
+                while time.monotonic() < deadline:
+                    exits = re.findall(r"name='wlround' reason=exit code=(-?\d+)",
+                                       serial.read_text(errors="replace"))
+                    if len(exits) == 1 + int(args.regions):
+                        (args.output / "sizes.exit").write_text(exits[-1])
+                        break
+                    time.sleep(.25)
+                else:
+                    raise RuntimeError("size fixture did not exit")
             if args.session_roundtrip:
                 type_text("export LD_LIBRARY_PATH=/mnt/qt/lib\n")
                 type_text("/mnt/wlround\n")
@@ -134,18 +187,50 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
                 wait("/mnt/pollwait fg pid=", timeout=90)
                 poll_pid = re.search(r"/mnt/pollwait fg pid=(\d+)", serial.read_text(errors="replace")).group(1)
                 wait(f"process_mark_finished pid={poll_pid} name='pollwait'", timeout=90)
+            if args.geometry:
+                observed = serial.read_text(errors="replace").count("name='wlround' reason=exit code=")
+                type_text("export LD_LIBRARY_PATH=/mnt/qt/lib\n")
+                type_text("/mnt/wlround geometry\n")
+                deadline = time.monotonic() + 90
+                while time.monotonic() < deadline:
+                    exits = re.findall(r"name='wlround' reason=exit code=(-?\d+)",
+                                       serial.read_text(errors="replace"))
+                    if len(exits) > observed:
+                        (args.output / "geometry.exit").write_text(exits[-1])
+                        break
+                    time.sleep(.25)
+                else:
+                    raise RuntimeError("geometry fixture did not exit")
         if args.session_wayland:
             for setting in ("LD_LIBRARY_PATH=/mnt/qt/lib", "QT_QPA_PLATFORM=wayland",
-                            "QT_QPA_PLATFORM_PLUGIN_PATH=/run", "QT_DEBUG_PLUGINS=1",
-                            "QT_QUICK_BACKEND=software", "WAYLAND_DEBUG=1"):
+                            "QT_QPA_PLATFORM_PLUGIN_PATH=/run", "QT_PLUGIN_PATH=/run", "QT_DEBUG_PLUGINS=1",
+                            "QT_QUICK_BACKEND=software", "WAYLAND_DEBUG=1",
+                            "QALCULATE_DEFINITIONS_DIR=/mnt/qt/share/qalculate"):
                 type_text("export " + setting + "\n")
+            startup_offset = serial.stat().st_size
             type_text("/mnt/qt/qalculate-qt 2> /tmp/qtstderr\n")
             wait("'qalculate-qt' idx=", timeout=120)
-            wait("name='qalculate-qt' reason=exit", timeout=3000)
+            if args.geometry:
+                deadline = time.monotonic() + 180
+                while time.monotonic() < deadline:
+                    startup = serial.read_bytes()[startup_offset:].decode(errors="replace")
+                    if "name='qalculate-qt' reason=exit" in startup:
+                        break
+                    if "[WL-FIXTURE] SGP commit returned" in startup:
+                        time.sleep(.5)
+                        request("screendump", filename=str((args.output / "qalculate-live.ppm").resolve()))
+                        key("ctrl", "c")
+                        break
+                    time.sleep(.25)
+            wait("name='qalculate-qt' reason=exit", timeout=180 if args.geometry else 3000)
             request("screendump", filename=str((args.output / "qalculate.ppm").resolve()))
             type_text("cat /tmp/qtstderr\n")
             time.sleep(2)
             request("screendump", filename=str((args.output / "qt-stderr.ppm").resolve()))
+            for needle in ("libxdg-shell", "xdg_wm_base", "wl_surface", "xdg_toplevel"):
+                type_text("grep " + needle + " /tmp/qtstderr\n")
+                time.sleep(1)
+                request("screendump", filename=str((args.output / (needle + ".ppm")).resolve()))
         key("ctrl", "f1")
         wait("[SESSION] switched to F1 TTY/Login")
         type_text("root")
@@ -210,6 +295,13 @@ with (args.output / "qemu.log").open("w") as errors, subprocess.Popen(
         type_text("shutdown\n")
         wait("[VFS-SHUTDOWN] settlement confirmed before ACPI S5")
         assert guest.wait(timeout=20) == 0
+        if args.sizes:
+            assert (args.output / "sizes.exit").read_text() == "0", "size fixture failed"
+        if args.geometry:
+            assert (args.output / "geometry.exit").read_text() == "0", "geometry fixture failed"
+        if args.size_drag:
+            assert (args.output / "drag-pass.txt").is_file(), "native size drag failed"
+            assert "name='wlround' reason=exit code=0" in serial.read_text(errors="replace")
         if args.session_roundtrip:
             observed = serial.read_text(errors="replace")
             for name in ("wlround", "pollwait"):

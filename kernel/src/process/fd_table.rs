@@ -364,10 +364,32 @@ use x86_64::{structures::paging::{PhysFrame, Size4KiB}, VirtAddr};
 
 struct Memfd {
     length: u64,
+    seals: u32,
     frames: Vec<PhysFrame<Size4KiB>>,
 }
 
 impl FileDescriptor {
+    pub(crate) fn memfd_seals(&self, add: Option<u32>) -> Result<u32, u32> {
+        use sunlight_compat_linux::abi;
+        if self.handle != FileHandle::MEMFD {
+            return Err(abi::EINVAL);
+        }
+        let mut descriptions = DESCRIPTIONS.lock();
+        let backing = descriptions[self.description.slot as usize]
+            .as_mut().unwrap().memfd.as_mut().unwrap();
+        if let Some(bits) = add {
+            if bits & !3 != 0 {
+                return Err(abi::EINVAL);
+            }
+            if backing.seals & 1 != 0 {
+                return Err(abi::EPERM);
+            }
+            backing.seals |= bits;
+            return Ok(0);
+        }
+        Ok(backing.seals)
+    }
+
     pub(crate) fn memfd_view(&self) -> u32 {
         assert_eq!(self.handle, FileHandle::MEMFD);
         self.description.slot
@@ -386,7 +408,7 @@ impl FileDescriptor {
         if !self.rights.contains(CapRights::new(CapRights::FTRUNCATE)) {
             return Err(abi::EACCES);
         }
-        if length == 0 || length > i64::MAX as u64 {
+        if length > i64::MAX as u64 {
             return Err(abi::EINVAL);
         }
         if length > 1024 * 1024 {
@@ -397,6 +419,9 @@ impl FileDescriptor {
             .as_mut().unwrap().memfd.as_mut().unwrap();
         if backing.length == length {
             return Ok(());
+        }
+        if length < backing.length && backing.seals & 2 != 0 {
+            return Err(abi::EPERM);
         }
         if backing.length != 0 {
             return Err(abi::EPERM);
@@ -613,7 +638,7 @@ pub struct FdTable {
 }
 
 impl FdTable {
-    pub(crate) fn open_memfd(&mut self, flags: u32) -> Result<i32, u32> {
+    pub(crate) fn open_memfd(&mut self, flags: u32, allow_sealing: bool) -> Result<i32, u32> {
         use sunlight_compat_linux::abi;
         if MEMFD_USAGE.lock().0 >= 128 {
             return Err(abi::ENOMEM);
@@ -625,7 +650,7 @@ impl FdTable {
         let fd = self.open(FileHandle::MEMFD, rights, flags).map_err(|_| abi::EMFILE)?;
         let description = self.get(fd).unwrap().description;
         DESCRIPTIONS.lock()[description.slot as usize].as_mut().unwrap().memfd =
-            Some(Memfd { length: 0, frames: Vec::new() });
+            Some(Memfd { length: 0, seals: u32::from(!allow_sealing), frames: Vec::new() });
         MEMFD_USAGE.lock().0 += 1;
         Ok(fd)
     }

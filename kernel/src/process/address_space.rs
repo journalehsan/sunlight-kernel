@@ -471,6 +471,19 @@ impl AddressSpace {
         self.with_ledger(RegionLedger::len).unwrap_or(0)
     }
 
+    pub(super) fn trace_region_rejection(&self, request: MappingRegion, error: MappingError) {
+        let _ = self.with_ledger(|ledger| {
+            let (len, pending, slots) = ledger.storage_usage();
+            crate::serial_println!(
+                "[QT34-LEDGER] error={:?} len={} pending={} slots={} request={:?}",
+                error, len, pending, slots, request
+            );
+            for index in 0..len {
+                crate::serial_println!("[QT34-REGION] {:?}", ledger.record_at(index).unwrap());
+            }
+        });
+    }
+
     pub fn region_at(&self, index: usize) -> Option<MappingRegion> {
         self.with_ledger(|ledger| ledger.record_at(index))
             .ok()

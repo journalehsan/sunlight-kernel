@@ -1,0 +1,44 @@
+{
+  "qualification": "HELIOS-QT-37",
+  "evidence": "target/helios-qt-37",
+  "previous_blocker": {"interface": "xdg_toplevel", "version": 1, "object": 9, "opcode": 8, "bytes": 16, "arguments": [378,291], "cause": "missing dispatcher arm"},
+  "size_fixture": {
+    "status": "PASS", "library": "Alpine libwayland-client", "exit": 0,
+    "independent_toplevels": 2, "configured_sizes": [[378,291],[210,320]],
+    "initial_serials_acknowledged": [1,2], "valid_connections": 2,
+    "invalid_size_clients": 4, "checked_error": "EPROTO / xdg_toplevel / offending object / 2",
+    "per_axis_resets": "PASS", "pending_before_commit": "PASS",
+    "role_destruction": "PASS", "remaining_globals_after_normal_destruction": 3,
+    "reap": {"pid": 40, "user_frames": 714, "page_tables": 14, "swap_blocks": 0, "ipc_cleared": 0}
+  },
+  "region_fixture": "PASS",
+  "guest_floating_drag": {"status": "PASS", "evidence": "drag-edges", "input": "QMP PS/2 corner drag", "scanout_client_sizes": [[256,160],[220,120],[256,160]], "calculator_redraw": "NOT_RUN"},
+  "independent_guest_shm_frames": {"status": "PASS", "pixel_hashes": ["f2d6fd05", "21373585"]},
+  "host": {
+    "ownership_guards": {"status": "PASS", "strict_findings": 0, "new_findings": 0},
+    "ipc_unit_passed": 176, "ipc_integration_passed": 9, "ui_unit_passed": 291,
+    "lifecycle_passed": 242, "region_passed": 3, "constrained_edge_drag": "PASS",
+    "display_suite": {"status": "FAIL", "baseline_failures": 6, "new_failures": 0},
+    "ui_doctest": {"status": "FAIL", "file": "sunlight-ui/horizon.rs:5", "cause": "unchanged text diagram parsed as Rust"}
+  },
+  "qalculate_sha256": "28654b15b6ff7cc1cec7e95f0aa7848dd2473f57cbdab819149807d4f68643ac",
+  "vm_ledger_capacity": 512,
+  "post_capture_edges": {"final_release_build": "PASS", "guest_commit_before_ack": "NOT_RUN", "guest_role_destroy_with_outstanding_callback": "NOT_RUN"},
+  "qalculate": {
+    "status": "PARTIAL", "accepted": ["set_min_size(378,291)", "set_max_size(0,0)", "set_title", "set_app_id", "bufferless_commit"],
+    "title": "Qalculate!", "app_id": "io.github.Qalculate.qalculate-qt",
+    "configure": {"status": "PASS", "toplevel": 9, "size": [378,291], "xdg_surface": 8, "serial": 1, "ack_line": 15498},
+    "blocker": {"status": "BLOCKED", "request": "xdg_surface.set_window_geometry", "object": 8, "opcode": 3, "bytes": 24, "arguments": null, "serial_line": 15500},
+    "shm_pool_buffer_attach_commit": "BLOCKED", "first_visible_frame": "BLOCKED", "arithmetic_keyboard_mouse_resize_redraw_close": "NOT_RUN",
+    "pid": 41, "generation": 98, "exit": -1, "peak_vm_ledger": 463,
+    "resource_settlement": {"status": "PASS", "removed": 460, "ledger_after": [0,0,0], "user_frames": 77562, "page_tables": 173, "swap_blocks": 0, "ipc_cleared": 0, "workers_with_zero_owned_frames": [42,43,44]}
+  },
+  "settlement": {
+    "status": "PASS", "disconnect_objects": 7, "disconnect_surfaces": 1, "disconnect_regions": 0, "calculator_native_windows": 0,
+    "wayland_reap": {"pid": 34, "user_frames": 2575, "page_tables": 13, "swap_blocks": 0, "ipc_cleared": 0},
+    "immutable_mapping_releases": 5, "unresolved_backing_obligations": 0,
+    "synchronized_and_released_leases": [1,2], "both_parents_vacant": true, "mapping_users_per_parent": 0,
+    "retained_dma_bytes_per_parent": 20480, "reclaimed_dma_bytes_per_parent": 0,
+    "pre_s5_descriptions": 0, "pre_s5_references": 0, "ordinary_acpi_s5": true, "qemu_exit": 0
+  }
+}

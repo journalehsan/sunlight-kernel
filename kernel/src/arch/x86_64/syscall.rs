@@ -9899,7 +9899,8 @@ fn sys_native_unix_listen(frame: &SyscallFrame) -> u64 {
 fn sys_linux_memfd_create(frame: &SyscallFrame) -> u64 {
     use sunlight_compat_linux::abi;
     const MFD_CLOEXEC: u64 = 1;
-    if frame.rsi & !MFD_CLOEXEC != 0 {
+    const MFD_ALLOW_SEALING: u64 = 2;
+    if frame.rsi & !(MFD_CLOEXEC | MFD_ALLOW_SEALING) != 0 {
         return linux_errno(abi::EINVAL as u64);
     }
     use crate::memory::user::UserMemoryError;
@@ -9913,7 +9914,7 @@ fn sys_linux_memfd_create(frame: &SyscallFrame) -> u64 {
     let flags = 2 | if frame.rsi & MFD_CLOEXEC != 0 { 0x80000 } else { 0 };
     let mut sched = crate::sched::SCHEDULER.lock();
     crate::process::fd_table::drain_memfd_frames(&mut crate::PMM.lock());
-    match sched.current_shared_process_mut().fd_table.open_memfd(flags) {
+    match sched.current_shared_process_mut().fd_table.open_memfd(flags, frame.rsi & MFD_ALLOW_SEALING != 0) {
         Ok(fd) => fd as u64,
         Err(error) => linux_errno(error as u64),
     }
@@ -11035,6 +11036,9 @@ fn sys_linux_mmap(frame: &mut SyscallFrame) -> u64 {
             if frame.rdi != 0 || frame.rdx != 1
                 || ::sunlight_ipc::vfs_rpc::file_transport::backing_page_count(offset, length).is_none() {
                 return linux_errno(95);
+            }
+            if option_env!("SUNLIGHT_QT32_TRACE") == Some("1") && pending.is_none() {
+                crate::serial_println!("[QT33-MMAP] addr={} len={} prot={} flags={:#x} fd={} offset={} token={}", frame.rdi, length, frame.rdx, frame.r10, frame.r8, offset, token);
             }
             return service_file(frame, crate::ipc::FileOperation::AcquireBacking { token, offset, length },
                 Some(authority), None, |_, reply| {
@@ -12937,6 +12941,12 @@ fn sys_fcntl(frame: &mut SyscallFrame) -> u64 {
                 entry.flags &= !(O_CLOEXEC as u32);
             }
             0
+        }
+        1033 | 1034 if proc.is_linux_compat() => {
+            match proc.fd_table.get(fd).unwrap().memfd_seals((cmd == 1033).then_some(arg as u32)) {
+                Ok(value) => value as u64,
+                Err(error) => linux_errno(error as u64),
+            }
         }
         F_GETFL => proc.fd_table.status_flags(fd).unwrap_or(0) as u64,
         F_SETFL => {

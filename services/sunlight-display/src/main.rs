@@ -782,7 +782,7 @@ fn cancel_move_drag(state: &mut CompositorState) -> bool {
 }
 
 fn resize_from_left(win: &mut Window, anchor_x: i32, anchor_w: i32, delta_x: i32) {
-    let new_x = (anchor_x + delta_x)
+    let new_x = (anchor_x + anchor_w - win.size_hints.constrain(0, anchor_w - delta_x, MIN_WIN_W as i32, u16::MAX as i32))
         .max(0)
         .min(anchor_x + (anchor_w - MIN_WIN_W as i32).max(0));
     win.x = new_x as u32;
@@ -790,7 +790,7 @@ fn resize_from_left(win: &mut Window, anchor_x: i32, anchor_w: i32, delta_x: i32
 }
 
 fn resize_from_top(win: &mut Window, anchor_y: i32, anchor_h: i32, delta_y: i32) {
-    let new_y = (anchor_y + delta_y)
+    let new_y = (anchor_y + anchor_h - win.size_hints.constrain(1, anchor_h - delta_y, MIN_WIN_H as i32, u16::MAX as i32))
         .max((FLOATING_PANEL_RESERVED_H as i32).min(anchor_y))
         .min(anchor_y + (anchor_h - MIN_WIN_H as i32).max(0));
     win.y = new_y as u32;
@@ -853,6 +853,9 @@ struct Window {
     overlay_decorations_visible: bool,
     overlay_last_motion_ms: u64,
     overlay_pointer_inside: bool,
+    size_hints: sunlight_ipc::sgp::SizeHints,
+    input_region: Option<Vec<[i32; 4]>>,
+    staged_input: Option<Vec<[i32; 4]>>,
     has_presented_frame: bool,
     first_present_logged: bool,
 }
@@ -3949,6 +3952,26 @@ fn control_strip_left(win: &Window, wx: u32, wy: u32, chrome_w: u32) -> i32 {
 // ---------------------------------------------------------------------------
 
 fn hit_test_window(win: &Window, cx: u32, cy: u32, fb_w: u32, fb_h: u32) -> HitZone {
+    let zone = hit_test_chrome(win, cx, cy, fb_w, fb_h);
+    if zone == HitZone::ClientArea {
+        if let Some(rectangles) = &win.input_region {
+            let (wx, wy, _, _) = win.chrome_rect(fb_w, fb_h);
+            let (origin_x, origin_y) = if win.config.state == WindowState::Fullscreen {
+                (0, 0)
+            } else {
+                (wx + BORDER_W, wy + win.titlebar_height())
+            };
+            let x = i64::from(cx) - i64::from(origin_x);
+            let y = i64::from(cy) - i64::from(origin_y);
+            if !rectangles.iter().any(|&[l,t,r,b]| i64::from(l)<=x && x<i64::from(r) && i64::from(t)<=y && y<i64::from(b)) {
+                return HitZone::Miss;
+            }
+        }
+    }
+    zone
+}
+
+fn hit_test_chrome(win: &Window, cx: u32, cy: u32, fb_w: u32, fb_h: u32) -> HitZone {
     // Determine effective chrome origin / size based on window state.
     let (wx, wy, chrome_w, chrome_h) = win.chrome_rect(fb_w, fb_h);
     let titlebar_h = win.titlebar_height();
@@ -6153,6 +6176,20 @@ mod tests {
         );
     }
 
+    #[test]
+    fn constrained_drag_preserves_opposite_edges_and_backing() {
+        let mut window = test_window(1, 500, 400, 400, 300, WindowType::Normal,
+            WindowState::Normal, ZIndexType::Normal);
+        window.size_hints = sunlight_ipc::sgp::SizeHints { min: [378, 291], max: [450, 345] };
+        resize_from_left(&mut window, 500, 400, 200);
+        resize_from_top(&mut window, 400, 300, 200);
+        assert_eq!((window.x, window.width, window.y, window.height), (522, 378, 409, 291));
+        resize_from_left(&mut window, 500, 400, -400);
+        resize_from_top(&mut window, 400, 300, -300);
+        assert_eq!((window.x, window.width, window.y, window.height), (450, 450, 355, 345));
+        assert_eq!((window.surface_width_pixels, window.surface_height_rows), (400, 300));
+    }
+
     fn test_window(
         id: u64,
         x: u32,
@@ -6217,6 +6254,9 @@ mod tests {
             overlay_decorations_visible: false,
             overlay_last_motion_ms: 0,
             overlay_pointer_inside: false,
+            size_hints: Default::default(),
+            input_region: None,
+            staged_input: None,
             has_presented_frame: true,
             first_present_logged: false,
         }
@@ -6841,6 +6881,16 @@ mod tests {
         ]);
 
         assert_eq!(topmost_window_id_at(&state, 100, 100), Some(2));
+
+        let origin = state.windows[1].client_origin();
+        let local = [100 - origin.0 as i32, 100 - origin.1 as i32];
+        state.windows[1].input_region = Some(vec![[local[0], local[1], local[0]+1, local[1]+1]]);
+        assert_eq!(topmost_window_id_at(&state, 100, 100), Some(2));
+        assert_eq!(topmost_window_id_at(&state, 101, 100), Some(1));
+        state.windows[1].input_region = Some(vec![]);
+        assert_eq!(topmost_window_id_at(&state, 100, 100), Some(1));
+        state.windows[1].input_region = None;
+        assert_eq!(topmost_window_id_at(&state, 101, 100), Some(2));
 
         state.windows[1].config.state = WindowState::Minimized;
         assert_eq!(topmost_window_id_at(&state, 100, 100), Some(1));
@@ -8726,6 +8776,9 @@ pub extern "C" fn _start() -> ! {
                                 overlay_decorations_visible: false,
                                 overlay_last_motion_ms: 0,
                                 overlay_pointer_inside: false,
+                                size_hints: Default::default(),
+                                input_region: None,
+                                staged_input: None,
                                 has_presented_frame: false,
                                 first_present_logged: false,
                             },
@@ -8781,6 +8834,52 @@ pub extern "C" fn _start() -> ! {
                         .app_tracker
                         .set_close_grace(msg.badge, msg.words[0], msg.words[1]);
                 let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY).word(0, u64::from(allowed)));
+            }
+            SgpMsg::SET_CLIENT_SIZE => {
+                let width = msg.words[1] as u32;
+                let height = (msg.words[1] >> 32) as u32;
+                let accepted = width > 0 && height > 0 && width <= 8192 && height <= 8192
+                    && state.windows.iter_mut()
+                        .find(|window| window.id == msg.words[0] && window.owner_pid == msg.badge)
+                        .is_some_and(|window| {
+                            if window.config.state != WindowState::Normal {
+                                return false;
+                            }
+                            let origin = client_geometry(window);
+                            set_client_geometry(window, Rect::new(origin.x, origin.y, width, height));
+                            true
+                        });
+                if accepted {
+                    state.dirty.mark_full();
+                }
+                let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY).word(0, u64::from(accepted)));
+            }
+            SgpMsg::SET_SIZE_HINTS => {
+                let unpack = |word: u64| [word as i32, (word >> 32) as i32];
+                let hints = sunlight_ipc::sgp::SizeHints {
+                    min: unpack(msg.words[1]), max: unpack(msg.words[2]),
+                };
+                let accepted = hints.valid() && state.windows.iter_mut()
+                    .find(|window| window.id == msg.words[0] && window.owner_pid == msg.badge)
+                    .is_some_and(|window| { window.size_hints = hints; true });
+                let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY).word(0, u64::from(accepted)));
+            }
+            SgpMsg::INPUT_REGION => {
+                use SgpMsg::input_region::*;
+                let ok = state.windows.iter_mut().find(|w| w.id == msg.words[0] && w.owner_pid == msg.badge)
+                    .is_some_and(|win| match msg.words[1] {
+                        BEGIN => { win.staged_input = Some(Vec::new()); true }
+                        APPEND => win.staged_input.as_mut().is_some_and(|stage| {
+                            let [left,top,right,bottom] = [msg.words[2] as i32, (msg.words[2]>>32) as i32,
+                                msg.words[3] as i32,(msg.words[3]>>32) as i32];
+                            if stage.len() >= LIMIT || left >= right || top >= bottom || stage.try_reserve(1).is_err() {return false;}
+                            stage.push([left,top,right,bottom]); true
+                        }),
+                        APPLY if win.staged_input.is_some() => { win.input_region = win.staged_input.take(); true }
+                        RESET => { win.input_region = None; win.staged_input = None; true }
+                        _ => false,
+                    });
+                let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY).word(0,u64::from(ok)));
             }
 
             SgpMsg::CONFIGURE_WINDOW => {
@@ -10090,11 +10189,11 @@ pub extern "C" fn _start() -> ! {
                                     match edge {
                                         ResizeEdge::Right => {
                                             win.width =
-                                                (aww + total_dx).max(MIN_WIN_W as i32) as u32;
+                                                win.size_hints.constrain(0, aww + total_dx, MIN_WIN_W as i32, u16::MAX as i32) as u32;
                                         }
                                         ResizeEdge::Bottom => {
                                             win.height =
-                                                (awh + total_dy).max(MIN_WIN_H as i32) as u32;
+                                                win.size_hints.constrain(1, awh + total_dy, MIN_WIN_H as i32, u16::MAX as i32) as u32;
                                         }
                                         ResizeEdge::Top => {
                                             resize_from_top(win, awy, awh, total_dy);
@@ -10108,19 +10207,19 @@ pub extern "C" fn _start() -> ! {
                                         }
                                         ResizeEdge::CornerTR => {
                                             win.width =
-                                                (aww + total_dx).max(MIN_WIN_W as i32) as u32;
+                                                win.size_hints.constrain(0, aww + total_dx, MIN_WIN_W as i32, u16::MAX as i32) as u32;
                                             resize_from_top(win, awy, awh, total_dy);
                                         }
                                         ResizeEdge::CornerBR => {
                                             win.width =
-                                                (aww + total_dx).max(MIN_WIN_W as i32) as u32;
+                                                win.size_hints.constrain(0, aww + total_dx, MIN_WIN_W as i32, u16::MAX as i32) as u32;
                                             win.height =
-                                                (awh + total_dy).max(MIN_WIN_H as i32) as u32;
+                                                win.size_hints.constrain(1, awh + total_dy, MIN_WIN_H as i32, u16::MAX as i32) as u32;
                                         }
                                         ResizeEdge::CornerBL => {
                                             resize_from_left(win, awx, aww, total_dx);
                                             win.height =
-                                                (awh + total_dy).max(MIN_WIN_H as i32) as u32;
+                                                win.size_hints.constrain(1, awh + total_dy, MIN_WIN_H as i32, u16::MAX as i32) as u32;
                                         }
                                     }
                                     scene_changed = true;

@@ -806,6 +806,37 @@ impl Window {
             Ok(reply) if reply.label == SgpMsg::REPLY && reply.words[0] != 0)
     }
 
+    pub fn set_size_hints(&self, hints: sunlight_ipc::sgp::SizeHints) -> bool {
+        let pack = |[width, height]: [i32; 2]| width as u32 as u64 | ((height as u32 as u64) << 32);
+        matches!(ipc_call_timeout(self.display_ep, IpcMsg::with_label(SgpMsg::SET_SIZE_HINTS)
+            .word(0, self.win_id).word(1, pack(hints.min)).word(2, pack(hints.max)), WINDOW_IPC_TIMEOUT_MS),
+            Ok(reply) if reply.label == SgpMsg::REPLY && reply.words[0] == 1)
+    }
+
+    pub fn set_client_size(&mut self, width: u32, height: u32) -> bool {
+        let packed = u64::from(width) | (u64::from(height) << 32);
+        if !matches!(ipc_call_timeout(self.display_ep, IpcMsg::with_label(SgpMsg::SET_CLIENT_SIZE)
+            .word(0, self.win_id).word(1, packed), WINDOW_IPC_TIMEOUT_MS),
+            Ok(reply) if reply.label == SgpMsg::REPLY && reply.words[0] == 1) {
+            return false;
+        }
+        let _ = self.poll_event_timeout(1);
+        self.width == width && self.height == height
+    }
+
+    pub fn set_input_region(&self, rectangles: Option<&[[i32; 4]]>) -> bool {
+        use SgpMsg::input_region::*;
+        let send = |operation, left, right| {
+            matches!(ipc_call_timeout(self.display_ep, IpcMsg::with_label(SgpMsg::INPUT_REGION)
+                .word(0, self.win_id).word(1, operation).word(2,left).word(3,right), WINDOW_IPC_TIMEOUT_MS),
+                Ok(reply) if reply.label == SgpMsg::REPLY && reply.words[0] == 1)
+        };
+        let Some(rectangles) = rectangles else { return send(RESET,0,0); };
+        let pack = |x:i32,y:i32| x as u32 as u64 | ((y as u32 as u64)<<32);
+        rectangles.len() <= LIMIT && send(BEGIN,0,0) && rectangles.iter().all(|&[x,y,r,b]|
+            send(APPEND,pack(x,y),pack(r,b))) && send(APPLY,0,0)
+    }
+
     /// Send a `CONFIGURE_WINDOW` message to update window type, state, and border
     /// flags after the window has been created.
     ///

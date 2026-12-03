@@ -578,7 +578,12 @@ fn map_private_kind(
         );
     }
     let reservation = Some(sched.current_process().address_space.preflight_region(region)
-        .map_err(mapping_error)?);
+        .map_err(|error| {
+            if option_env!("SUNLIGHT_QT34_TRACE") == Some("1") && length == 20480 {
+                sched.current_process().address_space.trace_region_rejection(region, error);
+            }
+            mapping_error(error)
+        })?);
 
     // Hint-less Linux mappings reserve their virtual range now and receive
     // zeroed frames on first access. Fixed mappings retain the eager path so

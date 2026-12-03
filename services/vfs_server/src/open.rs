@@ -277,12 +277,8 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
     ) -> Result<(), FsError> {
         use sha2::{Digest, Sha256};
         use sunlight_ipc::storage::runtime_resource as manifest;
-        let (digest, destination) = match artifact {
-            manifest::ID => (manifest::SHA256, manifest::DESTINATION),
-            manifest::REPLACEMENT_ID => (manifest::REPLACEMENT_SHA256, manifest::DESTINATION),
-            manifest::WAYLAND_PLUGIN_ID => (manifest::WAYLAND_PLUGIN_SHA256, manifest::WAYLAND_PLUGIN_PATH),
-            _ => return Err(FsError::PermissionDenied),
-        };
+        let resource = manifest::resources().find(|entry| entry.id == artifact)
+            .ok_or(FsError::PermissionDenied)?;
         let description = self.description(owner, token)?.lock();
         let file = &description.file;
         if !description.access.write() || file.directory || file.executable.is_some() {
@@ -292,21 +288,21 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         let metadata = fs.metadata_handle(file.handle)?;
         let generation = metadata.object_id.and_then(|id| id.checked_add(1))
             .ok_or(FsError::BadHandle)?;
-        if metadata.native.size != manifest::SIZE { return Err(FsError::InsecureMetadata); }
+        if metadata.native.size != resource.size { return Err(FsError::InsecureMetadata); }
         let mut hash = Sha256::new();
         let mut buffer = [0; 512];
         let mut offset = 0;
-        while offset < manifest::SIZE {
-            let length = buffer.len().min(manifest::SIZE - offset);
+        while offset < resource.size {
+            let length = buffer.len().min(resource.size - offset);
             let count = fs.read(file.handle, offset, &mut buffer[..length])?;
             if count == 0 || count > length { return Err(FsError::Io); }
             hash.update(&buffer[..count]);
             offset += count;
         }
-        if <[u8; 32]>::from(hash.finalize()) != digest {
+        if <[u8; 32]>::from(hash.finalize()) != resource.sha256 {
             return Err(FsError::InsecureMetadata);
         }
-        fs.publish_runtime_if(file.handle, manifest::STAGE, destination,
+        fs.publish_runtime_if(file.handle, manifest::STAGE, resource.destination,
             || acknowledge(generation, metadata.mount_id))
     }
 
@@ -323,10 +319,9 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
             return Err(FsError::BadHandle);
         }
         use sunlight_ipc::storage::runtime_resource as manifest;
-        let name = if fs.metadata(manifest::DESTINATION).is_ok_and(|named|
-            named.mount_id == metadata.mount_id && named.object_id == metadata.object_id) {
-            manifest::DESTINATION
-        } else { manifest::WAYLAND_PLUGIN_PATH };
+        let name = manifest::resources().map(|entry| entry.destination).find(|name|
+            fs.metadata(name).is_ok_and(|named| named.mount_id == metadata.mount_id
+                && named.object_id == metadata.object_id)).ok_or(FsError::BadHandle)?;
         fs.retire_runtime_if(file.handle, name,
             || acknowledge(expected, metadata.mount_id))
     }
@@ -339,7 +334,15 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
             return Err(FsError::PermissionDenied);
         }
         let file = &description.file;
-        let handle = file.filesystem.lock().retain_sealed_file_range(file.handle, offset, length)?;
+        let mut fs = file.filesystem.lock();
+        if option_env!("SUNLIGHT_QT32_TRACE") == Some("1") {
+            let meta = fs.metadata_handle(file.handle)?;
+            sunlight_ipc::debug_log(&alloc::format!(
+                "[QT33-BACKING] pid={} token={} handle={} mount={} object={:?} size={} tmpfs={} offset={} length={}",
+                owner.pid, token, file.handle.0, meta.mount_id, meta.object_id, meta.native.size,
+                fs.tmpfs_resources(file.handle).is_some(), offset, length));
+        }
+        let handle = fs.retain_sealed_file_range(file.handle, offset, length)?;
         Ok(File::new(Arc::clone(&file.filesystem), handle))
     }
 

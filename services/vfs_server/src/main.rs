@@ -173,6 +173,14 @@ pub extern "C" fn _start() -> ! {
     #[cfg(feature = "vfs-persistent-kv")]
     let seed = alloc::boxed::Box::leak(filtered_seed.into_boxed_slice());
     mount_from_fstab(&mut vfs, seed);
+    if option_env!("SUNLIGHT_QT27_CASE") == Some("wayland") {
+        for plugin in sunlight_ipc::storage::runtime_resource::QT_PLUGINS {
+            let parent = plugin.destination.rsplit_once('/').unwrap().0;
+            if matches!(vfs.stat(parent), Err(FsError::NotFound)) {
+                vfs.mkdir(parent, 0, 0, 0o755).expect("manifest plugin directory");
+            }
+        }
+    }
     #[cfg(feature = "vfs-c2i1-candidate")]
     if matches!(vfs.stat("/boot"), Err(FsError::NotFound)) {
         vfs.mkdir("/boot", 0, 0, 0o755).expect("protected FAT mountpoint");

@@ -1,0 +1,20 @@
+{
+  "milestone": "HELIOS-QT-42",
+  "evidence_directory": "target/helios-qt-42",
+  "implementation": "Existing QT-41 release",
+  "alpine_qt_trace": "PASS",
+  "alpine_probe": "PASS",
+  "native_probe": {
+    "create_and_add_seals": "PASS",
+    "4173600_bytes": {"exit":21,"failed":"ftruncate"},
+    "65536_bytes": {"exit":40,"failed":"sendmsg on socketpair","shared_writable_mmap":"PASS"},
+    "pixel_coherence_and_last_reference_reclamation":"UNQUALIFIED"
+  },
+  "guest_qt_first_frame": "FAIL",
+  "guest_qt": {"configure_ack":1,"width":256,"height":160,"mmap_bytes":163840,"client_pool":10,"client_buffer":11,"widget_paint":true,"server_pool_observed":false,"exit":-1,"error":"Wayland connection: Not supported","user_frames_reaped":70818,"tables_reaped":153,"teardown_objects":7,"teardown_regions":0,"teardown_surfaces":1},
+  "probe_errno": {"ftruncate":27,"socketpair_sendmsg":95},
+  "guest_qt_interaction": "NOT_RUN",
+  "qalculate": "GATED",
+  "complete_resource_settlement": "UNQUALIFIED",
+  "ownership_guards": "PASS"
+}

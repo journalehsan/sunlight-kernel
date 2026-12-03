@@ -1564,6 +1564,28 @@ pub mod ThumbMsg {
 /// Registered under nameserver name "display_server".
 /// See docs/GUI/INITIALIZE_PHASE... for full spec.
 pub mod sgp {
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct SizeHints {
+        pub min: [i32; 2],
+        pub max: [i32; 2],
+    }
+
+    impl SizeHints {
+        pub fn valid(self) -> bool {
+            (0..2).all(|axis| self.min[axis] >= 0 && self.max[axis] >= 0
+                && (self.max[axis] == 0 || self.min[axis] <= self.max[axis]))
+        }
+
+        pub fn constrain(self, axis: usize, wanted: i32, floor: i32, ceiling: i32) -> i32 {
+            let lower = self.min[axis].clamp(floor, ceiling);
+            let upper = match self.max[axis] {
+                0 => ceiling,
+                limit => limit.clamp(lower, ceiling),
+            };
+            wanted.clamp(lower, upper)
+        }
+    }
+
     #[allow(non_snake_case)]
     pub mod SgpMsg {
         // Client -> Display Server Requests
@@ -1685,6 +1707,16 @@ pub mod sgp {
         /// Owner-only bounded shutdown grace after its last window is removed.
         /// words[0]=window id, words[1]=milliseconds (clamped to 6000).
         pub const SET_CLOSE_GRACE: u64 = 0xA11D;
+        pub const INPUT_REGION: u64 = 0xA120;
+        pub const SET_SIZE_HINTS: u64 = 0xA121;
+        pub const SET_CLIENT_SIZE: u64 = 0xA122;
+        pub mod input_region {
+            pub const BEGIN: u64 = 0;
+            pub const APPEND: u64 = 1;
+            pub const APPLY: u64 = 2;
+            pub const RESET: u64 = 3;
+            pub const LIMIT: usize = 64;
+        }
         /// Trusted Vortex shell only: words[0]=window id, caps[0]=scratch region.
         /// Reply: words[0]=id, words[1..=2]=outer xy/wh, words[3]=sample wh.
         /// Scratch contains a 64-byte title followed by tightly packed XRGB pixels.

@@ -1,0 +1,21 @@
+{
+  "milestone": "HELIOS-QT-41",
+  "overall": "PARTIAL",
+  "qt40_backing_store_diagnosis": "PASS",
+  "complete_guest_wire_trace": "PARTIAL",
+  "release_build": "PASS",
+  "alpine_widgets_first_commit_and_release": "PASS",
+  "helios_fixture_visible_at_capture": "FAIL",
+  "helios_fixture_button": "NOT_RUN",
+  "corrected_qalculate_first_frame": "BLOCKED",
+  "calculator_interaction": "NOT_RUN",
+  "unknown_nonzero_buffer_rejection": "PASS",
+  "independent_pixel_frames": "PASS",
+  "ownership_guards": "PASS",
+  "focused_geometry_and_region_tests": "PASS",
+  "startup_interrupted_guest_s5_exit_zero": "PASS",
+  "complete_application_settlement": "PARTIAL",
+  "geometry_offset_input": "NOT_RUN",
+  "six_historical_display_failures_retested": "NOT_RUN",
+  "evidence_directory": "target/helios-qt-41"
+}

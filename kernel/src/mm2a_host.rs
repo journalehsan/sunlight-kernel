@@ -236,6 +236,33 @@ mod tests {
     }
 
     #[test]
+    fn compact_ledger_admits_five_pages_beyond_old_limit() {
+        let mut ledger = RegionLedger::new();
+        let stride = 0x8000;
+        for index in 0..409 {
+            let base = 0x1000 + index * stride;
+            insert(&mut ledger, anonymous(base, base + 0x5000));
+        }
+        let base = 0x1000 + 409 * stride;
+        let allocation = anonymous(base, base + 0x5000);
+        insert(&mut ledger, allocation);
+        assert_eq!(ledger.len(), 410);
+        assert_eq!(ledger.lookup_address(base + 0x4000), Some(allocation));
+        assert_eq!(ledger.lookup_address(base + 0x5000), None);
+        assert_eq!(ledger.storage_usage(), (410, 0, 512));
+
+        for _ in 0..32 {
+            let plan = ledger.preflight_unmap(base, base + 0x5000).unwrap();
+            ledger.commit_unmap(plan);
+            assert_eq!(ledger.lookup_address(base), None);
+            insert(&mut ledger, allocation);
+        }
+        assert_eq!(ledger.storage_usage(), (410, 0, 512));
+        assert_eq!(ledger.clear(), 410);
+        assert_eq!(ledger.storage_usage(), (0, 0, 0));
+    }
+
+    #[test]
     fn ledger_insert_overlap_adjacency_and_merge() {
         let mut ledger = RegionLedger::new();
         insert(&mut ledger, anonymous(0x1000, 0x2000));

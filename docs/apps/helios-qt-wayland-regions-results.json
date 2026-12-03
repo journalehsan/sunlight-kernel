@@ -1,0 +1,56 @@
+{
+  "qualification": "HELIOS-QT-36",
+  "evidence": "target/helios-qt-36",
+  "previous_rejection": {"interface": "wl_compositor", "version": 1, "object": 4, "request": "create_region", "opcode": 1, "bytes": 12, "new_id": 7, "cause": "missing dispatch arm and region storage"},
+  "limits": {"object_id_inclusive": [2, 31], "rectangles_per_region": 64, "vm_ledger_records": 512},
+  "guest": {"acceleration": "kvm", "vcpus": 1, "authenticated_desktop": true, "session": "/run/user/0/wayland-1-1"},
+  "fixture": {
+    "libwayland_client": "Alpine",
+    "exit_code": 0,
+    "valid_connections": 2,
+    "invalid_interface_disconnects": 1,
+    "rectangle_exhaustion_disconnects": 1,
+    "region_snapshot_hash": "97039fe2",
+    "empty_snapshot_hash": "811c9dc5",
+    "explicit_surface_and_region_destruction": "PASS",
+    "copy_before_mutation_and_destruction": "PASS",
+    "null_defaults": "PASS",
+    "reconnect_and_reuse_ids": "PASS",
+    "independent_shm_frame_hashes": ["f2d6fd05", "21373585"],
+    "fixture_reap": {"user_frames": 713, "page_tables": 14, "swap_blocks": 0, "ipc_entries_cleared": 0}
+  },
+  "host": {
+    "region_tests_passed": 3,
+    "compositor_hit_testing": "PASS",
+    "display_baseline_failures_reproduced": 6,
+    "kernel_host_tests_passed": 242,
+    "ipc_unit_tests_passed": 176,
+    "ipc_integration_tests_passed": 9,
+    "canvas_staticlib_cargo_test": "NOT_RUN: duplicate panic_impl with host std",
+    "vfs_strict_findings": 0,
+    "vfs_growth_findings": 0
+  },
+  "qalculate": {
+    "sha256": "28654b15b6ff7cc1cec7e95f0aa7848dd2473f57cbdab819149807d4f68643ac",
+    "exec": "PASS",
+    "status": "BLOCKED_AFTER_REGION_SUCCESS",
+    "accepted": ["wl_compositor.create_surface:6", "wl_compositor.create_region:7", "wl_region.add:0,0,378,291", "wl_surface.set_opaque_region:7", "wl_region.destroy:7", "xdg_wm_base.get_xdg_surface:8", "xdg_surface.get_toplevel:9"],
+    "blocker": {"request": "xdg_toplevel.set_min_size", "object": 9, "opcode": 8, "bytes": 16, "arguments": [378, 291], "serial_line": 14639},
+    "title_and_initial_commit": "queued by client, not dispatched by server",
+    "configure_ack_shm_attach": "BLOCKED",
+    "first_calculator_frame": false,
+    "interactive_qualification": "NOT_RUN",
+    "pid": 40, "generation": 96, "exit_code": -1, "peak_ledger_records": 461,
+    "ledger_drop": {"removed": 458, "usage_after": [0, 0, 0]},
+    "reap": {"user_frames": 77553, "page_tables": 173, "swap_blocks": 0, "ipc_entries_cleared": 0},
+    "wayland_disconnect": {"objects": 7, "surfaces": 1, "regions": 0}
+  },
+  "settlement": {
+    "immutable_mapping_releases": 5,
+    "unrelated_session_refused": true, "logout": "PASS",
+    "wayland_reap": {"pid": 34, "user_frames": 2573, "page_tables": 13, "swap_blocks": 0, "ipc_entries_cleared": 0},
+    "synchronized_and_released_leases": [1,2], "both_parents_vacant": true,
+    "retained_dma_bytes_per_parent": 20480, "reclaimed_dma_bytes_per_parent": 0,
+    "pre_s5_descriptions": 0, "pre_s5_refs": 0, "acpi_s5": true, "qemu_exit": 0
+  }
+}

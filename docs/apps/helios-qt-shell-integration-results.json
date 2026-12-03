@@ -1,0 +1,76 @@
+{
+  "milestone": "HELIOS-QT-33",
+  "artifacts": "target/helios-qt-33",
+  "candidate": {
+    "package": "qt6-qtbase-wayland-6.11.1-r0",
+    "source": "/mnt/qt/plugins/wayland-shell-integration/libxdg-shell.so",
+    "published": "/run/wayland-shell-integration/libxdg-shell.so",
+    "bytes": 109640,
+    "sha256": "1e80054d48c8d213d8173463656d5678e123ecc6fd53cfd606f757944772510b"
+  },
+  "rejection": {
+    "log":"baseline-repeat/serial.log","pid":39,"incarnation":97,"address_space_generation":94,
+    "mmap":{"addr":0,"length":109640,"prot":1,"flags":1,"fd":5,"offset":0},
+    "description_token":4086,"handle":12583042,"mount":4,"object":95,"tmpfs":false,
+    "backing":"FAT","registration_epoch":1,"request":167333,"op":32,"errno":95,"holds":0,
+    "producer":"sunlight_fs::Vfs::retain_sealed_file_range, FsNode::Fat => FsError::Unsupported"
+  },
+  "two_plugin_replay": {
+    "log":"final-qt/serial.log","mapping_request":165991,"vm":94,"base":"0x300005000","frames":27,
+    "mount":1,"object":627,"token":3776,"plugin_loaded":true,
+    "exit":1,"stderr":"final-qt/qt-stderr.ppm","blocker":"global definitions absent from compiled /usr/share/qalculate path",
+    "settled_replay":"qualified-qt/serial.log","exit_evidence":"qualified-qt/qemu-exit.json",
+    "parent_frames_tables":[76746,162],"worker_frames_tables":[[0,0],[0,0]],"holds_at_last_release":0,
+    "pre_s5_descriptions":0,"pre_s5_refs":0,"settled_leases":[1,2],"acpi_s5":true,"qemu_exit":0
+  },
+  "two_plugin_memory": {
+    "source": "final-qt/serial.log",
+    "fields": ["inodes", "data_pages", "index_frames"],
+    "before_publication": [624,3,3],
+    "after_platform": [625,8,4],
+    "after_shell": [626,35,5],
+    "published_payload_bytes": 128304,
+    "data_bytes": 131072,
+    "index_bytes": 8192,
+    "additional_class_directory": 1
+  },
+  "final_publication": {
+    "log":"plugins-qt/serial.log","definitions_directory":"/mnt/qt/share/qalculate",
+    "additional_plugins":["imageformats/libqsvg.so","iconengines/libqsvgicon.so","platformthemes/libsunlightplatformtheme.so"],
+    "files":5,"payload_bytes":257312,"data_pages":65,"index_frames":5,
+    "before_publication":[627,3,3],"after_publication":[632,68,8],
+    "retained_data_bytes":266240,"additional_index_bytes":20480,"class_directories":4
+  },
+  "host": {
+    "guards": {"remaining": 0, "growth": 0},
+    "passed": {"compat_linux":32,"display":2,"fs":139,"ipc":176,"kernel":241,"sessiond":27,"vfs":99,"registration_transport":145},
+    "failed": ["runtime::tests::file_channel::boot_root_seed_precedes_registration_and_writable_service_publication"]
+  },
+  "native": {
+    "final_five_plugin_matrix":["plugins-repeat-1","plugins-2","plugins-4"],
+    "authenticated_roundtrip_and_pollwait": ["repeat-1", "repeat-2", "final-4"],
+    "vcpus": [1,2,4],
+    "per_run": {"client_exit":0,"pollwait_exit":0,"independent_frame_pixel_checks":2,"storage_leases_settled":[1,2],"pre_s5_descriptions":0,"pre_s5_refs":0,"unresolved_per_parent":false,"retained_dma_bytes_per_parent":20480,"acpi_s5":true,"qemu_exit":0},
+    "immutable_turnover": {"log":"cycle.log","exit_log":"cycle-exit.json","backing_obligations":0,"mapped_regions":0,"pmm_refs":0,"child_owned_frames":[0,0],"qemu_exit":0}
+  },
+  "final_qalculate": {
+    "log":"plugins-qt/serial.log","stderr_capture":"plugins-qt/qt-stderr.ppm",
+    "pid":39,"shell_generation_object":630,"shell_backing_request":159988,"shell_loaded":true,
+    "bound":{"wl_compositor":4,"wl_shm":5,"xdg_wm_base":3},
+    "wl_surface":false,"xdg_surface":false,"xdg_toplevel":false,"configure_ack":false,"shm_buffer_submission":false,"visible_frame":false,
+    "interaction_tests":"not run","first_failed_anonymous_mmap":{"addr":0,"length":20480,"prot":3,"flags":34,"fd":-1,"offset":0,"error":"NoMemory","regions":409,"free_frames":750892,"heap_free_bytes":9843840},
+    "anonymous_mmap_failures":41,"mapping_record_bytes":40,"region_limit":409,
+    "stderr":"libxml2 out of memory while reading packaged definitions; uncaught std::bad_alloc",
+    "separate_diagnostic":"sealed SVG image plugin metadata mapped; dynamic loader subsequently reported No such device",
+    "exit":134,"workers_exit":[129,129],"reaped_frames_tables":[78011,166],"worker_frames_tables":[[0,0],[0,0]],
+    "swap_blocks":0,"ipc_cleared":0,"successful_plugin_acquires_and_releases":5,"outstanding_provider_holds":0,
+    "settled_leases":[1,2],"pre_s5_descriptions":0,"pre_s5_refs":0,"unresolved_per_parent":false,"retained_dma_bytes_per_parent":20480,"acpi_s5":true,"qemu_exit":0
+  },
+  "earlier_attempts": {
+    "baseline": "Capture interrupted before application launch; use baseline-repeat for the rejection.",
+    "desktop": "Ordinary init mkdir did not provision the protected plugin directory.",
+    "final-1": "Failed independent frame pixel check. Preserved; passed on repeat.",
+    "final-2": "TTY shell capability lookup failed after client and socket probe passed. Preserved; passed on repeat."
+  },
+  "existing_debts": ["non-root session", "nonempty runtime directory retirement", "historical boot-root seed", "dynamic exec replacement"]
+}

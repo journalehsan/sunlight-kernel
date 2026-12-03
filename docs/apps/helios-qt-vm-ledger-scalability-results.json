@@ -1,0 +1,100 @@
+{
+  "milestone": "HELIOS-QT-34",
+  "status": "partial",
+  "historical_qt33": {
+    "mmap": [0, 20480, 3, 34, -1, 0],
+    "errno": 12,
+    "regions": 409,
+    "free_physical_frames": 750892,
+    "free_kernel_heap_bytes": 9843840
+  },
+  "ledger": {
+    "payload_budget_bytes_per_vector": 16384,
+    "before_record_bytes": 40,
+    "after_record_bytes": 32,
+    "before_capacity": 409,
+    "after_capacity": 512,
+    "merge_rules_changed": false,
+    "guest_census": null,
+    "transaction_timing": null
+  },
+  "host": {
+    "kernel_tests_passed": 242,
+    "five_page_fixture_records": 410,
+    "unmap_reinsert_cycles": 32,
+    "strict_ownership_findings": 0,
+    "new_ownership_findings": 0
+  },
+  "guest": {
+    "evidence_directory": "target/helios-qt-34",
+    "baseline": "authenticated exec and dependency mapping observed",
+    "diagnostic": "authenticated exec and dependency mapping observed",
+    "corrected_release_build": "pass",
+    "corrected_mmap_and_startup": "unqualified",
+    "corrected_resource_and_shutdown_settlement": "unqualified",
+    "calculator_interaction": "not run"
+  },
+  "qt35": {
+    "status": "PARTIAL",
+    "evidence_directory": "target/helios-qt-35",
+    "historical_baseline": {
+      "status": "FAIL",
+      "serial": "target/helios-qt-33/plugins-qt/serial.log",
+      "calculator_exit": 134,
+      "frames_reaped": 78011,
+      "page_tables_reaped": 166,
+      "leases_settled": [1, 2],
+      "pre_s5_descriptions": 0,
+      "pre_s5_refs": 0,
+      "acpi_s5": true,
+      "qemu_exit": 0
+    },
+    "baseline_replay": {
+      "status": "FAIL",
+      "diagnosis": "PASS",
+      "serial": "baseline/serial.log:11957",
+      "census_serial": "diagnostic/serial.log:11974",
+      "rejection": "RegionLedger::preflight: full and no compatible adjacent record",
+      "live": 409, "pending": 0, "slots": 409,
+      "census": {"Anonymous": 397, "ElfSegment": 10, "Brk": 1, "UserStack": 1},
+      "free_frames": 750892, "free_heap_bytes": 9844384, "calculator_exit": 134,
+      "frames_reaped": 78011, "page_tables_reaped": 166, "s5": true,
+      "baseline_wrapper_exit": null, "diagnostic_original_vars_qemu_exit": 0
+    },
+    "compact_replay": {
+      "status": "PARTIAL",
+      "ledger_qualification": "PASS",
+      "release_serial": "compact/serial.log",
+      "qualification_trace": "trace/serial.log",
+      "mmap_20480_return": "0x1012fc9000",
+      "mmap_protection": 3, "mmap_policy": 115, "mmap_owner": 39,
+      "mmap_regions_before": 408, "mmap_regions_after": 409,
+      "mmap_free_frames": 751827, "crossed_409": true,
+      "peak_regions": 461, "capacity": 512, "generation": 94,
+      "startup": "FAIL",
+      "definitions_and_initialization": "PARTIAL",
+      "wl_surface": 6, "xdg_surface_requested": 8, "xdg_toplevel_requested": 9,
+      "xdg_roles_server_confirmed": false, "client_initial_commit": true,
+      "rejection": {"operation": "wl_compositor.create_region", "object": 4, "opcode": 1, "bytes": 12, "last_live_regions": 460, "source": "protocol.rs::serve default match arm"},
+      "configure_ack_buffer_first_frame": "BLOCKED",
+      "interaction": "NOT_RUN", "calculator_exit": -1,
+      "settlement": {
+        "status": "PASS", "user_frames_reaped": 77553, "page_tables_reaped": 173,
+        "workers": [40, 41, 42], "worker_frames_and_tables_each": [0, 0],
+        "regions_dropped": 458, "final_live_pending_slots": [0, 0, 0],
+        "immutable_request_ids": [172772, 173352, 173447, 173590, 173632],
+        "frame_refs_per_request": [5, 27, 10, 16, 7], "matching_retain_map_release_frames": true,
+        "all_user_ro_nx": true, "final_refs_and_holds_each": [0, 0],
+        "pre_s5_descriptions": 0, "pre_s5_refs": 0, "leases_released": [1, 2],
+        "dma_retained_bytes_each": 20480, "dma_reclaimed_bytes_each": 0,
+        "acpi_s5": true, "original_vars_qemu_exit": 0, "trace_qemu_exit": 0
+      }
+    },
+    "host": {
+      "status": "PASS",
+      "kernel_tests_passed": 242,
+      "strict_ownership_findings": 0,
+      "new_ownership_findings": 0
+    }
+  }
+}

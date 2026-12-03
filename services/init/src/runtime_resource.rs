@@ -7,10 +7,12 @@ pub(super) fn deploy() {
         return;
     }
     if option_env!("SUNLIGHT_QT27_CASE") == Some("wayland") {
-        let input = libc::open(manifest::WAYLAND_PLUGIN_INPUT.as_bytes()).expect("plugin source");
-        let (sealed, _) = publish(input, manifest::WAYLAND_PLUGIN_ID).expect("sealed plugin");
-        libc::close(sealed).unwrap();
-        libc::close(input).unwrap();
+        for plugin in manifest::QT_PLUGINS {
+            let input = libc::open(plugin.input.as_bytes()).expect("plugin source");
+            let (sealed, _) = publish(input, plugin.id).expect("sealed plugin");
+            libc::close(sealed).unwrap();
+            libc::close(input).unwrap();
+        }
         debug_log("[RUNTIME] verified resource published");
         return;
     }
@@ -267,11 +269,12 @@ fn operation(op: u64, fd: libc::Fd, argument: u64) -> i64 {
 }
 
 fn publish(input: libc::Fd, id: u64) -> Option<(libc::Fd, u64)> {
+    let resource = manifest::resources().find(|entry| entry.id == id)?;
     let flags = libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC;
     let Ok(stage) = libc::open_with_flags_mode(manifest::STAGE.as_bytes(), flags, 0o644) else {
         return None;
     };
-    if copy_exact(input, stage) {
+    if copy_exact(input, stage, resource.size) {
         let generation = operation(storage::PUBLISH_RUNTIME, stage, id);
         if generation > 0 { return Some((stage, generation as u64)); }
     }
@@ -314,9 +317,9 @@ fn lifecycle(first: libc::Fd, old: libc::Fd, generation: u64, second: libc::Fd,
     checked
 }
 
-fn copy_exact(input: libc::Fd, stage: libc::Fd) -> bool {
+fn copy_exact(input: libc::Fd, stage: libc::Fd, size: usize) -> bool {
     let mut buffer = [0; 1024];
-    let mut remaining = manifest::SIZE;
+    let mut remaining = size;
     while remaining != 0 {
         let limit = remaining.min(buffer.len());
         let Ok(count) = libc::read(input, &mut buffer[..limit]) else { return false };
