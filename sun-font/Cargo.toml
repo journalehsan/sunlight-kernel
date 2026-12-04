@@ -532,7 +532,13 @@ description = "SunlightOS build-time rasterized Inter/MiniType font abstraction"
 license = "MIT"
 
 [dependencies]
+ab_glyph_rasterizer = { version = "0.1.10", optional = true, default-features = false, features = ["libm"] }
+unicode-segmentation = { version = "=1.13.3", optional = true }
+unicode-script = { version = "0.5", optional = true }
 sunlight-ui = { path = "../sunlight-ui" }
+rustybuzz = { version = "=0.10.0", optional = true, default-features = false, features = ["libm"] }
+fontdue = { version = "=0.7.3", optional = true, default-features = false }
+unicode-bidi = { version = "=0.3.18", optional = true, default-features = false, features = ["hardcoded-data"] }
 
 [build-dependencies]
 fontdue = "0.7"
@@ -541,6 +547,10 @@ serde_json = "1"
 
 [features]
 default = []
+advanced = ["dep:rustybuzz", "dep:ab_glyph_rasterizer", "dep:unicode-bidi", "dep:unicode-segmentation", "dep:unicode-script"]
+registration-baseline = ["advanced", "dep:fontdue"]
+native-probe = ["dep:sunlight-libc","dep:sunlight-telemetry"]
+window-probe = ["advanced", "sunlight-ui/app", "native-probe"]
 # Expose std-based helpers (e.g. for the minitype-demo binary)
 std = []
 
@@ -551,4 +561,13 @@ path = "src/lib.rs"
 [[bin]]
 name = "minitype-demo"
 path = "src/bin/demo.rs"
+required-features = ["std"]
+
+[target.'cfg(target_os = "sunlightos")'.dependencies]
+sunlight-telemetry = { path = "../sunlight-telemetry", optional = true }
+sunlight-libc = { path = "../sunlight-libc", optional = true, features = ["native-std", "dynamic-heap-128m"] }
+
+[[bin]]
+name = "fontprobe"
+path = "src/bin/probe.rs"
 required-features = ["std"]

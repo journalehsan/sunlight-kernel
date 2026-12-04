@@ -1,0 +1,65 @@
+{
+  "milestone": "HELIOS-QT-46",
+  "qt46": {
+    "ordinary_desktop": "PASS",
+    "ordinary_desktop_evidence": "target/helios-qt-45/qal-kvm/serial.log",
+    "replay_repeatability": "PARTIAL",
+    "linux_font_fixture": {"status":"PASS","size":410712,"glyph_indices":[36,23],"ink_pixels":[75,60],"family":"Liberation Sans","log":"target/helios-qt-46/linux.log"},
+    "guest_font_fixture": "BLOCKED",
+    "qt_readable_frame": "NOT_RUN",
+    "qalculate_launch": "PASS",
+    "qalculate_startup": "PARTIAL",
+    "last_mapping":{"pid":38,"address":"0x10036a2000","bytes":25538560,"offset":98304,"prot":5},
+    "qalculate_frame": "BLOCKED",
+    "qalculate_interactions": "NOT_RUN",
+    "application_exit_and_resource_settlement": "BLOCKED",
+    "storage_leases_s5_exit_zero": "BLOCKED",
+    "ownership_guards":"PASS",
+    "focused_tests_passed":6
+  },
+  "retained_qt45": {
+  "milestone": "HELIOS-QT-45",
+  "status": "PARTIAL",
+  "qt_fixture": {
+    "first_frame": "PASS_QT44",
+    "readable_text": "FAIL_QT44",
+    "before_image": "target/helios-qt-44/qt-wayland/qtframe.png",
+    "after_image": null,
+    "button_interaction": "NOT_RUN",
+    "client_buffer_release": "UNVERIFIED",
+    "normal_closure": "UNVERIFIED"
+  },
+  "font_discovery": {
+    "alpine_qt_offscreen_default": "Liberation Sans",
+    "alpine_raw_font_supports": ["A", "4"],
+    "guest_disk_font_present": "/mnt/qt/share/fonts/LiberationSans-Regular.ttf",
+    "guest_root_cause": "UNVERIFIED",
+    "runtime_changed": false
+  },
+  "qalculate": {
+    "launch": "PASS_QT44",
+    "replay": "BOOT_TIMEOUT_BEFORE_KERNEL_SERIAL",
+    "pool": "UNVERIFIED",
+    "buffer_attachment": "UNVERIFIED",
+    "commit": "UNVERIFIED",
+    "visible_frame": "UNVERIFIED",
+    "readable_text": "UNVERIFIED",
+    "initial_contents": "UNVERIFIED",
+    "arithmetic": "NOT_RUN",
+    "keyboard": "NOT_RUN",
+    "mouse": "NOT_RUN",
+    "redraw": "NOT_RUN",
+    "resize": "NOT_RUN",
+    "normal_closure": "UNVERIFIED"
+  },
+  "settlement": {
+    "vm": "UNVERIFIED", "memfd": "UNVERIFIED", "descriptors": "UNVERIFIED",
+    "wayland": "UNVERIFIED", "immutable_backing": "UNVERIFIED", "vfs": "UNVERIFIED",
+    "both_storage_leases_released": "UNVERIFIED", "s5": "NOT_OBSERVED",
+    "ordinary_qemu_exit_zero": "NOT_OBSERVED"
+  },
+  "listener": {"forced_eagain": "NOT_RUN", "cancel": "NOT_RUN", "allocation_failure": "NOT_RUN"},
+  "host": {"strict_ownership": "PASS", "no_growth": "PASS", "retained_geometry_region_tests_passed": 6}
+  },
+  "status":"PARTIAL"
+}

@@ -20,6 +20,9 @@
 
 #![cfg_attr(not(any(test, feature = "std")), no_std)]
 
+#[cfg(feature = "advanced")]
+pub mod advanced;
+
 pub use sunlight_ui::geom::{Rect, Size};
 pub use sunlight_ui::paint::Canvas;
 pub use sunlight_ui::theme::Color;

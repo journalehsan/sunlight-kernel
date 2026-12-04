@@ -1,0 +1,42 @@
+hostadv.log:docs/fonts/Inter/static/Inter_18pt-Regular.ttf open 11.606µs read 389.42µs
+hostadv.log:/usr/share/fonts/noto/NotoNaskhArabic-Regular.ttf open 6.254µs read 200.185µs
+hostadv.log:docs/fonts/Inter/static/Inter_18pt-Bold.ttf open 4.143µs read 268.072µs
+hostadv.log:register three faces: 365350 ns
+hostadv.log:warm registration (same bytes): median 112865 ns/op (100 iterations; [111808, 112628, 112865, 113189, 157724])
+hostadv.log:metadata: median 1 ns/op (8000 iterations; [1, 1, 1, 1, 2])
+hostadv.log:first layout: median 91635 ns/op (1 iterations; [91635])
+hostadv.log:AV office affine: median 19516 ns/op (8000 iterations; [16287, 17200, 19516, 24216, 25410])
+hostadv.log:Invoice 42: فارسی و عَرَبِيّ — USD 19: median 59490 ns/op (8000 iterations; [57555, 57770, 59490, 82993, 111282])
+hostadv.log:first raster A: median 6638 ns/op (1 iterations; [6638])
+hostadv.log:raster A: median 1736 ns/op (8000 iterations; [1730, 1732, 1736, 1738, 1761])
+hostadv.log:label paint: median 40808 ns/op (8000 iterations; [39730, 40387, 40808, 47170, 66495])
+hostadv.log:blend only: median 9515 ns/op (8000 iterations; [9190, 9415, 9515, 9642, 9775])
+hostadv.log:cached paint: median 10680 ns/op (8000 iterations; [9682, 9768, 10680, 11180, 11430])
+hostadv.log:cache (Stats { hits: 40000, misses: 1, bytes: 1520 }, Stats { hits: 640006, misses: 10, bytes: 1217 })
+hostadv.log:VmHWM:	    5356 kB
+hostadv.log:VmRSS:	    5356 kB
+serial.log:first measure: median 0 ns/op (1 iterations; [0])
+serial.log:AV office affine: median 5000 ns/op (8000 iterations; [3750, 3750, 5000, 5000, 7500])
+serial.log:Invoice 42: فارسی و عَرَبِيّ — USD 19: median 16250 ns/op (8000 iterations; [15000, 16250, 16250, 16250, 16250])
+serial.log:label paint: median 7500 ns/op (8000 iterations; [7500, 7500, 7500, 7500, 8750])
+serial.log:/boot/reg.ttf open 0ns read 190ms
+serial.log:/boot/arab.ttf open 0ns read 90ms
+serial.log:/boot/bold.ttf open 0ns read 160ms
+serial.log:register three faces: 0 ns
+serial.log:warm registration (same bytes): median 400000 ns/op (100 iterations; [400000, 400000, 400000, 400000, 500000])
+serial.log:metadata: median 0 ns/op (8000 iterations; [0, 0, 0, 0, 0])
+serial.log:first layout: median 0 ns/op (1 iterations; [0])
+serial.log:AV office affine: median 30000 ns/op (8000 iterations; [25000, 25000, 30000, 36250, 40000])
+serial.log:Invoice 42: فارسی و عَرَبِيّ — USD 19: median 117500 ns/op (8000 iterations; [100000, 101250, 117500, 121250, 160000])
+serial.log:first raster A: median 0 ns/op (1 iterations; [0])
+serial.log:raster A: median 1250 ns/op (8000 iterations; [1250, 1250, 1250, 1250, 2500])
+serial.log:label paint: median 81250 ns/op (8000 iterations; [58750, 58750, 81250, 88750, 88750])
+serial.log:blend only: median 10000 ns/op (8000 iterations; [10000, 10000, 10000, 10000, 11250])
+serial.log:cached paint: median 10000 ns/op (8000 iterations; [10000, 10000, 10000, 10000, 12500])
+serial.log:cache (Stats { hits: 40000, misses: 1, bytes: 1520 }, Stats { hits: 640006, misses: 10, bytes: 1217 })
+hostmini.log:first measure: median 18958 ns/op (1 iterations; [18958])
+hostmini.log:AV office affine: median 6096 ns/op (8000 iterations; [5405, 5727, 6096, 6655, 8187])
+hostmini.log:Invoice 42: فارسی و عَرَبِيّ — USD 19: median 16830 ns/op (8000 iterations; [16479, 16719, 16830, 17037, 18323])
+hostmini.log:label paint: median 7492 ns/op (8000 iterations; [7336, 7396, 7492, 7548, 7684])
+hostmini.log:VmHWM:	    2504 kB
+hostmini.log:VmRSS:	    2504 kB
