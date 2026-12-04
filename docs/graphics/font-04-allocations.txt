@@ -1,0 +1,1 @@
+fontmem detail parsed_owned_heap=261024 face_array=8160 max_transient_raster_excluding_returned_mask=632 counter_static_bytes=16

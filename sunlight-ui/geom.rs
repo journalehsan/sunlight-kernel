@@ -122,14 +122,15 @@ impl Rect {
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
+/// use sunlight_ui::geom::{GridRow, Rect};
+///
 /// // A row rect 600px wide, two columns: 3-blocks + 7-blocks
 /// let row_rect = Rect::new(0, 40, 600, 28);
 /// let grid_row = GridRow::new(row_rect).with_gap(8);
-/// for (i, col_rect) in grid_row.layout(&[3, 7]).enumerate() {
-///     // col 0: x=0,  w=172  (3 * (600-8)/10  = 3*59 = 177 — exact depends on integer div)
-///     // col 1: x=180, w=408
-/// }
+/// let mut columns = grid_row.layout(&[3, 7]);
+/// assert_eq!(columns.next(), Some(Rect::new(0, 40, 177, 28)));
+/// assert_eq!(columns.next(), Some(Rect::new(185, 40, 413, 28)));
 /// ```
 ///
 /// # Notes on breakpoints

@@ -1,0 +1,11 @@
+fontmem rich=false
+fontmem baseline live=1572 interval_peak=1572 VmHWM:	    2260 kB VmRSS:	    2260 kB
+fontmem font-bytes live=935740 interval_peak=935740 VmHWM:	    3184 kB VmRSS:	    3184 kB
+fontmem catalog live=935740 interval_peak=938812 VmHWM:	    3184 kB VmRSS:	    3184 kB
+fontmem canvas live=1831740 interval_peak=1831740 VmHWM:	    4060 kB VmRSS:	    4060 kB
+fontmem five-label count=1 elapsed=133.42µs
+fontmem five-label count=2000 elapsed=210.29422ms
+fontmem five-label count=2000 elapsed=255.324622ms
+fontmem five-label count=2000 elapsed=268.826986ms
+fontmem steady live=1831740 interval_peak=1834812 VmHWM:	    4384 kB VmRSS:	    4384 kB
+fontmem dropped live=1572 interval_peak=1834812 VmHWM:	    4376 kB VmRSS:	    2588 kB

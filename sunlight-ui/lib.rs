@@ -4,7 +4,7 @@
 //!
 //! ## Usage
 //!
-//! ```ignore
+//! ```
 //! use sunlight_ui::{Theme, Canvas, widgets::*};
 //! use sunlight_ui::geom::Rect;
 //!
@@ -12,7 +12,8 @@
 //! let theme = Theme::sunlight_dark();
 //!
 //! // 2. Wrap your framebuffer.
-//! let mut canvas = Canvas::new(&mut fb_pixels, stride, width, height);
+//! let mut fb_pixels = [0; 100 * 40];
+//! let mut canvas = Canvas::new(&mut fb_pixels, 100, 100, 40);
 //!
 //! // 3. Draw widgets.
 //! let btn = Button::new(Rect::new(10, 10, 80, 24), "Launch");

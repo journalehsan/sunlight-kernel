@@ -1,0 +1,22 @@
+/boot/reg.ttf 342680 open+stat 0ns alloc+zero 0ns read_exact 80ms separate memcpy 0ns
+/boot/arab.ttf 247336 open+stat 0ns alloc+zero 0ns read_exact 50ms separate memcpy 0ns
+/boot/bold.ttf 344152 open+stat 0ns alloc+zero 0ns read_exact 80ms separate memcpy 0ns
+register 0ns; elapsed since main 260ms
+MiniType Label: 7500 ns/op (4000 iterations)
+RichLabel cold: 0 ns/op (1 iterations)
+RichLabel warm: 7500 ns/op (4000 iterations)
+measure + redraw: 5000 ns/op (4000 iterations)
+text update + draw: 10000 ns/op (1000 iterations)
+resize + draw: 0 ns/op (1000 iterations)
+five shared labels + MiniType frame: 500000 ns/op (500 iterations)
+layout/mask stats (Stats { hits: 23492, misses: 19, bytes: 38192 }, Stats { hits: 233993, misses: 55023, bytes: 7316 })
+richdemo sampled peak 137732 KiB
+[DISPLAY-RESIZE] win=3 client=522x400 generation=2 surface_bytes=835200
+[DISPLAY-RESIZE] win=3 client=485x400 generation=3 surface_bytes=776000
+[DISPLAY-RESIZE] win=3 client=467x400 generation=4 surface_bytes=747200
+[DISPLAY-RESIZE] win=3 client=448x400 generation=5 surface_bytes=716800
+[DISPLAY-RESIZE] win=3 client=430x400 generation=6 surface_bytes=688000
+[DISPLAY-RESIZE] win=3 client=411x400 generation=7 surface_bytes=657600
+[DISPLAY-RESIZE] win=3 client=374x400 generation=8 surface_bytes=598400
+[DISPLAY-RESIZE] win=3 client=337x400 generation=9 surface_bytes=539200
+[SCHED] process_reaped pid=38 name='richdemo' user_frames=34210 page_tables=77 swap_blocks=0 ipc_cleared=0

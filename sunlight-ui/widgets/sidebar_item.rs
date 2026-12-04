@@ -30,11 +30,14 @@
 //!
 //! # Example
 //!
-//! ```ignore
+//! ```
 //! use sunlight_ui::widgets::{SidebarItem, SidebarState};
 //! use sunlight_ui::geom::{Rect, VBox};
 //! use sunlight_ui::paint::Canvas;
 //! use sunlight_ui::Theme;
+//! # let theme = Theme::sunlight_dark();
+//! # let mut pixels = vec![0; 220 * 480];
+//! # let mut canvas = Canvas::new(&mut pixels, 220, 220, 480);
 //!
 //! // Build a 220px sidebar column of 48px rows.
 //! let column = Rect::new(0, 0, 220, 480);
@@ -69,7 +72,9 @@
 //! Load icons once at startup and store them in app state (the widget only
 //! borrows the static bytes behind [`TgaImage`]):
 //!
-//! ```ignore
+//! This illustrative snippet requires an icon from the application's assets.
+//!
+//! ```text
 //! use sunlight_ui::image::TgaImage;
 //!
 //! // Embedded via include_bytes! at build time (same pattern as the wallpaper).
@@ -364,7 +369,12 @@ impl<'a> SidebarItem<'a> {
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
+/// # use sunlight_ui::{Canvas, Rect, Theme, widgets::SidebarGroupHeader};
+/// # let theme = Theme::sunlight_dark();
+/// # let mut pixels = [0; 220 * 24];
+/// # let mut canvas = Canvas::new(&mut pixels, 220, 220, 24);
+/// # let header_rect = Rect::new(0, 0, 220, 24);
 /// let header = SidebarGroupHeader::new(header_rect, "PLACES");
 /// header.draw(&mut canvas, &theme);
 /// ```

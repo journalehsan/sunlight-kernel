@@ -1,0 +1,58 @@
+{
+  "qualification": "SUNLIGHT-CLIPBOARD-01",
+  "status": "PARTIAL",
+  "serial": "clipboard-qualification-evidence/serial.txt",
+  "gates": {
+    "font05_kv_failure_reproduction": "PASS",
+    "authorized_fixture_kv_and_clipd_readiness": "PASS",
+    "fresh_ordinary_release_desktop": "BLOCKED",
+    "independent_same_session_set_get": "PASS",
+    "wire_unicode_and_multiline": "PASS",
+    "replacement_and_publisher_exit_lifetime": "PASS",
+    "ordinary_edit_and_run_character_insertion": "PASS",
+    "focus_pointer_and_event_receipt_trace": "PARTIAL",
+    "exact_font06_input_diagnosis": "PARTIAL",
+    "edit_same_application_copy_paste": "PASS",
+    "edit_to_run": "FAIL",
+    "minitype_textinput_copy_paste": "PARTIAL",
+    "advanced_textinput_copy_paste": "NOT_RUN",
+    "native_empty_selection_and_payload_bounds": "NOT_RUN",
+    "unauthorized_client_rejection": "NOT_RUN",
+    "session_isolation": "NOT_RUN",
+    "resource_reclamation": "PARTIAL",
+    "application_closure_and_acpi_s5": "PASS"
+  },
+  "direct_ipc": {
+    "publisher_pid": 40,
+    "retriever_pid": 42,
+    "set_request": "0xd101",
+    "get_request": "0xd102",
+    "set_reply": "0xd1ff",
+    "get_reply": "0xd1ff",
+    "item_id": 1,
+    "encoded_reply_length": 112,
+    "mime": "text/plain",
+    "source": "clip-publish",
+    "payload_length": 62,
+    "payload_hex": "636c69703031204c6174696e20d981d8a7d8b1d8b3db8c20d8a7d984d8b9d8b1d8a8d98ad8a92043616665cc8120f09f98800a7365636f6e64206c696e65"
+  },
+  "edit_readback": {
+    "retriever_pid": 49,
+    "item_id": 2,
+    "mime": "text/plain",
+    "source": "sunlight-edit",
+    "payload_length": 10,
+    "payload_hex": "636c6970776964676574"
+  },
+  "host_tests": {
+    "sun_font_library": {"status": "PASS", "passed": 13},
+    "toolkit_library": {"status": "PASS", "passed": 277},
+    "clipboard_library": {"status": "PASS", "passed": 3},
+    "ipc_library": {"status": "PASS", "passed": 176},
+    "kv_library": {"status": "PASS", "passed": 27},
+    "compositor": {"status": "FAIL", "passed": 85, "failed": 6},
+    "input_combined_host_harness": {"status": "BLOCKED", "reason": "Native keyboard binary panic handler conflicts with the host test harness"},
+    "keyboard_library": {"status": "PASS", "passed": 6},
+    "calculator": {"status": "PASS", "passed": 20}
+  }
+}

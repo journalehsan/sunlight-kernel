@@ -1,0 +1,21 @@
+[SUNLIGHTD] spawned sunlight-kv pid=21
+[SUNLIGHT-KV] persistent startup failed: Access
+[SUNLIGHT-KV] persistent startup failed: Access
+[SCHED] process_reaped pid=38 name='newadv' user_frames=1042 page_tables=11 swap_blocks=0 ipc_cleared=0
+[SCHED] process_reaped pid=40 name='newmini' user_frames=736 page_tables=10 swap_blocks=0 ipc_cleared=0
+[DISPLAY-RESIZE] win=7 client=353x350 generation=2 surface_bytes=494200
+[DISPLAY-RESIZE] win=7 client=366x350 generation=3 surface_bytes=512400
+[DISPLAY-RESIZE] win=7 client=372x350 generation=4 surface_bytes=520800
+[DISPLAY-RESIZE] win=7 client=392x350 generation=5 surface_bytes=548800
+[DISPLAY-RESIZE] win=7 client=405x350 generation=6 surface_bytes=567000
+[DISPLAY-RESIZE] win=7 client=411x350 generation=7 surface_bytes=575400
+[DISPLAY-RESIZE] win=7 client=424x350 generation=8 surface_bytes=593600
+[DISPLAY-RESIZE] win=7 client=431x350 generation=9 surface_bytes=603400
+[DISPLAY-RESIZE] win=7 client=437x350 generation=10 surface_bytes=611800
+[DISPLAY-RESIZE] win=7 client=444x350 generation=11 surface_bytes=621600
+[DISPLAY-RESIZE] win=7 client=450x350 generation=12 surface_bytes=630000
+[SUNLIGHTD] spawned sunlight-clipd pid=33
+[CLIPD] starting
+[CLIPD] registered
+[CLIPD] history=0 current=0
+launch[1] source=runner /bin/sunlight-edit phase=process_created timestamp_ms=209430 delta=40ms pid=40

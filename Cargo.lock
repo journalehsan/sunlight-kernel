@@ -2735,6 +2735,7 @@ dependencies = [
  "sun-font",
  "sunlight-ipc",
  "sunlight-libc",
+ "sunlight-telemetry",
  "sunlight-ui",
 ]
 

@@ -581,3 +581,8 @@ sunlight-ipc = { path = "../ipc" }
 sunlight-libc = { path = "../sunlight-libc" }
 sunlight-ui = { path = "../sunlight-ui", features = ["app"] }
 sun-font = { path = "../sun-font" }
+sunlight-telemetry = { path = "../sunlight-telemetry", optional = true }
+
+[features]
+font-benchmark = ["dep:sunlight-telemetry"]
+advanced-text = ["sun-font/rich-label", "sunlight-libc/global-alloc"]

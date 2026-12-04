@@ -671,8 +671,10 @@ mod tests {
         seq(
             &mut s,
             &[
-                digit(10),
+                digit(1),
+                digit(0),
                 ButtonAction::MemoryAdd,
+                ButtonAction::Clear,
                 digit(3),
                 ButtonAction::MemorySubtract,
                 ButtonAction::Clear,

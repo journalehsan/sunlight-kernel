@@ -1,0 +1,54 @@
+[SUNLIGHTD] capability profile sunlight-kv uid=0 gid=0 caps=logging
+[SUNLIGHT-KV] Registered as 'sunlight-kv'
+[SUNLIGHT-KV] Entering IPC loop
+[SUNLIGHTD] capability profile sunlight-clipd uid=0 gid=0 caps=logging,kv-store
+[CLIPD] starting
+[CLIPD] registered
+[CLIPD] history=0 current=0
+[TTY]  Login success: root (uid=0, gid=0)
+[SESSION-FOUNDATION] SHELL_READY PASS
+[SESSION] switched to F2 GraphicalDesktop
+[CLIP01] pid=40 request=0xd101
+[CLIP01] reply=0xd1ff word0=1 word1=0
+[CLIP01] PASS
+[SCHED] FINISHED process pid=40 name='clip-publish'
+[SCHED] process_mark_finished pid=40 name='clip-publish' reason=exit code=0
+[SCHED] terminating pid=40 name='clip-publish' reason=exit
+[SCHED] process_reaped pid=40 name='clip-publish' user_frames=524 page_tables=8 swap_blocks=0 ipc_cleared=0
+[CLIP01] pid=42 request=0xd102
+[CLIP01] reply=0xd1ff word0=1 word1=112
+[CLIP01] id=1 mime=text/plain source=Some("clip-publish") len=62 hex=636c69703031204c6174696e20d981d8a7d8b1d8b3db8c20d8a7d984d8b9d8b1d8a8d98ad8a92043616665cc8120f09f98800a7365636f6e64206c696e65
+[CLIP01] PASS
+[SCHED] FINISHED process pid=42 name='clip-retrieve'
+[SCHED] process_mark_finished pid=42 name='clip-retrieve' reason=exit code=0
+[SCHED] terminating pid=42 name='clip-retrieve' reason=exit
+[SCHED] process_reaped pid=42 name='clip-retrieve' user_frames=526 page_tables=8 swap_blocks=0 ipc_cleared=0
+[APP_LIFECYCLE] app_window_attached pid=43 win_id=4
+[APP_LIFECYCLE] app_window_attached pid=44 win_id=5
+[APP_LIFECYCLE] app_window_attached pid=45 win_id=6
+[SCHED] process_reaped pid=45 name='sunlight-runner' user_frames=732 page_tables=8 swap_blocks=0 ipc_cleared=0
+[APP_LIFECYCLE] app_window_attached pid=46 win_id=7
+[SCHED] process_reaped pid=46 name='sunlight-runner' user_frames=732 page_tables=8 swap_blocks=0 ipc_cleared=0
+[SCHED] process_reaped pid=44 name='sunlight-edit' user_frames=1266 page_tables=9 swap_blocks=0 ipc_cleared=0
+[SESSION] switched to F2 GraphicalDesktop
+[CLIP01] pid=49 request=0xd102
+[CLIP01] reply=0xd1ff word0=2 word1=61
+[CLIP01] id=2 mime=text/plain source=Some("sunlight-edit") len=10 hex=636c6970776964676574
+[CLIP01] FAIL
+[SCHED] FINISHED process pid=49 name='clip-retrieve'
+[SCHED] process_mark_finished pid=49 name='clip-retrieve' reason=exit code=1
+[SCHED] terminating pid=49 name='clip-retrieve' reason=exit
+[SCHED] process_reaped pid=49 name='clip-retrieve' user_frames=526 page_tables=8 swap_blocks=0 ipc_cleared=0
+[VFS-SHUTDOWN] before descriptions=0 refs=0
+[VFS-SHUTDOWN] before parent=2 status=Active committed=Some(2) active_lease=true pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=true retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] before parent=1 status=Active committed=Some(1) active_lease=true pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=true retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] synchronized lease=1
+[VFS-SHUTDOWN] released lease=1
+[VFS-SHUTDOWN] synchronized lease=2
+[VFS-SHUTDOWN] released lease=2
+[VFS-SHUTDOWN] service settlement complete
+[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0
+[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] settlement confirmed before ACPI S5
+[ACPI] Writing S5 0x2000 to PM1a_CNT 0xb004

@@ -1,0 +1,29 @@
+/boot/reg.ttf 342680 open+stat 0ns alloc+zero 0ns read_exact 160ms separate memcpy 0ns
+/boot/arab.ttf 247336 open+stat 0ns alloc+zero 0ns read_exact 240ms separate memcpy 0ns
+/boot/bold.ttf 344152 open+stat 0ns alloc+zero 0ns read_exact 290ms separate memcpy 0ns
+register 0ns; elapsed since main 760ms
+MiniType Label: 12500 ns/op (4000 iterations)
+RichLabel cold: 0 ns/op (1 iterations)
+richdemo sampled peak 136896 KiB
+RichLabel warm: 10000 ns/op (4000 iterations)
+measure + redraw: 7500 ns/op (4000 iterations)
+text update + draw: 0 ns/op (1000 iterations)
+resize + draw: 300000 ns/op (1000 iterations)
+five shared labels + MiniType frame: 820000 ns/op (500 iterations)
+layout/mask stats (Stats { hits: 1998, misses: 7, bytes: 28704 }, Stats { hits: 233994, misses: 55022, bytes: 7316 })
+uncached mixed editor layout: 240000 ns/op (1000 iterations)
+move caret: 0 ns/op (4000 iterations)
+extend selection: 0 ns/op (4000 iterations)
+editable mixed line draw: 30000 ns/op (2000 iterations)
+insert and backspace: 30000 ns/op (1000 iterations)
+uncached mixed editor layout: 210000 ns/op (1000 iterations)
+move caret: 0 ns/op (4000 iterations)
+extend selection: 0 ns/op (4000 iterations)
+editable mixed line draw: 30000 ns/op (2000 iterations)
+insert and backspace: 30000 ns/op (1000 iterations)
+uncached mixed editor layout: 210000 ns/op (1000 iterations)
+move caret: 0 ns/op (4000 iterations)
+extend selection: 0 ns/op (4000 iterations)
+editable mixed line draw: 30000 ns/op (2000 iterations)
+insert and backspace: 30000 ns/op (1000 iterations)
+richdemo sampled peak 137772 KiB

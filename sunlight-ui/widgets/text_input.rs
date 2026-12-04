@@ -33,6 +33,12 @@ pub struct TextInput<'a, const N: usize> {
     font: Option<&'a dyn VecText>,
     placeholder: Option<&'a str>,
     clipboard_source: &'a [u8],
+    #[cfg(feature = "rich-label")]
+    advanced: bool,
+    #[cfg(feature = "rich-label")]
+    affinity: core::cell::Cell<usize>,
+    #[cfg(feature = "rich-label")]
+    scroll: core::cell::Cell<i32>,
 }
 
 impl<'a, const N: usize> TextInput<'a, N> {
@@ -51,12 +57,45 @@ impl<'a, const N: usize> TextInput<'a, N> {
             font: None,
             placeholder: None,
             clipboard_source: b"sunlight-ui",
+            #[cfg(feature = "rich-label")]
+            advanced: false,
+            #[cfg(feature = "rich-label")]
+            affinity: core::cell::Cell::new(0),
+            #[cfg(feature = "rich-label")]
+            scroll: core::cell::Cell::new(0),
         }
     }
 
     pub fn with_font(mut self, font: &'a dyn VecText) -> Self {
         self.font = Some(font);
         self
+    }
+    #[cfg(feature = "rich-label")]
+    pub fn with_advanced_font(mut self, font: &'a dyn VecText) -> Option<Self> {
+        if N > 4096 {
+            return None;
+        }
+        font.editing_line("")?;
+        self.font = Some(font);
+        self.advanced = true;
+        Some(self)
+    }
+    #[cfg(feature = "rich-label")]
+    fn editing_line(&self) -> Option<alloc::rc::Rc<dyn crate::font::EditingLine>> {
+        if !self.advanced {
+            return None;
+        }
+        self.font?.editing_line(self.value())
+    }
+    #[cfg(feature = "rich-label")]
+    fn stop(&self, line: &dyn crate::font::EditingLine) -> usize {
+        let preferred = self.affinity.get();
+        if preferred < line.stops() && line.stop(preferred).0 == self.cursor {
+            return preferred;
+        }
+        (0..line.stops())
+            .find(|&index| line.stop(index).0 == self.cursor)
+            .unwrap_or(0)
     }
 
     pub fn with_placeholder(mut self, placeholder: &'a str) -> Self {
@@ -79,6 +118,17 @@ impl<'a, const N: usize> TextInput<'a, N> {
     }
 
     pub fn set_text(&mut self, text: &str) {
+        #[cfg(feature = "rich-label")]
+        let text = if self.advanced {
+            text.lines()
+                .next()
+                .unwrap_or("")
+                .split(['\r', '\u{2029}', '\u{85}', '\u{2028}'])
+                .next()
+                .unwrap_or("")
+        } else {
+            text
+        };
         self.len = floor_char_boundary(text, text.len().min(N));
         self.cursor = self.len;
         self.selection_anchor = None;
@@ -122,6 +172,58 @@ impl<'a, const N: usize> TextInput<'a, N> {
 
     /// Draw only the shared text, selection, and caret inside `rect`.
     pub fn draw_content(&self, canvas: &mut Canvas, theme: &Theme) {
+        #[cfg(feature = "rich-label")]
+        if let Some(line) = self.editing_line() {
+            let field = Rect::new(
+                self.rect.x + 6,
+                self.rect.y,
+                self.rect.w.saturating_sub(12),
+                self.rect.h,
+            );
+            let Some(clip) = field.intersect(Rect::new(0, 0, canvas.width, canvas.height)) else {
+                return;
+            };
+            let caret = line.stop(self.stop(&*line)).1;
+            let scroll = self
+                .scroll
+                .get()
+                .min(caret)
+                .max(caret - field.w.saturating_sub(1) as i32)
+                .max(0);
+            self.scroll.set(scroll);
+            let x = field.x - clip.x - scroll;
+            let y = field.y - clip.y;
+            let mut canvas = canvas.sub_canvas(clip);
+            if let Some((start, end)) = self.selection_range() {
+                line.highlight(start..end, &mut |left, width| {
+                    canvas.fill_rect(
+                        Rect::new(x + left, y + 3, width, field.h.saturating_sub(6)),
+                        theme.chrome.selection,
+                    )
+                });
+            }
+            let placeholder = !self.active && self.len == 0;
+            self.font.unwrap().draw_vcenter(
+                &mut canvas,
+                if placeholder {
+                    self.placeholder.unwrap_or("")
+                } else {
+                    self.value()
+                },
+                x,
+                y,
+                field.h,
+                if placeholder {
+                    theme.text_dim
+                } else {
+                    theme.text
+                },
+            );
+            if self.active {
+                canvas.vline(x + caret, y + 4, field.h.saturating_sub(8), theme.accent);
+            }
+            return;
+        }
         let text_x = self.rect.x + 6;
         let show_placeholder = self.len == 0 && !self.active;
         let (visible, visible_start) = if show_placeholder {
@@ -282,6 +384,21 @@ impl<'a, const N: usize> TextInput<'a, N> {
                 if keycode == KEY_ESC && self.menu.take().is_some() {
                     true
                 } else if ctrl {
+                    #[cfg(feature = "rich-label")]
+                    if self.advanced && matches!(keycode, KEY_LEFT | KEY_RIGHT) {
+                        let old = self.cursor;
+                        if keycode == KEY_LEFT {
+                            self.move_left();
+                        } else {
+                            self.move_right();
+                        }
+                        if shift {
+                            self.selection_anchor.get_or_insert(old);
+                        } else {
+                            self.selection_anchor = None;
+                        }
+                        return true;
+                    }
                     self.handle_shortcut(keycode)
                 } else if self.menu.is_none() {
                     self.handle_navigation(keycode, shift)
@@ -398,6 +515,25 @@ impl<'a, const N: usize> TextInput<'a, N> {
             return self.delete_forward();
         }
         let before = self.cursor;
+        #[cfg(feature = "rich-label")]
+        if matches!(keycode, KEY_LEFT | KEY_RIGHT) {
+            if let Some(line) = self.editing_line() {
+                let old = self.stop(&*line);
+                let next = if keycode == KEY_LEFT {
+                    old.saturating_sub(1)
+                } else {
+                    (old + 1).min(line.stops() - 1)
+                };
+                self.cursor = line.stop(next).0;
+                self.affinity.set(next);
+                if shift {
+                    self.selection_anchor.get_or_insert(before);
+                } else {
+                    self.selection_anchor = None;
+                }
+                return true;
+            }
+        }
         let moved = match keycode {
             KEY_LEFT => self.move_left(),
             KEY_RIGHT => self.move_right(),
@@ -473,6 +609,14 @@ impl<'a, const N: usize> TextInput<'a, N> {
     }
 
     fn replace_selection(&mut self, text: &str) -> bool {
+        #[cfg(feature = "rich-label")]
+        if self.advanced
+            && text
+                .chars()
+                .any(|ch| ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}'))
+        {
+            return false;
+        }
         let (start, end) = self.selection_range().unwrap_or((self.cursor, self.cursor));
         let retained = self.len - (end - start);
         let insert_len = floor_char_boundary(text, text.len().min(N.saturating_sub(retained)));
@@ -505,7 +649,7 @@ impl<'a, const N: usize> TextInput<'a, N> {
         if self.cursor == 0 {
             return false;
         }
-        let start = previous_char_boundary(self.value(), self.cursor);
+        let start = self.previous_boundary();
         self.buf.copy_within(self.cursor..self.len, start);
         self.len -= self.cursor - start;
         self.cursor = start;
@@ -519,7 +663,7 @@ impl<'a, const N: usize> TextInput<'a, N> {
         if self.cursor >= self.len {
             return false;
         }
-        let end = next_char_boundary(self.value(), self.cursor);
+        let end = self.next_boundary();
         self.buf.copy_within(end..self.len, self.cursor);
         self.len -= end - self.cursor;
         true
@@ -529,7 +673,7 @@ impl<'a, const N: usize> TextInput<'a, N> {
         if self.cursor == 0 {
             return false;
         }
-        self.cursor = previous_char_boundary(self.value(), self.cursor);
+        self.cursor = self.previous_boundary();
         true
     }
 
@@ -537,10 +681,37 @@ impl<'a, const N: usize> TextInput<'a, N> {
         if self.cursor >= self.len {
             return false;
         }
-        self.cursor = next_char_boundary(self.value(), self.cursor);
+        self.cursor = self.next_boundary();
         true
     }
 
+    fn previous_boundary(&self) -> usize {
+        #[cfg(feature = "rich-label")]
+        if self.advanced {
+            use unicode_segmentation::UnicodeSegmentation;
+            return self
+                .value()
+                .grapheme_indices(true)
+                .map(|(pos, _)| pos)
+                .take_while(|&pos| pos < self.cursor)
+                .last()
+                .unwrap_or(0);
+        }
+        previous_char_boundary(self.value(), self.cursor)
+    }
+    fn next_boundary(&self) -> usize {
+        #[cfg(feature = "rich-label")]
+        if self.advanced {
+            use unicode_segmentation::UnicodeSegmentation;
+            return self
+                .value()
+                .grapheme_indices(true)
+                .map(|(pos, _)| pos)
+                .find(|&pos| pos > self.cursor)
+                .unwrap_or(self.len);
+        }
+        next_char_boundary(self.value(), self.cursor)
+    }
     fn move_home(&mut self) -> bool {
         if self.cursor == 0 {
             return false;
@@ -572,6 +743,12 @@ impl<'a, const N: usize> TextInput<'a, N> {
     }
 
     fn byte_at_x(&self, x: i32) -> usize {
+        #[cfg(feature = "rich-label")]
+        if let Some(line) = self.editing_line() {
+            let index = line.hit(x - self.rect.x - 6 + self.scroll.get());
+            self.affinity.set(index);
+            return line.stop(index).0;
+        }
         let (visible, start) = self.visible_text();
         let relative = (x - self.rect.x - 6).max(0) as u32;
         let mut previous = 0usize;

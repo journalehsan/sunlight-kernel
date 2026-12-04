@@ -7,12 +7,64 @@ use unicode_bidi::BidiInfo;
 use unicode_script::{Script, UnicodeScript};
 use unicode_segmentation::UnicodeSegmentation;
 mod cache;
+#[cfg(feature = "rich-label")]
+mod widget;
 pub use cache::*;
+#[cfg(feature = "rich-label")]
+pub use widget::SizedFont;
 mod outline;
 pub use outline::Metrics;
 
 pub struct RegisteredFace<'a> {
     shape: Face<'a>,
+}
+
+fn coordinate_carets(table: &[u8], glyph: u16, count: usize) -> Option<Vec<i16>> {
+    fn word(data: &[u8], offset: usize) -> Option<u16> {
+        Some(u16::from_be_bytes(
+            data.get(offset..offset + 2)?.try_into().ok()?,
+        ))
+    }
+    fn child(data: &[u8], offset: usize) -> Option<&[u8]> {
+        let start = word(data, offset)? as usize;
+        if start == 0 {
+            return None;
+        }
+        data.get(start..)
+    }
+    let list = child(table, 8)?;
+    let coverage = child(list, 0)?;
+    let index = match word(coverage, 0)? {
+        1 => (0..usize::from(word(coverage, 2)?))
+            .find(|index| word(coverage, 4 + 2 * index) == Some(glyph))?,
+        2 => (0..usize::from(word(coverage, 2)?)).find_map(|index| {
+            let offset = 4 + 6 * index;
+            let start = word(coverage, offset)?;
+            let end = word(coverage, offset + 2)?;
+            if (start..=end).contains(&glyph) {
+                Some(usize::from(word(coverage, offset + 4)?) + usize::from(glyph - start))
+            } else {
+                None
+            }
+        })?,
+        _ => return None,
+    };
+    if index >= usize::from(word(list, 2)?) {
+        return None;
+    }
+    let ligature = child(list, 4 + 2 * index)?;
+    if usize::from(word(ligature, 0)?) != count {
+        return None;
+    }
+    (0..count)
+        .map(|index| {
+            let value = child(ligature, 2 + 2 * index)?;
+            if word(value, 0)? != 1 {
+                return None;
+            }
+            Some(word(value, 2)? as i16)
+        })
+        .collect()
 }
 
 impl<'a> RegisteredFace<'a> {
@@ -86,20 +138,34 @@ pub fn layout(text: &str, faces: &[RegisteredFace<'_>], pixels: u8) -> Option<Li
         return None;
     }
     let bidi = BidiInfo::new(text, None);
+    resolved_line(&bidi, 0..text.len(), faces, pixels)
+}
+
+fn resolved_line(
+    bidi: &BidiInfo<'_>,
+    range: core::ops::Range<usize>,
+    faces: &[RegisteredFace<'_>],
+    pixels: u8,
+) -> Option<Line> {
+    let text = bidi.text;
     let mut line = Line {
         glyphs: Vec::new(),
         width: 0.0,
         carets: Vec::new(),
         spans: Vec::new(),
     };
-    if text.is_empty() {
-        line.carets.push(Caret { byte: 0, x: 0.0 });
+    if range.is_empty() {
+        line.carets.push(Caret {
+            byte: range.start,
+            x: 0.0,
+        });
         return Some(line);
     }
-    if bidi.paragraphs.len() != 1 {
-        return None;
-    }
-    let (levels, runs) = bidi.visual_runs(&bidi.paragraphs[0], 0..text.len());
+    let para = bidi
+        .paragraphs
+        .iter()
+        .find(|p| p.range.start <= range.start && range.end <= p.range.end)?;
+    let (levels, runs) = bidi.visual_runs(para, range);
     for run in runs {
         let rtl = levels[run.start].is_rtl();
         let slice = &text[run.clone()];
@@ -192,8 +258,36 @@ pub fn layout(text: &str, faces: &[RegisteredFace<'_>], pixels: u8) -> Option<Li
                     stops.reverse();
                 }
                 let base = line.width;
+                let positions = if stops.len() > 2 && count == 1 {
+                    face.raw_face()
+                        .table(rustybuzz::ttf_parser::Tag::from_bytes(b"GDEF"))
+                        .and_then(|table| {
+                            coordinate_carets(
+                                table,
+                                result.glyph_infos()[glyph_index].glyph_id as u16,
+                                stops.len() - 2,
+                            )
+                        })
+                        .filter(|values| {
+                            values.windows(2).all(|pair| pair[0] < pair[1])
+                                && values
+                                    .iter()
+                                    .all(|&value| value > 0 && (value as f32) * scale < width)
+                        })
+                } else {
+                    None
+                };
                 for (step, &byte) in stops.iter().enumerate() {
-                    let x = base + width * (step as f32 / (stops.len() - 1) as f32);
+                    let x = base
+                        + positions
+                            .as_ref()
+                            .and_then(|coords| {
+                                step.checked_sub(1).and_then(|index| coords.get(index))
+                            })
+                            .map_or_else(
+                                || width * (step as f32 / (stops.len() - 1) as f32),
+                                |&coord| coord as f32 * scale,
+                            );
                     let caret = Caret { byte, x };
                     if step > 0 {
                         let prev = stops[step - 1];
@@ -225,4 +319,36 @@ pub fn layout(text: &str, faces: &[RegisteredFace<'_>], pixels: u8) -> Option<Li
         }
     }
     Some(line)
+}
+
+#[cfg(test)]
+mod paragraph_tests {
+    use super::*;
+    #[test]
+    fn neutral_continuation_uses_paragraph_and_original_clusters() {
+        let text = "فارسی (ABC) 42 ...";
+        let offset = text.find("ABC").unwrap();
+        let face = RegisteredFace::load(include_bytes!(
+            "../../docs/fonts/Inter/static/Inter_18pt-Regular.ttf"
+        ))
+        .unwrap();
+        for (direction, rtl) in [
+            (None, true),
+            (Some(unicode_bidi::Level::ltr()), false),
+            (Some(unicode_bidi::Level::rtl()), true),
+        ] {
+            let bidi = BidiInfo::new(text, direction);
+            let line =
+                resolved_line(&bidi, offset..text.len(), core::slice::from_ref(&face), 18).unwrap();
+            assert_eq!(line.glyphs[0].byte == text.len() - 1, rtl);
+            assert!(line
+                .carets
+                .iter()
+                .all(|stop| stop.byte >= offset && text.is_char_boundary(stop.byte)));
+            assert!(line
+                .glyphs
+                .iter()
+                .any(|glyph| glyph.byte == offset && !glyph.rtl));
+        }
+    }
 }

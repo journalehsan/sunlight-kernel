@@ -546,6 +546,7 @@ rustybuzz = "0.10"
 serde_json = "1"
 
 [features]
+rich-label = ["advanced", "sunlight-ui/rich-label"]
 default = []
 advanced = ["dep:rustybuzz", "dep:ab_glyph_rasterizer", "dep:unicode-bidi", "dep:unicode-segmentation", "dep:unicode-script"]
 registration-baseline = ["advanced", "dep:fontdue"]
@@ -559,6 +560,11 @@ name = "sun_font"
 path = "src/lib.rs"
 
 [[bin]]
+name = "fontmem"
+path = "src/bin/fontmem.rs"
+required-features = ["std"]
+
+[[bin]]
 name = "minitype-demo"
 path = "src/bin/demo.rs"
 required-features = ["std"]
@@ -566,6 +572,11 @@ required-features = ["std"]
 [target.'cfg(target_os = "sunlightos")'.dependencies]
 sunlight-telemetry = { path = "../sunlight-telemetry", optional = true }
 sunlight-libc = { path = "../sunlight-libc", optional = true, features = ["native-std", "dynamic-heap-128m"] }
+
+[[bin]]
+name = "richdemo"
+path = "src/bin/richdemo.rs"
+required-features = ["std","rich-label"]
 
 [[bin]]
 name = "fontprobe"

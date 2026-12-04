@@ -29,9 +29,13 @@
 //!
 //! # Example
 //!
-//! ```ignore
+//! ```
 //! use sunlight_ui::widgets::{DriveCard, DriveCardState, DriveCardLayout};
 //! use sunlight_ui::geom::Rect;
+//! # use sunlight_ui::{Canvas, Theme};
+//! # let theme = Theme::sunlight_dark();
+//! # let mut pixels = vec![0; 500 * 200];
+//! # let mut canvas = Canvas::new(&mut pixels, 500, 500, 200);
 //!
 //! // Grid card, with capacity
 //! DriveCard::new(Rect::new(10, 10, DriveCard::CARD_W, DriveCard::CARD_H), "System")

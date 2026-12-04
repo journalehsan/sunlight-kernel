@@ -1,0 +1,30 @@
+[FONT05] layout=
+Stats
+ { 
+hits
+: 
+512
+, 
+misses
+: 
+2
+, 
+bytes
+: 
+7175
+ }
+ mask=
+Stats
+ { 
+hits
+: 
+18215
+, 
+misses
+: 
+32
+, 
+bytes
+: 
+3670
+ }

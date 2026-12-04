@@ -4,7 +4,7 @@
 mod calculator_state;
 
 use calculator_state::{ButtonAction, CalculatorState};
-use sun_font::{draw_text_centered, draw_text_vcenter, measure_text, FontRole, TextStyle, VecFont};
+use sun_font::{draw_text_centered, draw_text_vcenter, measure_text, FontRole, TextStyle};
 use sunlight_ipc::{
     debug_log,
     launch_trace::{self, LaunchSource, LaunchTrace},
@@ -17,8 +17,8 @@ use sunlight_ui::{
     WindowDecoration, WindowMaterial,
 };
 
-static F_MED: VecFont = VecFont(FontRole::UiMedium);
-static F_SMALL: VecFont = VecFont(FontRole::UiSmall);
+#[cfg(feature = "font-benchmark")]
+mod benchmark;
 
 // ── Layout constants ───────────────────────────────────────────────────────────
 
@@ -51,7 +51,6 @@ const EQUALS_HOVER: Color = Color::rgb(0xE0, 0x98, 0x20);
 const EQUALS_PRESSED: Color = Color::rgb(0xAA, 0x6E, 0x00);
 
 /// Dense display surface in the shared warm-charcoal family (not cold slate).
-const DISPLAY_BG: Color = Color::rgb(0x22, 0x22, 0x26);
 const BTN_TEXT: Color = Color::rgb(0xF0, 0xF0, 0xF0);
 const BTN_TEXT_DARK: Color = Color::rgb(0x00, 0x00, 0x00);
 const BUTTON_RADIUS: u32 = 8;
@@ -59,7 +58,9 @@ const DISPLAY_RADIUS: u32 = 10;
 
 // ── No-Alloc Stub ──────────────────────────────────────────────────────────────
 
+#[cfg(not(feature = "advanced-text"))]
 struct NoAlloc;
+#[cfg(not(feature = "advanced-text"))]
 unsafe impl core::alloc::GlobalAlloc for NoAlloc {
     unsafe fn alloc(&self, _layout: core::alloc::Layout) -> *mut u8 {
         core::ptr::null_mut()
@@ -67,6 +68,7 @@ unsafe impl core::alloc::GlobalAlloc for NoAlloc {
     unsafe fn dealloc(&self, _ptr: *mut u8, _layout: core::alloc::Layout) {}
 }
 #[global_allocator]
+#[cfg(not(feature = "advanced-text"))]
 static ALLOC: NoAlloc = NoAlloc;
 
 #[panic_handler]
@@ -202,6 +204,8 @@ const KEY_ESC: u8 = 0x01;
 // ── Application state ──────────────────────────────────────────────────────────
 
 struct CalcApp {
+    #[cfg(feature = "advanced-text")]
+    fonts: core::cell::RefCell<sun_font::advanced::FontCache<'static>>,
     state: CalculatorState,
     hovered_idx: Option<usize>,
     pressed_idx: Option<usize>,
@@ -214,6 +218,13 @@ struct CalcApp {
 impl CalcApp {
     fn new() -> Self {
         Self {
+            #[cfg(feature = "advanced-text")]
+            fonts: core::cell::RefCell::new(
+                sun_font::advanced::FontCache::new(&[include_bytes!(
+                    "../../docs/fonts/Inter/static/Inter_24pt-Regular.ttf"
+                )])
+                .expect("bundled Inter face"),
+            ),
             state: CalculatorState::new(),
             hovered_idx: None,
             pressed_idx: None,
@@ -353,7 +364,22 @@ impl CalcApp {
         }
     }
 
-    fn draw_header(canvas: &mut Canvas, width: u32, theme: &Theme) {
+    fn label_font(&self, small: bool) -> impl sunlight_ui::font::VecText + '_ {
+        #[cfg(feature = "advanced-text")]
+        {
+            sun_font::advanced::SizedFont::new(&self.fonts, if small { 11 } else { 14 }, 0).unwrap()
+        }
+        #[cfg(not(feature = "advanced-text"))]
+        {
+            sun_font::VecFont(if small {
+                FontRole::UiSmall
+            } else {
+                FontRole::UiMedium
+            })
+        }
+    }
+
+    fn draw_header(&self, canvas: &mut Canvas, width: u32, theme: &Theme) {
         let header = Rect::new(0, 0, width, HEADER_H);
         // Denser header over transparent WindowGlass root.
         canvas.fill_material(
@@ -365,14 +391,14 @@ impl CalcApp {
         );
 
         Label::new(Rect::new(10, 4, 220, 20), "Sunlight Calculator")
-            .with_font(&F_MED)
+            .with_font(&self.label_font(false))
             .draw(canvas, theme);
         Label::new(
             Rect::new(10, 26, 280, 16),
             "Simple arithmetic with memory and chained operations",
         )
         .dim()
-        .with_font(&F_SMALL)
+        .with_font(&self.label_font(true))
         .draw(canvas, theme);
 
         let menu = Self::menu_button_rect(width);
@@ -405,7 +431,7 @@ impl CalcApp {
         canvas.fill_rounded_rect_with_border(
             display_rect,
             DISPLAY_RADIUS,
-            DISPLAY_BG,
+            theme.panel_alt,
             theme.border.lighten(24),
             1,
         );
@@ -445,12 +471,16 @@ impl CalcApp {
 }
 
 impl App for CalcApp {
+    fn window_event(&mut self, event: sunlight_ui::WindowEvent) -> bool {
+        matches!(event, sunlight_ui::WindowEvent::Resized { .. })
+    }
+
     fn view(&mut self, canvas: &mut Canvas, theme: &Theme) {
         self.width = canvas.width.max(220);
         self.height = canvas.height.max(260);
         canvas.clear_transparent(Rect::new(0, 0, canvas.width, canvas.height));
 
-        Self::draw_header(canvas, self.width, theme);
+        self.draw_header(canvas, self.width, theme);
         Self::draw_display(canvas, self, theme);
 
         let button_count = self.button_count();
@@ -534,7 +564,7 @@ impl CalcApp {
                 canvas.fill_rounded_rect(rect, 6, theme.panel_alt);
             }
             Label::new(rect, label)
-                .with_font(&F_SMALL)
+                .with_font(&self.label_font(true))
                 .draw(canvas, theme);
         }
     }
@@ -553,7 +583,11 @@ pub extern "C" fn _start(argc: u64, argv: *const *const u8, _envp: *const *const
         Some(sunlight_ipc::getpid()),
     );
 
+    #[cfg(feature = "font-benchmark")]
+    let started = sunlight_ipc::monotonic_millis();
     let mut app = CalcApp::new();
+    #[cfg(feature = "font-benchmark")]
+    benchmark::initialized(started);
 
     let mut window = match Window::connect_with_material(
         WindowConfig {
@@ -573,6 +607,14 @@ pub extern "C" fn _start(argc: u64, argv: *const *const u8, _envp: *const *const
         }
     };
 
+    #[cfg(feature = "font-benchmark")]
+    benchmark::exercise(&mut app, &mut window.canvas());
+    #[cfg(feature = "font-benchmark")]
+    {
+        benchmark::sample_rss();
+        window.run_with(&mut app, &Theme::sunlight_light());
+    }
+    #[cfg(not(feature = "font-benchmark"))]
     window.run(&mut app);
     ProcessExit::exit(0);
 }

@@ -1,0 +1,21 @@
+launch[1] source=runner app=calculator phase=app_main_started timestamp_ms=23640 delta=270ms pid=38
+launch[1] source=runner Calculator phase=window_visible_on_screen timestamp_ms=23660 delta=290ms pid=38
+[SCHED] process_reaped pid=38 name='calcadv' user_frames=1033 page_tables=9 swap_blocks=0 ipc_cleared=0
+launch[1] source=runner app=calculator phase=app_main_started timestamp_ms=57880 delta=140ms pid=40
+launch[1] source=runner Calculator phase=window_visible_on_screen timestamp_ms=57910 delta=170ms pid=40
+[SCHED] process_reaped pid=40 name='calcmini' user_frames=727 page_tables=8 swap_blocks=0 ipc_cleared=0
+launch[1] source=runner app=calculator phase=app_main_started timestamp_ms=63220 delta=140ms pid=42
+launch[1] source=runner Calculator phase=window_visible_on_screen timestamp_ms=63260 delta=180ms pid=42
+[SCHED] process_reaped pid=42 name='calcmini' user_frames=727 page_tables=8 swap_blocks=0 ipc_cleared=0
+launch[1] source=runner app=calculator phase=app_main_started timestamp_ms=68410 delta=240ms pid=44
+launch[1] source=runner Calculator phase=window_visible_on_screen timestamp_ms=68440 delta=270ms pid=44
+[SCHED] process_reaped pid=44 name='calcadv' user_frames=1033 page_tables=9 swap_blocks=0 ipc_cleared=0
+271:[SCHED] process_resource_cleanup_summary pid=40961 frames=1 pts=4 swap=0 ipc_entries_cleared=0
+1582:[SCHED] process_resource_cleanup_summary pid=38 frames=1033 pts=9 swap=0 ipc_entries_cleared=0
+1586:[APP_LIFECYCLE] app_instance_removed pid=38 name=Calculator
+1744:[SCHED] process_resource_cleanup_summary pid=40 frames=727 pts=8 swap=0 ipc_entries_cleared=1
+1748:[APP_LIFECYCLE] app_instance_removed pid=40 name=Calculator
+1906:[SCHED] process_resource_cleanup_summary pid=42 frames=727 pts=8 swap=0 ipc_entries_cleared=0
+1910:[APP_LIFECYCLE] app_instance_removed pid=42 name=Calculator
+2123:[SCHED] process_resource_cleanup_summary pid=44 frames=1033 pts=9 swap=0 ipc_entries_cleared=0
+2127:[APP_LIFECYCLE] app_instance_removed pid=44 name=Calculator

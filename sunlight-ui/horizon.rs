@@ -2,7 +2,9 @@
 //!
 //! Physical order on the **right** side of the titlebar (stable in LTR and RTL):
 //!
-//!     Pin  |  Minimize   Maximize/Restore   Close
+//! ```text
+//! Pin  |  Minimize   Maximize/Restore   Close
+//! ```
 //!
 //! Glyphs are pure geometry derived from the button rectangle — no font
 //! baseline dependency. Hit targets are the full button rectangles.

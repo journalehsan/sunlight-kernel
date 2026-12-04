@@ -6,13 +6,15 @@
 //!
 //! # Quick start
 //!
-//! ```ignore
-//! use sun_font::{FontRole, TextStyle, draw_text, measure_text};
+//! ```
+//! use sun_font::{FontRole, TextStyle, draw_text};
 //! use sunlight_ui::{Canvas, Theme};
 //!
 //! let theme = Theme::sunlight_dark();
+//! let mut pixels = [0; 96 * 32];
+//! let mut canvas = Canvas::new(&mut pixels, 96, 96, 32);
 //! // Draw "Hello" in the regular UI font.
-//! draw_text(&mut canvas, "Hello", x, y, &TextStyle::new(FontRole::UiRegular, theme.text));
+//! draw_text(&mut canvas, "Hello", 2, 2, &TextStyle::new(FontRole::UiRegular, theme.text));
 //! ```
 //!
 //! The `y` coordinate is the **top of the em box** (where the top of capital
@@ -567,7 +569,13 @@ pub fn draw_text_vcenter(
 /// Concrete `VecText` implementation wrapping a `FontRole`.
 ///
 /// Create a `static` instance and pass a reference to widgets:
-/// ```ignore
+/// ```
+/// use sun_font::{VecFont, FontRole};
+/// use sunlight_ui::{Canvas, Rect, Theme, widgets::SidebarItem};
+/// # let mut pixels = [0; 96 * 32];
+/// # let canvas = &mut Canvas::new(&mut pixels, 96, 96, 32);
+/// # let theme = &Theme::sunlight_dark();
+/// # let rect = Rect::new(0, 0, 96, 32);
 /// static LABEL_FONT: VecFont = VecFont(FontRole::UiRegular);
 /// SidebarItem::new(rect, "Home").with_font(&LABEL_FONT).draw(canvas, theme);
 /// ```
@@ -630,7 +638,12 @@ pub fn assert_fonts_valid() {
 /// Convenience statics — one `VecFont` per semantic role.
 ///
 /// Import and pass a reference to any widget that accepts `&dyn VecText`:
-/// ```ignore
+/// ```
+/// use sunlight_ui::{Canvas, Rect, Theme, widgets::Label};
+/// # let mut pixels = [0; 96 * 32];
+/// # let canvas = &mut Canvas::new(&mut pixels, 96, 96, 32);
+/// # let theme = &Theme::sunlight_dark();
+/// # let rect = Rect::new(0, 0, 96, 32);
 /// use sun_font::Typography as F;
 /// Label::new(rect, "Hello").with_font(&F::UI_REGULAR).draw(canvas, theme);
 /// ```

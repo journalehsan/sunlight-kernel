@@ -483,3 +483,13 @@ path = "src/main.rs"
 [[bin]]
 name = "sunlight-clip"
 path = "src/bin/sunlight-clip.rs"
+
+[[bin]]
+name = "clip-publish"
+path = "qualification/publish.rs"
+test = false
+
+[[bin]]
+name = "clip-retrieve"
+path = "qualification/retrieve.rs"
+test = false

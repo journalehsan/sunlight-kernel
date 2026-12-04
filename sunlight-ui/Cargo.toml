@@ -301,6 +301,7 @@ sun-img = { path = "../sun-img", default-features = false }
 resvg = { version = "=0.45.1", default-features = false, optional = true }
 
 [features]
+rich-label = []
 default = []
 # SVG icons require the native std overlay (or host std for tests).
 svg = ["dep:resvg"]

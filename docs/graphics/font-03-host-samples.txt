@@ -1,0 +1,12 @@
+docs/fonts/Inter/static/Inter_18pt-Regular.ttf 342680 open+stat 8.07µs alloc+zero 2.397µs read_exact 105.187µs separate memcpy 86.226µs
+/usr/share/fonts/noto/NotoNaskhArabic-Regular.ttf 247336 open+stat 2.928µs alloc+zero 27.736µs read_exact 45.283µs separate memcpy 30.228µs
+docs/fonts/Inter/static/Inter_18pt-Bold.ttf 344152 open+stat 2.424µs alloc+zero 29.415µs read_exact 25.195µs separate memcpy 85.385µs
+register 138.126µs; elapsed since main 656.756µs
+MiniType Label: 5947 ns/op (4000 iterations)
+RichLabel cold: 92034 ns/op (1 iterations)
+RichLabel warm: 4384 ns/op (4000 iterations)
+measure + redraw: 4359 ns/op (4000 iterations)
+text update + draw: 4420 ns/op (1000 iterations)
+resize + draw: 4691 ns/op (1000 iterations)
+five shared labels + MiniType frame: 377360 ns/op (500 iterations)
+layout/mask stats (Stats { hits: 23492, misses: 19, bytes: 38192 }, Stats { hits: 233993, misses: 55023, bytes: 7316 })

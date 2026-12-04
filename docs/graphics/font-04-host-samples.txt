@@ -1,0 +1,27 @@
+docs/fonts/Inter/static/Inter_18pt-Regular.ttf 342680 open+stat 9.977µs alloc+zero 4.345µs read_exact 141.6µs separate memcpy 126.733µs
+/usr/share/fonts/noto/NotoNaskhArabic-Regular.ttf 247336 open+stat 3.502µs alloc+zero 43.599µs read_exact 58.495µs separate memcpy 39.77µs
+docs/fonts/Inter/static/Inter_18pt-Bold.ttf 344152 open+stat 2.706µs alloc+zero 41.173µs read_exact 30.183µs separate memcpy 136.848µs
+register 212.403µs; elapsed since main 974.009µs
+MiniType Label: 8599 ns/op (4000 iterations)
+RichLabel cold: 126776 ns/op (1 iterations)
+RichLabel warm: 6432 ns/op (4000 iterations)
+measure + redraw: 6362 ns/op (4000 iterations)
+text update + draw: 6500 ns/op (1000 iterations)
+resize + draw: 175076 ns/op (1000 iterations)
+five shared labels + MiniType frame: 686782 ns/op (500 iterations)
+layout/mask stats (Stats { hits: 1998, misses: 7, bytes: 28704 }, Stats { hits: 233994, misses: 55022, bytes: 7316 })
+uncached mixed editor layout: 111496 ns/op (1000 iterations)
+move caret: 116 ns/op (4000 iterations)
+extend selection: 82 ns/op (4000 iterations)
+editable mixed line draw: 35362 ns/op (2000 iterations)
+insert and backspace: 59325 ns/op (1000 iterations)
+uncached mixed editor layout: 134224 ns/op (1000 iterations)
+move caret: 111 ns/op (4000 iterations)
+extend selection: 110 ns/op (4000 iterations)
+editable mixed line draw: 41819 ns/op (2000 iterations)
+insert and backspace: 56312 ns/op (1000 iterations)
+uncached mixed editor layout: 182067 ns/op (1000 iterations)
+move caret: 146 ns/op (4000 iterations)
+extend selection: 145 ns/op (4000 iterations)
+editable mixed line draw: 52467 ns/op (2000 iterations)
+insert and backspace: 66240 ns/op (1000 iterations)

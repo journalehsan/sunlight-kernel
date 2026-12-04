@@ -11,6 +11,10 @@ pub mod document_editor;
 pub mod drive_card;
 pub mod icon_button;
 pub mod label;
+#[cfg(feature = "rich-label")]
+pub mod rich_label;
+#[cfg(feature = "rich-label")]
+pub use rich_label::{RichLabel, TextAlign};
 pub mod owl_avatar;
 pub mod panel;
 pub mod pro_app;

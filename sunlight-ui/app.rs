@@ -2,7 +2,9 @@
 //!
 //! Provides [`App`] trait and [`Window`] struct that let app developers write:
 //!
-//! ```ignore
+//! The following sketch illustrates the shape of a native application.
+//!
+//! ```text
 //! struct MyApp { ... }
 //!
 //! impl App for MyApp {
@@ -16,7 +18,7 @@
 //!     title: "My App",
 //!     decoration: WindowDecoration::Normal,
 //! }).unwrap();
-//! window.run();
+//! window.run(&mut app);
 //! ```
 
 use core::ptr;
@@ -1236,7 +1238,9 @@ impl Drop for Window {
 ///
 /// Preferred pattern for apps that need to load data at startup:
 ///
-/// ```ignore
+/// This illustrative fragment assumes application-specific fields and methods.
+///
+/// ```text
 /// fn view(&mut self, canvas: &mut Canvas, theme: &Theme) {
 ///     // Draw the window skeleton / loading placeholder immediately.
 /// }

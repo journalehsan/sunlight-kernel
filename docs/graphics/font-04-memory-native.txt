@@ -1,0 +1,25 @@
+fontmem rich=false
+fontmem baseline live=1024 interval_peak=1024 rssKiB=Some(134052)
+fontmem font-bytes live=935192 interval_peak=935192 rssKiB=Some(134068)
+fontmem catalog live=935192 interval_peak=935234 rssKiB=Some(134084)
+fontmem canvas live=1831192 interval_peak=1831192 rssKiB=Some(134100)
+fontmem five-label count=1 elapsed=0ns
+fontmem five-label count=2000 elapsed=280ms
+fontmem five-label count=2000 elapsed=300ms
+fontmem five-label count=2000 elapsed=330ms
+fontmem steady live=1831192 interval_peak=1831234 rssKiB=Some(134116)
+fontmem window live=1831192 interval_peak=1831234 rssKiB=Some(135008)
+[SCHED] process_reaped pid=38 name='memmini' user_frames=33509 page_tables=76 swap_blocks=0 ipc_cleared=0
+fontmem rich=true
+fontmem baseline live=1024 interval_peak=1024 rssKiB=Some(134004)
+fontmem font-bytes live=935192 interval_peak=935192 rssKiB=Some(134020)
+fontmem catalog live=1212216 interval_peak=1212536 rssKiB=Some(134036)
+fontmem canvas live=2108216 interval_peak=2108216 rssKiB=Some(134052)
+fontmem five-label count=1 elapsed=0ns
+fontmem five-label count=2000 elapsed=160ms
+fontmem five-label count=2000 elapsed=150ms
+fontmem five-label count=2000 elapsed=160ms
+fontmem steady live=2116824 interval_peak=2116888 rssKiB=Some(134068)
+fontmem cache (Stats { hits: 4, misses: 1, bytes: 3987 }, Stats { hits: 1230175, misses: 30, bytes: 3901 }) face_struct=2720 catalog_struct=136
+fontmem window live=2116824 interval_peak=2116866 rssKiB=Some(134960)
+[SCHED] process_reaped pid=40 name='memrich' user_frames=33497 page_tables=76 swap_blocks=0 ipc_cleared=0
