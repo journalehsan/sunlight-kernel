@@ -1367,6 +1367,8 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         163 => sys_io_port_write(frame),
         164 => sys_vfs_grant(frame),
         165 => sys_account_session(frame),
+        186 => sys_clipboard_get_caller_credentials(frame),
+        187 => sys_clipboard_session_live(frame),
         180 => sys_vfs_retention(frame),
         #[cfg(all(debug_assertions, feature = "vfs_l1c_1_test"))]
         0xf1c1 if !linux_compat => {
@@ -4399,6 +4401,8 @@ extern "C" fn sys_exec(frame: &mut SyscallFrame) -> u64 {
                 exec_uid == 0 && crate::process::spawn::embedded_bytes_for_path(path_str).is_ok();
             process.trusted_kv_service =
                 embedded_daemon && crate::process::spawn::is_trusted_kv_service_path(path_str);
+            process.trusted_clipboard_service = embedded_daemon
+                && crate::process::spawn::is_trusted_clipboard_service_path(path_str);
             process.service_identity = if embedded_daemon {
                 crate::process::spawn::trusted_service_identity_for_path(path_str)
             } else {
@@ -4996,6 +5000,11 @@ fn sys_spawn(frame: &mut SyscallFrame) -> u64 {
             // sunlight-kv image, never to a same-named user program.
             child.trusted_kv_service = uid == 0
                 && crate::process::spawn::is_trusted_kv_service_path(path_str)
+                && crate::process::spawn::embedded_bytes_for_path(path_str).is_ok();
+            // Same provenance rule for the clipboard credential syscall: only a
+            // root-launched, kernel-embedded clipd image may resolve callers.
+            child.trusted_clipboard_service = uid == 0
+                && crate::process::spawn::is_trusted_clipboard_service_path(path_str)
                 && crate::process::spawn::embedded_bytes_for_path(path_str).is_ok();
             // Provenance key for every root-launched embedded daemon so services
             // such as sunlight-tls are classified as Caller::Service, not Root.
@@ -5677,6 +5686,62 @@ fn sys_account_broker_caller_role(frame: &mut SyscallFrame) -> u64 {
         ::sunlight_ipc::account_broker_role::NONE
     };
     target.uid as u64 | ((target.gid as u64) << 32)
+}
+
+/// Return kernel-authenticated credentials and the live account-session binding
+/// for an IPC caller of the embedded clipboard service.
+///
+/// This mirrors the narrow KV/account-broker credential syscalls: only the
+/// exact embedded sunlight-clipd image may call it, so no user process can turn
+/// an arbitrary PID into another process's session identity. The session comes
+/// from the kernel process table (`account_membership`) and is reported only
+/// while the broker still considers that session live. A process with no live
+/// session reports zero id/epoch, which the service treats as unauthorized.
+///
+/// rdi = caller pid from the kernel-populated IPC badge
+/// rax = uid | (gid << 32); r8 = pid; r9 = generation;
+/// r10 = live session id (0 if none); r12 = session epoch (0 if none).
+/// Returns u64::MAX on failure.
+fn sys_clipboard_get_caller_credentials(frame: &mut SyscallFrame) -> u64 {
+    let target_pid = frame.rdi as usize;
+    let sched = crate::sched::SCHEDULER.lock();
+    if !sched.current_process().trusted_clipboard_service {
+        return u64::MAX;
+    }
+    let Some(target) = sched.processes.iter().find(|process| {
+        process.pid == target_pid
+            && !matches!(process.state, ProcessState::Finished | ProcessState::Reaped)
+    }) else {
+        return u64::MAX;
+    };
+    let session = target.account_membership.filter(|reference| {
+        crate::capability::CAP_BROKER
+            .lock()
+            .session_allocation_live(*reference, crate::timekeeping::global_ticks())
+    });
+    frame.r8 = target.pid as u64;
+    // Generation is unique even when a PID or address space is reused.
+    frame.r9 = target.address_space.identity().generation;
+    frame.r10 = session.map_or(0, |reference| reference.id);
+    frame.r12 = session.map_or(0, |reference| reference.epoch);
+    target.uid as u64 | ((target.gid as u64) << 32)
+}
+
+/// Report whether a stored account-session reference is still live. Restricted
+/// to the embedded clipboard service so it can reclaim per-session state when
+/// the owning session is revoked. rdi = session id, rsi = epoch; returns 1/0.
+fn sys_clipboard_session_live(frame: &mut SyscallFrame) -> u64 {
+    let sched = crate::sched::SCHEDULER.lock();
+    if !sched.current_process().trusted_clipboard_service {
+        return 0;
+    }
+    let reference = ::sunlight_ipc::account_session::SessionRef {
+        id: frame.rdi,
+        epoch: frame.rsi,
+    };
+    u64::from(crate::capability::CAP_BROKER
+        .lock()
+        .session_allocation_live(reference, crate::timekeeping::global_ticks()))
 }
 
 /// Trusted terminal-frontend publication of authoritative per-instance

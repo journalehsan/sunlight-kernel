@@ -1,0 +1,181 @@
+[CLIPD] starting
+[CLIPD] registered
+[CLIP03] A START pid=41
+[CLIPD] request badge=41 uid=0 gen=98 session=1/1 label=0xd101
+[CLIPD] reply label=0xd1ff w0=1 w1=0 caps=0 sessions=1
+[CLIP03] A SET PASS
+[CLIPD] shm census request_pages=1 request_releases=1 request_release_failures=0 reply_allocs=0 reply_transfers=0 reply_releases=0 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[CLIPD] request badge=41 uid=0 gen=98 session=1/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=1
+[CLIP03] A GET id=1 len=22 fnv=0x63c3a55ac4a45221 PASS
+[CLIPD] shm census request_pages=1 request_releases=1 request_release_failures=0 reply_allocs=1 reply_transfers=1 reply_releases=1 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[CLIP03] B START pid=43
+[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=0 w1=0 caps=0 sessions=1
+[CLIP03] B CROSS-SESSION-GET PASS
+[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd101
+[CLIPD] reply label=0xd1ff w0=1 w1=0 caps=0 sessions=2
+[CLIP03] B SET PASS
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=1 reply_transfers=1 reply_releases=1 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=2
+[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIP03] B GET id=1 len=22 fnv=0xf99ab4345eb31454 PASS
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=2 reply_transfers=2 reply_releases=1 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIP03] B FORGED-METADATA PASS
+[CLIP03] B ORPHAN-SPAWNED
+[CLIP03] ORPHAN START pid=44
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=3 reply_transfers=3 reply_releases=3 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=4 reply_transfers=4 reply_releases=3 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=5 reply_transfers=5 reply_releases=4 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=6 reply_transfers=6 reply_releases=5 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=7 reply_transfers=7 reply_releases=6 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=8 reply_transfers=8 reply_releases=7 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=9 reply_transfers=9 reply_releases=8 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=10 reply_transfers=10 reply_releases=9 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=11 reply_transfers=11 reply_releases=10 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=12 reply_transfers=12 reply_releases=11 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=13 reply_transfers=13 reply_releases=12 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=14 reply_transfers=14 reply_releases=13 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=15 reply_transfers=15 reply_releases=14 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=16 reply_transfers=16 reply_releases=15 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=17 reply_transfers=17 reply_releases=16 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=18 reply_transfers=18 reply_releases=17 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=19 reply_transfers=19 reply_releases=18 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=20 reply_transfers=20 reply_releases=19 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=21 reply_transfers=21 reply_releases=20 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIP03] A CHECK START pid=45
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=22 reply_transfers=22 reply_releases=21 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=45 uid=0 gen=106 session=1/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIP03] A ISOLATED id=1 len=22 fnv=0x63c3a55ac4a45221 PASS
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=23 reply_transfers=23 reply_releases=22 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=24 reply_transfers=24 reply_releases=23 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=25 reply_transfers=25 reply_releases=24 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=26 reply_transfers=26 reply_releases=25 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[TTY]  cmd: exit -> exit
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=27 reply_transfers=27 reply_releases=26 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=28 reply_transfers=28 reply_releases=27 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=29 reply_transfers=29 reply_releases=28 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=30 reply_transfers=30 reply_releases=29 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=31 reply_transfers=31 reply_releases=30 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=32 reply_transfers=32 reply_releases=31 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=33 reply_transfers=33 reply_releases=32 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=34 reply_transfers=34 reply_releases=33 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=35 reply_transfers=35 reply_releases=34 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=36 reply_transfers=36 reply_releases=35 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=37 reply_transfers=37 reply_releases=36 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=38 reply_transfers=38 reply_releases=37 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=39 reply_transfers=39 reply_releases=38 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=40 reply_transfers=40 reply_releases=39 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=41 reply_transfers=41 reply_releases=40 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=42 reply_transfers=42 reply_releases=41 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=43 reply_transfers=43 reply_releases=42 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=44 reply_transfers=44 reply_releases=43 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=45 reply_transfers=45 reply_releases=44 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=46 reply_transfers=46 reply_releases=45 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=2
+[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+[CLIP03] KILL pid=42 PASS
+[CLIPD] reclaim sessions=1 remaining=1 shm_reply_allocs=47 shm_request_frees=2 shm_alloc_failures=0
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=47 reply_transfers=47 reply_releases=46 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=1
+[CLIPD] reply label=0xd1fe w0=7 w1=0 caps=0 sessions=1
+[CLIP03] ORPHAN UNAUTHORIZED PASS
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=47 reply_transfers=47 reply_releases=47 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[CLIP03] A CHECK START pid=47
+[CLIPD] request badge=47 uid=0 gen=110 session=1/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=1
+[CLIP03] A ISOLATED id=1 len=22 fnv=0x63c3a55ac4a45221 PASS
+[CLIPD] shm census request_pages=2 request_releases=2 request_release_failures=0 reply_allocs=48 reply_transfers=48 reply_releases=48 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[CLIP03] C START pid=49
+[CLIPD] request badge=49 uid=0 gen=114 session=3/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=0 w1=0 caps=0 sessions=1
+[CLIP03] C RECLAIM PASS
+[VFS-SHUTDOWN] before descriptions=0 refs=0
+[VFS-SHUTDOWN] settlement confirmed before ACPI S5
+[ACPI] Writing S5 0x2000 to PM1a_CNT 0x604

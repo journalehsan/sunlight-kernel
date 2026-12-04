@@ -1,0 +1,128 @@
+1085:[CLIPD] starting
+1087:[CLIPD] registered
+1597:[CLIP03] A START pid=41
+1598:[CLIPD] request badge=41 uid=0 gen=98 session=1/1 label=0xd101
+1599:[CLIPD] reply label=0xd1ff w0=1 w1=0 caps=0 sessions=1
+1600:[CLIP03] A SET PASS
+1601:[CLIPD] request badge=41 uid=0 gen=98 session=1/1 label=0xd102
+1602:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=1
+1603:[CLIP03] A GET id=1 len=22 fnv=0x63c3a55ac4a45221 PASS
+1657:[CLIP03] B START pid=43
+1658:[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd102
+1659:[CLIPD] reply label=0xd1ff w0=0 w1=0 caps=0 sessions=1
+1660:[CLIP03] B CROSS-SESSION-GET PASS
+1661:[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd101
+1662:[CLIPD] reply label=0xd1ff w0=1 w1=0 caps=0 sessions=2
+1663:[CLIP03] B SET PASS
+1664:[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd102
+1665:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1666:[CLIP03] B GET id=1 len=22 fnv=0xf99ab4345eb31454 PASS
+1667:[CLIPD] request badge=43 uid=0 gen=102 session=2/1 label=0xd102
+1668:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1669:[CLIP03] B FORGED-METADATA PASS
+1679:[CLIP03] B ORPHAN-SPAWNED
+1680:[CLIP03] ORPHAN START pid=44
+1682:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1687:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1693:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1694:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1695:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1696:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1711:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1712:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1713:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1714:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1715:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1716:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1717:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1718:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1719:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1720:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1721:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1722:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1725:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1726:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1733:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1734:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1741:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1742:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1747:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1748:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1755:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1756:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1763:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1764:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1769:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1770:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1777:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1778:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1785:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1786:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1791:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1792:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1807:[CLIP03] A CHECK START pid=45
+1809:[CLIPD] request badge=45 uid=0 gen=106 session=1/1 label=0xd102
+1810:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1811:[CLIP03] A ISOLATED id=1 len=22 fnv=0x63c3a55ac4a45221 PASS
+1820:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1821:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1822:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1823:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1830:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1831:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1832:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1833:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1835:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1836:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1837:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1838:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1895:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1896:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1897:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1898:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1911:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1912:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1915:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1916:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1917:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1918:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1919:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1920:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1921:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1922:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1923:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1924:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1927:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1928:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1933:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1934:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1941:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1942:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1949:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1950:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1955:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1956:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1963:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1964:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1971:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1972:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1977:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1978:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1985:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1986:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+1993:[CLIPD] request badge=44 uid=0 gen=104 session=2/1 label=0xd102
+1994:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=2
+2008:[CLIP03] KILL pid=42 PASS
+2016:[SCHED] process_reaped pid=42 name='sshl' user_frames=879 page_tables=10 swap_blocks=0 ipc_cleared=0
+2026:[CLIPD] reclaim sessions=1 remaining=1 shm_reply_allocs=47 shm_request_frees=2 shm_alloc_failures=0
+2027:[CLIPD] reply label=0xd1fe w0=7 w1=0 caps=0 sessions=1
+2028:[CLIP03] ORPHAN UNAUTHORIZED PASS
+2034:[SCHED] process_reaped pid=44 name='clip-session-orphan' user_frames=516 page_tables=8 swap_blocks=0 ipc_cleared=0
+2104:[CLIP03] A CHECK START pid=47
+2105:[CLIPD] request badge=47 uid=0 gen=110 session=1/1 label=0xd102
+2106:[CLIPD] reply label=0xd1ff w0=1 w1=74 caps=1 sessions=1
+2107:[CLIP03] A ISOLATED id=1 len=22 fnv=0x63c3a55ac4a45221 PASS
+2162:[CLIP03] C START pid=49
+2163:[CLIPD] request badge=49 uid=0 gen=114 session=3/1 label=0xd102
+2164:[CLIPD] reply label=0xd1ff w0=0 w1=0 caps=0 sessions=1
+2165:[CLIP03] C RECLAIM PASS

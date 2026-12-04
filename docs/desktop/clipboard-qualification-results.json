@@ -1,58 +1,332 @@
 {
-  "qualification": "SUNLIGHT-CLIPBOARD-01",
+  "clipboard_05": {
+    "qualification": "SUNLIGHT-CLIPBOARD-05",
+    "status": "PARTIAL",
+    "primary_objective": "PASS",
+    "native_text_overlay": {
+      "status": "PASS",
+      "actions": [
+        "Win+V launches under the authenticated desktop session",
+        "fresh empty state, Edit copy, first preview and same-window replacement",
+        "select previous item with Down and Enter, paste in Edit, type z",
+        "close, reopen and settle reply views"
+      ],
+      "focus_refresh": {
+        "pid": 41,
+        "history_counts": [
+          1,
+          2
+        ]
+      },
+      "evidence": [
+        "clipboard-qualification-evidence/clip05-empty.png",
+        "clipboard-qualification-evidence/clip05-alpha.png",
+        "clipboard-qualification-evidence/clip05-focus-refresh.png",
+        "clipboard-qualification-evidence/clip05-restored-paste.png",
+        "clipboard-qualification-evidence/clip05-desktop-serial.txt",
+        "clipboard-qualification-evidence/clip05-desktop-steps.json"
+      ]
+    },
+    "history": {
+      "status": "PASS",
+      "owner": "clipd, keyed by live session ID and epoch",
+      "retained_items_per_session_including_current": 4,
+      "max_text_payload_bytes": 2048,
+      "max_text_preview_bytes": 64,
+      "stale_selection_host": "PASS",
+      "global_kv_mirror": false
+    },
+    "native_session_isolation": {
+      "status": "PARTIAL",
+      "same_uid_service_probe": "PASS",
+      "forged_session_metadata": "PASS",
+      "revoked_request_and_reclamation": "PASS",
+      "fresh_session_empty": "PASS",
+      "foreign_item_collision_host": "PASS",
+      "foreign_item_selection_native": "NOT_RUN",
+      "session_b_clipman_window": "BLOCKED",
+      "reason": "The established fixture runs one graphical session and one independent TTY session. Sessiond reattaches same-UID graphical login to the active desktop.",
+      "session_a_clipman_window": "PASS",
+      "evidence": [
+        "clipboard-qualification-evidence/clip05-session-a.png",
+        "clipboard-qualification-evidence/clip05-session-a-serial.txt",
+        "clipboard-qualification-evidence/clip05-session-serial.txt",
+        "clipboard-qualification-evidence/clip05-session-steps.json"
+      ]
+    },
+    "native_shutdown": {
+      "status": "PASS",
+      "qemu_exit_code": 0,
+      "acpi_s5": true,
+      "vfs_leases_released": [
+        1,
+        2
+      ],
+      "unresolved_descriptions": 0,
+      "unresolved_references": 0
+    },
+    "clipd_shm_settlement_after_desktop_teardown": {
+      "status": "PASS",
+      "request_pages": 2,
+      "request_releases": 2,
+      "reply_allocs": 4,
+      "reply_transfers": 4,
+      "reply_releases": 4,
+      "outstanding_reply_views": 0,
+      "allocation_and_release_failures": 0,
+      "kernel_global_census": "PARTIAL"
+    },
+    "native_clipd_unavailability": "NOT_RUN",
+    "native_dependency_cleanup": "PASS",
+    "tests": {
+      "sunlight_clipd": {
+        "status": "PASS",
+        "passed": 18
+      },
+      "sunlight_ipc": {
+        "status": "PASS",
+        "passed": 176
+      },
+      "sunlight_sessiond": {
+        "status": "PASS",
+        "passed": 27
+      },
+      "sunlight_ui_default": {
+        "status": "PASS",
+        "passed": 278
+      },
+      "sunlight_ui_app_rich_label": {
+        "status": "PASS",
+        "passed": 295
+      },
+      "native_release_build": {
+        "status": "PASS"
+      },
+      "sunlight_display": {
+        "status": "FAIL",
+        "passed": 85,
+        "failed_historical": 6
+      }
+    },
+    "clipboard_04_secondary_gates": {
+      "native_pending_operation_interleavings_and_fault_injection": "NOT_RUN",
+      "native_advanced_textinput_interaction": "NOT_RUN"
+    },
+    "native_pointer_selection": {
+      "status": "FAIL",
+      "detail": "Real pointer motion reached the target row. Button input coincided with a guest TTY input-router timeout and issued no selection IPC.",
+      "evidence": [
+        "clipboard-qualification-evidence/clip05-pointer.png",
+        "clipboard-qualification-evidence/clip05-unicode-serial.txt",
+        "clipboard-qualification-evidence/clip05-unicode-steps.json"
+      ]
+    },
+    "multilingual_preview_shaping": "FAIL",
+    "native_multiline_round_trip": "PASS",
+    "native_clear_current_and_history": "PASS",
+    "unicode_and_clear_evidence": [
+      "clipboard-qualification-evidence/clip05-unicode-multiline.png",
+      "clipboard-qualification-evidence/clip05-unicode-paste.png",
+      "clipboard-qualification-evidence/clip05-cleared-current.png",
+      "clipboard-qualification-evidence/clip05-cleared.png",
+      "clipboard-qualification-evidence/clip05-unicode-serial.txt",
+      "clipboard-qualification-evidence/clip05-trace.txt",
+      "clipboard-qualification-evidence/clip05-unicode-steps.json"
+    ]
+  },
+  "qualification": "SUNLIGHT-CLIPBOARD-04",
   "status": "PARTIAL",
-  "serial": "clipboard-qualification-evidence/serial.txt",
-  "gates": {
-    "font05_kv_failure_reproduction": "PASS",
-    "authorized_fixture_kv_and_clipd_readiness": "PASS",
-    "fresh_ordinary_release_desktop": "BLOCKED",
-    "independent_same_session_set_get": "PASS",
-    "wire_unicode_and_multiline": "PASS",
-    "replacement_and_publisher_exit_lifetime": "PASS",
-    "ordinary_edit_and_run_character_insertion": "PASS",
-    "focus_pointer_and_event_receipt_trace": "PARTIAL",
-    "exact_font06_input_diagnosis": "PARTIAL",
-    "edit_same_application_copy_paste": "PASS",
-    "edit_to_run": "FAIL",
-    "minitype_textinput_copy_paste": "PARTIAL",
-    "advanced_textinput_copy_paste": "NOT_RUN",
-    "native_empty_selection_and_payload_bounds": "NOT_RUN",
-    "unauthorized_client_rejection": "NOT_RUN",
-    "session_isolation": "NOT_RUN",
-    "resource_reclamation": "PARTIAL",
-    "application_closure_and_acpi_s5": "PASS"
+  "primary_objective": "PASS",
+  "primary_objective_statement": "Closed the remaining clipboard authority and SHM ownership qualification gaps without expanding the clipboard feature set or changing the qualified architecture.",
+  "evidence": {
+    "serial": "clipboard-qualification-evidence/clip04-session-serial.txt",
+    "trace": "clipboard-qualification-evidence/clip04-trace.txt",
+    "steps": "clipboard-qualification-evidence/clip04-session-steps.json",
+    "preserved_clip03_serial": "clipboard-qualification-evidence/clip03-session-serial.txt",
+    "preserved_clip02_serial": "clipboard-qualification-evidence/clip02-serial.txt",
+    "preserved_clip01_serial": "clipboard-qualification-evidence/serial.txt"
   },
-  "direct_ipc": {
-    "publisher_pid": 40,
-    "retriever_pid": 42,
-    "set_request": "0xd101",
-    "get_request": "0xd102",
-    "set_reply": "0xd1ff",
-    "get_reply": "0xd1ff",
-    "item_id": 1,
-    "encoded_reply_length": 112,
-    "mime": "text/plain",
-    "source": "clip-publish",
-    "payload_length": 62,
-    "payload_hex": "636c69703031204c6174696e20d981d8a7d8b1d8b3db8c20d8a7d984d8b9d8b1d8a8d98ad8a92043616665cc8120f09f98800a7365636f6e64206c696e65"
+  "evidence_classes": {
+    "source_level": [
+      "trusted image and credential authority audit",
+      "exec/fork/spawn marker lifecycle audit",
+      "pending-operation source argument"
+    ],
+    "implementation": [
+      "kernel clipboard credential + session-liveness syscalls",
+      "exec marker save/clear/restore and sys_exec/sys_spawn marker stamping",
+      "clipd per-caller reply ledger and per-category SHM counters",
+      "clipd service unit kv-store removal"
+    ],
+    "host_tests": [
+      "clipd reply ledger, snapshot, copy-out, revocation and slot reuse",
+      "kernel exec-image marker withdrawal",
+      "sunlight-ui advanced TextInput paste and single-line policy"
+    ],
+    "native_runtime": [
+      "two-session isolation and authorization negatives",
+      "exact clipd SHM census with zero outstanding reply views",
+      "ACPI S5 and QEMU exit 0"
+    ]
   },
-  "edit_readback": {
-    "retriever_pid": 49,
-    "item_id": 2,
-    "mime": "text/plain",
-    "source": "sunlight-edit",
-    "payload_length": 10,
-    "payload_hex": "636c6970776964676574"
+  "authority_audit": {
+    "credential_syscall": {
+      "number": 186,
+      "name": "ClipboardGetCallerCredentials",
+      "gated_to": "trusted_clipboard_service (exact embedded /sbin/sunlight-clipd, uid 0)",
+      "returns": "uid, gid, pid, address-space generation, live session id/epoch (0 when none)"
+    },
+    "liveness_syscall": {
+      "number": 187,
+      "name": "ClipboardSessionLive",
+      "gated_to": "trusted_clipboard_service",
+      "returns": "1 if the stored session reference is still live, else 0"
+    },
+    "trusted_marker_set_only_for_embedded_image": true,
+    "pathname_imitation_rejected": true,
+    "marker_cleared_on_exec": true,
+    "marker_saved_cleared_restored_on_failed_exec": true,
+    "marker_stamped_by_sys_exec_and_sys_spawn": true,
+    "fork_transfers_authority": false,
+    "fork_reason": "fork_current_process returns ForkError::Unsupported before touching state",
+    "process_reuse_transfers_authority": false,
+    "caller_credentials_bound_to_ipc_badge": true,
+    "pid_reuse_generation_checked": true,
+    "session_id_epoch_checked_against_live_authority": true,
+    "invalid_or_revoked_identity_fails_closed": true,
+    "parallel_auth_system_introduced": false,
+    "gaps_found_and_fixed": [
+      "load_exec_image did not save/clear/restore trusted_clipboard_service",
+      "sys_exec and sys_spawn stamped trusted_kv_service but not trusted_clipboard_service"
+    ]
+  },
+  "native_negative_authorization": {
+    "forged_session_metadata_ignored": "PASS",
+    "cross_session_get_rejected": "PASS",
+    "same_uid_sessions_independent": "PASS",
+    "revoked_session_orphan_rejected": "PASS",
+    "unauthorized_error_code": 7,
+    "unauthorized_error_name": "ERR_UNAUTHORIZED",
+    "fresh_session_starts_empty": "PASS",
+    "distinct_sessions_observed": [["1", "1"], ["2", "1"], ["3", "1"]]
+  },
+  "shm_accounting": {
+    "categories_separated": true,
+    "request_pages": 2,
+    "request_releases": 2,
+    "request_release_failures": 0,
+    "reply_allocs": 48,
+    "reply_transfers": 48,
+    "reply_releases": 48,
+    "reply_release_failures": 0,
+    "reply_alloc_failures": 0,
+    "outstanding_reply_views": 0,
+    "tracked_reply_entries": 0,
+    "leak_found": "clipd never released its own view of each reply page",
+    "leak_fixed": "per-caller ReplyLedger releases the previous reply view on the caller's next request and drains dead callers on sweep",
+    "repeated_get_without_growth": true,
+    "in_flight_bound": "outstanding_reply_views=1 during a caller's active reply, returning to 0 on the next request",
+    "kernel_global_clipboard_isolation": "PARTIAL",
+    "kernel_global_note": "no clipboard-tagged kernel shared-region counter; only clipd-owned views have an exact census"
+  },
+  "pending_operation_lifecycle": {
+    "replacement_before_reply_consumption": "PASS (host)",
+    "source_termination_during_set": "PASS (host copy-out)",
+    "revocation_during_pending_request": "PARTIAL (host determinism; native interleave NOT_RUN)",
+    "session_table_exhaustion": "PASS (host)",
+    "reclamation_then_slot_reuse": "PASS (host)",
+    "destination_termination_before_get_reply": "PARTIAL (ledger drain host; native interleave NOT_RUN)",
+    "failed_reply_delivery": "NOT_RUN",
+    "allocation_failure": "NOT_RUN",
+    "note": "clipd is single-threaded and serializes requests; concurrent interleaves were not driven at runtime"
+  },
+  "advanced_textinput": {
+    "existing_feature_gated_demo": "sun-font/src/bin/richdemo.rs (std,rich-label)",
+    "demo_uses_with_advanced_font": true,
+    "native_guest_qualification": "NOT_RUN",
+    "native_reason": "native-std rebuild, font fixture staging and real keyboard/pointer driving were not completed in this milestone",
+    "host_mixed_persian_latin_combining": "PASS",
+    "host_selection_replacement": "PASS",
+    "host_multiline_rejection": "PASS",
+    "default_minitype_preserved": true,
+    "run_noalloc_preserved": true
+  },
+  "obsolete_dependency_cleanup": {
+    "clipd_unit_kv_store_capability_removed": true,
+    "clipd_unit_kv_after_requires_removed": true,
+    "clipd_cargo_depends_on_kv": false,
+    "legitimate_startup_ordering_lost": false,
+    "kv_authorization_changed": false,
+    "unrelated_kv_consumers_changed": false
+  },
+  "technical_debt": {
+    "tty_exit_leaves_shell_running": true,
+    "classification": "pre-existing TTY frontend lifecycle defect, separate from clipboard authorization",
+    "events_kept_distinct": [
+      "session revocation",
+      "shell process termination",
+      "clipboard content reclamation"
+    ],
+    "tty_frontend_redesigned": false
+  },
+  "final_validation": {
+    "fresh_authenticated_desktop": "PASS",
+    "native_clipboard_operation": "PASS (20/20 steps)",
+    "unauthorized_caller_rejection": "PASS",
+    "exact_clipboard_shm_settlement": "PASS (outstanding_reply_views=0)",
+    "normal_application_closure": "PASS",
+    "vfs_lease_1_released": true,
+    "vfs_lease_2_released": true,
+    "before_descriptions": 0,
+    "before_refs": 0,
+    "settlement_confirmed_before_acpi_s5": true,
+    "acpi_s5": true,
+    "qemu_exit_code": 0
   },
   "host_tests": {
-    "sun_font_library": {"status": "PASS", "passed": 13},
-    "toolkit_library": {"status": "PASS", "passed": 277},
-    "clipboard_library": {"status": "PASS", "passed": 3},
-    "ipc_library": {"status": "PASS", "passed": 176},
-    "kv_library": {"status": "PASS", "passed": 27},
-    "compositor": {"status": "FAIL", "passed": 85, "failed": 6},
-    "input_combined_host_harness": {"status": "BLOCKED", "reason": "Native keyboard binary panic handler conflicts with the host test harness"},
-    "keyboard_library": {"status": "PASS", "passed": 6},
-    "calculator": {"status": "PASS", "passed": 20}
+    "sunlight_ipc_lib": {"status": "PASS", "passed": 176},
+    "sunlight_clipd_lib": {"status": "PASS", "passed": 16},
+    "sunlight_kv_lib": {"status": "PASS", "passed": 27},
+    "sunlight_edit_lib": {"status": "PASS", "passed": 4},
+    "sun_font_rich_label_lib": {"status": "PASS", "passed": 13},
+    "sunlight_ui_lib": {"status": "PASS", "passed": 278},
+    "sunlight_ui_app_rich_label_lib": {"status": "PASS", "passed": 295},
+    "sunlight_sessiond_lib": {"status": "PASS", "passed": 27},
+    "sunlight_kernel_lib": {"status": "PASS", "passed": 243},
+    "compositor": {"status": "FAIL", "passed": 85, "failed": 6, "historical_failures_unchanged": true},
+    "init_bin_host_harness": {"status": "BLOCKED", "reason": "duplicate panic_impl in host test harness"},
+    "tty_server_bin_host_harness": {"status": "BLOCKED", "reason": "duplicate panic_impl in host test harness"},
+    "keyboard_bin_host_harness": {"status": "BLOCKED", "reason": "duplicate panic_impl in host test harness"},
+    "calculator_bin_host_harness": {"status": "BLOCKED", "reason": "duplicate panic_impl in host test harness"}
+  },
+  "historical_compositor_failures": [
+    "ambient_shadow_falloff_is_wider_and_monotone",
+    "compact_close_hit_test_only_exposes_close_button",
+    "compact_close_minimize_hit_test_exposes_minimize_and_close_only",
+    "inactive_workspace_windows_do_not_receive_hit_tests",
+    "maximize_vs_restore_hit_zone_same_rect",
+    "move_resize_and_hide_damage_complete_old_effect_region"
+  ],
+  "build": {
+    "kernel": "target/x86_64-unknown-none/release/sunlight-kernel",
+    "kernel_env": "SUNLIGHT_TRUST_LEGACY_STATE=1",
+    "state_image": "target/clipboard-01/known-state.raw (SUNSTATE)",
+    "aux_image": "target/clipboard-03/aux.raw",
+    "iso": "target/clipboard-03/sunlightos-clip04.iso"
+  },
+  "preserved_clipboard_03": {
+    "status": "PARTIAL",
+    "primary_objective": "PASS",
+    "two_session_steps_passed": 20,
+    "two_session_steps_total": 20
+  },
+  "scope_limits": {
+    "clipboard_history_added": false,
+    "image_or_file_clipboard": false,
+    "helios_wayland_bridge": false,
+    "capability_bypass": false,
+    "application_specific_workaround": false,
+    "kernel_or_ipc_redesign": false,
+    "commit_or_push": false
   }
 }

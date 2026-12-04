@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Edit pasted the Unicode multiline entry",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "restored Unicode and multiline payload verified byte-for-byte",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "reopened after clearing current and after clearing all history",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "physical pointer selection",
+    "ok": false,
+    "detail": ""
+  }
+]

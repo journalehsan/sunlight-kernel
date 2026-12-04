@@ -624,8 +624,6 @@ WantedBy=sunlight.target
 
     let clipd_service = r#"[Unit]
 Description=SunlightOS Clipboard Service
-After=sunlight-kv.service
-Requires=sunlight-kv.service
 
 [Service]
 Type=simple
@@ -633,7 +631,6 @@ ExecStart=/sbin/sunlight-clipd
 Restart=on-failure
 RestartSec=3
 User=root
-Capability=kv-store
 Capability=logging
 StandardOutput=journal
 StandardError=journal

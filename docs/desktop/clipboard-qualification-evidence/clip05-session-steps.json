@@ -1,0 +1,82 @@
+[
+  {
+    "name": "authenticated desktop login",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "clipd registered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session A SET",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session A GET exact",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session B cannot read A",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session B SET",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session B GET own token",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Caller-supplied session words ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session A content isolated from B",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session B logout returned TTY to login",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session B shell pid resolved",
+    "ok": true,
+    "detail": "pid=42"
+  },
+  {
+    "name": "Session B shell terminated",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Revoked-session orphan rejected as unauthorized",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "clipd reclaimed terminated session",
+    "ok": true,
+    "detail": "[CLIPD] reclaim sessions=1 remaining=1"
+  },
+  {
+    "name": "Session A content still isolated after reclaim",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Session C starts empty after B logout",
+    "ok": true,
+    "detail": ""
+  }
+]

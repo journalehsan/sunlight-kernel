@@ -1,0 +1,106 @@
+SUNLIGHT-CLIPBOARD-02 request/reply trace
+
+== Broken image (pre-fix): Ctrl+V to Run ==
+[DISPLAY] key win=3 keycode=0x1d ctrl=true alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x1d pressed=true ctrl=true
+[DISPLAY] key win=3 keycode=0x2f ctrl=true alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x2f pressed=true ctrl=true
+[CLIP] widget paste entry
+[CLIP] pid=40 lookup clipd ok
+[CLIP] pid=40 GET dispatch label=0xd102
+[CLIPD] request badge=40 label=0xd102 words=0 caps=0
+[CLIPD] reply label=0xd1ff w0=1 w1=62 caps=1
+[CLIP] pid=40 GET reply label=0xd1ff id=1 len=62 caps=1
+[RUNNER] panic: panicked at /rustc/8954863c81df429ebf96ea38a16c76f209995833/library/alloc/src/alloc.rs:573:9:
+memory allocation of 62 bytes failed
+[DISPLAY] key win=3 keycode=0x2c ctrl=false alt=false super=false shift=false
+
+== Fixed image: first Ctrl+V to Run, then next ordinary key ==
+[RUN] event KeyPress keycode=0x12 pressed=false ctrl=false
+[DISPLAY] key win=3 keycode=0x1d ctrl=true alt=false super=false shift=false
+[DISPLAY] key win=3 keycode=0x2f ctrl=true alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x1d pressed=true ctrl=true
+[RUN] event KeyPress keycode=0x2f pressed=true ctrl=true
+[CLIP] widget paste entry
+[CLIP] pid=40 lookup clipd ok
+[CLIP] pid=40 GET dispatch label=0xd102
+[CLIPD] request badge=40 label=0xd102 words=0 caps=0
+[CLIPD] reply label=0xd1ff w0=1 w1=62 caps=1
+[CLIP] pid=40 GET reply label=0xd1ff id=1 len=62 caps=1
+[CLIP] decode ok len=11
+[CLIP] widget paste text fnv=0xf141c3ef91b74267 bytes=11
+[CLIP] widget paste insert inserted=true len=21
+[RUN] update redraw
+[RUN] event KeyPress keycode=0x2f pressed=false ctrl=true
+[RUN] event KeyPress keycode=0x1d pressed=false ctrl=false
+[DISPLAY] key win=3 keycode=0x2c ctrl=false alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x2c pressed=true ctrl=false
+[RUN] event Key ch=U+007A
+[RUN] update redraw
+[RUN] event KeyPress keycode=0x2c pressed=false ctrl=false
+[DISPLAY] key win=3 keycode=0x1d ctrl=true alt=false super=false shift=false
+[DISPLAY] key win=3 keycode=0x2f ctrl=true alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x1d pressed=true ctrl=true
+[RUN] event KeyPress keycode=0x2f pressed=true ctrl=true
+[CLIP] widget paste entry
+[CLIP] pid=40 lookup clipd ok
+[CLIP] pid=40 GET dispatch label=0xd102
+[CLIPD] request badge=40 label=0xd102 words=0 caps=0
+[CLIPD] reply label=0xd1ff w0=1 w1=62 caps=1
+[CLIP] pid=40 GET reply label=0xd1ff id=1 len=62 caps=1
+[CLIP] decode ok len=11
+[CLIP] widget paste text fnv=0xf141c3ef91b74267 bytes=11
+[CLIP] widget paste insert inserted=true len=33
+[RUN] update redraw
+
+== Fixed image: single-line Unicode paste into Run ==
+[RUN] event KeyPress keycode=0x1d pressed=true ctrl=true
+[DISPLAY] key win=6 keycode=0x2f ctrl=true alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x2f pressed=true ctrl=true
+[CLIP] widget paste entry
+[CLIP] pid=47 lookup clipd ok
+[CLIP] pid=47 GET dispatch label=0xd102
+[CLIPD] request badge=47 label=0xd102 words=0 caps=0
+[CLIPD] reply label=0xd1ff w0=4 w1=105 caps=1
+[CLIP] pid=47 GET reply label=0xd1ff id=4 len=105 caps=1
+[CLIP] decode ok len=50
+[CLIP] widget paste text fnv=0x9fca5204219540c2 bytes=50
+[CLIP] widget paste insert inserted=true len=50
+[RUN] update redraw
+[RUN] event KeyPress keycode=0x2f pressed=false ctrl=true
+[RUN] event KeyPress keycode=0x1d pressed=false ctrl=false
+[DISPLAY] key win=6 keycode=0x11 ctrl=false alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x11 pressed=true ctrl=false
+[RUN] event Key ch=U+0077
+[RUN] update redraw
+[RUN] event KeyPress keycode=0x11 pressed=false ctrl=false
+[DISPLAY] key win=6 keycode=0x58 ctrl=false alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x58 pressed=true ctrl=false
+[RUN] event KeyPress keycode=0x58 pressed=false ctrl=false
+[DISPLAY] key win=6 keycode=0x38 ctrl=false alt=true super=false shift=false
+[RUN] event KeyPress keycode=0x38 pressed=true ctrl=false
+[TERM] focus gained
+
+== Fixed image: multiline clipboard rejected by single-line TextInput ==
+[DISPLAY] key win=6 keycode=0x2f ctrl=true alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x2f pressed=true ctrl=true
+[CLIP] widget paste entry
+[CLIP] pid=47 lookup clipd ok
+[CLIP] pid=47 GET dispatch label=0xd102
+[CLIPD] request badge=47 label=0xd102 words=0 caps=0
+[CLIPD] reply label=0xd1ff w0=5 w1=112 caps=1
+[CLIP] pid=47 GET reply label=0xd1ff id=5 len=112 caps=1
+[CLIP] decode ok len=62
+[CLIP] widget paste text fnv=0xd0d5cdb134dde1ff bytes=62
+[CLIP] widget paste insert inserted=false len=51
+[RUN] update redraw
+[RUN] event KeyPress keycode=0x2f pressed=false ctrl=true
+[RUN] event KeyPress keycode=0x1d pressed=false ctrl=false
+[DISPLAY] key win=6 keycode=0x12 ctrl=false alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x12 pressed=true ctrl=false
+[RUN] event Key ch=U+0065
+[RUN] update redraw
+[RUN] event KeyPress keycode=0x12 pressed=false ctrl=false
+[DISPLAY] key win=6 keycode=0x58 ctrl=false alt=false super=false shift=false
+[RUN] event KeyPress keycode=0x58 pressed=true ctrl=false
+[RUN] event KeyPress keycode=0x58 pressed=false ctrl=false

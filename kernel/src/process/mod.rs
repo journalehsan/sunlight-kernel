@@ -250,6 +250,10 @@ pub struct Process {
     /// Set only for the embedded sunlight-kv daemon. It may resolve the real
     /// credentials of an IPC caller through the narrow KV credential syscall.
     pub trusted_kv_service: bool,
+    /// Set only for the embedded sunlight-clipd daemon. It may resolve the
+    /// kernel-authenticated session binding of an IPC caller through the narrow
+    /// clipboard credential syscall.
+    pub trusted_clipboard_service: bool,
     /// Set only for the kernel-loaded TTY/login session service.
     pub trusted_tty_session_service: bool,
     /// Set only for the native desktop session manager service.
@@ -672,6 +676,7 @@ impl Process {
             trusted_pty_service: false,
             trusted_lock_service: false,
             trusted_kv_service: false,
+            trusted_clipboard_service: false,
             trusted_tty_session_service: false,
             trusted_session_service: false,
             trusted_wiseowl_braind: false,
@@ -931,6 +936,7 @@ impl Process {
             trusted_pty_service: false,
             trusted_lock_service: false,
             trusted_kv_service: false,
+            trusted_clipboard_service: false,
             trusted_tty_session_service: false,
             trusted_session_service: false,
             trusted_wiseowl_braind: false,

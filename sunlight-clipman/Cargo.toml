@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-clipman"
-version = "0.2.10064-alpha.2"
+version = "0.2.10123-alpha.2"
+
 
 
 
@@ -475,4 +476,3 @@ sunlight-ipc = { path = "../ipc" }
 sunlight-libc = { path = "../sunlight-libc" }
 sunlight-ui = { path = "../sunlight-ui", features = ["app"] }
 sunlight-clipd = { path = "../services/sunlight-clipd" }
-heapless = "0.8"

@@ -14,6 +14,7 @@ impl Process {
         self.trusted_zram_diagnostic = false;
         self.trusted_pty_service = false;
         self.trusted_kv_service = false;
+        self.trusted_clipboard_service = false;
         self.trusted_account_broker = false;
         self.trusted_wiseowl_braind = false;
     }
@@ -35,5 +36,6 @@ impl Process {
         self.trusted_tty_session_service = false;
         self.trusted_lock_service = false;
         self.trusted_session_service = false;
+        self.trusted_clipboard_service = false;
     }
 }

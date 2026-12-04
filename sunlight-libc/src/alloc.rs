@@ -771,12 +771,9 @@ pub unsafe extern "C" fn realloc(ptr: *mut u8, new_size: usize) -> *mut u8 {
 
 // ── Rust GlobalAlloc ─────────────────────────────────────────────────────────
 
-/// Enable `extern crate alloc` (Vec, String, Box, …) for binaries that use
-/// the `global-alloc` Cargo feature.
-#[cfg(any(feature = "global-alloc", feature = "native-std"))]
-pub(crate) struct SunlightAlloc;
+/// Reclaiming allocator for native binaries that install their allocator explicitly.
+pub struct SunlightAlloc;
 
-#[cfg(any(feature = "global-alloc", feature = "native-std"))]
 unsafe impl core::alloc::GlobalAlloc for SunlightAlloc {
     unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
         allocate(layout.size(), layout.align())

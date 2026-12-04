@@ -47,6 +47,7 @@ pub struct Process {
     pub trusted_zram_diagnostic: bool,
     pub trusted_pty_service: bool,
     pub trusted_kv_service: bool,
+    pub trusted_clipboard_service: bool,
     pub trusted_account_broker: bool,
     pub trusted_wiseowl_braind: bool,
 

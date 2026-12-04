@@ -7,122 +7,54 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 use sunlight_clipd::{
-    decode_current, decode_history_state, decode_item, decode_set_request, encode_current,
-    encode_history_state, encode_item, encode_summary_list, item_key, ClipError, ClipboardState,
-    SetOutcome, KV_KEY_CURRENT, KV_KEY_HISTORY,
+    decode_set_request, encode_item, encode_summary_list, ClipError, ReplyLedger, SessionKey,
+    SessionTable,
 };
 use sunlight_ipc::{
-    debug_log, endpoint_create, ipc_call, ipc_recv, ipc_reply_and_wait, monotonic_millis,
-    nameserver_lookup, nameserver_register, shm_alloc, shm_free, shm_map, CapabilityToken, ClipMsg,
-    IpcMsg, IPC_REGISTER_WORDS, SHM_PAGE,
+    clipboard_caller_credentials, clipboard_session_live, debug_log, endpoint_create, ipc_recv, ipc_recv_timeout,
+    ipc_reply_and_recv_timeout, monotonic_millis, nameserver_register, shm_alloc, shm_free, shm_map,
+    CapabilityToken, ClipMsg, IpcMsg, SHM_PAGE,
 };
 
-struct BumpAllocator;
-
-unsafe impl core::alloc::GlobalAlloc for BumpAllocator {
-    unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
-        static mut HEAP: [u8; 192 * 1024] = [0; 192 * 1024];
-        static mut NEXT: usize = 0;
-        let start = NEXT;
-        let align = layout.align();
-        let aligned = (start + align - 1) & !(align - 1);
-        let end = aligned + layout.size();
-        if end > HEAP.len() {
-            return core::ptr::null_mut();
-        }
-        NEXT = end;
-        HEAP.as_mut_ptr().add(aligned)
-    }
-
-    unsafe fn dealloc(&self, _ptr: *mut u8, _layout: core::alloc::Layout) {}
-}
+/// Periodic reclamation interval. Incoming IPC still wakes the loop
+/// immediately; the timeout only bounds how long a revoked session's state can
+/// linger after its owner logs out.
+const SWEEP_INTERVAL_MS: u64 = 500;
 
 #[global_allocator]
-static BUMP: BumpAllocator = BumpAllocator;
+static ALLOCATOR: sunlight_libc::alloc::SunlightAlloc = sunlight_libc::alloc::SunlightAlloc;
+
+/// Clipboard-specific shared-memory accounting.
+///
+/// Each category is counted independently; they are not interchangeable:
+///
+/// * `SHM_REQUEST_PAGES` / `SHM_REQUEST_RELEASES` count caller-owned request
+///   pages clipd mapped and then released (one view in clipd's address space).
+/// * `SHM_REPLY_ALLOCS` counts pages clipd allocated (one owner view each).
+/// * `SHM_REPLY_TRANSFERS` counts reply pages whose token was handed to a
+///   caller. A transfer does not free clipd's own view.
+/// * `SHM_REPLY_RELEASES` counts clipd's own reply views released through the
+///   per-caller ledger below. `outstanding_reply_views` is the only valid
+///   alloc-minus-release comparison because both sides are clipd-owned views.
+///
+/// Counters are single-threaded, so plain statics are sufficient.
+static mut SHM_REQUEST_PAGES: u64 = 0;
+static mut SHM_REQUEST_RELEASES: u64 = 0;
+static mut SHM_REQUEST_RELEASE_FAILURES: u64 = 0;
+static mut SHM_REPLY_ALLOCS: u64 = 0;
+static mut SHM_REPLY_ALLOC_FAILURES: u64 = 0;
+static mut SHM_REPLY_TRANSFERS: u64 = 0;
+static mut SHM_REPLY_RELEASES: u64 = 0;
+static mut SHM_REPLY_RELEASE_FAILURES: u64 = 0;
+static mut SHM_CENSUS_DIRTY: bool = false;
 
 macro_rules! serial_println {
     ($($arg:tt)*) => {{
         use core::fmt::Write;
-        let mut buf = heapless::String::<256>::new();
+        let mut buf = heapless::String::<384>::new();
         let _ = write!(&mut buf, $($arg)*);
         debug_log(&buf);
     }};
-}
-
-struct KvClient;
-
-impl KvClient {
-    fn put(&self, key: &str, value: &[u8]) -> Result<(), ()> {
-        if key.len() > 16 || value.len() > SHM_PAGE {
-            return Err(());
-        }
-        let Some(cap) = nameserver_lookup("sunlight-kv") else {
-            return Err(());
-        };
-        let (ptr, token) = shm_alloc().map_err(|_| ())?;
-        unsafe {
-            core::ptr::copy_nonoverlapping(value.as_ptr(), ptr, value.len());
-        }
-        let mut msg = IpcMsg::with_label(0x4B06)
-            .word(0, value.len() as u64)
-            .with_cap(0, token);
-        if !pack_str(&mut msg, 2, key) {
-            let _ = shm_free(token);
-            return Err(());
-        }
-        let reply = ipc_call(cap, msg);
-        let _ = shm_free(token);
-        if reply.label == 0x4BFF && reply.words[0] == 0 {
-            Ok(())
-        } else {
-            Err(())
-        }
-    }
-
-    fn get(&self, key: &str) -> Result<Vec<u8>, ()> {
-        if key.len() > 16 {
-            return Err(());
-        }
-        let Some(cap) = nameserver_lookup("sunlight-kv") else {
-            return Err(());
-        };
-        let mut msg = IpcMsg::with_label(0x4B07);
-        if !pack_str(&mut msg, 2, key) {
-            return Err(());
-        }
-        let reply = ipc_call(cap, msg);
-        if reply.label != 0x4B05 {
-            return Err(());
-        }
-        let len = (reply.words[0] as usize).min(SHM_PAGE);
-        let token = reply.caps[0];
-        if token == CapabilityToken::INVALID {
-            return Ok(Vec::new());
-        }
-        let ptr = shm_map(token).map_err(|_| ())?;
-        let value = unsafe { core::slice::from_raw_parts(ptr, len) }.to_vec();
-        let _ = shm_free(token);
-        Ok(value)
-    }
-
-    fn delete(&self, key: &str) -> Result<(), ()> {
-        if key.len() > 24 {
-            return Err(());
-        }
-        let Some(cap) = nameserver_lookup("sunlight-kv") else {
-            return Err(());
-        };
-        let mut msg = IpcMsg::with_label(0x4B03);
-        if !pack_str(&mut msg, 0, key) {
-            return Err(());
-        }
-        let reply = ipc_call(cap, msg);
-        if reply.label == 0x4BFF && reply.words[0] == 0 {
-            Ok(())
-        } else {
-            Err(())
-        }
-    }
 }
 
 #[no_mangle]
@@ -132,158 +64,255 @@ pub extern "C" fn _start() -> ! {
     nameserver_register("clipd", ep);
     serial_println!("[CLIPD] registered");
 
-    let kv = KvClient;
-    let mut state = load_state(&kv);
-    serial_println!(
-        "[CLIPD] history={} current={}",
-        state.history().len(),
-        state.current_id().unwrap_or(0)
-    );
+    let mut table = SessionTable::new();
+    let mut ledger = ReplyLedger::new();
 
     let mut msg = ipc_recv(ep);
     loop {
-        let reply = match handle_request(&mut state, &kv, &msg) {
+        // Reclaim clipboard state for sessions the broker no longer considers
+        // live *before* serving the next request. This makes reclamation
+        // deterministic on the first request after a session terminates rather
+        // than waiting for an idle timeout, and guarantees a stale session's
+        // content can never be observed by a request handled in the same pass.
+        // The caller's own session is live (it is issuing the request), so the
+        // pre-serve sweep never drops the state the request is about to use.
+        sweep(&mut table, &mut ledger);
+        // Release this caller's previous reply view before serving its next
+        // request. The caller's synchronous `ipc_call` has already returned, so
+        // it has mapped and freed its own view of that page.
+        if let Some(token) = ledger.take(msg.badge) {
+            release_reply_view(token);
+        }
+        let reply = match handle_request(&mut table, &msg) {
             Ok(reply) => reply,
             Err(err) => IpcMsg::with_label(ClipMsg::ERROR).word(0, err.code()),
         };
-        msg = ipc_reply_and_wait(ep, reply);
+        if reply.cap_count > 0 && reply.caps[0] != CapabilityToken::INVALID {
+            if let Some(displaced) = ledger.record(msg.badge, reply.caps[0]) {
+                release_reply_view(displaced);
+            }
+            unsafe {
+                SHM_REPLY_TRANSFERS = SHM_REPLY_TRANSFERS.saturating_add(1);
+                SHM_CENSUS_DIRTY = true;
+            }
+        }
+        serial_println!(
+            "[CLIPD] reply label={:#x} w0={} w1={} caps={} sessions={}",
+            reply.label,
+            reply.words[0],
+            reply.words[1],
+            reply.cap_count,
+            table.session_count()
+        );
+        match ipc_reply_and_recv_timeout(ep, reply, SWEEP_INTERVAL_MS) {
+            Some(next) => msg = next,
+            None => loop {
+                sweep(&mut table, &mut ledger);
+                if ledger.tracked() == 0 && table.session_count() == 0 {
+                    msg = ipc_recv(ep);
+                    break;
+                }
+                if let Some(next) = ipc_recv_timeout(ep, SWEEP_INTERVAL_MS) {
+                    msg = next;
+                    break;
+                }
+            },
+        }
     }
 }
 
-fn handle_request(
-    state: &mut ClipboardState,
-    kv: &KvClient,
-    msg: &IpcMsg,
-) -> Result<IpcMsg, ClipError> {
+/// Reclaim clipboard state for sessions the broker no longer considers live.
+fn sweep(table: &mut SessionTable, ledger: &mut ReplyLedger) {
+    let reclaimed = table.retain_live(|key| clipboard_session_live(key.id, key.epoch));
+    let drained = ledger.drain_dead(
+        |pid| clipboard_caller_credentials(pid).is_some(),
+        release_reply_view,
+    );
+    if reclaimed > 0 {
+        let (reply_allocs, request_releases, alloc_failures) = unsafe {
+            (
+                SHM_REPLY_ALLOCS,
+                SHM_REQUEST_RELEASES,
+                SHM_REPLY_ALLOC_FAILURES,
+            )
+        };
+        // Preserve the CLIPBOARD-03 reclaim line the existing harness matches.
+        serial_println!(
+            "[CLIPD] reclaim sessions={} remaining={} shm_reply_allocs={} shm_request_frees={} shm_alloc_failures={}",
+            reclaimed,
+            table.session_count(),
+            reply_allocs,
+            request_releases,
+            alloc_failures
+        );
+    }
+    let dirty = unsafe { SHM_CENSUS_DIRTY };
+    if reclaimed > 0 || drained > 0 || dirty {
+        emit_shm_census(table, ledger);
+    }
+}
+
+/// Release clipd's own view of a reply page. The caller owns a separate view
+/// that it releases itself; the shared region is reclaimed when the last view
+/// goes away.
+fn release_reply_view(token: CapabilityToken) {
+    match shm_free(token) {
+        Ok(()) => unsafe {
+            SHM_REPLY_RELEASES = SHM_REPLY_RELEASES.saturating_add(1);
+            SHM_CENSUS_DIRTY = true;
+        },
+        Err(_) => unsafe {
+            SHM_REPLY_RELEASE_FAILURES = SHM_REPLY_RELEASE_FAILURES.saturating_add(1);
+            SHM_CENSUS_DIRTY = true;
+        },
+    }
+}
+
+fn emit_shm_census(table: &SessionTable, ledger: &ReplyLedger) {
+    let (
+        request_pages,
+        request_releases,
+        request_release_failures,
+        reply_allocs,
+        reply_alloc_failures,
+        reply_transfers,
+        reply_releases,
+        reply_release_failures,
+    ) = unsafe {
+        (
+            SHM_REQUEST_PAGES,
+            SHM_REQUEST_RELEASES,
+            SHM_REQUEST_RELEASE_FAILURES,
+            SHM_REPLY_ALLOCS,
+            SHM_REPLY_ALLOC_FAILURES,
+            SHM_REPLY_TRANSFERS,
+            SHM_REPLY_RELEASES,
+            SHM_REPLY_RELEASE_FAILURES,
+        )
+    };
+    let outstanding = reply_allocs.saturating_sub(reply_releases);
+    let tracked = ledger.tracked();
+    serial_println!(
+        "[CLIPD] shm census request_pages={} request_releases={} request_release_failures={} reply_allocs={} reply_transfers={} reply_releases={} reply_release_failures={} reply_alloc_failures={} outstanding_reply_views={} tracked={} sessions={}",
+        request_pages,
+        request_releases,
+        request_release_failures,
+        reply_allocs,
+        reply_transfers,
+        reply_releases,
+        reply_release_failures,
+        reply_alloc_failures,
+        outstanding,
+        tracked,
+        table.session_count()
+    );
+    unsafe {
+        SHM_CENSUS_DIRTY = false;
+    }
+}
+
+/// Resolve the kernel-authenticated session binding of the IPC caller.
+///
+/// The caller PID comes from the kernel-populated `msg.badge`; the session
+/// identity comes from the clipboard credential syscall. No field in the
+/// request is trusted as identity. A caller with no live authenticated session
+/// is rejected before any clipboard state is touched.
+fn caller_session(msg: &IpcMsg) -> Result<SessionKey, ClipError> {
+    let credentials =
+        clipboard_caller_credentials(msg.badge).ok_or(ClipError::Unauthorized)?;
+    let key = SessionKey::new(credentials.session_id, credentials.session_epoch)
+        .ok_or(ClipError::Unauthorized)?;
+    serial_println!(
+        "[CLIPD] request badge={} uid={} gen={} session={}/{} label={:#x}",
+        credentials.pid,
+        credentials.uid,
+        credentials.generation,
+        key.id,
+        key.epoch,
+        msg.label
+    );
+    Ok(key)
+}
+
+fn handle_request(table: &mut SessionTable, msg: &IpcMsg) -> Result<IpcMsg, ClipError> {
+    let key = caller_session(msg)?;
     match msg.label {
         ClipMsg::SET_CLIPBOARD => {
             let request = decode_set_request(&take_request_page(msg)?)?;
             // Optional compare-and-set for a partially completed cut operation.
             let expected = if msg.word_count > 1 { msg.words[1] } else { 0 };
+            let state = table.ensure(key)?;
             if !state.matches_expected_current(expected) {
                 return Ok(IpcMsg::with_label(ClipMsg::REPLY));
             }
             let outcome = state.set_item(request, monotonic_millis())?;
-            persist_after_set(state, kv, &outcome)?;
             Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, outcome.current_id as u64))
         }
-        ClipMsg::GET_CLIPBOARD => {
-            if let Some(item) = state.current() {
-                reply_with_bytes(ClipMsg::REPLY, item.id as u64, &encode_item(item))
-            } else {
-                Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0).word(1, 0))
-            }
-        }
+        ClipMsg::GET_CLIPBOARD => match table.get(key).and_then(|state| state.current()) {
+            Some(item) => reply_with_bytes(ClipMsg::REPLY, item.id as u64, &encode_item(item)),
+            None => Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0).word(1, 0)),
+        },
         ClipMsg::GET_CLIPBOARD_SUMMARY => {
-            let summaries = state.summaries();
-            if let Some(summary) = summaries.iter().find(|entry| entry.is_current) {
-                reply_with_bytes(
+            let summary = table
+                .get(key)
+                .and_then(|state| state.summaries().into_iter().find(|entry| entry.is_current));
+            match summary {
+                Some(summary) => reply_with_bytes(
                     ClipMsg::REPLY,
                     summary.id as u64,
-                    &encode_summary_list(core::slice::from_ref(summary)),
-                )
-            } else {
-                Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0).word(1, 0))
+                    &encode_summary_list(core::slice::from_ref(&summary)),
+                ),
+                None => Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0).word(1, 0)),
             }
         }
         ClipMsg::LIST_CLIPBOARD_HISTORY => {
-            let summaries = state.summaries();
-            let mut reply = reply_with_bytes(
+            let (summaries, current_id) = match table.get(key) {
+                Some(state) => (state.summaries(), state.current_id().unwrap_or(0)),
+                None => (Vec::new(), 0),
+            };
+            let reply = reply_with_bytes(
                 ClipMsg::REPLY,
                 summaries.len() as u64,
                 &encode_summary_list(&summaries),
             )?;
-            reply.words[2] = state.current_id().unwrap_or(0) as u64;
-            if reply.word_count < 3 {
-                reply.word_count = 3;
-            }
-            Ok(reply)
+            Ok(reply.word(2, u64::from(current_id)))
         }
         ClipMsg::SELECT_CLIPBOARD_HISTORY_ITEM => {
+            if msg.word_count < 2 {
+                return Err(ClipError::BadRequest);
+            }
+            let state = table.get_mut(key).ok_or(ClipError::NotFound)?;
             let id = match msg.words[0] {
                 ClipMsg::SELECT_BY_INDEX => state.select_by_index(msg.words[1] as usize)?,
-                ClipMsg::SELECT_BY_ID => state.select_by_id(msg.words[1] as u32)?,
+                ClipMsg::SELECT_BY_ID => {
+                    let id = u32::try_from(msg.words[1]).map_err(|_| ClipError::BadRequest)?;
+                    let created_at_ms = (msg.word_count > 2).then_some(msg.words[2]);
+                    state.select_listed_item(id, created_at_ms)?
+                }
                 _ => return Err(ClipError::BadRequest),
             };
-            persist_state(state, kv);
             Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, id as u64))
         }
         ClipMsg::CLEAR_CLIPBOARD => {
             // Zero preserves the unconditional CLI operation.
             let expected = if msg.word_count > 0 { msg.words[0] } else { 0 };
+            let Some(state) = table.get_mut(key) else {
+                return Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0));
+            };
             if !state.matches_expected_current(expected) {
                 return Ok(IpcMsg::with_label(ClipMsg::REPLY));
             }
             state.clear_current();
-            persist_current(state, kv);
             Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0))
         }
         ClipMsg::CLEAR_CLIPBOARD_HISTORY => {
-            let ids = state.clear_history();
-            for id in ids {
-                let _ = kv.delete(&item_key(id));
+            if let Some(state) = table.get_mut(key) {
+                let _ = state.clear_history();
             }
-            persist_state(state, kv);
             Ok(IpcMsg::with_label(ClipMsg::REPLY).word(0, 0))
         }
         _ => Err(ClipError::BadRequest),
     }
-}
-
-fn load_state(kv: &KvClient) -> ClipboardState {
-    let current_id = kv
-        .get(KV_KEY_CURRENT)
-        .ok()
-        .and_then(|bytes| decode_current(&bytes).ok())
-        .flatten();
-
-    let Some(history_bytes) = kv.get(KV_KEY_HISTORY).ok() else {
-        return ClipboardState::new();
-    };
-    let Ok((next_id, ids)) = decode_history_state(&history_bytes) else {
-        return ClipboardState::new();
-    };
-
-    let mut items = Vec::new();
-    for id in ids {
-        let Ok(bytes) = kv.get(&item_key(id)) else {
-            continue;
-        };
-        let Ok(item) = decode_item(&bytes) else {
-            continue;
-        };
-        items.push(item);
-    }
-    ClipboardState::from_persisted(current_id, next_id, items)
-}
-
-fn persist_after_set(
-    state: &ClipboardState,
-    kv: &KvClient,
-    outcome: &SetOutcome,
-) -> Result<(), ClipError> {
-    let item = state
-        .history()
-        .iter()
-        .find(|item| item.id == outcome.current_id)
-        .ok_or(ClipError::Internal)?;
-    kv.put(&item_key(item.id), &encode_item(item))
-        .map_err(|_| ClipError::Internal)?;
-    for id in &outcome.evicted_ids {
-        let _ = kv.delete(&item_key(*id));
-    }
-    persist_state(state, kv);
-    Ok(())
-}
-
-fn persist_state(state: &ClipboardState, kv: &KvClient) {
-    let ids: Vec<u32> = state.history().iter().map(|item| item.id).collect();
-    let _ = kv.put(KV_KEY_HISTORY, &encode_history_state(state.next_id(), &ids));
-    persist_current(state, kv);
-}
-
-fn persist_current(state: &ClipboardState, kv: &KvClient) {
-    let _ = kv.put(KV_KEY_CURRENT, &encode_current(state.current_id()));
 }
 
 fn take_request_page(msg: &IpcMsg) -> Result<Vec<u8>, ClipError> {
@@ -293,8 +322,19 @@ fn take_request_page(msg: &IpcMsg) -> Result<Vec<u8>, ClipError> {
         return Err(ClipError::BadRequest);
     }
     let ptr = shm_map(token).map_err(|_| ClipError::BadRequest)?;
+    unsafe {
+        SHM_REQUEST_PAGES = SHM_REQUEST_PAGES.saturating_add(1);
+        SHM_CENSUS_DIRTY = true;
+    }
     let bytes = unsafe { core::slice::from_raw_parts(ptr, len) }.to_vec();
-    let _ = shm_free(token);
+    match shm_free(token) {
+        Ok(()) => unsafe {
+            SHM_REQUEST_RELEASES = SHM_REQUEST_RELEASES.saturating_add(1);
+        },
+        Err(_) => unsafe {
+            SHM_REQUEST_RELEASE_FAILURES = SHM_REQUEST_RELEASE_FAILURES.saturating_add(1);
+        },
+    }
     Ok(bytes)
 }
 
@@ -302,7 +342,20 @@ fn reply_with_bytes(label: u64, value0: u64, bytes: &[u8]) -> Result<IpcMsg, Cli
     if bytes.len() > SHM_PAGE {
         return Err(ClipError::TooLarge);
     }
-    let (ptr, token) = shm_alloc().map_err(|_| ClipError::Internal)?;
+    let (ptr, token) = match shm_alloc() {
+        Ok(pair) => pair,
+        Err(_) => {
+            unsafe {
+                SHM_REPLY_ALLOC_FAILURES = SHM_REPLY_ALLOC_FAILURES.saturating_add(1);
+                SHM_CENSUS_DIRTY = true;
+            }
+            return Err(ClipError::Internal);
+        }
+    };
+    unsafe {
+        SHM_REPLY_ALLOCS = SHM_REPLY_ALLOCS.saturating_add(1);
+        SHM_CENSUS_DIRTY = true;
+    }
     unsafe {
         core::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
     }
@@ -310,35 +363,6 @@ fn reply_with_bytes(label: u64, value0: u64, bytes: &[u8]) -> Result<IpcMsg, Cli
         .word(0, value0)
         .word(1, bytes.len() as u64)
         .with_cap(0, token))
-}
-
-fn pack_str(msg: &mut IpcMsg, start_word: usize, text: &str) -> bool {
-    if start_word >= IPC_REGISTER_WORDS {
-        return false;
-    }
-    let bytes = text.as_bytes();
-    let max = (IPC_REGISTER_WORDS - start_word) * 8;
-    if bytes.len() > max {
-        return false;
-    }
-    let mut index = 0usize;
-    for word_index in start_word..IPC_REGISTER_WORDS {
-        let mut word = 0u64;
-        for byte_index in 0..8 {
-            if index < bytes.len() {
-                word |= (bytes[index] as u64) << (byte_index * 8);
-                index += 1;
-            }
-        }
-        msg.words[word_index] = word;
-        if msg.word_count < (word_index + 1) as u32 {
-            msg.word_count = (word_index + 1) as u32;
-        }
-        if index >= bytes.len() {
-            break;
-        }
-    }
-    true
 }
 
 #[panic_handler]

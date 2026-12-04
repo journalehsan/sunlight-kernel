@@ -7,12 +7,10 @@ extern crate alloc;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use sunlight_clipd::{decode_summary_list, ClipError, ClipboardKind, ClipboardSummary};
-use sunlight_ipc::{
-    debug_log, ipc_call, nameserver_lookup_timeout, process_yield, shm_free, shm_map,
-    CapabilityToken, ClipMsg, IpcMsg, ProcessExit,
-};
+use sunlight_clipd::{decode_summary_list, ClipboardKind, ClipboardSummary};
+use sunlight_ipc::{debug_log, process_yield, ProcessExit};
 use sunlight_ui::{
+    clipboard::{self, ClipboardError},
     request_close, App, Canvas, Color, Event, Point, Rect, Theme, Window, WindowConfig,
     WindowDecoration,
 };
@@ -23,35 +21,14 @@ const HEADER_H: i32 = 40;
 const FOOTER_H: i32 = 24;
 const PAD: i32 = 12;
 const ROW_H: i32 = 58;
-const MAX_ROWS: usize = 32;
 
 const KEY_ESC: u8 = 0x01;
 const KEY_ENTER: u8 = 0x1C;
 const KEY_UP: u8 = 0x48;
 const KEY_DOWN: u8 = 0x50;
 
-struct BumpAllocator;
-
-unsafe impl core::alloc::GlobalAlloc for BumpAllocator {
-    unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
-        static mut HEAP: [u8; 192 * 1024] = [0; 192 * 1024];
-        static mut NEXT: usize = 0;
-        let start = NEXT;
-        let align = layout.align();
-        let aligned = (start + align - 1) & !(align - 1);
-        let end = aligned + layout.size();
-        if end > HEAP.len() {
-            return core::ptr::null_mut();
-        }
-        NEXT = end;
-        HEAP.as_mut_ptr().add(aligned)
-    }
-
-    unsafe fn dealloc(&self, _ptr: *mut u8, _layout: core::alloc::Layout) {}
-}
-
 #[global_allocator]
-static BUMP: BumpAllocator = BumpAllocator;
+static ALLOCATOR: sunlight_libc::alloc::SunlightAlloc = sunlight_libc::alloc::SunlightAlloc;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -71,7 +48,6 @@ enum LoadState {
 }
 
 struct ClipmanApp {
-    clipd: Option<CapabilityToken>,
     items: Vec<ClipboardSummary>,
     load_state: LoadState,
     selected: usize,
@@ -81,62 +57,47 @@ struct ClipmanApp {
 
 impl ClipmanApp {
     fn new() -> Self {
-        let clipd = ensure_clipboard_service();
-        let mut app = Self {
-            clipd,
+        Self {
             items: Vec::new(),
             load_state: LoadState::Loading,
             selected: 0,
             hover: None,
             status: String::from("Loading clipboard history"),
-        };
-        app.reload();
-        app
+        }
     }
 
     fn reload(&mut self) {
+        let mut page = [0; clipboard::MAX_ITEM_BYTES];
+        let result = clipboard::list_history_into(&mut page).and_then(|len| {
+            if len == 0 {
+                return Ok(Vec::new());
+            }
+            decode_summary_list(&page[..len]).map_err(|_| ClipboardError::Invalid)
+        });
         self.items.clear();
         self.hover = None;
-        if self.clipd.is_none() {
-            self.clipd = ensure_clipboard_service();
-        }
-        let Some(cap) = self.clipd else {
-            self.load_state = LoadState::ServiceUnavailable;
-            self.status = String::from("Clipboard service unavailable");
-            return;
-        };
-        let reply = ipc_call(cap, IpcMsg::with_label(ClipMsg::LIST_CLIPBOARD_HISTORY));
-        if reply.label == ClipMsg::ERROR {
-            self.load_state = LoadState::Error;
-            self.status = String::from(error_label(reply.words[0]));
-            return;
-        }
-        if reply.words[1] == 0 || reply.caps[0] == CapabilityToken::INVALID {
-            self.load_state = LoadState::Empty;
-            self.status = String::from("Clipboard history is empty");
-            return;
-        }
-        match take_reply_bytes(&reply).and_then(|bytes| decode_summary_list(&bytes)) {
+        match result {
             Ok(list) if list.is_empty() => {
                 self.load_state = LoadState::Empty;
                 self.status = String::from("Clipboard history is empty");
             }
             Ok(list) => {
-                self.items = list.into_iter().take(MAX_ROWS).collect();
-                self.selected = self
-                    .items
-                    .iter()
-                    .position(|item| item.is_current)
-                    .unwrap_or(0)
-                    .min(self.items.len().saturating_sub(1));
+                self.selected = list.iter().position(|item| item.is_current).unwrap_or(0);
+                self.items = list;
                 self.load_state = LoadState::Ready;
                 self.status = String::from("Enter or click to select");
             }
-            Err(err) => {
-                self.load_state = LoadState::Error;
-                self.status = String::from(error_label(err.code()));
-            }
+            Err(err) => self.show_error(err),
         }
+    }
+
+    fn show_error(&mut self, err: ClipboardError) {
+        self.load_state = if err == ClipboardError::Unavailable {
+            LoadState::ServiceUnavailable
+        } else {
+            LoadState::Error
+        };
+        self.status = String::from(err.message());
     }
 
     fn row_rect(index: usize) -> Rect {
@@ -157,26 +118,20 @@ impl ClipmanApp {
     }
 
     fn select_current(&mut self) -> bool {
-        let Some(cap) = self.clipd else {
-            self.status = String::from("Clipboard service unavailable");
-            self.load_state = LoadState::ServiceUnavailable;
-            return true;
-        };
         let Some(item) = self.items.get(self.selected) else {
             return false;
         };
-        let reply = ipc_call(
-            cap,
-            IpcMsg::with_label(ClipMsg::SELECT_CLIPBOARD_HISTORY_ITEM)
-                .word(0, ClipMsg::SELECT_BY_ID)
-                .word(1, item.id as u64),
-        );
-        if reply.label == ClipMsg::ERROR {
-            self.status = String::from(error_label(reply.words[0]));
-            self.load_state = LoadState::Error;
-            return true;
+        match clipboard::select_history_item(item.id, item.created_at_ms) {
+            Ok(()) => request_close(),
+            Err(ClipboardError::Empty) => {
+                self.reload();
+                self.status = String::from("Clipboard item is no longer available");
+            }
+            Err(err) => {
+                self.items.clear();
+                self.show_error(err);
+            }
         }
-        request_close();
         true
     }
 
@@ -340,6 +295,11 @@ impl App for ClipmanApp {
 
     fn update(&mut self, event: Event) -> bool {
         match event {
+            Event::FocusChanged { focused: true } => {
+                // Initial activation and later focus changes use the same path.
+                self.reload();
+                return true;
+            }
             Event::MouseMove { x, y } => {
                 let hover = self.item_at(x, y);
                 if hover != self.hover {
@@ -396,50 +356,10 @@ pub extern "C" fn _start() -> ! {
         decoration: WindowDecoration::HiddenOverlay,
     }) {
         Some(window) => window,
-        None => loop {
-            process_yield();
-        },
+        None => ProcessExit::exit(1),
     };
     window.run(&mut app);
     ProcessExit::exit(0);
-}
-
-fn take_reply_bytes(reply: &IpcMsg) -> Result<Vec<u8>, ClipError> {
-    let len = reply.words[1] as usize;
-    let token = reply.caps[0];
-    if len == 0 || token == CapabilityToken::INVALID {
-        return Ok(Vec::new());
-    }
-    let ptr = shm_map(token).map_err(|_| ClipError::Internal)?;
-    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) }.to_vec();
-    let _ = shm_free(token);
-    Ok(bytes)
-}
-
-fn error_label(code: u64) -> &'static str {
-    match code {
-        x if x == ClipError::BadRequest.code() => "Bad clipboard request",
-        x if x == ClipError::NotFound.code() => "Clipboard item not found",
-        x if x == ClipError::TooLarge.code() => "Clipboard item is too large",
-        x if x == ClipError::Unsupported.code() => "Clipboard type is not supported yet",
-        x if x == ClipError::Corrupt.code() => "Clipboard data is corrupt",
-        _ => "Clipboard service error",
-    }
-}
-
-fn ensure_clipboard_service() -> Option<CapabilityToken> {
-    if let Some(cap) = nameserver_lookup_timeout("clipd", 50) {
-        return Some(cap);
-    }
-    // SunlightD owns this resident service, including crash recovery.
-    // Wait for its registration without starting a competing process.
-    for _ in 0..8 {
-        if let Some(cap) = nameserver_lookup_timeout("clipd", 75) {
-            return Some(cap);
-        }
-        process_yield();
-    }
-    None
 }
 
 fn fit_text(text: &str, max_chars: usize) -> String {

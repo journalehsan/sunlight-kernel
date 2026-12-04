@@ -258,6 +258,13 @@ pub enum SunlightSyscall {
     /// the kernel-authenticated UID/GID, process generation and the narrow role
     /// bitmask the kernel stamped for that process. Gated to the account broker.
     AccountBrokerCallerRole = 109,
+    /// Clipboard-service-only credential lookup for an IPC caller PID. Returns
+    /// the kernel-authenticated UID/GID, process generation and the caller's
+    /// live account-session binding (id/epoch). Gated to sunlight-clipd.
+    ClipboardGetCallerCredentials = 186,
+    /// Clipboard-service-only liveness check for a stored account-session
+    /// reference (id in rdi, epoch in rsi). Gated to sunlight-clipd.
+    ClipboardSessionLive = 187,
 }
 
 /// Canonical, kernel-authoritative service identity keys.
@@ -283,6 +290,8 @@ pub mod service_identity {
     pub const SERVICE_MANAGER: u64 = super::name_to_u64("sunlightd");
     /// Key for the desktop session manager (`sunlight-sessiond`).
     pub const SESSION_MANAGER: u64 = super::name_to_u64("sunlight-sessiond");
+    /// Key for the clipboard service (`sunlight-clipd`).
+    pub const CLIPBOARD: u64 = super::name_to_u64("clipd");
     /// Key for the online-accounts broker (`sunlight-account-broker`).
     ///
     /// This key is the sole authority for the `account-broker:*` KV namespace.
@@ -528,6 +537,84 @@ pub fn kv_caller_credentials(caller_pid: u64) -> Option<CallerCredentials> {
         gid: (packed >> 32) as u32,
         service_identity: reply.words[2],
     })
+}
+
+/// Kernel-authenticated credentials and account-session binding for an IPC
+/// caller of the embedded clipboard service, as returned by the trusted
+/// `ClipboardGetCallerCredentials` syscall.
+///
+/// `session_id`/`session_epoch` are zero when the caller has no live account
+/// session (for example a boot service, or a process whose session has been
+/// revoked). They are derived from the kernel process table, never from a
+/// caller-supplied request field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClipboardCallerCredentials {
+    pub pid: u64,
+    pub generation: u64,
+    pub uid: u32,
+    pub gid: u32,
+    pub session_id: u64,
+    pub session_epoch: u64,
+}
+
+impl ClipboardCallerCredentials {
+    /// Whether the caller belongs to a live authenticated account session.
+    pub fn has_live_session(&self) -> bool {
+        self.session_id != 0 && self.session_epoch != 0
+    }
+}
+
+/// Resolve the kernel-authenticated credentials and session binding of
+/// `caller_pid`.
+///
+/// Restricted to the trusted sunlight-clipd daemon: an arbitrary process cannot
+/// turn a PID into another process's UID/GID or session identity. Returns
+/// `None` when the syscall is denied or the target is not live.
+pub fn clipboard_caller_credentials(caller_pid: u64) -> Option<ClipboardCallerCredentials> {
+    // SAFETY: the kernel validates both the service identity and target PID.
+    let (packed, reply) = unsafe {
+        raw_syscall(
+            SunlightSyscall::ClipboardGetCallerCredentials,
+            caller_pid,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
+    };
+    if packed == u64::MAX {
+        return None;
+    }
+    Some(ClipboardCallerCredentials {
+        pid: reply.words[0],
+        generation: reply.words[1],
+        uid: packed as u32,
+        gid: (packed >> 32) as u32,
+        session_id: reply.words[2],
+        session_epoch: reply.words[3],
+    })
+}
+
+/// Whether a stored account-session reference is still live. Restricted to the
+/// trusted sunlight-clipd daemon so it can reclaim per-session clipboard state
+/// when the owning session is revoked.
+pub fn clipboard_session_live(session_id: u64, session_epoch: u64) -> bool {
+    // SAFETY: the kernel validates the service identity; the reference is data.
+    let (ret, _) = unsafe {
+        raw_syscall(
+            SunlightSyscall::ClipboardSessionLive,
+            session_id,
+            session_epoch,
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
+    };
+    ret == 1
 }
 
 /// Public SMBIOS-derived system identity (never includes serial/UUID).
@@ -3811,6 +3898,10 @@ pub mod ClipMsg {
     pub const ERR_UNSUPPORTED: u64 = 4;
     pub const ERR_CORRUPT: u64 = 5;
     pub const ERR_INTERNAL: u64 = 6;
+    /// The caller has no live authenticated session authorized for clipboard use.
+    pub const ERR_UNAUTHORIZED: u64 = 7;
+    /// The per-session or global clipboard storage bound is exhausted.
+    pub const ERR_LIMIT: u64 = 8;
 }
 
 /// Power profile selection (selected by user or Auto).

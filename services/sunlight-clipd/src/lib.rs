@@ -10,6 +10,11 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 pub const HISTORY_LIMIT: usize = 32;
+/// Maximum number of independently owned authenticated sessions clipd tracks.
+pub const MAX_SESSIONS: usize = 8;
+/// Per-session bound on retained items (current + history). Keeps worst-case
+/// storage bounded independently of the legacy global history limit.
+pub const SESSION_HISTORY_LIMIT: usize = 4;
 pub const MAX_TEXT_BYTES: usize = 2048;
 pub const MAX_FILE_LIST_BYTES: usize = 2048;
 pub const MAX_BINARY_BYTES: usize = 1024;
@@ -99,6 +104,7 @@ pub struct ClipboardState {
     history: Vec<ClipboardItem>,
     current_id: Option<u32>,
     next_id: u32,
+    history_limit: usize,
 }
 
 impl ClipboardState {
@@ -107,6 +113,18 @@ impl ClipboardState {
             history: Vec::new(),
             current_id: None,
             next_id: 1,
+            history_limit: HISTORY_LIMIT,
+        }
+    }
+
+    /// A clipboard state bounded to `limit` retained items. Used for
+    /// per-session storage so the global footprint stays predictable.
+    pub fn with_limit(limit: usize) -> Self {
+        Self {
+            history: Vec::new(),
+            current_id: None,
+            next_id: 1,
+            history_limit: limit.clamp(1, HISTORY_LIMIT),
         }
     }
 
@@ -119,6 +137,7 @@ impl ClipboardState {
             history,
             current_id,
             next_id: if next_id == 0 { 1 } else { next_id },
+            history_limit: HISTORY_LIMIT,
         };
         state.compact();
         state
@@ -213,7 +232,17 @@ impl ClipboardState {
     }
 
     pub fn select_by_id(&mut self, id: u32) -> Result<u32, ClipError> {
-        if self.history.iter().any(|item| item.id == id) {
+        self.select_listed_item(id, None)
+    }
+
+    pub fn select_listed_item(
+        &mut self,
+        id: u32,
+        created_at_ms: Option<u64>,
+    ) -> Result<u32, ClipError> {
+        if self.history.iter().any(|item| {
+            item.id == id && created_at_ms.is_none_or(|created| created == item.created_at_ms)
+        }) {
             self.move_to_front_by_id(id);
             self.current_id = Some(id);
             Ok(id)
@@ -253,7 +282,7 @@ impl ClipboardState {
 
     fn trim_history(&mut self) -> Vec<u32> {
         let mut evicted = Vec::new();
-        while self.history.len() > HISTORY_LIMIT {
+        while self.history.len() > self.history_limit {
             if let Some(item) = self.history.pop() {
                 evicted.push(item.id);
             }
@@ -271,7 +300,7 @@ impl ClipboardState {
                 continue;
             }
             unique.push(item);
-            if unique.len() >= HISTORY_LIMIT {
+            if unique.len() >= self.history_limit {
                 break;
             }
         }
@@ -287,6 +316,214 @@ pub struct SetOutcome {
     pub evicted_ids: Vec<u32>,
 }
 
+/// Upper bound on callers whose most recent reply-page view clipd still owns.
+/// One session can contain several processes, each an independent caller, so
+/// this is deliberately larger than [`MAX_SESSIONS`].
+pub const MAX_TRACKED_REPLIES: usize = 32;
+
+/// Tracks clipd's own view of each caller's most recent byte reply.
+///
+/// `shm_alloc` maps the reply page in clipd as well as handing the token to the
+/// caller; the caller frees its own view after mapping. Clipd must release its
+/// view too, or one page leaks per byte reply. Releasing a caller's previous
+/// view when that same caller issues its next request is safe because
+/// `ipc_call` is synchronous: the caller has already mapped and freed (or
+/// abandoned) the earlier page before sending the next message.
+///
+/// The type is pure bookkeeping; the caller supplies how to release a token so
+/// it can be unit-tested without a kernel.
+pub struct ReplyLedger {
+    entries: [Option<(u64, sunlight_ipc::CapabilityToken)>; MAX_TRACKED_REPLIES],
+}
+
+impl ReplyLedger {
+    pub const fn new() -> Self {
+        Self {
+            entries: [None; MAX_TRACKED_REPLIES],
+        }
+    }
+
+    pub fn tracked(&self) -> usize {
+        self.entries.iter().filter(|slot| slot.is_some()).count()
+    }
+
+    /// Remove and return the tracked reply token for `pid`, if any.
+    pub fn take(&mut self, pid: u64) -> Option<sunlight_ipc::CapabilityToken> {
+        for slot in self.entries.iter_mut() {
+            if matches!(slot, Some((owner, _)) if *owner == pid) {
+                return slot.take().map(|(_, token)| token);
+            }
+        }
+        None
+    }
+
+    /// Record the newest reply token for `pid`, returning any token it replaces.
+    pub fn record(
+        &mut self,
+        pid: u64,
+        token: sunlight_ipc::CapabilityToken,
+    ) -> Option<sunlight_ipc::CapabilityToken> {
+        if let Some(slot) = self
+            .entries
+            .iter_mut()
+            .find(|slot| matches!(slot, Some((owner, _)) if *owner == pid))
+        {
+            let previous = slot.take().map(|(_, token)| token);
+            *slot = Some((pid, token));
+            return previous;
+        }
+        if let Some(slot) = self.entries.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some((pid, token));
+            return None;
+        }
+        // Table full: reclaim the oldest entry defensively. The bound is far
+        // above the number of live clipboard clients, so this is not expected
+        // in practice; the displaced caller has almost certainly consumed its
+        // page by now.
+        let displaced = self.entries[0].take().map(|(_, token)| token);
+        self.entries[0] = Some((pid, token));
+        displaced
+    }
+
+    /// Drop and release every tracked reply whose caller `alive` rejects.
+    /// Returns the number of entries drained.
+    pub fn drain_dead(
+        &mut self,
+        mut alive: impl FnMut(u64) -> bool,
+        mut release: impl FnMut(sunlight_ipc::CapabilityToken),
+    ) -> usize {
+        let mut drained = 0;
+        for slot in self.entries.iter_mut() {
+            if let Some((pid, _)) = *slot {
+                if !alive(pid) {
+                    if let Some((_, token)) = slot.take() {
+                        release(token);
+                    }
+                    drained += 1;
+                }
+            }
+        }
+        drained
+    }
+}
+
+/// Trusted account-session identity. `id`/`epoch` come from the kernel's
+/// process table via the clipboard credential syscall; they are never taken
+/// from a caller-supplied request field. Same-UID sessions differ by `id`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SessionKey {
+    pub id: u64,
+    pub epoch: u64,
+}
+
+impl SessionKey {
+    /// Reject the zero sentinel the kernel uses for "no live session".
+    pub const fn new(id: u64, epoch: u64) -> Option<Self> {
+        if id == 0 || epoch == 0 {
+            None
+        } else {
+            Some(Self { id, epoch })
+        }
+    }
+}
+
+struct SessionClipboard {
+    key: SessionKey,
+    state: ClipboardState,
+}
+
+/// Independently owned clipboard state per authenticated session, bounded in
+/// both session count and per-session item count.
+pub struct SessionTable {
+    sessions: Vec<SessionClipboard>,
+}
+
+impl SessionTable {
+    pub const fn new() -> Self {
+        Self {
+            sessions: Vec::new(),
+        }
+    }
+
+    pub fn session_count(&self) -> usize {
+        self.sessions.len()
+    }
+
+    pub fn total_items(&self) -> usize {
+        self.sessions
+            .iter()
+            .map(|session| session.state.history().len())
+            .sum()
+    }
+
+    pub fn keys(&self) -> impl Iterator<Item = SessionKey> + '_ {
+        self.sessions.iter().map(|session| session.key)
+    }
+
+    pub fn get(&self, key: SessionKey) -> Option<&ClipboardState> {
+        self.sessions
+            .iter()
+            .find(|session| session.key == key)
+            .map(|session| &session.state)
+    }
+
+    pub fn get_mut(&mut self, key: SessionKey) -> Option<&mut ClipboardState> {
+        self.sessions
+            .iter_mut()
+            .find(|session| session.key == key)
+            .map(|session| &mut session.state)
+    }
+
+    /// Return the state for `key`, creating an empty bounded state on first
+    /// use. Fails closed with `Exhausted` when the session table is full.
+    pub fn ensure(&mut self, key: SessionKey) -> Result<&mut ClipboardState, ClipError> {
+        if let Some(index) = self
+            .sessions
+            .iter()
+            .position(|session| session.key == key)
+        {
+            return Ok(&mut self.sessions[index].state);
+        }
+        if self.sessions.len() >= MAX_SESSIONS {
+            return Err(ClipError::Exhausted);
+        }
+        self.sessions
+            .try_reserve(1)
+            .map_err(|_| ClipError::Exhausted)?;
+        self.sessions.push(SessionClipboard {
+            key,
+            state: ClipboardState::with_limit(SESSION_HISTORY_LIMIT),
+        });
+        Ok(&mut self
+            .sessions
+            .last_mut()
+            .expect("just pushed")
+            .state)
+    }
+
+    /// Drop one session's state. Returns true when the session was present.
+    pub fn remove(&mut self, key: SessionKey) -> bool {
+        if let Some(index) = self
+            .sessions
+            .iter()
+            .position(|session| session.key == key)
+        {
+            self.sessions.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Retain only sessions for which `live` returns true. Returns the number
+    /// of reclaimed sessions.
+    pub fn retain_live(&mut self, mut live: impl FnMut(SessionKey) -> bool) -> usize {
+        let before = self.sessions.len();
+        self.sessions.retain(|session| live(session.key));
+        before - self.sessions.len()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipError {
     BadRequest,
@@ -295,6 +532,10 @@ pub enum ClipError {
     Unsupported,
     Corrupt,
     Internal,
+    /// The caller has no live authenticated session authorized for clipboard use.
+    Unauthorized,
+    /// The per-session or global clipboard storage bound is exhausted.
+    Exhausted,
 }
 
 impl ClipError {
@@ -306,6 +547,8 @@ impl ClipError {
             Self::Unsupported => sunlight_ipc::ClipMsg::ERR_UNSUPPORTED,
             Self::Corrupt => sunlight_ipc::ClipMsg::ERR_CORRUPT,
             Self::Internal => sunlight_ipc::ClipMsg::ERR_INTERNAL,
+            Self::Unauthorized => sunlight_ipc::ClipMsg::ERR_UNAUTHORIZED,
+            Self::Exhausted => sunlight_ipc::ClipMsg::ERR_LIMIT,
         }
     }
 }
@@ -576,24 +819,27 @@ pub fn bytes_to_lossy(bytes: &[u8]) -> Cow<'_, str> {
 
 pub fn sanitize_summary(text: &str) -> String {
     let mut out = String::new();
+    let mut truncated = false;
     for ch in text.chars() {
-        if out.len() >= MAX_SUMMARY_BYTES {
+        let ch = if ch.is_control() { ' ' } else { ch };
+        if out.len() + ch.len_utf8() > MAX_SUMMARY_BYTES {
+            truncated = true;
             break;
         }
-        out.push(if ch.is_control() { ' ' } else { ch });
+        out.push(ch);
     }
-    let trimmed = out.trim();
-    if trimmed.is_empty() {
-        "(empty)".to_string()
-    } else if trimmed.len() == text.len() {
-        trimmed.to_string()
-    } else {
-        let mut summary = trimmed.to_string();
-        if summary.len() < MAX_SUMMARY_BYTES {
-            summary.push('…');
+    out.truncate(out.trim_end().len());
+    if out.trim_start().is_empty() {
+        return "(empty)".to_string();
+    }
+    let mut summary = out.trim_start().to_string();
+    if truncated {
+        while summary.len() + '…'.len_utf8() > MAX_SUMMARY_BYTES {
+            summary.pop();
         }
-        summary
+        summary.push('…');
     }
+    summary
 }
 
 fn validate_request(request: &ClipboardSetRequest) -> Result<(), ClipError> {
@@ -754,5 +1000,238 @@ mod tests {
             source_app: Some("test".to_string()),
         };
         assert_eq!(validate_request(&request), Err(ClipError::BadRequest));
+    }
+
+    #[test]
+    fn rejects_text_payload_above_bound() {
+        let request = ClipboardSetRequest {
+            kind: ClipboardKind::Text,
+            mime: "text/plain".to_string(),
+            payload: alloc::vec![b'a'; super::MAX_TEXT_BYTES + 1],
+            source_app: Some("test".to_string()),
+        };
+        assert_eq!(validate_request(&request), Err(ClipError::TooLarge));
+        let at_limit = ClipboardSetRequest {
+            payload: alloc::vec![b'a'; super::MAX_TEXT_BYTES],
+            ..request
+        };
+        assert_eq!(validate_request(&at_limit), Ok(()));
+    }
+
+    fn text_request(text: &str) -> ClipboardSetRequest {
+        ClipboardSetRequest {
+            kind: ClipboardKind::Text,
+            mime: "text/plain".to_string(),
+            payload: text.as_bytes().to_vec(),
+            source_app: Some("test".to_string()),
+        }
+    }
+
+    #[test]
+    fn history_restores_exact_text_and_rejects_stale_references() {
+        let mut state = super::ClipboardState::with_limit(2);
+        let text = "Latin فارسی العربية Cafe\u{301}\nsecond line";
+        let first = state.set_item(text_request(text), 10).unwrap().current_id;
+        let second = state.set_item(text_request("replacement"), 20).unwrap().current_id;
+
+        assert_eq!(
+            state.select_listed_item(first, Some(11)),
+            Err(ClipError::NotFound)
+        );
+        assert_eq!(state.current_id(), Some(second));
+        assert_eq!(state.select_listed_item(first, Some(10)), Ok(first));
+        assert_eq!(state.current().unwrap().payload, text.as_bytes());
+
+        state.set_item(text_request("third"), 30).unwrap();
+        assert_eq!(
+            state.select_listed_item(second, Some(20)),
+            Err(ClipError::NotFound)
+        );
+        state.clear_history();
+        assert_eq!(
+            state.select_listed_item(first, Some(10)),
+            Err(ClipError::NotFound)
+        );
+    }
+
+    #[test]
+    fn history_selection_resolves_colliding_ids_within_the_session() {
+        let session_a = super::SessionKey::new(1, 1).unwrap();
+        let session_b = super::SessionKey::new(2, 1).unwrap();
+        let mut table = super::SessionTable::new();
+        let a = table.ensure(session_a).unwrap();
+        let a_id = a.set_item(text_request("session A"), 10).unwrap().current_id;
+        let b = table.ensure(session_b).unwrap();
+        let b_id = b.set_item(text_request("session B"), 20).unwrap().current_id;
+
+        assert_eq!(a_id, b_id);
+        assert_eq!(
+            b.select_listed_item(a_id, Some(10)),
+            Err(ClipError::NotFound)
+        );
+        assert_eq!(b.select_by_id(a_id), Ok(b_id));
+        assert_eq!(b.current().unwrap().payload, b"session B");
+        assert_eq!(
+            table.get(session_a).unwrap().current().unwrap().payload,
+            b"session A"
+        );
+    }
+
+    #[test]
+    fn same_uid_sessions_are_independent() {
+        let mut table = super::SessionTable::new();
+        let a = super::SessionKey::new(7, 1).unwrap();
+        let b = super::SessionKey::new(8, 1).unwrap();
+        table.ensure(a).unwrap().set_item(text_request("alpha"), 1).unwrap();
+        table.ensure(b).unwrap().set_item(text_request("beta"), 2).unwrap();
+        assert_eq!(table.get(a).unwrap().current().unwrap().payload, b"alpha");
+        assert_eq!(table.get(b).unwrap().current().unwrap().payload, b"beta");
+    }
+
+    #[test]
+    fn missing_session_has_no_content() {
+        let mut table = super::SessionTable::new();
+        let a = super::SessionKey::new(7, 1).unwrap();
+        let other = super::SessionKey::new(9, 1).unwrap();
+        table.ensure(a).unwrap().set_item(text_request("alpha"), 1).unwrap();
+        assert!(table.get(other).is_none());
+    }
+
+    #[test]
+    fn session_key_rejects_zero_sentinel() {
+        assert!(super::SessionKey::new(0, 1).is_none());
+        assert!(super::SessionKey::new(1, 0).is_none());
+        assert!(super::SessionKey::new(1, 1).is_some());
+    }
+
+    #[test]
+    fn session_table_is_bounded_and_reclaims_terminated_sessions() {
+        let mut table = super::SessionTable::new();
+        for id in 1..=super::MAX_SESSIONS as u64 {
+            table.ensure(super::SessionKey::new(id, 1).unwrap()).unwrap();
+        }
+        assert_eq!(
+            table.ensure(super::SessionKey::new(999, 1).unwrap()).err(),
+            Some(ClipError::Exhausted)
+        );
+        let reclaimed = table.retain_live(|key| key.id != 3);
+        assert_eq!(reclaimed, 1);
+        assert!(table.get(super::SessionKey::new(3, 1).unwrap()).is_none());
+        assert!(table
+            .ensure(super::SessionKey::new(999, 1).unwrap())
+            .is_ok());
+    }
+
+    #[test]
+    fn per_session_history_is_bounded() {
+        let mut table = super::SessionTable::new();
+        let a = super::SessionKey::new(7, 1).unwrap();
+        {
+            let state = table.ensure(a).unwrap();
+            for index in 0..(super::SESSION_HISTORY_LIMIT + 3) {
+                state
+                    .set_item(text_request(&alloc::format!("item-{index}")), index as u64)
+                    .unwrap();
+            }
+            assert!(state.history().len() <= super::SESSION_HISTORY_LIMIT);
+        }
+        assert!(table.total_items() <= super::SESSION_HISTORY_LIMIT);
+    }
+
+    #[test]
+    fn reply_ledger_take_returns_and_clears_the_callers_token() {
+        let mut ledger = super::ReplyLedger::new();
+        let token = sunlight_ipc::CapabilityToken(0x11);
+        assert_eq!(ledger.record(41, token), None);
+        assert_eq!(ledger.tracked(), 1);
+        assert_eq!(ledger.take(41), Some(token));
+        assert_eq!(ledger.tracked(), 0);
+        assert_eq!(ledger.take(41), None);
+    }
+
+    #[test]
+    fn reply_ledger_record_replaces_the_same_callers_token() {
+        let mut ledger = super::ReplyLedger::new();
+        let first = sunlight_ipc::CapabilityToken(0x21);
+        let second = sunlight_ipc::CapabilityToken(0x22);
+        assert_eq!(ledger.record(41, first), None);
+        assert_eq!(ledger.record(41, second), Some(first));
+        assert_eq!(ledger.tracked(), 1);
+        assert_eq!(ledger.take(41), Some(second));
+    }
+
+    #[test]
+    fn reply_ledger_drains_only_dead_callers() {
+        let mut ledger = super::ReplyLedger::new();
+        let live = sunlight_ipc::CapabilityToken(0x31);
+        let dead = sunlight_ipc::CapabilityToken(0x32);
+        ledger.record(7, live);
+        ledger.record(8, dead);
+        let mut released = alloc::vec::Vec::new();
+        let drained = ledger.drain_dead(
+            |pid| pid == 7,
+            |token| released.push(token),
+        );
+        assert_eq!(drained, 1);
+        assert_eq!(released, alloc::vec![dead]);
+        assert_eq!(ledger.take(7), Some(live));
+        assert_eq!(ledger.take(8), None);
+    }
+
+    #[test]
+    fn reply_ledger_is_bounded_and_displaces_oldest() {
+        let mut ledger = super::ReplyLedger::new();
+        for index in 0..super::MAX_TRACKED_REPLIES {
+            assert_eq!(
+                ledger.record(index as u64, sunlight_ipc::CapabilityToken(index as u64 + 1)),
+                None
+            );
+        }
+        assert_eq!(ledger.tracked(), super::MAX_TRACKED_REPLIES);
+        let displaced = ledger.record(
+            super::MAX_TRACKED_REPLIES as u64,
+            sunlight_ipc::CapabilityToken(0x99),
+        );
+        assert_eq!(displaced, Some(sunlight_ipc::CapabilityToken(1)));
+        assert_eq!(ledger.tracked(), super::MAX_TRACKED_REPLIES);
+    }
+
+    /// A GET reply is encoded from a snapshot before the reply is delivered, so
+    /// a replacement SET handled later cannot mutate bytes already in flight.
+    #[test]
+    fn encoded_reply_snapshot_survives_later_replacement() {
+        let mut table = super::SessionTable::new();
+        let a = super::SessionKey::new(7, 1).unwrap();
+        let state = table.ensure(a).unwrap();
+        state.set_item(text_request("first"), 1).unwrap();
+        let snapshot = encode_item(state.current().unwrap());
+        state.set_item(text_request("second"), 2).unwrap();
+        assert_eq!(decode_item(&snapshot).unwrap().payload, b"first");
+        assert_eq!(table.get(a).unwrap().current().unwrap().payload, b"second");
+    }
+
+    /// A revoked session's state is dropped before the next request can read
+    /// it, and the freed slot is reusable by a later session.
+    #[test]
+    fn revoked_session_is_unobservable_and_slot_is_reused() {
+        let mut table = super::SessionTable::new();
+        let a = super::SessionKey::new(7, 1).unwrap();
+        table.ensure(a).unwrap().set_item(text_request("secret"), 1).unwrap();
+        assert_eq!(table.retain_live(|key| key != a), 1);
+        assert!(table.get(a).is_none());
+        let b = super::SessionKey::new(8, 1).unwrap();
+        table.ensure(b).unwrap().set_item(text_request("fresh"), 2).unwrap();
+        assert_eq!(table.get(b).unwrap().current().unwrap().payload, b"fresh");
+    }
+
+    /// A SET copies the caller's request bytes out before replying, so the
+    /// caller terminating (or reusing its page) after the copy cannot corrupt
+    /// the stored item.
+    #[test]
+    fn set_request_bytes_are_copied_out_of_the_caller_page() {
+        let mut wire = encode_set_request(&text_request("alpha"));
+        let request = decode_set_request(&wire).unwrap();
+        wire.fill(0);
+        assert_eq!(request.payload, b"alpha");
     }
 }

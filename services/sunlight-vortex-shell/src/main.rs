@@ -8630,6 +8630,23 @@ impl App for VortexShell {
             }
         }
 
+        if matches!(
+            event,
+            Event::KeyPress {
+                keycode: 0x2F, // KEY_V
+                pressed: true,
+                ctrl: false,
+                alt: false,
+                super_key: true,
+                ..
+            }
+        ) {
+            if libc::spawn(b"/bin/sunlight-clipman", &[b"sunlight-clipman"], None).is_err() {
+                debug_log("[VORTEX] failed to launch Clipman\n");
+            }
+            return false;
+        }
+
         // This is the shell half of the single search action. The compositor
         // forwards Super+K globally and Ctrl+K only when no application owns
         // keyboard focus (see sunlight-display's documented routing limit).

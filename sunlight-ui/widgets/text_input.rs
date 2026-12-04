@@ -587,9 +587,26 @@ impl<'a, const N: usize> TextInput<'a, N> {
     fn paste(&mut self) -> bool {
         #[cfg(feature = "app")]
         {
-            if let Ok(text) = crate::clipboard::get_text() {
-                return self.replace_selection(&text);
+            let mut page = [0u8; crate::clipboard::MAX_ITEM_BYTES];
+            crate::clipboard::trace(format_args!("[CLIP] widget paste entry\n"));
+            if let Ok(text) = crate::clipboard::get_text_into(&mut page) {
+                let mut fnv = 0xcbf2_9ce4_8422_2325u64;
+                for &byte in text.as_bytes() {
+                    fnv ^= byte as u64;
+                    fnv = fnv.wrapping_mul(0x0000_0100_0000_01b3);
+                }
+                crate::clipboard::trace(format_args!(
+                    "[CLIP] widget paste text fnv={fnv:#018x} bytes={}\n",
+                    text.len()
+                ));
+                let inserted = self.replace_selection(text);
+                crate::clipboard::trace(format_args!(
+                    "[CLIP] widget paste insert inserted={inserted} len={}\n",
+                    self.len
+                ));
+                return inserted;
             }
+            crate::clipboard::trace(format_args!("[CLIP] widget paste no text\n"));
         }
         false
     }
@@ -609,11 +626,13 @@ impl<'a, const N: usize> TextInput<'a, N> {
     }
 
     fn replace_selection(&mut self, text: &str) -> bool {
-        #[cfg(feature = "rich-label")]
-        if self.advanced
-            && text
-                .chars()
-                .any(|ch| ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}'))
+        // TextInput is single-line. Ordinary key input already drops control
+        // characters; a paste of multiline or control-bearing clipboard text
+        // must follow the same policy instead of inserting an uneditable
+        // newline into the field.
+        if text
+            .chars()
+            .any(|ch| ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}'))
         {
             return false;
         }
@@ -899,6 +918,54 @@ mod tests {
             false,
         )));
         assert_eq!(input.value(), "");
+    }
+
+    #[test]
+    fn single_line_rejects_multiline_paste() {
+        let mut input = TextInput::<64>::new(Rect::new(0, 0, 100, 24));
+        input.set_text("abc");
+        assert!(!input.replace_selection("line1\nline2"));
+        assert_eq!(input.value(), "abc");
+        assert!(input.replace_selection("line1"));
+        assert_eq!(input.value(), "abcline1");
+    }
+
+    #[cfg(feature = "rich-label")]
+    #[test]
+    fn advanced_single_line_rejects_multiline_paste() {
+        let mut input = TextInput::<64>::new(Rect::new(0, 0, 100, 24));
+        input.advanced = true;
+        input.set_text("abc");
+        assert!(!input.replace_selection("line1\nline2"));
+        assert_eq!(input.value(), "abc");
+        assert!(input.replace_selection("line1"));
+        assert_eq!(input.value(), "abcline1");
+    }
+
+    #[cfg(feature = "rich-label")]
+    #[test]
+    fn advanced_paste_preserves_mixed_script_and_combining_marks() {
+        let mut input = TextInput::<128>::new(Rect::new(0, 0, 100, 24));
+        input.advanced = true;
+        input.set_text("A");
+        // Persian letters, a Latin letter and a combining acute accent must be
+        // stored as the exact logical UTF-8 sequence, not normalized or split.
+        let mixed = "سلام e\u{0301}";
+        assert!(input.replace_selection(mixed));
+        assert_eq!(input.value(), "Aسلام e\u{0301}");
+        assert_eq!(input.value().as_bytes(), "Aسلام e\u{0301}".as_bytes());
+        assert!(input.value().contains('\u{0301}'));
+    }
+
+    #[cfg(feature = "rich-label")]
+    #[test]
+    fn advanced_paste_replaces_the_selection() {
+        let mut input = TextInput::<64>::new(Rect::new(0, 0, 100, 24));
+        input.advanced = true;
+        input.set_text("abc");
+        assert!(input.select_all());
+        assert!(input.replace_selection("سلام"));
+        assert_eq!(input.value(), "سلام");
     }
 
     #[test]

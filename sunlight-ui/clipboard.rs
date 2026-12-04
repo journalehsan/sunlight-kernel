@@ -2,8 +2,8 @@
 
 use alloc::{string::String, vec::Vec};
 use sunlight_ipc::{
-    ipc_call, nameserver_lookup_timeout, shm_alloc, shm_free, shm_map, CapabilityToken, ClipMsg,
-    IpcMsg, SHM_PAGE,
+    debug_log, ipc_call, ipc_call_timeout, nameserver_lookup_timeout, shm_alloc, shm_free, shm_map,
+    CapabilityToken, ClipMsg, IpcMsg, SHM_PAGE,
 };
 
 const WIRE_MAGIC_SET: u32 = 0x4353_4554;
@@ -15,6 +15,41 @@ const MIME_FILES: &[u8] = b"x-sunlight/file-list";
 const MIME_CUT: &[u8] = b"x-sunlight/file-list;operation=cut";
 const MIME_TEXT: &[u8] = b"text/plain";
 const DEFAULT_SOURCE: &[u8] = b"sunlight-ui";
+
+/// Upper bound for one encoded clipboard item, including its header.
+pub const MAX_ITEM_BYTES: usize = SHM_PAGE;
+
+struct TraceBuf {
+    buf: [u8; 192],
+    len: usize,
+}
+
+impl core::fmt::Write for TraceBuf {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let room = self.buf.len().saturating_sub(self.len);
+        let take = text.len().min(room);
+        self.buf[self.len..self.len + take].copy_from_slice(&text.as_bytes()[..take]);
+        self.len += take;
+        Ok(())
+    }
+}
+
+impl TraceBuf {
+    fn as_str(&self) -> &str {
+        core::str::from_utf8(&self.buf[..self.len]).unwrap_or("")
+    }
+}
+
+/// Emit one bounded clipboard trace line. Clipboard operations are rare, so
+/// this stays enabled for interactive evidence without flooding the log.
+pub fn trace(args: core::fmt::Arguments) {
+    let mut out = TraceBuf {
+        buf: [0u8; 192],
+        len: 0,
+    };
+    let _ = core::fmt::Write::write_fmt(&mut out, args);
+    debug_log(out.as_str());
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipboardError {
@@ -107,36 +142,112 @@ pub fn get_text() -> Result<String, ClipboardError> {
     Ok(String::from(text))
 }
 
+/// Read the current text item into caller-owned storage.
+///
+/// The text widgets are fixed-capacity and some applications install a
+/// deliberately non-allocating global allocator. This entry point keeps the
+/// paste path allocation-free while preserving the same wire decoding and
+/// correlation as [`get_text`].
+pub fn get_text_into<'a>(buf: &'a mut [u8]) -> Result<&'a str, ClipboardError> {
+    let len = get_item_into(buf)?;
+    let payload = parse_text_item(&buf[..len])?;
+    let text = core::str::from_utf8(payload).map_err(|_| ClipboardError::Invalid)?;
+    trace(format_args!("[CLIP] decode ok len={}\n", text.len()));
+    Ok(text)
+}
+
 fn get_item() -> Result<Vec<u8>, ClipboardError> {
-    let cap = ensure_service().ok_or(ClipboardError::Unavailable)?;
-    let reply = ipc_call(cap, IpcMsg::with_label(ClipMsg::GET_CLIPBOARD));
-    if reply.label == ClipMsg::ERROR {
-        return Err(from_service_error(reply.words[0]));
-    }
+    let mut page = [0u8; SHM_PAGE];
+    let len = get_item_into(&mut page)?;
+    Ok(page[..len].to_vec())
+}
 
-    let len = reply.words[1] as usize;
-    let token = reply.caps[0];
-    if len == 0 || token == CapabilityToken::INVALID {
-        return Err(ClipboardError::Empty);
-    }
-    if len > SHM_PAGE {
-        let _ = shm_free(token);
-        return Err(ClipboardError::Invalid);
-    }
-
-    let ptr = match shm_map(token) {
-        Ok(ptr) => ptr,
-        Err(_) => {
-            let _ = shm_free(token);
-            return Err(ClipboardError::Invalid);
+fn get_item_into(buf: &mut [u8]) -> Result<usize, ClipboardError> {
+    let pid = sunlight_ipc::getpid();
+    let cap = match ensure_service() {
+        Some(cap) => cap,
+        None => {
+            trace(format_args!("[CLIP] pid={pid} lookup clipd failed\n"));
+            return Err(ClipboardError::Unavailable);
         }
     };
-    let mut page = [0u8; SHM_PAGE];
-    unsafe {
-        core::ptr::copy_nonoverlapping(ptr, page.as_mut_ptr(), len);
+    trace(format_args!("[CLIP] pid={pid} lookup clipd ok\n"));
+    trace(format_args!(
+        "[CLIP] pid={pid} GET dispatch label={:#x}\n",
+        ClipMsg::GET_CLIPBOARD
+    ));
+    let reply = ipc_call(cap, IpcMsg::with_label(ClipMsg::GET_CLIPBOARD));
+    trace(format_args!(
+        "[CLIP] pid={pid} GET reply label={:#x} id={} len={} caps={}\n",
+        reply.label, reply.words[0], reply.words[1], reply.cap_count
+    ));
+    match copy_reply_into(&reply, buf)? {
+        0 => Err(ClipboardError::Empty),
+        len => Ok(len),
     }
-    let _ = shm_free(token);
-    Ok(page[..len].to_vec())
+}
+
+/// Read the session's encoded history summaries into caller-owned storage.
+/// The summary wire format is shared with the clipboard CLI.
+pub fn list_history_into(buf: &mut [u8]) -> Result<usize, ClipboardError> {
+    let reply = history_call(IpcMsg::with_label(ClipMsg::LIST_CLIPBOARD_HISTORY))?;
+    copy_reply_into(&reply, buf)
+}
+
+/// Restore the same history entry that was listed, even if the service restarted
+/// and reused its numeric ID. Clipd still resolves it inside the caller's session.
+pub fn select_history_item(id: u32, created_at_ms: u64) -> Result<(), ClipboardError> {
+    let reply = history_call(
+        IpcMsg::with_label(ClipMsg::SELECT_CLIPBOARD_HISTORY_ITEM)
+            .word(0, ClipMsg::SELECT_BY_ID)
+            .word(1, u64::from(id))
+            .word(2, created_at_ms),
+    )?;
+    copy_reply_into(&reply, &mut []).map(|_| ())
+}
+
+fn history_call(msg: IpcMsg) -> Result<IpcMsg, ClipboardError> {
+    let cap = ensure_service().ok_or(ClipboardError::Unavailable)?;
+    let reply = ipc_call_timeout(cap, msg, 500).map_err(|_| ClipboardError::Unavailable)?;
+    trace(format_args!(
+        "[CLIP] pid={} history request={:#x} reply={:#x} w0={} w1={} caps={}\n",
+        sunlight_ipc::getpid(),
+        msg.label,
+        reply.label,
+        reply.words[0],
+        reply.words[1],
+        reply.cap_count
+    ));
+    Ok(reply)
+}
+
+fn copy_reply_into(reply: &IpcMsg, buf: &mut [u8]) -> Result<usize, ClipboardError> {
+    let token = reply.caps[0];
+    let result = match reply.label {
+        ClipMsg::ERROR => Err(from_service_error(reply.words[0])),
+        ClipMsg::REPLY => {
+            let len = reply.words[1] as usize;
+            if len > buf.len().min(SHM_PAGE) {
+                Err(ClipboardError::TooLarge)
+            } else if len == 0 {
+                Ok(0)
+            } else if reply.cap_count == 0 || token == CapabilityToken::INVALID {
+                Err(ClipboardError::Invalid)
+            } else {
+                shm_map(token)
+                    .map_err(|_| ClipboardError::Invalid)
+                    .map(|ptr| {
+                        unsafe { core::ptr::copy_nonoverlapping(ptr, buf.as_mut_ptr(), len) };
+                        len
+                    })
+            }
+        }
+        _ => Err(ClipboardError::Unavailable),
+    };
+    if token != CapabilityToken::INVALID {
+        let _ = shm_free(token);
+    }
+    result
 }
 
 /// File-list payloads remain NUL-separated UTF-8 paths, compatible with sunlight-clip.
@@ -253,7 +364,8 @@ fn parse_files_item(bytes: &[u8]) -> Result<FileClipboard, ClipboardError> {
 
 /// Return whether the current clipboard item can be pasted as text.
 pub fn text_available() -> bool {
-    get_text().is_ok()
+    let mut page = [0u8; SHM_PAGE];
+    get_text_into(&mut page).is_ok()
 }
 
 fn parse_text_item(bytes: &[u8]) -> Result<&[u8], ClipboardError> {

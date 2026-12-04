@@ -26,6 +26,7 @@ fn process(pid: usize) -> Process {
         trusted_zram_diagnostic: false,
         trusted_pty_service: false,
         trusted_kv_service: false,
+        trusted_clipboard_service: false,
         trusted_account_broker: false,
         trusted_wiseowl_braind: false,
 
@@ -879,6 +880,7 @@ fn authenticated_root_child_cannot_retain_system_service_policy() {
     p.trusted_zram_diagnostic = true;
     p.trusted_pty_service = true;
     p.trusted_kv_service = true;
+    p.trusted_clipboard_service = true;
     p.trusted_account_broker = true;
     p.trusted_wiseowl_braind = true;
     p.restrict_account_member_roles();
@@ -887,5 +889,16 @@ fn authenticated_root_child_cannot_retain_system_service_policy() {
     assert_eq!(p.service_identity, 0);
     assert!(!p.trusted_auth_broker && !p.trusted_session_service && !p.trusted_display_service
         && !p.trusted_swap_admin_service && !p.trusted_zram_diagnostic && !p.trusted_pty_service
-        && !p.trusted_kv_service && !p.trusted_account_broker && !p.trusted_wiseowl_braind);
+        && !p.trusted_kv_service && !p.trusted_clipboard_service
+        && !p.trusted_account_broker && !p.trusted_wiseowl_braind);
+}
+
+/// A replacement image must not keep the clipboard credential authority merely
+/// because the process (or its PID) previously carried it.
+#[test]
+fn exec_image_withdrawal_clears_clipboard_marker() {
+    let mut p = process(7);
+    p.trusted_clipboard_service = true;
+    p.withdraw_exec_image_roles();
+    assert!(!p.trusted_clipboard_service);
 }

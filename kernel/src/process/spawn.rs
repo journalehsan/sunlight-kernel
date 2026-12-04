@@ -93,6 +93,13 @@ pub fn is_trusted_kv_service_path(path: &str) -> bool {
     matches!(path, "/sbin/sunlight-kv" | "/usr/sbin/sunlight-kv")
 }
 
+/// Set only for the exact embedded clipboard daemon image. It may resolve the
+/// kernel-authenticated session binding of its IPC callers through the narrow
+/// clipboard credential syscall, mirroring `is_trusted_kv_service_path`.
+pub fn is_trusted_clipboard_service_path(path: &str) -> bool {
+    matches!(path, "/sbin/sunlight-clipd" | "/usr/sbin/sunlight-clipd")
+}
+
 /// Kernel-provenance service identity key for a trusted embedded daemon path.
 ///
 /// Returns the canonical service key ([`sunlight_ipc::name_to_u64`] of the
@@ -104,6 +111,9 @@ pub fn trusted_service_identity_for_path(path: &str) -> u64 {
     match path {
         "/sbin/sunlight-kbd" | "/usr/sbin/sunlight-kbd" => sunlight_ipc::service_identity::KEYBOARD,
         "/sbin/sunlight-kv" | "/usr/sbin/sunlight-kv" => sunlight_ipc::service_identity::KV,
+        "/sbin/sunlight-clipd" | "/usr/sbin/sunlight-clipd" => {
+            sunlight_ipc::service_identity::CLIPBOARD
+        }
         "/sbin/sunlight-tls" | "/usr/sbin/sunlight-tls" => sunlight_ipc::service_identity::TLS,
         "/sbin/uac_service" | "/usr/sbin/uac_service" => {
             sunlight_ipc::service_identity::AUTH_BROKER
@@ -258,6 +268,7 @@ fn exec_into_process_inner(
     let old_trusted_zram_diagnostic = process.trusted_zram_diagnostic;
     let old_trusted_pty_service = process.trusted_pty_service;
     let old_trusted_kv_service = process.trusted_kv_service;
+    let old_trusted_clipboard_service = process.trusted_clipboard_service;
     let old_trusted_session_service = process.trusted_session_service;
     let old_trusted_wiseowl_braind = process.trusted_wiseowl_braind;
     let old_trusted_wiseowl_console = process.trusted_wiseowl_console;
@@ -272,6 +283,7 @@ fn exec_into_process_inner(
     process.trusted_zram_diagnostic = false;
     process.trusted_pty_service = false;
     process.trusted_kv_service = false;
+    process.trusted_clipboard_service = false;
     process.service_identity = 0;
     process.trusted_session_service = false;
     process.trusted_wiseowl_braind = false;
@@ -340,6 +352,7 @@ fn exec_into_process_inner(
             process.trusted_zram_diagnostic = old_trusted_zram_diagnostic;
             process.trusted_pty_service = old_trusted_pty_service;
             process.trusted_kv_service = old_trusted_kv_service;
+            process.trusted_clipboard_service = old_trusted_clipboard_service;
             process.trusted_session_service = old_trusted_session_service;
             process.trusted_wiseowl_braind = old_trusted_wiseowl_braind;
             process.trusted_wiseowl_console = old_trusted_wiseowl_console;
@@ -1867,6 +1880,7 @@ pub(crate) fn prepare_capability_child(
     // The KV credential syscall observes every caller's UID, so the marker is
     // granted only to a root-launched embedded sunlight-kv image.
     process.trusted_kv_service = uid == 0 && is_trusted_kv_service_path(path);
+    process.trusted_clipboard_service = uid == 0 && is_trusted_clipboard_service_path(path);
     process.trusted_session_service = is_trusted_session_service_path(path);
     process.service_identity = if uid == 0 {
         trusted_service_identity_for_path(path)

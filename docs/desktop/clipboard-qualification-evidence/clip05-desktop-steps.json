@@ -1,0 +1,17 @@
+[
+  {
+    "name": "the same Clipman process refreshed after focus returned",
+    "ok": true,
+    "detail": "pid=41"
+  },
+  {
+    "name": "restoration and subsequent keyboard input",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "QEMU exit",
+    "ok": true,
+    "detail": "code=0"
+  }
+]

@@ -36,9 +36,35 @@ unsafe impl core::alloc::GlobalAlloc for NoAlloc {
 #[global_allocator]
 static ALLOC: NoAlloc = NoAlloc;
 
+struct LogBuf {
+    buf: [u8; 192],
+    len: usize,
+}
+
+impl core::fmt::Write for LogBuf {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let room = self.buf.len().saturating_sub(self.len);
+        let take = text.len().min(room);
+        self.buf[self.len..self.len + take].copy_from_slice(&text.as_bytes()[..take]);
+        self.len += take;
+        Ok(())
+    }
+}
+
+fn trace(args: core::fmt::Arguments) {
+    let mut out = LogBuf {
+        buf: [0u8; 192],
+        len: 0,
+    };
+    let _ = core::fmt::Write::write_fmt(&mut out, args);
+    if let Ok(text) = core::str::from_utf8(&out.buf[..out.len]) {
+        debug_log(text);
+    }
+}
+
 #[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
-    debug_log("[RUNNER] panic\n");
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    trace(format_args!("[RUNNER] panic: {info}\n"));
     loop {
         process_yield();
     }
@@ -233,8 +259,21 @@ impl App for RunnerApp {
     }
 
     fn update(&mut self, event: Event) -> bool {
+        match event {
+            Event::Key(ch) => trace(format_args!("[RUN] event Key ch=U+{:04X}\n", ch as u32)),
+            Event::KeyPress {
+                keycode,
+                pressed,
+                ctrl,
+                ..
+            } => trace(format_args!(
+                "[RUN] event KeyPress keycode={keycode:#04x} pressed={pressed} ctrl={ctrl}\n"
+            )),
+            _ => {}
+        }
         let (_, _, _, browse_rect, _, run_rect, cancel_rect) = self.layout();
         if self.open.update(event) || self.elevated.update(event) {
+            trace(format_args!("[RUN] update redraw\n"));
             return true;
         }
 

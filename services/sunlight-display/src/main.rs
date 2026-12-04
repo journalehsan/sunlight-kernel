@@ -168,23 +168,8 @@ fn find_window_by_title_prefix(state: &CompositorState, prefix: &[u8]) -> Option
     })
 }
 
-fn launch_clipman(state: &mut CompositorState) {
-    if libc::spawn(b"/bin/sunlight-clipman", &[b"sunlight-clipman"], None).is_err() {
-        debug_log("[DISPLAY] failed to launch clipman\n");
-        push_notification(
-            state,
-            NotificationKind::Error,
-            String::from("Launch failed"),
-            String::from("Could not start /bin/sunlight-clipman"),
-            NOTIFICATION_TIMEOUT_MS,
-        );
-        mark_dirty_full(state);
-        redraw_scene(state);
-    }
-}
-
 fn toggle_clipman(state: &mut CompositorState) {
-    if let Some((idx, win_id)) = find_window_by_title_prefix(state, b"Sunlight Cl") {
+    if let Some((idx, win_id)) = find_window_by_title_prefix(state, b"Sunlight Clipman") {
         if focused_window_id(state) == Some(win_id) {
             if close_window(state, win_id, None) {
                 mark_dirty_full(state);
@@ -198,7 +183,7 @@ fn toggle_clipman(state: &mut CompositorState) {
         let _ = activate_window(state, win_id);
         return;
     }
-    launch_clipman(state);
+    queue_desktop_shortcut(state, KEY_V, false, true);
 }
 
 fn launch_emoji_picker(state: &mut CompositorState) {
@@ -2088,15 +2073,32 @@ fn has_desktop_window(state: &CompositorState) -> bool {
 /// protocol gains handled/unhandled propagation. The queued event omits ASCII
 /// so shell input sees a shortcut `KeyPress`, not text for the palette input.
 fn queue_desktop_search_shortcut(state: &mut CompositorState, ctrl: bool, super_key: bool) -> bool {
+    queue_desktop_shortcut(state, KEY_K, ctrl, super_key)
+}
+
+// The authenticated desktop shell inherits its session when launching apps.
+fn queue_desktop_shortcut(
+    state: &mut CompositorState,
+    keycode: u8,
+    ctrl: bool,
+    super_key: bool,
+) -> bool {
     let Some(desktop) = state
         .windows
         .iter_mut()
-        .find(|win| win.config.window_type == WindowType::Desktop)
+        .find(|win| {
+            win.config.window_type == WindowType::Desktop
+                && (keycode != KEY_V
+                    || sunlight_ipc::validate_session_caller(
+                        win.owner_pid,
+                        sunlight_ipc::SESSION_CALLER_VORTEX_SHELL,
+                    ))
+        })
     else {
         return false;
     };
     desktop.pending_keys.push(sunlight_ipc::pack_key_event(
-        KEY_K, true, false, ctrl, false, super_key, None,
+        keycode, true, false, ctrl, false, super_key, None,
     ));
     true
 }
@@ -2875,7 +2877,7 @@ fn modifier_key(code: u8) -> bool {
 }
 
 fn queue_application_key(state: &mut CompositorState, packed: u64, was_down: bool) {
-    let (code, pressed, _, _, _, _, _) = sunlight_ipc::unpack_key_event(packed);
+    let (code, pressed, shift, ctrl, alt, super_key, _) = sunlight_ipc::unpack_key_event(packed);
     let slot = key_slot(code, packed);
     if !pressed {
         state.keyboard.key_owner[slot] = None;
@@ -2884,6 +2886,10 @@ fn queue_application_key(state: &mut CompositorState, packed: u64, was_down: boo
         let win = &mut state.windows[index];
         if pressed && !was_down {
             state.keyboard.key_owner[slot] = Some(win.id);
+            debug_log(&alloc::format!(
+                "[DISPLAY] key win={} keycode={code:#04x} ctrl={ctrl} alt={alt} super={super_key} shift={shift}\n",
+                win.id
+            ));
         }
         win.pending_keys.push(packed);
     }
@@ -9730,7 +9736,7 @@ pub extern "C" fn _start() -> ! {
                 } else if pressed && !was_down && super_down && keycode == KEY_R {
                     launch_runner(&mut state);
                     consumed = true;
-                } else if pressed && !was_down && super_down && keycode == KEY_V {
+                } else if state.session_active && pressed && !was_down && super_down && keycode == KEY_V {
                     toggle_clipman(&mut state);
                     consumed = true;
                 } else if pressed && !was_down && (super_down || ctrl_down) && keycode == KEY_PERIOD

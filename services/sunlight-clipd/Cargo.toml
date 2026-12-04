@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-clipd"
-version = "0.2.10064-alpha.2"
+version = "0.2.10123-alpha.2"
+
 
 
 
@@ -492,4 +493,54 @@ test = false
 [[bin]]
 name = "clip-retrieve"
 path = "qualification/retrieve.rs"
+test = false
+
+[[bin]]
+name = "clip-publish-line"
+path = "qualification/publish_line.rs"
+test = false
+
+[[bin]]
+name = "clip-publish-big"
+path = "qualification/publish_big.rs"
+test = false
+
+[[bin]]
+name = "clip-retrieve-text"
+path = "qualification/retrieve_text.rs"
+test = false
+
+[[bin]]
+name = "clip-retrieve-line"
+path = "qualification/retrieve_line.rs"
+test = false
+
+[[bin]]
+name = "clip-session-a"
+path = "qualification/session_a.rs"
+test = false
+
+[[bin]]
+name = "clip-session-a-check"
+path = "qualification/session_a_check.rs"
+test = false
+
+[[bin]]
+name = "clip-session-b"
+path = "qualification/session_b.rs"
+test = false
+
+[[bin]]
+name = "clip-session-c"
+path = "qualification/session_c.rs"
+test = false
+
+[[bin]]
+name = "clip-session-kill"
+path = "qualification/session_kill.rs"
+test = false
+
+[[bin]]
+name = "clip-session-orphan"
+path = "qualification/session_orphan.rs"
 test = false
