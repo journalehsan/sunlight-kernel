@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Exercise the diagnostic ISO through native QEMU USB and PS/2 input devices."""
+
+import argparse
+import concurrent.futures
+import json
+from pathlib import Path
+import re
+import select
+import shutil
+import subprocess
+import time
+
+import test_partitioned_storage as fixtures
+from voice_recorder_qmp import Qmp
+
+
+class QmpPipe(Qmp):
+    """Use QEMU's standard I/O monitor, with serial on its own log file."""
+
+    def __init__(self, process):
+        self.process = process
+        self.stream = self
+        json.loads(self.readline())
+        self.call("qmp_capabilities")
+
+    def write(self, data):
+        self.process.stdin.write(data)
+
+    def readline(self):
+        if not select.select([self.process.stdout], [], [], 10)[0]:
+            raise TimeoutError("QMP response deadline")
+        return self.process.stdout.readline()
+
+
+def run(iso, out, cpus, topology, image):
+    work = out / f"{cpus}cpu-{topology}"
+    work.mkdir(parents=True, exist_ok=True)
+    serial = work / "serial.log"
+    serial.write_text("")
+    has_mouse = topology != "storage"
+    has_storage = topology != "mouse"
+    boot_mouse = topology == "combined"
+    args = [
+        "qemu-system-x86_64", "-cdrom", str(iso), "-boot", "d", "-m", "1536",
+        "-smp", str(cpus), "-display", "none", "-serial", f"file:{serial}",
+        "-device", "virtio-rng-pci,disable-modern=on",
+        "-qmp", "stdio", "-no-reboot",
+    ]
+    if has_mouse:
+        args += ["-device", "qemu-xhci,id=hid"]
+        if boot_mouse:
+            args += ["-device", "usb-mouse,bus=hid.0,port=2,id=mouse"]
+    if has_storage:
+        local_image = work / "storage.img"
+        shutil.copyfile(image, local_image)
+        args += [
+            "-device", "qemu-xhci,id=storage,p2=1,p3=0",
+            "-drive", f"id=fixture,file={local_image},if=none,format=raw",
+            "-device", "usb-storage,bus=storage.0,port=1,drive=fixture",
+        ]
+    (work / "command.json").write_text(json.dumps(args, indent=2) + "\n")
+    with (work / "qemu.log").open("w") as log, subprocess.Popen(
+        args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, bufsize=0
+    ) as guest:
+        def read():
+            return serial.read_text(errors="replace")
+
+        def wait(pattern, start=0, timeout=90):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline and guest.poll() is None:
+                records = read()
+                if "panicked at" in records or "[FAULT]" in records:
+                    raise RuntimeError(f"Guest fault in {serial}")
+                match = re.search(pattern, records[start:])
+                if match:
+                    return match
+                time.sleep(.15)
+            if guest.poll() is not None:
+                raise RuntimeError(f"QEMU exited early while waiting for {pattern!r}. See {work / 'qemu.log'}")
+            raise RuntimeError(f"Timed out on {pattern!r} in {serial}")
+
+        try:
+            wait(r"\[TTY\]  Login screen ready")
+            if has_storage:
+                wait(r"\[USB-MSC\] registered USB-backed disk")
+            if boot_mouse:
+                wait(r"\[USB-MOUSE\] boot mouse ready")
+            qmp = QmpPipe(guest)
+            time.sleep(3)
+            qmp.key("ret")
+            qmp.type("root\n")
+            wait(r"\[SESSION\] switched to F2 GraphicalDesktop")
+            print(f"{cpus} vCPU {topology} desktop ready", flush=True)
+
+            if has_mouse:
+                if not boot_mouse:
+                    start = len(read())
+                    qmp.call("device_add", {"driver": "usb-mouse", "id": "mouse",
+                                            "bus": "hid.0", "port": "2"})
+                    wait(r"\[USB-MOUSE\] boot mouse ready", start)
+
+                def input_event(kind, **data):
+                    qmp.call("input-send-event", {"events": [{"type": kind, "data": data}]})
+
+                def choose_mouse(name):
+                    devices = qmp.call("query-mice")
+                    for mouse in devices:
+                        if mouse["name"] == name:
+                            qmp.call("human-monitor-command", {
+                                "command-line": f"mouse_set {mouse['index']}",
+                            })
+                            return
+                    raise RuntimeError(f"{name} missing from QEMU mouse list {devices!r}")
+
+                def edge(button, down, mask):
+                    start = len(read())
+                    input_event("btn", button=button, down=down)
+                    pattern = "BUTTON_DOWN" if down else "BUTTON_UP"
+                    wait(rf"\[COMPOSITOR\][^\n]*{pattern}={mask}\b", start, timeout=12)
+
+                choose_mouse("QEMU HID Mouse")
+                input_event("rel", axis="x", value=15)
+                time.sleep(1)
+                for button, mask in [("left", "0x1"), ("right", "0x2"), ("middle", "0x4"), ("left", "0x1")]:
+                    edge(button, True, mask)
+                    edge(button, False, mask)
+
+                # Interleave two hardware sources while the USB mouse holds left.
+                edge("left", True, "0x1")
+                input_event("rel", axis="x", value=35)
+                time.sleep(.25)
+                choose_mouse("QEMU PS/2 Mouse")
+                edge("right", True, "0x2")
+                edge("right", False, "0x2")
+                start = len(read())
+                qmp.call("device_del", {"id": "mouse"})
+                wait(r"\[USB-MOUSE\] boot mouse detached", start)
+                wait(r"\[COMPOSITOR\][^\n]*BUTTON_UP=0x1\b", start)
+                qmp.call("device_add", {"driver": "usb-mouse", "id": "mouse2", "bus": "hid.0", "port": "2"})
+                wait(r"\[USB-MOUSE\] boot mouse ready", start)
+                choose_mouse("QEMU HID Mouse")
+                edge("left", True, "0x1")
+                edge("left", False, "0x1")
+                print(f"{cpus} vCPU {topology} USB edges and hotplug passed", flush=True)
+
+            qmp.key("ctrl", "f1")
+            wait(r"\[SESSION\] switched to F1 TTY/Login")
+            qmp.type("root")
+            qmp.key("tab")
+            qmp.key("spc")
+            qmp.key("ret")
+            wait(r"\[TTY\]  Built-in shell ready")
+            qmp.type("shutdown")
+            try:
+                qmp.call("input-send-event", {"events": [{
+                    "type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "ret"}},
+                }]})
+            except (OSError, json.JSONDecodeError):
+                # ACPI S5 can close QMP before the command reply arrives.
+                pass
+            if guest.wait(timeout=45) != 0:
+                raise RuntimeError(f"Guest shutdown failed in {serial}")
+            if "[ACPI] Writing S5 " not in read():
+                raise RuntimeError(f"No native shutdown marker in {serial}")
+            if has_storage and "[VFS-SHUTDOWN] settlement confirmed before ACPI S5" not in read():
+                raise RuntimeError(f"No storage settlement marker in {serial}")
+            print(f"PASS {cpus} vCPU {topology}", flush=True)
+        finally:
+            if guest.poll() is None:
+                guest.terminate()
+                guest.wait(timeout=15)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("iso", type=Path)
+    parser.add_argument("--out", type=Path, default=Path("target/hw-input-01-native"))
+    parser.add_argument("--cpus", type=int, nargs="+", default=[1, 2, 4])
+    parser.add_argument("--topology", choices=("mouse", "storage", "combined"),
+                        nargs="+", default=["mouse", "storage", "combined"])
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    fixtures.OUT = args.out.resolve()
+    image = None
+    if any(topology != "mouse" for topology in args.topology):
+        _, image, _, _ = next(fixtures.fixtures())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        cases = [(cpus, topology, pool.submit(run, args.iso.resolve(), fixtures.OUT, cpus, topology, image))
+                 for cpus in args.cpus for topology in args.topology]
+        failed = False
+        for cpus, topology, result in cases:
+            try:
+                result.result()
+            except Exception as error:
+                failed = True
+                print(f"FAIL {cpus} vCPU {topology} {error}", flush=True)
+    raise SystemExit(failed)
+
+
+if __name__ == "__main__":
+    main()

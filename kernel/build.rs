@@ -13,6 +13,7 @@ struct EmbeddedBinary<'a> {
 
 fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT18_CENSUS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT27");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT27_CASE");
@@ -1507,7 +1508,11 @@ fn main() {
             continue;
         }
         let path = release_dir.join(bin.output);
-        if matches!(bin.output, "sunlight-display" | "sunlight-sessiond" | "wayland") {
+        if matches!(
+            bin.output,
+            "sunlight-display" | "sunlight-sessiond" | "wayland"
+                | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlight-tty-server" | "deviced"
+        ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
             build_package(workspace_root, &scratch_target_dir, &release_dir, bin);
             continue;
@@ -1625,6 +1630,18 @@ fn build_package(
         .arg("--package")
         .arg(bin.package)
         .args(bin.args);
+
+    if env::var("SUNLIGHT_INPUT_DIAGNOSTICS").as_deref() == Ok("1") {
+        match bin.package {
+            "sunlight-display" | "sunlight-mouse" | "sunlight-tty-server" => {
+                cmd.args(["--features", "input-diagnostics"]);
+            }
+            "sunlight-usb-mouse" => {
+                cmd.args(["--features", "usb_mouse_debug"]);
+            }
+            _ => {}
+        }
+    }
 
     if bin.package == "sunlight-vfs-server" && env::var_os("SUNLIGHT_COMPATBENCH_ELF").is_some() {
         cmd.args(["--features", "sunlight-fs/compatbench"]);

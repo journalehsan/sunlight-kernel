@@ -696,6 +696,7 @@ name = "sunlight-tty-server"
 path = "src/main.rs"
 
 [features]
+input-diagnostics = []
 default = ["adaptive-heap"]
 adaptive-heap = ["sunlight-libc/adaptive-tty-heap"]
 heap-probe = []

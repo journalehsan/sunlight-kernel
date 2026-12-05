@@ -109,6 +109,10 @@ enum PacketState {
 /// Mouse state tracker
 struct MouseState {
     clickpad: Option<Clickpad>,
+    #[cfg(feature = "input-diagnostics")]
+    trace: sunlight_ipc::input_diag::Budget,
+    #[cfg(feature = "input-diagnostics")]
+    trace_sequence: u64,
     packet_state: PacketState,
     byte0: u8,
     byte1: u8,
@@ -129,6 +133,10 @@ impl MouseState {
         log_profile_startup(active);
         Self {
             clickpad: clickpad.then(Clickpad::default),
+            #[cfg(feature = "input-diagnostics")]
+            trace: Default::default(),
+            #[cfg(feature = "input-diagnostics")]
+            trace_sequence: 0,
             packet_state: PacketState::WaitingByte0,
             byte0: 0,
             byte1: 0,
@@ -146,7 +154,23 @@ impl MouseState {
 
     fn process_byte(&mut self, byte: u8) -> [Option<Report>; 2] {
         if let Some(clickpad) = &mut self.clickpad {
-            return clickpad.push(byte, sunlight_ipc::monotonic_millis());
+            let time = sunlight_ipc::monotonic_millis();
+            #[cfg(feature = "input-diagnostics")]
+            let before = clickpad.trace_state();
+            let reports = clickpad.push(byte, time);
+            #[cfg(feature = "input-diagnostics")]
+            {
+                let after = clickpad.trace_state();
+                let resync = before.0 == 3 && byte & 0xc0 != 0xc0;
+                let discarded = resync || (before.0 == 0 && after.0 == 0);
+                if after.0 == 0 || discarded {
+                    self.trace_sequence += 1;
+                    if self.trace.allow(time, 96) {
+                        trace_packet(self.trace_sequence, time, byte, before, after, reports, discarded);
+                    }
+                }
+            }
+            return reports;
         }
         [self.process_relative_byte(byte), None]
     }
@@ -532,6 +556,51 @@ fn log_profile_startup(p: profile::PointerProfile) {
     syscall::debug_log("/65536 max_gain=");
     syscall::debug_log_i32(t.max_accel_fp);
     syscall::debug_log("/65536\n");
+}
+
+#[cfg(feature = "input-diagnostics")]
+fn trace_packet(
+    sequence: u64,
+    time: u64,
+    byte: u8,
+    (previous_len, previous_packet, previous): (usize, [u8; 6], u8),
+    (len, packet, current): (usize, [u8; 6], u8),
+    reports: [Option<Report>; 2],
+    discarded: bool,
+) {
+    use core::fmt::Write;
+    let mut line = sunlight_ipc::input_diag::Line::new();
+    let _ = write!(line, "[SYNAPTICS] RAW {sequence} {time} ");
+    if discarded {
+        for byte in &previous_packet[..previous_len] {
+            let _ = write!(line, "{byte:02x}");
+        }
+        // A valid first header that replaced a bad fourth byte will appear
+        // in the next record, so replay sees each input byte exactly once.
+        if len == 0 {
+            let _ = write!(line, "{byte:02x}");
+        }
+    } else {
+        for byte in packet {
+            let _ = write!(line, "{byte:02x}");
+        }
+    }
+    for report in reports {
+        match report {
+            Some(r) => { let _ = write!(line, " {},{},{}", r.dx, r.dy, r.buttons); }
+            None => { let _ = write!(line, " -"); }
+        }
+    }
+    let _ = write!(line, " s={previous_len}>{len} b={previous}>{current}");
+    if !discarded {
+        let [first, second, z, fourth, fifth, sixth] = packet;
+        let stick = first & 0xfc == 0x84 && fourth & 0xcc == 0xc4;
+        let w = ((first & 0x30) >> 2) | ((first & 4) >> 1) | ((fourth & 4) >> 2);
+        let x = (u16::from(fourth & 0x10) << 8) | (u16::from(second & 15) << 8) | u16::from(fifth);
+        let y = (u16::from(fourth & 0x20) << 7) | (u16::from(second & 0xf0) << 4) | u16::from(sixth);
+        let _ = write!(line, " pt={} x={x} y={y} z={z} w={w}", u8::from(stick));
+    }
+    syscall::debug_log(line.as_str());
 }
 
 fn clamp_i32_to_i16(v: i32) -> i16 {

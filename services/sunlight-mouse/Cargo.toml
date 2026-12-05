@@ -625,3 +625,6 @@ sunlight-ipc = { path = "../../ipc" }
 [[bin]]
 name = "sunlight-mouse"
 path = "src/main.rs"
+
+[features]
+input-diagnostics = []

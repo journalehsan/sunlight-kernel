@@ -1,5 +1,8 @@
 //! Six-byte Synaptics absolute packets with a three-byte pass-through guest.
 
+#[cfg(test)]
+extern crate std;
+
 use crate::ps2::decode_relative_axes;
 
 const TAP_DURATION_MS: u64 = 180;
@@ -48,6 +51,11 @@ impl Clickpad {
         }
         self.len = 0;
         self.decode(now_ms)
+    }
+
+    #[cfg(feature = "input-diagnostics")]
+    pub fn trace_state(&self) -> (usize, [u8; 6], u8) {
+        (self.len, self.packet, self.buttons())
     }
 
     fn decode(&mut self, now_ms: u64) -> [Option<Report>; 2] {
@@ -132,6 +140,72 @@ mod tests {
             reports = pad.push(byte, time);
         }
         reports
+    }
+
+    #[test]
+    fn captured_bytes_replay() {
+        let Some(path) = std::env::var_os("SUNLIGHT_SYNAPTICS_CAPTURE") else {
+            return;
+        };
+        let capture = std::fs::read_to_string(path).unwrap();
+        let mut pad = Clickpad::default();
+        let mut expected_sequence = 1u64;
+        let mut previous_time = 0u64;
+        for line in capture.lines() {
+            let Some((_, fields)) = line.split_once("[SYNAPTICS] RAW ") else {
+                continue;
+            };
+            let mut fields = fields.split_ascii_whitespace();
+            let sequence = fields.next().unwrap().parse::<u64>().unwrap();
+            let time = fields.next().unwrap().parse::<u64>().unwrap();
+            let bytes = fields.next().unwrap();
+            assert!(bytes.len() % 2 == 0 && (2..=12).contains(&bytes.len()));
+            let expected = [fields.next().unwrap(), fields.next().unwrap()].map(|field| {
+                if field == "-" {
+                    None
+                } else {
+                    let mut values = field.split(',');
+                    Some(Report {
+                        dx: values.next().unwrap().parse().unwrap(),
+                        dy: values.next().unwrap().parse().unwrap(),
+                        buttons: values.next().unwrap().parse().unwrap(),
+                    })
+                }
+            });
+            assert_eq!(sequence, expected_sequence, "capture gap");
+            assert!(time >= previous_time);
+            let mut reports = [None, None];
+            for index in (0..bytes.len()).step_by(2) {
+                assert_eq!(reports, [None, None], "early report in sequence {sequence}");
+                let byte = u8::from_str_radix(&bytes[index..index + 2], 16).unwrap();
+                reports = pad.push(byte, time);
+            }
+            assert_eq!(reports, expected, "sequence {sequence}");
+            expected_sequence += 1;
+            previous_time = time;
+        }
+        assert!(expected_sequence > 1, "capture has no input records");
+    }
+
+    #[test]
+    fn stationary_press_release_cycles_and_bad_header_recovery() {
+        let mut pad = Clickpad::default();
+        for time in [10, 100, 200] {
+            assert_eq!(
+                feed(&mut pad, [0x90, 0x88, 40, 0xc1, 0, 0], time)[0],
+                Some(Report {
+                    buttons: 1,
+                    ..Report::default()
+                })
+            );
+            for byte in [0x90, 0x00, 0x00, 0x00] {
+                assert_eq!(pad.push(byte, time + 1), [None, None]);
+            }
+            assert_eq!(
+                feed(&mut pad, [0x90, 0, 0, 0xc0, 0, 0], time + 2),
+                [Some(Report::default()), None]
+            );
+        }
     }
 
     #[test]

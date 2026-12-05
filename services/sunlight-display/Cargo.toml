@@ -624,6 +624,7 @@ sunlight-libc = { path = "../../sunlight-libc", features = ["global-alloc", "dyn
 fontdue = "0.7"
 
 [features]
+input-diagnostics = []
 helios_wayland_test = []
 
 [[bin]]

@@ -109,12 +109,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, 'SUNLIGHT_RUNTIME_STORAGE_TEST': '1',
            'SUNLIGHT_STORAGE_TEST': '0', 'SUNLIGHT_TRUST_LEGACY_STATE': '0',
-           'SUNLIGHT_INJECT_PHASE': 'storage-runtime'}
+           'SUNLIGHT_INJECT_PHASE': 'storage-runtime', 'SUNLIGHT_INPUT_DIAGNOSTICS': '1'}
     flags = '-C link-arg=-Tservices/user-space.ld -C relocation-model=static -C target-cpu=x86-64-v2 -C no-redzone'
     with (OUT/'build.log').open('w') as log:
-        fixtures.run('cargo', 'build', '-p', 'sunlight-usb-mouse', '--release',
-                     '--features', 'usb_mouse_debug', env={**env, 'RUSTFLAGS': flags},
-                     stdout=log, stderr=log)
         fixtures.run('cargo', 'build', '-p', 'sunlight-utils', '--bin', 'storagectl',
                      '--release', '--features', 'storage-test',
                      env={**env, 'RUSTFLAGS': flags}, stdout=log, stderr=log)

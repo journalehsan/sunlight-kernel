@@ -85,12 +85,59 @@ fn register_with_deviced(state: DriverState) {
     let _ = ipc_call_timeout(deviced, message, 20);
 }
 
-fn dispatch(event: usb_mouse::MouseEvent, tty: sunlight_ipc::CapabilityToken) {
+fn diagnose_error(error: usb_mouse::Error, port: u8) {
+    #[cfg(feature = "usb_mouse_debug")]
+    {
+        use core::fmt::Write;
+        let mut line = DiagnosticLine::new();
+        let _ = write!(
+            line,
+            "[USB-MOUSE] time={} port={} error={:?}",
+            sunlight_ipc::monotonic_millis(),
+            port,
+            error
+        );
+        // Keep runtime error logging bounded even with a failing endpoint.
+        static REMAINING: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(32);
+        if REMAINING
+            .fetch_update(
+                core::sync::atomic::Ordering::Relaxed,
+                core::sync::atomic::Ordering::Relaxed,
+                |n| n.checked_sub(1),
+            )
+            .is_ok()
+        {
+            debug_log(line.as_str());
+        }
+    }
+    #[cfg(not(feature = "usb_mouse_debug"))]
+    let _ = (error, port);
+}
+
+#[cfg(feature = "usb_mouse_debug")]
+type DiagnosticLine = sunlight_ipc::input_diag::Line;
+
+fn dispatch(
+    event: usb_mouse::MouseEvent,
+    tty: sunlight_ipc::CapabilityToken,
+    previous: &mut u8,
+) -> bool {
     let report = PointerReport::new(event.dx, event.dy, event.buttons);
+    let edge = *previous != event.buttons;
     let message = IpcMsg::with_label(MouseMsg::RAW_MOTION)
         .word(0, report.pack())
-        .word(1, 1); // one HID report in this batch
-    let _ = ipc_call_timeout(tty, message, FORWARD_TIMEOUT_MS);
+        .word(1, 1)
+        .word(2, if edge { MouseMsg::BUTTON_EDGE } else { 0 })
+        .word(3, MouseMsg::USB_SOURCE);
+    let timeout = if edge {
+        MouseMsg::BUTTON_ROUTE_TIMEOUT_MS + 2 * FORWARD_TIMEOUT_MS
+    } else {
+        FORWARD_TIMEOUT_MS
+    };
+    let delivered = ipc_call_timeout(tty, message, timeout).is_ok();
+    if delivered {
+        *previous = event.buttons;
+    }
     if event.wheel != 0 {
         // USB HID positive wheel values mean scrolling up; the UI event ABI
         // uses positive values for scrolling down.
@@ -98,6 +145,7 @@ fn dispatch(event: usb_mouse::MouseEvent, tty: sunlight_ipc::CapabilityToken) {
         let message = IpcMsg::with_label(MouseMsg::RAW_WHEEL).word(0, delta as u16 as u64);
         let _ = ipc_call_timeout(tty, message, FORWARD_TIMEOUT_MS);
     }
+    delivered
 }
 
 #[panic_handler]
@@ -109,13 +157,13 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
     debug_log("[USB-MOUSE] ring-3 xHCI HID driver starting\n");
-    if usb_mouse::init().is_err() {
+    if let Err(error) = usb_mouse::init() {
+        diagnose_error(error, 0);
         debug_log("[USB-MOUSE] no usable xHCI boot mouse\n");
         register_with_deviced(DriverState::Failed);
         ProcessExit::exit(1);
     }
-    register_with_deviced(DriverState::Ready);
-    debug_log("[USB-MOUSE] boot mouse ready\n");
+    register_with_deviced(DriverState::Starting);
 
     let tty = loop {
         if let Some(cap) = nameserver_lookup("tty") {
@@ -129,11 +177,39 @@ pub extern "C" fn _start() -> ! {
     // Use the existing receive deadline to park between empty polls (100 Hz),
     // matching the HID cadence without burning a core on immediate yields.
     let poll_wait = sunlight_ipc::endpoint_create();
+    let mut previous = 0;
+    let mut pending_buttons = None;
     loop {
-        if let Some(event) = usb_mouse::poll() {
-            dispatch(event, tty);
-        } else {
-            let _ = sunlight_ipc::ipc_recv_timeout(poll_wait, 10);
+        if let Some(buttons) = pending_buttons {
+            let snapshot = usb_mouse::MouseEvent {
+                buttons,
+                ..usb_mouse::MouseEvent::released()
+            };
+            if dispatch(snapshot, tty, &mut previous) {
+                pending_buttons = None;
+            }
+        }
+        match usb_mouse::poll() {
+            usb_mouse::Poll::Attached => {
+                register_with_deviced(DriverState::Ready);
+                debug_log("[USB-MOUSE] boot mouse ready\n");
+            }
+            usb_mouse::Poll::Detached => {
+                if !dispatch(usb_mouse::MouseEvent::released(), tty, &mut previous) {
+                    pending_buttons = Some(0);
+                } else {
+                    pending_buttons = None;
+                }
+                register_with_deviced(DriverState::Starting);
+                debug_log("[USB-MOUSE] boot mouse detached\n");
+            }
+            usb_mouse::Poll::Report(event) => {
+                let buttons = event.buttons;
+                pending_buttons = (!dispatch(event, tty, &mut previous)).then_some(buttons);
+            }
+            usb_mouse::Poll::Idle => {
+                let _ = sunlight_ipc::ipc_recv_timeout(poll_wait, 10);
+            }
         }
     }
 }

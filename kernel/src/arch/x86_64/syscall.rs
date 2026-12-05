@@ -2397,6 +2397,11 @@ fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
                         .session_allocation_live(reference, crate::timekeeping::global_ticks())
                 }),
         ),
+        ::sunlight_ipc::SESSION_CALLER_USB_MOUSE => u64::from(
+            caller.trusted_tty_session_service
+                && target.service_identity == ::sunlight_ipc::service_identity::USB_MOUSE
+                && !target.is_exiting(),
+        ),
         ::sunlight_ipc::SESSION_CALLER_KEYBOARD_SERVICE => u64::from(
             target.service_identity == ::sunlight_ipc::service_identity::KEYBOARD
                 && !target.is_exiting(),

@@ -280,3 +280,112 @@ mod tests {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EndpointInfo {
+    pub address: u8,
+    pub max_packet: u16,
+    pub interval: u8,
+}
+
+/// Select a boot mouse interrupt-IN endpoint from the default alternate
+/// settings. Descriptors for storage and other HID interfaces stay unclaimed.
+pub fn find_boot_mouse(data: &[u8]) -> Option<(u8, u8, EndpointInfo)> {
+    let header = data.get(..9)?;
+    let total_length = u16::from_le_bytes([header[2], header[3]]) as usize;
+    if header[0] != 9 || header[1] != 2 || total_length != data.len() || header[5] == 0 {
+        return None;
+    }
+    let mut descriptors = &data[9..];
+    let mut mouse_interface = None;
+    while !descriptors.is_empty() {
+        let length = usize::from(descriptors[0]);
+        if length < 2 {
+            return None;
+        }
+        let descriptor = descriptors.get(..length)?;
+        descriptors = &descriptors[length..];
+        match descriptor[1] {
+            4 if length >= 9 => {
+                mouse_interface =
+                    (descriptor[3] == 0 && descriptor[5..8] == [3, 1, 2]).then_some(descriptor[2]);
+            }
+            4 => return None,
+            5 if length >= 7 => {
+                if let Some(interface) = mouse_interface {
+                    let address = descriptor[2];
+                    let max_packet = u16::from_le_bytes([descriptor[4], descriptor[5]]) & 0x07ff;
+                    let interval = descriptor[6];
+                    if address & 0xf0 == 0x80
+                        && address & 0x0f != 0
+                        && descriptor[3] & 3 == 3
+                        && max_packet >= 3
+                        && interval != 0
+                    {
+                        return Some((
+                            header[5],
+                            interface,
+                            EndpointInfo {
+                                address,
+                                max_packet,
+                                interval,
+                            },
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+pub fn completion_matches(control: u32, parameter: u64, slot: u8, endpoint: u8, trb: u64) -> bool {
+    control >> 24 == u32::from(slot)
+        && (control >> 16) & 0x1f == u32::from(endpoint)
+        && parameter == trb
+}
+
+pub fn transfer_length(requested: usize, event_status: u32) -> Option<usize> {
+    requested.checked_sub((event_status & 0x00ff_ffff) as usize)
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::*;
+
+    #[test]
+    fn boot_mouse_binding_skips_storage_keyboard_and_alternate_interfaces() {
+        let mut config = [
+            9, 2, 73, 0, 3, 1, 0, 0x80, 50, 9, 4, 0, 0, 1, 8, 6, 0x50, 0, 7, 5, 0x81, 2, 0, 2, 0,
+            9, 4, 1, 0, 1, 3, 1, 1, 0, 7, 5, 0x82, 3, 8, 0, 10, 9, 4, 2, 1, 1, 3, 1, 2, 0, 7, 5,
+            0x83, 3, 4, 0, 10, 9, 4, 2, 0, 1, 3, 1, 2, 0, 7, 5, 0x84, 3, 4, 0, 10,
+        ];
+        assert_eq!(
+            find_boot_mouse(&config),
+            Some((
+                1,
+                2,
+                EndpointInfo {
+                    address: 0x84,
+                    max_packet: 4,
+                    interval: 10,
+                }
+            ))
+        );
+        config[69] = 2;
+        assert_eq!(find_boot_mouse(&config), None);
+        assert_eq!(find_boot_mouse(&config[..70]), None);
+    }
+
+    #[test]
+    fn completion_requires_current_slot_endpoint_and_trb() {
+        let control = (1 << 24) | (3 << 16);
+        assert!(completion_matches(control, 0x110, 1, 3, 0x110));
+        assert!(!completion_matches(control, 0x100, 1, 3, 0x110));
+        assert!(!completion_matches(control, 0x110, 2, 3, 0x110));
+        assert!(!completion_matches(control, 0x110, 1, 1, 0x110));
+        assert_eq!(transfer_length(4, (13 << 24) | 1), Some(3));
+        assert_eq!(transfer_length(4, (13 << 24) | 5), None);
+    }
+}

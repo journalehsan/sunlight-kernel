@@ -7,8 +7,12 @@
 //! URB/resubmit pattern without requiring a userspace interrupt delivery ABI.
 
 use core::mem::MaybeUninit;
-use core::ptr::{read_volatile, write_volatile};
-use sunlight_usb_mouse::hid::{decode_mouse_report, DecodedMouseReport, BOOT_MOUSE_LAYOUT};
+use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
+use core::sync::atomic::{compiler_fence, Ordering};
+use sunlight_usb_mouse::hid::{
+    decode_mouse_report, find_boot_mouse, transfer_length, DecodedMouseReport, EndpointInfo,
+    BOOT_MOUSE_LAYOUT,
+};
 
 const PAGE_SIZE: usize = 4096;
 const DMA_PAGES: usize = 4;
@@ -42,6 +46,7 @@ const STS_HCH: u32 = 1 << 0;
 const STS_CNR: u32 = 1 << 11;
 
 const PORT_CCS: u32 = 1 << 0;
+const PORT_CSC: u32 = 1 << 17;
 const PORT_PED: u32 = 1 << 1;
 const PORT_PR: u32 = 1 << 4;
 const PORT_POWER: u32 = 1 << 9;
@@ -56,8 +61,10 @@ const TRB_TYPE_DATA: u32 = 3;
 const TRB_TYPE_STATUS: u32 = 4;
 const TRB_TYPE_LINK: u32 = 6;
 const TRB_TYPE_ENABLE_SLOT: u32 = 9;
+const TRB_TYPE_DISABLE_SLOT: u32 = 10;
 const TRB_TYPE_ADDRESS_DEVICE: u32 = 11;
 const TRB_TYPE_CONFIGURE_ENDPOINT: u32 = 12;
+const TRB_TYPE_EVALUATE_CONTEXT: u32 = 13;
 const TRB_TYPE_RESET_ENDPOINT: u32 = 14;
 const TRB_TYPE_SET_DEQUEUE: u32 = 16;
 const TRB_TYPE_TRANSFER_EVENT: u32 = 32;
@@ -127,11 +134,15 @@ pub struct MouseEvent {
     pub wheel: i16,
 }
 
-#[derive(Clone, Copy)]
-struct EndpointInfo {
-    address: u8,
-    max_packet: u16,
-    interval: u8,
+impl MouseEvent {
+    pub fn released() -> Self {
+        Self {
+            dx: 0,
+            dy: 0,
+            buttons: 0,
+            wheel: 0,
+        }
+    }
 }
 
 struct ProducerRing {
@@ -158,6 +169,9 @@ struct XhciMouse {
     dma: *mut u8,
     dma_phys: u64,
     context_size: usize,
+    max_ports: u8,
+    rejected_ports: [bool; 256],
+    faulted: bool,
     port: u8,
     port_speed: u8,
     slot_id: u8,
@@ -167,7 +181,7 @@ struct XhciMouse {
     interrupt_ring: ProducerRing,
     event_dequeue: usize,
     event_cycle: bool,
-    interrupt_armed: bool,
+    interrupt_trb: Option<u64>,
     diagnostic_reports_remaining: u8,
 }
 
@@ -176,8 +190,7 @@ unsafe impl Send for XhciMouse {}
 static mut DRIVER: MaybeUninit<XhciMouse> = MaybeUninit::uninit();
 static mut DRIVER_READY: bool = false;
 
-/// Initialize the controller, enumerate one HID boot mouse, and arm its first
-/// 4-byte interrupt transfer.
+/// Initialize the controller. Root device binding is driven by poll().
 pub fn init() -> Result<(), Error> {
     let controller = XhciMouse::initialize()?;
     unsafe {
@@ -187,16 +200,21 @@ pub fn init() -> Result<(), Error> {
     Ok(())
 }
 
-/// Main non-blocking entry point. It consumes at most one completed xHCI event,
-/// parses `[buttons, dx, dy, wheel]`, and immediately resubmits the DMA buffer.
-pub fn poll() -> Option<MouseEvent> {
+pub enum Poll {
+    Attached,
+    Detached,
+    Report(MouseEvent),
+    Idle,
+}
+
+pub fn poll() -> Poll {
     unsafe {
         if !DRIVER_READY {
-            return None;
+            return Poll::Idle;
         }
         (&mut *core::ptr::addr_of_mut!(DRIVER))
             .assume_init_mut()
-            .poll_once()
+            .poll_device()
     }
 }
 
@@ -232,6 +250,9 @@ impl XhciMouse {
             dma,
             dma_phys,
             context_size,
+            max_ports: (hcsparams1 >> 24) as u8,
+            rejected_ports: [false; 256],
+            faulted: false,
             port: 0,
             port_speed: 0,
             slot_id: 0,
@@ -241,7 +262,7 @@ impl XhciMouse {
             interrupt_ring: ProducerRing::new(INTERRUPT_RING_OFF),
             event_dequeue: 0,
             event_cycle: true,
-            interrupt_armed: false,
+            interrupt_trb: None,
             diagnostic_reports_remaining: if cfg!(feature = "usb_mouse_debug") {
                 16
             } else {
@@ -256,8 +277,6 @@ impl XhciMouse {
         }
         driver.setup_rings(hcsparams1)?;
         driver.start_controller()?;
-        driver.reset_connected_port((hcsparams1 >> 24) as u8)?;
-        driver.enumerate_mouse()?;
         Ok(driver)
     }
 
@@ -343,33 +362,109 @@ impl XhciMouse {
         self.wait_op_bits(USBSTS, STS_HCH, false)
     }
 
-    fn reset_connected_port(&mut self, max_ports: u8) -> Result<(), Error> {
-        for port in 1..=max_ports {
-            let offset = PORTSC_BASE + (port as usize - 1) * PORT_STRIDE;
-            let status = self.read_op32(offset);
-            if status & PORT_CCS == 0 {
-                continue;
+    fn port_offset(port: u8) -> usize {
+        PORTSC_BASE + (port as usize - 1) * PORT_STRIDE
+    }
+
+    fn reset_port(&mut self, port: u8) -> Result<(), Error> {
+        let offset = Self::port_offset(port);
+        let status = self.read_op32(offset);
+        self.write_op32(offset, (status & PORT_WRITE_PRESERVE) | PORT_PR);
+        let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
+        loop {
+            let current = self.read_op32(offset);
+            if current & PORT_CCS == 0 || sunlight_ipc::monotonic_millis() >= deadline {
+                return Err(Error::NoConnectedPort);
             }
-            // PORTSC.PR: reset the attached device; do not echo RW1C change bits.
-            self.write_op32(offset, (status & PORT_WRITE_PRESERVE) | PORT_PR);
-            let mut spins = SPIN_LIMIT;
-            loop {
-                let current = self.read_op32(offset);
-                if current & PORT_PR == 0 && current & PORT_PED != 0 {
-                    self.port = port;
-                    self.port_speed = ((current >> PORT_SPEED_SHIFT) & 0x0f) as u8;
-                    // PORTSC change bits: acknowledge reset/connect changes after sampling.
-                    self.write_op32(offset, (current & PORT_WRITE_PRESERVE) | PORT_CHANGE_BITS);
-                    return Ok(());
-                }
-                if spins == 0 {
-                    break;
-                }
-                spins -= 1;
-                syscall::yield_now();
+            if current & PORT_PR == 0 && current & PORT_PED != 0 {
+                self.port = port;
+                self.port_speed = ((current >> PORT_SPEED_SHIFT) & 0x0f) as u8;
+                self.write_op32(offset, (current & PORT_WRITE_PRESERVE) | PORT_CHANGE_BITS);
+                return Ok(());
+            }
+            syscall::yield_now();
+        }
+    }
+
+    fn release_slot(&mut self) -> Result<(), Error> {
+        if self.slot_id != 0 {
+            self.command(Trb {
+                parameter: 0,
+                status: 0,
+                control: (TRB_TYPE_DISABLE_SLOT << 10) | ((self.slot_id as u32) << 24),
+            })?;
+        }
+        // Only recycle endpoint memory after the controller has disabled the slot.
+        // Drain old events before the same slot number or TRB address can be reused.
+        for _ in 0..EVENT_TRB_COUNT {
+            if self.pop_event().is_none() {
+                break;
             }
         }
-        Err(Error::NoConnectedPort)
+        unsafe {
+            write_volatile(self.dma.add(DCBAA_OFF + 8).cast::<u64>(), 0);
+            core::ptr::write_bytes(self.dma.add(DEVICE_CONTEXT_OFF), 0, PAGE_SIZE);
+            core::ptr::write_bytes(self.dma.add(EP0_RING_OFF), 0, PAGE_SIZE);
+        }
+        self.slot_id = 0;
+        self.endpoint_id = 0;
+        self.interrupt_trb = None;
+        self.ep0_ring = ProducerRing::new(EP0_RING_OFF);
+        self.interrupt_ring = ProducerRing::new(INTERRUPT_RING_OFF);
+        self.initialize_link(EP0_RING_OFF);
+        self.initialize_link(INTERRUPT_RING_OFF);
+        Ok(())
+    }
+
+    fn poll_device(&mut self) -> Poll {
+        if self.faulted {
+            return Poll::Idle;
+        }
+        if self.slot_id != 0 {
+            let status = self.read_op32(Self::port_offset(self.port));
+            if status & (PORT_CCS | PORT_PED | PORT_CSC) == PORT_CCS | PORT_PED {
+                if let Some(report) = self.poll_once() {
+                    return Poll::Report(report);
+                }
+                if !self.faulted {
+                    return Poll::Idle;
+                }
+            }
+            if !self.faulted {
+                self.faulted = self.release_slot().is_err();
+            }
+            return Poll::Detached;
+        }
+        for _ in 0..EVENT_TRB_COUNT {
+            if self.pop_event().is_none() {
+                break;
+            }
+        }
+        for port in 1..=self.max_ports {
+            let offset = Self::port_offset(port);
+            let status = self.read_op32(offset);
+            if status & PORT_CSC != 0 {
+                self.write_op32(offset, (status & PORT_WRITE_PRESERVE) | PORT_CSC);
+            }
+            if status & PORT_CSC != 0 || status & PORT_CCS == 0 {
+                self.rejected_ports[usize::from(port)] = false;
+            }
+            if status & PORT_CCS == 0 || self.rejected_ports[usize::from(port)] {
+                continue;
+            }
+
+            let result = self.reset_port(port).and_then(|_| self.enumerate_mouse());
+            match result {
+                Ok(()) => return Poll::Attached,
+                Err(error) => crate::diagnose_error(error, port),
+            }
+            self.rejected_ports[usize::from(port)] = true;
+            if self.faulted || self.release_slot().is_err() {
+                self.faulted = true;
+                break;
+            }
+        }
+        Poll::Idle
     }
 
     fn enumerate_mouse(&mut self) -> Result<(), Error> {
@@ -398,15 +493,42 @@ impl XhciMouse {
             control: (TRB_TYPE_ADDRESS_DEVICE << 10) | ((self.slot_id as u32) << 24),
         })?;
 
+        let superspeed = self.port_speed >= 4;
         let device_length = self.control_in(
             0x80,
             REQUEST_GET_DESCRIPTOR,
             (DESCRIPTOR_DEVICE as u16) << 8,
             0,
-            18,
+            8,
         )?;
-        if device_length < 8 || self.data()[1] != DESCRIPTOR_DEVICE {
+        if device_length != 8 || self.data()[1] != DESCRIPTOR_DEVICE {
             return Err(Error::BadDescriptor);
+        }
+        let max_packet = self.data()[7];
+        match self.port_speed {
+            1 if matches!(max_packet, 8 | 16 | 32 | 64) => {
+                if max_packet != 8 {
+                    self.zero_input_context();
+                    // Update only the EP0 context, retaining its current dequeue pointer.
+                    let context = unsafe { self.dma.add(DEVICE_CONTEXT_OFF + self.context_size) };
+                    for word in 0..self.context_size / 4 {
+                        let value = unsafe { read_volatile(context.cast::<u32>().add(word)) };
+                        self.input_write(2, word, value);
+                    }
+                    let word = unsafe { read_volatile(context.cast::<u32>().add(1)) };
+                    self.input_write(2, 1, (word & 0xffff) | (u32::from(max_packet) << 16));
+                    self.input_write(0, 1, 1 << 1);
+                    self.command(Trb {
+                        parameter: self.phys(INPUT_CONTEXT_OFF),
+                        status: 0,
+                        control: (TRB_TYPE_EVALUATE_CONTEXT << 10) | ((self.slot_id as u32) << 24),
+                    })?;
+                }
+            }
+            2 if max_packet == 8 => {}
+            3 if max_packet == 64 => {}
+            _ if superspeed && max_packet == 9 => {}
+            _ => return Err(Error::BadDescriptor),
         }
 
         let header_length = self.control_in(
@@ -430,9 +552,8 @@ impl XhciMouse {
             0,
             total_length as u16,
         )?;
-        let (configuration, interface, endpoint) = self
-            .find_boot_mouse(config_length)
-            .ok_or(Error::NoBootMouse)?;
+        let (configuration, interface, endpoint) =
+            find_boot_mouse(&self.data()[..config_length]).ok_or(Error::NoBootMouse)?;
 
         self.control_no_data(0x00, REQUEST_SET_CONFIGURATION, configuration as u16, 0)?;
         self.prepare_interrupt_context(endpoint);
@@ -459,9 +580,9 @@ impl XhciMouse {
         self.input_write(1, 1, (self.port as u32) << 16);
 
         let max_packet = match self.port_speed {
-            4 => 512, // SuperSpeed
-            3 => 64,  // high speed
-            _ => 8,   // low/full speed default before the first 8-byte descriptor
+            4.. => 512, // SuperSpeed
+            3 => 64,    // high speed
+            _ => 8,     // low/full speed default before the first 8-byte descriptor
         };
         self.input_write(2, 1, (3 << 1) | (4 << 3) | ((max_packet as u32) << 16));
         self.input_write(2, 2, self.phys(EP0_RING_OFF) as u32 | 1);
@@ -473,7 +594,16 @@ impl XhciMouse {
         self.zero_input_context();
         self.endpoint_id = ((endpoint.address & 0x0f) * 2) + 1;
         self.input_write(0, 1, (1 << 0) | (1 << self.endpoint_id));
-        self.input_write(1, 0, (self.endpoint_id as u32) << 27);
+        for word in 0..4 {
+            let value =
+                unsafe { read_volatile(self.dma.add(DEVICE_CONTEXT_OFF).cast::<u32>().add(word)) };
+            self.input_write(1, word, value);
+        }
+        self.input_write(
+            1,
+            0,
+            ((self.port_speed as u32) << 20) | ((self.endpoint_id as u32) << 27),
+        );
 
         let interval = self.xhci_interval(endpoint.interval);
         let ctx = 1 + self.endpoint_id as usize;
@@ -502,52 +632,6 @@ impl XhciMouse {
         }
     }
 
-    fn find_boot_mouse(&self, length: usize) -> Option<(u8, u8, EndpointInfo)> {
-        let data = self.data();
-        let configuration = data[5];
-        let mut current_mouse_interface = None;
-        let mut offset = 0;
-        while offset + 2 <= length {
-            let descriptor_length = data[offset] as usize;
-            if descriptor_length < 2 || offset + descriptor_length > length {
-                return None;
-            }
-            match data[offset + 1] {
-                4 if descriptor_length >= 9 => {
-                    current_mouse_interface = if data[offset + 5] == 0x03
-                        && data[offset + 6] == 0x01
-                        && data[offset + 7] == 0x02
-                    {
-                        Some(data[offset + 2])
-                    } else {
-                        None
-                    };
-                }
-                5 if descriptor_length >= 7 && current_mouse_interface.is_some() => {
-                    let address = data[offset + 2];
-                    let attributes = data[offset + 3];
-                    if address & 0x80 != 0 && attributes & 0x03 == 0x03 {
-                        return Some((
-                            configuration,
-                            current_mouse_interface.unwrap_or(0),
-                            EndpointInfo {
-                                address,
-                                max_packet: u16::from_le_bytes([
-                                    data[offset + 4],
-                                    data[offset + 5],
-                                ]) & 0x07ff,
-                                interval: data[offset + 6],
-                            },
-                        ));
-                    }
-                }
-                _ => {}
-            }
-            offset += descriptor_length;
-        }
-        None
-    }
-
     fn control_in(
         &mut self,
         request_type: u8,
@@ -566,20 +650,21 @@ impl XhciMouse {
             status: 8,
             control: (TRB_TYPE_SETUP << 10) | (3 << 16) | (1 << 6),
         });
-        self.push_ep0(Trb {
+        unsafe { core::ptr::write_bytes(self.dma.add(DATA_OFF), 0, DATA_CAPACITY) };
+        let data_trb = self.push_ep0(Trb {
             parameter: self.phys(DATA_OFF),
             status: length as u32,
-            control: (TRB_TYPE_DATA << 10) | (1 << 16) | (1 << 5),
+            control: (TRB_TYPE_DATA << 10) | (1 << 16) | (1 << 5) | (1 << 2),
         });
-        self.push_ep0(Trb {
+        let status_trb = self.push_ep0(Trb {
             parameter: 0,
             status: 0,
             control: (TRB_TYPE_STATUS << 10) | (1 << 5),
         });
         self.ring_doorbell(self.slot_id, 1);
-        let event = self.wait_transfer(1)?;
-        let residual = (event.status & 0x00ff_ffff) as usize;
-        Ok((length as usize).saturating_sub(residual))
+        let event = self.wait_transfer(1, data_trb)?;
+        self.wait_transfer(1, status_trb)?;
+        transfer_length(length as usize, event.status).ok_or(Error::TransferFailed)
     }
 
     fn control_no_data(
@@ -598,35 +683,33 @@ impl XhciMouse {
             status: 8,
             control: (TRB_TYPE_SETUP << 10) | (0 << 16) | (1 << 6),
         });
-        self.push_ep0(Trb {
+        let status_trb = self.push_ep0(Trb {
             parameter: 0,
             status: 0,
             control: (TRB_TYPE_STATUS << 10) | (1 << 16) | (1 << 5),
         });
         self.ring_doorbell(self.slot_id, 1);
-        self.wait_transfer(1).map(|_| ())
+        self.wait_transfer(1, status_trb).map(|_| ())
     }
 
     fn poll_once(&mut self) -> Option<MouseEvent> {
         let event = self.pop_event()?;
-        if event.trb_type() != TRB_TYPE_TRANSFER_EVENT {
+        let pointer = self.interrupt_trb?;
+        if !self.matches_transfer(event, self.endpoint_id, pointer) {
             return None;
         }
-        let endpoint = ((event.control >> 16) & 0x1f) as u8;
-        if endpoint != self.endpoint_id {
-            return None;
-        }
-        self.interrupt_armed = false;
+        self.interrupt_trb = None;
         match event.completion_code() {
             COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => {
-                let residual = (event.status & 0x00ff_ffff) as usize;
-                let actual_length = HID_REPORT_LENGTH.saturating_sub(residual);
+                let actual_length = transfer_length(HID_REPORT_LENGTH, event.status).unwrap_or(0);
                 if actual_length < 3 {
                     self.submit_interrupt();
                     return None;
                 }
                 let mut report = [0u8; HID_REPORT_LENGTH];
-                report[..actual_length].copy_from_slice(&self.data()[..actual_length]);
+                for (offset, byte) in report[..actual_length].iter_mut().enumerate() {
+                    *byte = unsafe { read_volatile(self.dma.add(DATA_OFF + offset)) };
+                }
                 let decoded =
                     match decode_mouse_report(&report[..actual_length], &BOOT_MOUSE_LAYOUT) {
                         Some(decoded) => decoded,
@@ -648,7 +731,8 @@ impl XhciMouse {
                 Some(result)
             }
             _ => {
-                let _ = self.recover_interrupt_endpoint();
+                crate::diagnose_error(Error::TransferFailed, self.port);
+                self.faulted = self.recover_interrupt_endpoint().is_err();
                 None
             }
         }
@@ -687,7 +771,7 @@ impl XhciMouse {
     }
 
     fn submit_interrupt(&mut self) {
-        if self.interrupt_armed {
+        if self.interrupt_trb.is_some() {
             return;
         }
         unsafe { core::ptr::write_bytes(self.dma.add(DATA_OFF), 0, HID_REPORT_LENGTH) };
@@ -698,8 +782,12 @@ impl XhciMouse {
             // its common 3-byte short report; IOC covers full 4-byte reports.
             control: (TRB_TYPE_NORMAL << 10) | (1 << 2) | (1 << 5),
         };
-        Self::push_ring_raw(self.dma, self.dma_phys, &mut self.interrupt_ring, trb);
-        self.interrupt_armed = true;
+        self.interrupt_trb = Some(Self::push_ring_raw(
+            self.dma,
+            self.dma_phys,
+            &mut self.interrupt_ring,
+            trb,
+        ));
         self.ring_doorbell(self.slot_id, self.endpoint_id);
     }
 
@@ -733,12 +821,12 @@ impl XhciMouse {
     }
 
     fn command(&mut self, trb: Trb) -> Result<Trb, Error> {
-        Self::push_ring_raw(self.dma, self.dma_phys, &mut self.command_ring, trb);
+        let pointer = Self::push_ring_raw(self.dma, self.dma_phys, &mut self.command_ring, trb);
         self.ring_doorbell(0, 0);
-        let mut spins = SPIN_LIMIT;
-        while spins != 0 {
+        let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
+        while sunlight_ipc::monotonic_millis() < deadline {
             if let Some(event) = self.pop_event() {
-                if event.trb_type() == TRB_TYPE_COMMAND_COMPLETION {
+                if event.trb_type() == TRB_TYPE_COMMAND_COMPLETION && event.parameter == pointer {
                     return if event.completion_code() == COMPLETION_SUCCESS {
                         Ok(event)
                     } else {
@@ -746,29 +834,37 @@ impl XhciMouse {
                     };
                 }
             }
-            spins -= 1;
             syscall::yield_now();
         }
+        self.faulted = true;
         Err(Error::ControllerTimeout)
     }
 
-    fn wait_transfer(&mut self, endpoint: u8) -> Result<Trb, Error> {
-        let mut spins = SPIN_LIMIT;
-        while spins != 0 {
+    fn wait_transfer(&mut self, endpoint: u8, pointer: u64) -> Result<Trb, Error> {
+        let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
+        while sunlight_ipc::monotonic_millis() < deadline {
             if let Some(event) = self.pop_event() {
-                if event.trb_type() == TRB_TYPE_TRANSFER_EVENT
-                    && ((event.control >> 16) & 0x1f) as u8 == endpoint
-                {
+                if self.matches_transfer(event, endpoint, pointer) {
                     return match event.completion_code() {
                         COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => Ok(event),
                         _ => Err(Error::TransferFailed),
                     };
                 }
             }
-            spins -= 1;
             syscall::yield_now();
         }
         Err(Error::ControllerTimeout)
+    }
+
+    fn matches_transfer(&self, event: Trb, endpoint: u8, pointer: u64) -> bool {
+        event.trb_type() == TRB_TYPE_TRANSFER_EVENT
+            && sunlight_usb_mouse::hid::completion_matches(
+                event.control,
+                event.parameter,
+                self.slot_id,
+                endpoint,
+                pointer,
+            )
     }
 
     fn pop_event(&mut self) -> Option<Trb> {
@@ -777,10 +873,20 @@ impl XhciMouse {
                 .add(EVENT_RING_OFF + self.event_dequeue * core::mem::size_of::<Trb>())
                 .cast::<Trb>()
         };
-        let event = unsafe { read_volatile(pointer) };
-        if event.control & 1 != self.event_cycle as u32 {
+        let control = unsafe { read_volatile(addr_of!((*pointer).control)) };
+        if control & 1 != self.event_cycle as u32 {
             return None;
         }
+        // On this cache-coherent x86 path the cycle bit publishes the preceding
+        // event fields and DMA payload. Sample it before either is consumed.
+        compiler_fence(Ordering::Acquire);
+        let event = unsafe {
+            Trb {
+                control,
+                parameter: read_volatile(addr_of!((*pointer).parameter)),
+                status: read_volatile(addr_of!((*pointer).status)),
+            }
+        };
         self.event_dequeue += 1;
         if self.event_dequeue == EVENT_TRB_COUNT {
             self.event_dequeue = 0;
@@ -798,21 +904,19 @@ impl XhciMouse {
         Some(event)
     }
 
-    fn push_ep0(&mut self, trb: Trb) {
-        Self::push_ring_raw(self.dma, self.dma_phys, &mut self.ep0_ring, trb);
+    fn push_ep0(&mut self, trb: Trb) -> u64 {
+        Self::push_ring_raw(self.dma, self.dma_phys, &mut self.ep0_ring, trb)
     }
 
-    fn push_ring_raw(dma: *mut u8, dma_phys: u64, ring: &mut ProducerRing, mut trb: Trb) {
+    fn push_ring_raw(dma: *mut u8, dma_phys: u64, ring: &mut ProducerRing, mut trb: Trb) -> u64 {
         if ring.cycle {
             trb.control |= 1;
         } else {
             trb.control &= !1;
         }
-        let pointer = unsafe {
-            dma.add(ring.offset + ring.enqueue * core::mem::size_of::<Trb>())
-                .cast::<Trb>()
-        };
-        unsafe { write_volatile(pointer, trb) };
+        let offset = ring.offset + ring.enqueue * core::mem::size_of::<Trb>();
+        let pointer = unsafe { dma.add(offset).cast::<Trb>() };
+        unsafe { Self::publish_trb(pointer, trb) };
         ring.enqueue += 1;
         if ring.enqueue == TRB_COUNT - 1 {
             let link_pointer = unsafe {
@@ -824,10 +928,18 @@ impl XhciMouse {
                 status: 0,
                 control: (TRB_TYPE_LINK << 10) | (1 << 1) | ring.cycle as u32,
             };
-            unsafe { write_volatile(link_pointer, link) };
+            unsafe { Self::publish_trb(link_pointer, link) };
             ring.enqueue = 0;
             ring.cycle = !ring.cycle;
         }
+        dma_phys + offset as u64
+    }
+
+    unsafe fn publish_trb(pointer: *mut Trb, trb: Trb) {
+        write_volatile(addr_of_mut!((*pointer).parameter), trb.parameter);
+        write_volatile(addr_of_mut!((*pointer).status), trb.status);
+        compiler_fence(Ordering::Release);
+        write_volatile(addr_of_mut!((*pointer).control), trb.control);
     }
 
     fn initialize_link(&self, offset: usize) {
@@ -847,6 +959,7 @@ impl XhciMouse {
     }
 
     fn ring_doorbell(&self, slot: u8, target: u8) {
+        compiler_fence(Ordering::Release);
         // DB[slot]: notify xHCI that the selected command/endpoint ring advanced.
         unsafe {
             write_volatile(

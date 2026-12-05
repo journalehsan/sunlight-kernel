@@ -1895,6 +1895,26 @@ fn mouse_poll_words_for_window(
     mouse_poll_words_for_window_with_wheel(state, win_idx, true)
 }
 
+/// Keep a client-area grab until the last logical button is released.
+fn update_client_pointer_capture(
+    state: &mut CompositorState,
+    cx: u32,
+    cy: u32,
+    previous_buttons: u8,
+    buttons: u8,
+) {
+    if buttons == 0 {
+        state.client_pointer_capture = None;
+    } else if previous_buttons == 0 {
+        if let Some(index) = topmost_window_idx_at(state, cx, cy) {
+            let win = &state.windows[index];
+            if hit_test_window(win, cx, cy, state.fb_width, state.fb_height) == HitZone::ClientArea {
+                state.client_pointer_capture = Some(win.id);
+            }
+        }
+    }
+}
+
 fn queue_pointer_button_transitions(
     state: &mut CompositorState,
     x: u16,
@@ -7065,6 +7085,28 @@ mod tests {
     }
 
     #[test]
+    fn capture_survives_partial_release_and_recovers_after_final_release() {
+        let mut state = test_state(vec![test_window(
+            7, 40, 40, 220, 180, WindowType::Normal,
+            WindowState::Normal, ZIndexType::Normal,
+        )]);
+        update_client_pointer_capture(&mut state, 100, 100, 0, 1);
+        assert_eq!(state.client_pointer_capture, Some(7));
+        update_client_pointer_capture(&mut state, 700, 500, 1, 3);
+        update_client_pointer_capture(&mut state, 700, 500, 3, 2);
+        assert_eq!(state.client_pointer_capture, Some(7));
+        let captured_before = state.client_pointer_capture;
+        update_client_pointer_capture(&mut state, 700, 500, 2, 0);
+        queue_pointer_button_transitions(&mut state, 700, 500, 2, 0, captured_before);
+        assert_eq!(state.client_pointer_capture, None);
+        let release = mouse_poll_words_for_window(&mut state, 0);
+        assert!(release.2);
+        assert_eq!(release.1 & 0x07, 0);
+        update_client_pointer_capture(&mut state, 100, 100, 0, 1);
+        assert_eq!(state.client_pointer_capture, Some(7));
+    }
+
+    #[test]
     fn button_press_and_release_are_queued_and_dequeued_exactly_once() {
         let mut state = test_state(vec![test_window(
             7,
@@ -9993,22 +10035,7 @@ pub extern "C" fn _start() -> ! {
                 // Geometry / stacking change that needs a full present (vs chrome hover).
                 let mut full_geometry_dirty = overlay_changed;
 
-                // Capture any client-area drag at the generic compositor
-                // boundary. Chronos applies its stricter graphics-viewport
-                // rule before exposing motion to a DOS guest.
-                if prev_buttons == 0 && buttons != 0 {
-                    if let Some(hit_idx) = topmost_window_idx_at(&state, cx, cy) {
-                        let win = &state.windows[hit_idx];
-                        if hit_test_window(win, cx, cy, state.fb_width, state.fb_height)
-                            == HitZone::ClientArea
-                        {
-                            state.client_pointer_capture = Some(win.id);
-                        }
-                    }
-                }
-                if buttons == 0 {
-                    state.client_pointer_capture = None;
-                }
+                update_client_pointer_capture(&mut state, cx, cy, prev_buttons, buttons);
 
                 // ── Left button just pressed ────────────────────────────────
                 if state.session_active && left_down && !was_left_down {
@@ -10256,6 +10283,25 @@ pub extern "C" fn _start() -> ! {
                     }
                     state.active_drag = ActiveDrag::None;
                     state.pending_move_drag = None;
+                }
+
+                #[cfg(feature = "input-diagnostics")]
+                if buttons != prev_buttons || captured_before != state.client_pointer_capture {
+                    use core::fmt::Write;
+                    let now = sunlight_ipc::monotonic_millis();
+                    // The compositor event loop is the only writer.
+                    static mut BUDGET: sunlight_ipc::input_diag::Budget =
+                        sunlight_ipc::input_diag::Budget::new();
+                    if unsafe { (*core::ptr::addr_of_mut!(BUDGET)).allow(now, 64) } {
+                        let mut line = sunlight_ipc::input_diag::Line::new();
+                        let _ = write!(line,
+                            "[COMPOSITOR] time={now} BUTTON_DOWN={:#x} BUTTON_UP={:#x} POINTER_CAPTURE={:?}->{:?} drag={}->{}",
+                            buttons & !prev_buttons, prev_buttons & !buttons, captured_before,
+                            state.client_pointer_capture, had_active_drag,
+                            !matches!(state.active_drag, ActiveDrag::None),
+                        );
+                        debug_log(line.as_str());
+                    }
                 }
 
                 let transition_x = state.mouse_x;

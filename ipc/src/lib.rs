@@ -282,6 +282,7 @@ pub enum SunlightSyscall {
 pub mod service_identity {
     /// Kernel-provenance identity of the embedded hardware keyboard driver.
     pub const KEYBOARD: u64 = super::name_to_u64("keyboard");
+    pub const USB_MOUSE: u64 = super::name_to_u64("usbmouse");
     pub const VORTEX_SHELL: u64 = super::name_to_u64("vortex-shell");
     pub const WAYLAND: u64 = super::name_to_u64("wayland");
     /// Key for the TLS/network service (`sunlight-tls`).
@@ -1876,6 +1877,7 @@ pub mod sgp {
 }
 
 pub mod launch_trace;
+pub mod input_diag;
 
 // For convenience, also re-export at top level (some code uses SgpMsg directly)
 pub use sgp::SgpMsg;
@@ -2369,6 +2371,8 @@ pub mod MouseMsg {
     pub const RAW_MOTION: u64 = 0x3;
     /// Word 2 of sequenced RAW_MOTION marks a physical button transition.
     pub const BUTTON_EDGE: u64 = 1;
+    /// Word 3 identifies an authenticated USB service snapshot to TTY.
+    pub const USB_SOURCE: u64 = 1;
     /// Keep a physical edge queued across a busy compositor redraw.
     pub const BUTTON_ROUTE_TIMEOUT_MS: u64 = 2_000;
     /// Raw wheel scroll event from the pointing device.
@@ -2496,6 +2500,7 @@ pub const SESSION_CALLER_SESSION_SERVICE: u64 = 2;
 pub const SESSION_CALLER_KEYBOARD_SERVICE: u64 = 3;
 pub const SESSION_CALLER_VORTEX_SHELL: u64 = 4;
 pub const SESSION_CALLER_WAYLAND: u64 = 5;
+pub const SESSION_CALLER_USB_MOUSE: u64 = 6;
 pub const SESSION_PROTOCOL_VERSION: u16 = 1;
 pub const SESSION_ENDPOINT: &str = "sunlight.session.v1";
 pub const SESSION_COMPONENT_APP_ID_MAX: usize = 32;

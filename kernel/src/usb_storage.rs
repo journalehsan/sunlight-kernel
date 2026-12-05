@@ -24,6 +24,18 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                 if (class >> 8) & 0xffffff != 0x0c0330 {
                     continue;
                 }
+                if option_env!("SUNLIGHT_INPUT_DIAGNOSTICS") == Some("1")
+                    && unsafe { pci_read32(bus, slot, function, 0) } == 0x8c31_8086
+                {
+                    let [usb2, usb2_mask, usb3, usb3_mask] =
+                        [0xd0, 0xd4, 0xd8, 0xdc].map(|reg| unsafe {
+                            pci_read32(bus, slot, function, reg)
+                        });
+                    crate::serial_println!(
+                        "[USB-HW] PCI {:02x}:{:02x}.{} 8086:8c31 USB2PR={:#x} USB2PRM={:#x} USB3_PSSEN={:#x} USB3PRM={:#x}",
+                        bus, slot, function, usb2, usb2_mask, usb3, usb3_mask,
+                    );
+                }
                 let low = unsafe { pci_read32(bus, slot, function, 0x10) };
                 if low & 1 != 0 || low & !15 == 0 {
                     continue;

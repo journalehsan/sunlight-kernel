@@ -175,9 +175,10 @@ impl Registry {
         };
         if let Some(record) = self.inventory[..self.inventory_count]
             .iter_mut()
-            .find(|record| record.key == key)
+            // The kernel inventory declares the expected PS/2 driver. A USB
+            // mouse registration has the same kind but owns a different bus.
+            .find(|record| record.key == key && record.matched_driver == driver.name)
         {
-            record.matched_driver = driver.name;
             record.bound_driver = driver.name;
             record.state = match driver.state {
                 DriverState::Ready => sunlight_ipc::HardwareState::Active as u64,

@@ -1141,7 +1141,8 @@ fn forward_pointer_to_display(
     display_cap: &mut Option<CapabilityToken>,
     msg: IpcMsg,
     suppress_buttons_until_release: &mut bool,
-) -> bool {
+    retry_buttons: &mut Option<u8>,
+) {
     let mut report = PointerReport::unpack(msg.words[0]);
     if *suppress_buttons_until_release {
         if report.buttons == 0 {
@@ -1149,11 +1150,28 @@ fn forward_pointer_to_display(
         }
         report.buttons = 0;
     }
+    let edge_or_retry = msg.words[2] == MouseMsg::BUTTON_EDGE || retry_buttons.is_some();
     let routed = IpcMsg::with_label(MouseMsg::RAW_MOTION)
         .word(0, report.pack())
         .word(1, msg.words[1])
-        .word(2, msg.words[2]);
-    send_display_request(display_cap, routed)
+        .word(2, if edge_or_retry { MouseMsg::BUTTON_EDGE } else { 0 });
+    let delivered = send_display_request(display_cap, routed);
+    *retry_buttons = (!delivered && edge_or_retry).then_some(report.buttons);
+    #[cfg(feature = "input-diagnostics")]
+    if edge_or_retry {
+        use core::fmt::Write;
+        let now = monotonic_millis();
+        static mut BUDGET: sunlight_ipc::input_diag::Budget =
+            sunlight_ipc::input_diag::Budget::new();
+        if !unsafe { (*core::ptr::addr_of_mut!(BUDGET)).allow(now, 64) } {
+            return;
+        }
+        let mut line = sunlight_ipc::input_diag::Line::new();
+        let _ = write!(line, "[INPUT] time={} source={} buttons={} delivered={}",
+            now, if msg.words[3] == MouseMsg::USB_SOURCE { "usb" } else { "aux" },
+            report.buttons, delivered);
+        debug_log(line.as_str());
+    }
 }
 
 fn forward_wheel_to_display(display_cap: &mut Option<CapabilityToken>, msg: IpcMsg) -> bool {
@@ -1458,6 +1476,8 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
     // TTY/Login is the default session at boot; Desktop becomes active after Desktop login.
     let mut active_vt = VirtualTerminal::Tty;
     let mut desktop_pointer_release_gate = false;
+    let mut retry_pointer_buttons = None;
+    let mut next_pointer_retry = 0;
     // Lazily resolved on first Ctrl+F1/F2 press or key-forward attempt.
     let mut display_cap: Option<CapabilityToken> = None;
 
@@ -1505,9 +1525,28 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
     };
     #[cfg(not(feature = "heap-probe"))]
     let mut msg = sunlight_ipc::ipc_recv(ep);
+    let mut pointer_buttons = sunlight_tty::pointer::PointerButtons::default();
     let mut phase3_6_done = false;
     let mut session_keys = sunlight_tty::session_keys::SessionKeys::default();
     loop {
+        if msg.label == MOUSE_LABEL {
+            let source = if msg.words[3] == MouseMsg::USB_SOURCE {
+                sunlight_ipc::validate_session_caller(
+                    msg.badge, sunlight_ipc::SESSION_CALLER_USB_MOUSE,
+                ).then_some(sunlight_tty::pointer::Source::Usb)
+            } else {
+                Some(sunlight_tty::pointer::Source::Aux)
+            };
+            if let Some(source) = source {
+                let mut report = PointerReport::unpack(msg.words[0]);
+                let previous = pointer_buttons.logical();
+                report.buttons = pointer_buttons.update(source, report.buttons);
+                msg.words[0] = report.pack();
+                msg.words[2] = if previous != report.buttons { MouseMsg::BUTTON_EDGE } else { 0 };
+            } else {
+                msg.label = 0;
+            }
+        }
         if msg.label == KbdMsg::KEY_EVENT {
             let (key, pressed, _, ctrl, _, _, _) = unpack_key_event(msg.words[0]);
             if !sunlight_ipc::validate_session_caller(
@@ -1762,10 +1801,11 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                 }
                 if msg.label == MOUSE_LABEL {
                     if active_vt == VirtualTerminal::Desktop {
-                        let _ = forward_pointer_to_display(
+                        forward_pointer_to_display(
                             &mut display_cap,
                             msg,
                             &mut desktop_pointer_release_gate,
+                            &mut retry_pointer_buttons,
                         );
                     } else {
                         let report = PointerReport::unpack(msg.words[0]);
@@ -1823,10 +1863,11 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
 
                 if msg.label == MOUSE_LABEL {
                     if active_vt == VirtualTerminal::Desktop {
-                        let _ = forward_pointer_to_display(
+                        forward_pointer_to_display(
                             &mut display_cap,
                             msg,
                             &mut desktop_pointer_release_gate,
+                            &mut retry_pointer_buttons,
                         );
                     } else {
                         resolve_active_shell(&mut tabs, active_tab, &mut logged_initial_spawn);
@@ -2327,6 +2368,9 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
         // Wait for the next message, but keep the active tab live while idle:
         // drive a foreground command (drain its output, detect exit) and keep
         // the title-bar clock current.
+        if active_vt != VirtualTerminal::Desktop {
+            retry_pointer_buttons = None;
+        }
         let reply = IpcMsg::with_label(0);
         loop {
             #[cfg(feature = "heap-probe")]
@@ -2337,6 +2381,22 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
             if let Some(m) = ipc_reply_and_try_recv(ep, reply) {
                 msg = m;
                 break;
+            }
+            if active_vt != VirtualTerminal::Desktop {
+                retry_pointer_buttons = None;
+            } else if let Some(buttons) = retry_pointer_buttons {
+                let now = monotonic_millis();
+                if now >= next_pointer_retry {
+                    next_pointer_retry = now.saturating_add(250);
+                    let snapshot = IpcMsg::with_label(MouseMsg::RAW_MOTION)
+                        .word(0, PointerReport::new(0, 0, buttons).pack())
+                        .word(1, 1)
+                        .word(2, MouseMsg::BUTTON_EDGE);
+                    forward_pointer_to_display(
+                        &mut display_cap, snapshot, &mut desktop_pointer_release_gate,
+                        &mut retry_pointer_buttons,
+                    );
+                }
             }
             if let Some(handle) = desktop_session {
                 static mut LAST_SESSION_POLL_MS: u64 = 0;

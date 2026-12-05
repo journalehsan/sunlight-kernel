@@ -110,6 +110,7 @@ pub fn is_trusted_clipboard_service_path(path: &str) -> bool {
 pub fn trusted_service_identity_for_path(path: &str) -> u64 {
     match path {
         "/sbin/sunlight-kbd" | "/usr/sbin/sunlight-kbd" => sunlight_ipc::service_identity::KEYBOARD,
+        "/sbin/sunlight-usb-mouse" | "/usr/sbin/sunlight-usb-mouse" => sunlight_ipc::service_identity::USB_MOUSE,
         "/sbin/sunlight-kv" | "/usr/sbin/sunlight-kv" => sunlight_ipc::service_identity::KV,
         "/sbin/sunlight-clipd" | "/usr/sbin/sunlight-clipd" => {
             sunlight_ipc::service_identity::CLIPBOARD
