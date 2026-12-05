@@ -15049,8 +15049,8 @@ fn sys_mouse_init() -> u64 {
     if !current_process_is_mouse_driver() {
         return u64::MAX;
     }
-    if crate::arch::x86_64::mouse::init_ps2_mouse() {
-        0
+    if let Some(mode) = crate::arch::x86_64::mouse::init_ps2_mouse() {
+        mode as u64
     } else {
         crate::hardware_inventory::update_ps2(
             1,

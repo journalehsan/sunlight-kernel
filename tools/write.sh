@@ -145,121 +145,7 @@ build_image() {
         return
     fi
 
-    echo "Building SunlightOS image..."
-
-    # NOTE: unlike build.sh/run.sh we deliberately do NOT run version_manager.py
-    # here — flashing a USB should not mutate the source tree. The embedded
-    # version is whatever the last real build set. Run ./tools/build.sh first
-    # if you want a fresh version stamp.
-
-    SERVICE_RUSTFLAGS="-C link-arg=-Tservices/user-space.ld -C relocation-model=static -C no-redzone"
-    TLS_RUSTFLAGS="$SERVICE_RUSTFLAGS --cfg aes_force_soft --cfg polyval_force_soft --cfg poly1305_force_soft --cfg chacha20_force_soft --cfg curve25519_dalek_backend=\"serial\""
-
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-init --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-timer-server --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-swapd --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-kbd --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-mouse --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-usb-mouse --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-vfs-server --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-tty-server --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package pty_server --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-net-server --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package timezone_service --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-timed --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-tz --features tzutils --bin tzutils --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package rand_service --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlightd --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-niced --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-gcd --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlightctl --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-uac --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-sessiond --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-sessionctl --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-sm --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-kv --features sunlightos --no-default-features --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-kvctl --features sunlightos --no-default-features --release
-    RUSTFLAGS="$TLS_RUSTFLAGS" cargo build --package sunlight-tls --features sunlightos --no-default-features --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package certificatectl --features sunlightos --no-default-features --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunshell --features sunlight --no-default-features --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-utils --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-net-utils --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-top --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package memoryctl --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-fetch --features sunlightos --no-default-features --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-display --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package mezzo --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package mezzoctl --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package eyes --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-runner --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sun-exec --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-terminal --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-chronos --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-tasks --release
-    bash tools/build_svg_apps.sh -p sunlight-vortex-shell
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-calculator --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-widget-gallery --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package melody-mina --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-voice-recorder --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-silicon-echoes --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-empires --features native --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-writer --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-reminders --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-calendar --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-devices --release
-    bash tools/build_rappid_rabbit.sh
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-api-lab --release
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-emoji-picker --release
-
-    # sunshell must use the kernel target (user-space VA range)
-    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunshell --release --features sunlight --no-default-features --target x86_64-unknown-none
-
-    # The kernel embeds the service binaries built above via include_bytes!, but
-    # there is no kernel/build.rs emitting rerun-if-changed for them — so cargo
-    # can skip the kernel rebuild and embed STALE services. Force a fresh compile
-    # so a flashed USB always reflects the services we just built.
-    touch "$PROJECT_ROOT/kernel/src/main.rs"
-    cargo build --package sunlight-kernel
-
-    # Hybrid ISO: Limine legacy BIOS + x86_64 UEFI (shared helper).
-    KERNEL_ELF="$PROJECT_ROOT/target/x86_64-unknown-none/debug/sunlight-kernel"
-    LIMINE_DIR="$PROJECT_ROOT/target/limine"
-    echo "Creating hybrid ISO (BIOS + UEFI)..."
-    LIMINE_BRANCH=v8.x "$SCRIPT_DIR/make_hybrid_iso.sh" \
-        "$KERNEL_ELF" "$IMAGE" "$LIMINE_DIR" "$PROJECT_ROOT"
-
-    echo "Build complete: $IMAGE"
-}
-
-resolve_limine() {
-    # Prefer the locally built Limine, fall back to PATH
-    local local_limine="$PROJECT_ROOT/target/limine/bin/limine"
-    if [[ -x "$local_limine" ]]; then
-        echo "$local_limine"
-    elif command -v limine >/dev/null 2>&1; then
-        echo "limine"
-    else
-        echo "error: limine not found (neither in target/limine nor in PATH)" >&2
-        exit 1
-    fi
-}
-
-install_limine() {
-    # build_image() already runs `limine bios-install` on the freshly built ISO,
-    # so when we just built there is nothing to do here. With --no-build the ISO
-    # is already a bootable hybrid image, and the limine binary may not be
-    # present (e.g. target/ was cleaned) — re-running it is both unnecessary and
-    # a hard failure via resolve_limine, so skip it.
-    if [[ "$DO_BUILD" -eq 0 ]]; then
-        echo "Skipping Limine install (--no-build); ISO is already bootable."
-        return
-    fi
-
-    local LIMINE_BIN
-    LIMINE_BIN=$(resolve_limine) || return 0
-
-    echo "Re-installing Limine BIOS bootloader into image (idempotent)..."
-    "$LIMINE_BIN" bios-install "$IMAGE" || true
+    "$SCRIPT_DIR/runs.sh" --build-only --no-version-update
 }
 
 write_image() {
@@ -325,7 +211,6 @@ main() {
         exit 1
     fi
 
-    install_limine
     write_image
 
     success_message

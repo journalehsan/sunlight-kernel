@@ -324,32 +324,13 @@ pub fn init_ps2_keyboard() -> bool {
         }
         serial_println!("[KBD-INIT] BAT=0xaa passed");
 
-        // Establish a command-only transaction window before identify and
-        // configuration so scan bytes cannot be mistaken for responses.
+        // Establish a command-only transaction window before configuration so scan bytes cannot be mistaken for responses.
         if !send_keyboard_command(0xf5) {
             return Err("failed to disable keyboard scanning");
         }
 
-        if !send_keyboard_command(0xf2) {
-            return Err("keyboard identify was not acknowledged");
-        }
-        let Some(id0) = read_keyboard_response(IO_TIMEOUT_MS) else {
-            return Err("keyboard identify first byte timed out");
-        };
-        serial_println!("[KBD-INIT] identify[0]={:#04x}", id0);
-        let Some(id1) = read_keyboard_response(IO_TIMEOUT_MS) else {
-            return Err("keyboard identify second byte timed out");
-        };
-        serial_println!("[KBD-INIT] identify[1]={:#04x}", id1);
-        if id0 != 0xab && id0 != 0xac {
-            return Err("device on first port is not an AT keyboard");
-        }
-
         if !send_keyboard_command(0xf0) || !send_keyboard_command(0x02) {
             return Err("failed to select scancode set 2");
-        }
-        if !send_keyboard_command(0xed) || !send_keyboard_command(0x00) {
-            return Err("failed to initialize keyboard LEDs");
         }
         if !send_keyboard_command(0xf4) {
             return Err("failed to enable keyboard scanning");
@@ -359,9 +340,16 @@ pub fn init_ps2_keyboard() -> bool {
 
     if let Err(error) = result {
         serial_println!("[KBD] i8042 initialization failed: {}", error);
-        // Keep the physical port reachable for diagnostics, but do not issue
-        // further device commands after a failed transaction.
+        // A failure after disabling scanning must not leave the keyboard mute.
         let _ = unsafe { write_controller_command(0xae) };
+        let Some(config) = read_controller_config() else {
+            return false;
+        };
+        let _ = write_controller_config(
+            (config | CONTROLLER_CONFIG_IRQ1 | CONTROLLER_CONFIG_TRANSLATION)
+                & !CONTROLLER_CONFIG_FIRST_CLOCK_DISABLED,
+        );
+        let _ = send_keyboard_command(0xf4);
         return false;
     }
 
@@ -441,6 +429,10 @@ pub fn handle_irq1() {
         return;
     }
 
+    capture_pending_scancode();
+}
+
+pub(super) fn capture_pending_scancode() {
     let status = unsafe {
         let mut status: Port<u8> = Port::new(STATUS_COMMAND_PORT);
         status.read()

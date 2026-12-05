@@ -26,6 +26,9 @@ Build Options:
   -b, --build           Rebuild kernel + services before launching
                         (produces a hybrid BIOS+UEFI ISO)
 
+  --build-only          Build the hybrid ISO without launching a VM
+  --no-version-update   Keep the current embedded version
+
 Firmware (QEMU only):
   (default)             Legacy BIOS / SeaBIOS
   --uefi                Boot with OVMF (x86_64 UEFI). Paths via
@@ -104,6 +107,8 @@ DEBUG_MODE=false
 GDB_MODE=false
 SCREENSHOT_MODE=false
 BUILD_FIRST=false
+BUILD_ONLY=false
+UPDATE_VERSION=true
 DUAL_GPU_MODE=false
 LIMINE_ONLY_MODE=false
 QEMU_RESOLUTION_OVERRIDE="${SUNLIGHT_QEMU_RESOLUTION:-}"
@@ -119,6 +124,15 @@ UEFI_MODE=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
+        --build-only)
+            BUILD_FIRST=true
+            BUILD_ONLY=true
+            shift
+            ;;
+        --no-version-update)
+            UPDATE_VERSION=false
+            shift
+            ;;
         -b|--build)
             BUILD_FIRST=true
             shift
@@ -255,7 +269,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ "$DISPLAY_TYPE" == "gtk" || "$DISPLAY_TYPE" == "sdl" ]]; then
+if [[ "$BUILD_ONLY" == false && ( "$DISPLAY_TYPE" == "gtk" || "$DISPLAY_TYPE" == "sdl" ) ]]; then
     if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
         echo -e "${RED}✗ Error: graphical QEMU should not be run as root${NC}"
         echo -e "${YELLOW}  The GUI needs your user display session; running via sudo loses X11/Wayland auth and XDG_RUNTIME_DIR.${NC}"
@@ -287,8 +301,11 @@ echo -e "${GREEN}  SunlightOS — QEMU Runner${NC}"
 echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 
 if [ "$BUILD_FIRST" = true ]; then
-    echo -e "${YELLOW}Updating version...${NC}"
-    python3 "$SCRIPT_DIR/version_manager.py" "$PROJECT_ROOT"
+    cd "$PROJECT_ROOT"
+    if [[ "$UPDATE_VERSION" == true ]]; then
+        echo -e "${YELLOW}Updating version...${NC}"
+        python3 "$SCRIPT_DIR/version_manager.py" "$PROJECT_ROOT"
+    fi
 
     if [[ -n "${PPC8086:-}" && -n "${FPC_I8086_RTL:-}" ]]; then
         echo -e "${YELLOW}Rebuilding Chronos DOS shell guest...${NC}"
@@ -389,7 +406,7 @@ if [ "$BUILD_FIRST" = true ]; then
     "$SCRIPT_DIR/stamp_helios_elf.sh" \
         "$PROJECT_ROOT/target/x86_64-unknown-linux-musl/release/helios-note"
     "$SCRIPT_DIR/stamp_helios_elf.sh" "$PROJECT_ROOT/hello-linux/hello-linux.elf"
-    document_kernel_features=(--no-default-features)
+    document_kernel_features=()
     # The native renderer is part of the default image: without it the viewer
     # launches, creates its window, then fails every open with
     # "[DOCVIEW] render failed: docserv is unavailable". Set
@@ -424,6 +441,10 @@ if [ "$BUILD_FIRST" = true ]; then
     LIMINE_BRANCH=v8.x "$SCRIPT_DIR/make_hybrid_iso.sh" \
         "$KERNEL_ELF" "$ISO_PATH" "$LIMINE_DIR" "$PROJECT_ROOT"
     echo -e "${GREEN}✓${NC} Build complete (hybrid BIOS+UEFI ISO)"
+fi
+
+if [[ "$BUILD_ONLY" == true ]]; then
+    exit 0
 fi
 
 if [ ! -f "$ISO_PATH" ]; then

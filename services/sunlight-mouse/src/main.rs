@@ -1,7 +1,7 @@
 //! sunlight-mouse — User-space PS/2 mouse driver for SunlightOS.
 //!
 //! Initializes the 8042 controller's auxiliary port, receives raw IRQ12 bytes
-//! from the kernel via IPC, parses 3-byte PS/2 packets, and forwards raw relative
+//! from the kernel via IPC, parses PS/2 pointing-device packets, and forwards raw relative
 //! motion (dx/dy/buttons) to tty_server, which owns active-session routing for
 //! both the graphical desktop and terminal UIs.
 
@@ -14,6 +14,7 @@ use sunlight_ipc::{
     DriverCaps, DriverKind, DriverState, IpcMsg, MouseMsg, PointerReport, ProcessExit,
 };
 use sunlight_mouse::ps2::decode_relative_axes;
+use sunlight_mouse::synaptics::{Clickpad, Report};
 
 mod profile;
 use profile::{select_profile, FP_SHIFT};
@@ -107,10 +108,10 @@ enum PacketState {
 
 /// Mouse state tracker
 struct MouseState {
+    clickpad: Option<Clickpad>,
     packet_state: PacketState,
     byte0: u8,
     byte1: u8,
-    byte2: u8,
     x_fp: i32,
     y_fp: i32,
     screen_width: i32,
@@ -123,14 +124,14 @@ struct MouseState {
 }
 
 impl MouseState {
-    fn new(width: i32, height: i32) -> Self {
+    fn new(width: i32, height: i32, clickpad: bool) -> Self {
         let active = select_profile();
         log_profile_startup(active);
         Self {
+            clickpad: clickpad.then(Clickpad::default),
             packet_state: PacketState::WaitingByte0,
             byte0: 0,
             byte1: 0,
-            byte2: 0,
             x_fp: (width / 2).max(0) << FP_SHIFT,
             y_fp: (height / 2).max(0) << FP_SHIFT,
             screen_width: width,
@@ -143,8 +144,14 @@ impl MouseState {
         }
     }
 
-    /// Process one raw byte from IRQ12. Returns Some(event) when a complete packet is ready.
-    fn process_byte(&mut self, byte: u8) -> Option<MouseEvent> {
+    fn process_byte(&mut self, byte: u8) -> [Option<Report>; 2] {
+        if let Some(clickpad) = &mut self.clickpad {
+            return clickpad.push(byte, sunlight_ipc::monotonic_millis());
+        }
+        [self.process_relative_byte(byte), None]
+    }
+
+    fn process_relative_byte(&mut self, byte: u8) -> Option<Report> {
         match self.packet_state {
             PacketState::WaitingByte0 => {
                 if byte & 0x08 == 0 {
@@ -161,65 +168,32 @@ impl MouseState {
                 None
             }
             PacketState::WaitingByte2 => {
-                self.byte2 = byte;
                 self.packet_state = PacketState::WaitingByte0;
-
                 let flags = self.byte0;
-
-                // Discard overflow packets — data is unreliable when either overflow bit is set.
-                if (flags & 0x40) != 0 || (flags & 0x80) != 0 {
+                if flags & 0xc0 != 0 {
                     self.diagnostics.dropped_packet_count += 1;
-                    if MOUSE_DEBUG {
-                        syscall::debug_log("[MOUSE] overflow packet discarded\n");
-                    }
                     return None;
                 }
-
-                let left_btn = (flags & 0x01) != 0;
-                let right_btn = (flags & 0x02) != 0;
-                let middle_btn = (flags & 0x04) != 0;
-                let raw_buttons_before = self.raw_buttons;
-                let raw_buttons_after =
-                    (left_btn as u8) | ((right_btn as u8) << 1) | ((middle_btn as u8) << 2);
-                self.raw_buttons = raw_buttons_after;
-
-                // Real PS/2 hardware reports positive Y upward, while QEMU's
-                // backend is already screen-oriented. Keep the distinction in
-                // the selected pointer profile instead of breaking one platform.
-                let (raw_dx, raw_dy) =
-                    decode_relative_axes(flags, self.byte1, self.byte2, self.tuning.invert_y);
-                let dx = i32::from(raw_dx);
-                let dy = i32::from(raw_dy);
-                let (clamped, accel_fast) = self.apply_motion(dx, dy);
-                self.diagnostics
-                    .record_motion(raw_dx, raw_dy, clamped, accel_fast);
-
-                if MOUSE_DEBUG {
-                    syscall::debug_log("[MOUSE] pkt b0=");
-                    syscall::debug_log_byte(flags);
-                    syscall::debug_log(" dx=");
-                    syscall::debug_log_i16(raw_dx);
-                    syscall::debug_log(" dy=");
-                    syscall::debug_log_i16(raw_dy);
-                    syscall::debug_log("\n");
-                }
-                if MOUSE_DEBUG && raw_buttons_before != raw_buttons_after {
-                    syscall::debug_log("[MOUSE-BUTTON] raw_buttons_before=");
-                    syscall::debug_log_u64(raw_buttons_before as u64);
-                    syscall::debug_log(" raw_buttons_after=");
-                    syscall::debug_log_u64(raw_buttons_after as u64);
-                    syscall::debug_log("\n");
-                }
-
-                Some(MouseEvent {
-                    dx: raw_dx,
-                    dy: raw_dy,
-                    left_button: left_btn,
-                    right_button: right_btn,
-                    middle_button: middle_btn,
+                let (dx, dy) = decode_relative_axes(flags, self.byte1, byte, self.tuning.invert_y);
+                Some(Report {
+                    dx,
+                    dy,
+                    buttons: flags & 7,
                 })
             }
         }
+    }
+
+    fn record_report(&mut self, report: Report) {
+        let (clamped, accel_fast) = self.apply_motion(i32::from(report.dx), i32::from(report.dy));
+        self.diagnostics
+            .record_motion(report.dx, report.dy, clamped, accel_fast);
+        if MOUSE_DEBUG && self.raw_buttons != report.buttons {
+            syscall::debug_log("[MOUSE-BUTTON] buttons=");
+            syscall::debug_log_byte(report.buttons);
+            syscall::debug_log("\n");
+        }
+        self.raw_buttons = report.buttons;
     }
 
     fn apply_motion(&mut self, dx: i32, dy: i32) -> (bool, bool) {
@@ -325,15 +299,6 @@ impl MouseState {
 }
 
 #[derive(Clone, Copy)]
-struct MouseEvent {
-    dx: i16,
-    dy: i16,
-    left_button: bool,
-    right_button: bool,
-    middle_button: bool,
-}
-
-#[derive(Clone, Copy)]
 struct PendingMotionBatch {
     dx: i32,
     dy: i32,
@@ -342,18 +307,16 @@ struct PendingMotionBatch {
 }
 
 impl PendingMotionBatch {
-    fn from_event(event: MouseEvent) -> Self {
+    fn from_event(event: Report) -> Self {
         Self {
             dx: event.dx as i32,
             dy: event.dy as i32,
-            buttons: (event.left_button as u8)
-                | ((event.right_button as u8) << 1)
-                | ((event.middle_button as u8) << 2),
+            buttons: event.buttons,
             packet_count: 1,
         }
     }
 
-    fn absorb(&mut self, event: MouseEvent) {
+    fn absorb(&mut self, event: Report) {
         self.dx = self.dx.saturating_add(event.dx as i32);
         self.dy = self.dy.saturating_add(event.dy as i32);
         self.packet_count = self.packet_count.saturating_add(1);
@@ -368,7 +331,7 @@ mod syscall {
     const SYS_MOUSE_GET_STATS: u64 = 125;
     const SYS_DEBUG_LOG: u64 = 99;
 
-    pub fn mouse_init() -> bool {
+    pub fn mouse_init() -> Option<bool> {
         let ret: u64;
         unsafe {
             core::arch::asm!(
@@ -378,7 +341,11 @@ mod syscall {
                 options(nostack)
             );
         }
-        ret == 0
+        match ret {
+            0 => Some(false), // Relative PS/2 packets
+            1 => Some(true),  // Synaptics absolute ClickPad packets
+            _ => None,
+        }
     }
 
     pub fn mouse_register(endpoint_token: u64) {
@@ -494,16 +461,6 @@ mod syscall {
     }
 }
 
-/// Phase 1: Initialize the PS/2 mouse (8042 controller auxiliary port)
-fn init_ps2_mouse() -> Result<(), ()> {
-    if syscall::mouse_init() {
-        Ok(())
-    } else {
-        syscall::debug_log("[MOUSE] ERROR: Kernel PS/2 mouse init failed\n");
-        Err(())
-    }
-}
-
 fn pack_short_name(name: &str) -> u64 {
     let bytes = name.as_bytes();
     let mut word = 0u64;
@@ -605,12 +562,19 @@ fn flush_motion_batch(
     // needs its own generation so display does not discard the next edge.
     *next_generation = generation.wrapping_add(1).max(1);
     let metadata = (batch.packet_count as u64) | ((generation as u64) << 32);
-    let button_edge = core::mem::replace(&mut mouse_state.last_report_buttons, batch.buttons)
-        != batch.buttons;
+    let button_edge =
+        core::mem::replace(&mut mouse_state.last_report_buttons, batch.buttons) != batch.buttons;
     let msg = IpcMsg::with_label(MouseMsg::RAW_MOTION)
         .word(0, report.pack())
         .word(1, metadata)
-        .word(2, if button_edge { MouseMsg::BUTTON_EDGE } else { 0 });
+        .word(
+            2,
+            if button_edge {
+                MouseMsg::BUTTON_EDGE
+            } else {
+                0
+            },
+        );
     let timeout = if button_edge {
         // Include the router's bounded display lookup in the caller's budget.
         MouseMsg::BUTTON_ROUTE_TIMEOUT_MS + 2 * INPUT_FORWARD_TIMEOUT_MS
@@ -642,11 +606,11 @@ pub extern "C" fn _start() -> ! {
     syscall::debug_log("[MOUSE] sunlight-mouse starting\n");
 
     // Phase 1: Initialize PS/2 mouse hardware
-    if init_ps2_mouse().is_err() {
+    let Some(clickpad) = syscall::mouse_init() else {
         register_with_deviced(DriverState::Failed);
         syscall::debug_log("[MOUSE] FATAL: Hardware initialization failed; exiting driver\n");
         ProcessExit::exit(1);
-    }
+    };
 
     // Create IPC endpoint and register with nameserver
     let my_endpoint = endpoint_create();
@@ -673,7 +637,11 @@ pub extern "C" fn _start() -> ! {
     syscall::debug_log("[MOUSE] found tty, ready to process mouse events\n");
 
     let fallback = DisplayMetrics::safe_fallback();
-    let mut mouse_state = MouseState::new(fallback.width_px as i32, fallback.height_px as i32);
+    let mut mouse_state = MouseState::new(
+        fallback.width_px as i32,
+        fallback.height_px as i32,
+        clickpad,
+    );
     let mut next_screen_bounds_refresh_ms = 0u64;
 
     loop {
@@ -695,11 +663,10 @@ pub extern "C" fn _start() -> ! {
         let mut pending_batch: Option<PendingMotionBatch> = None;
 
         while let Some(byte) = syscall::mouse_pop_byte() {
-            if let Some(event) = mouse_state.process_byte(byte) {
+            for event in mouse_state.process_byte(byte).into_iter().flatten() {
+                mouse_state.record_report(event);
                 mouse_state.maybe_log_diagnostics();
-                let buttons = (event.left_button as u8)
-                    | ((event.right_button as u8) << 1)
-                    | ((event.middle_button as u8) << 2);
+                let buttons = event.buttons;
 
                 match pending_batch.as_mut() {
                     Some(batch) if batch.buttons == buttons => batch.absorb(event),
