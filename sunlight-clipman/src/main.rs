@@ -6,13 +6,18 @@ extern crate alloc;
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::cell::RefCell;
+
+use sun_font::advanced::{FontCache, SizedFont};
 
 use sunlight_clipd::{decode_summary_list, ClipboardKind, ClipboardSummary};
-use sunlight_ipc::{debug_log, process_yield, ProcessExit};
+use sunlight_ipc::{debug_log, ProcessExit};
 use sunlight_ui::{
     clipboard::{self, ClipboardError},
-    request_close, App, Canvas, Color, Event, Point, Rect, Theme, Window, WindowConfig,
-    WindowDecoration,
+    request_close,
+    widgets::RichLabel,
+    App, Canvas, Event, Point, Rect, Theme, VecText, Window, WindowConfig, WindowDecoration,
+    WindowEvent,
 };
 
 const WIN_W: u32 = 360;
@@ -20,7 +25,9 @@ const WIN_H: u32 = 420;
 const HEADER_H: i32 = 40;
 const FOOTER_H: i32 = 24;
 const PAD: i32 = 12;
-const ROW_H: i32 = 58;
+const ROW_H: i32 = 83;
+const LATIN: &[u8] = include_bytes!("../../docs/fonts/Inter/static/Inter_18pt-Regular.ttf");
+const ARABIC: &[u8] = include_bytes!("../fonts/NotoNaskhArabic-Regular.ttf");
 
 const KEY_ESC: u8 = 0x01;
 const KEY_ENTER: u8 = 0x1C;
@@ -33,9 +40,7 @@ static ALLOCATOR: sunlight_libc::alloc::SunlightAlloc = sunlight_libc::alloc::Su
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     debug_log("[CLIPMAN] panic\n");
-    loop {
-        process_yield();
-    }
+    ProcessExit::exit(101);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -47,26 +52,49 @@ enum LoadState {
     Error,
 }
 
-struct ClipmanApp {
+struct ClipmanApp<'a> {
+    font: SizedFont<'a, 'static>,
+    font_context: &'a RefCell<FontCache<'static>>,
+    width: u32,
+    height: u32,
     items: Vec<ClipboardSummary>,
     load_state: LoadState,
     selected: usize,
     hover: Option<usize>,
     status: String,
+    ready_draws: u8,
 }
 
-impl ClipmanApp {
-    fn new() -> Self {
+impl<'a> ClipmanApp<'a> {
+    fn new(font: SizedFont<'a, 'static>, font_context: &'a RefCell<FontCache<'static>>) -> Self {
         Self {
+            font,
+            font_context,
+            width: WIN_W,
+            height: WIN_H,
             items: Vec::new(),
             load_state: LoadState::Loading,
             selected: 0,
             hover: None,
+            ready_draws: 0,
             status: String::from("Loading clipboard history"),
         }
     }
 
+    fn trace_cache(&self) {
+        let (layout, masks) = self.font_context.borrow().stats();
+        clipboard::trace(format_args!(
+            "[CLIPMAN] pid={} close layout_bytes={} mask_bytes={} layout_hits={} mask_hits={}\n",
+            sunlight_ipc::getpid(),
+            layout.bytes,
+            masks.bytes,
+            layout.hits,
+            masks.hits,
+        ));
+    }
+
     fn reload(&mut self) {
+        let started = sunlight_ipc::monotonic_millis();
         let mut page = [0; clipboard::MAX_ITEM_BYTES];
         let result = clipboard::list_history_into(&mut page).and_then(|len| {
             if len == 0 {
@@ -89,6 +117,13 @@ impl ClipmanApp {
             }
             Err(err) => self.show_error(err),
         }
+        clipboard::trace(format_args!(
+            "[CLIPMAN] pid={} refresh_ms={} rows={} status={}\n",
+            sunlight_ipc::getpid(),
+            sunlight_ipc::monotonic_millis().saturating_sub(started),
+            self.items.len(),
+            self.status,
+        ));
     }
 
     fn show_error(&mut self, err: ClipboardError) {
@@ -100,21 +135,30 @@ impl ClipmanApp {
         self.status = String::from(err.message());
     }
 
-    fn row_rect(index: usize) -> Rect {
+    fn content_rect(&self) -> Rect {
+        Rect::new(
+            0,
+            HEADER_H,
+            self.width,
+            self.height.saturating_sub((HEADER_H + FOOTER_H) as u32),
+        )
+    }
+
+    fn row_rect(&self, index: usize) -> Rect {
         Rect::new(
             PAD,
             HEADER_H + 8 + index as i32 * ROW_H,
-            WIN_W.saturating_sub((PAD as u32) * 2),
+            self.width.saturating_sub((PAD as u32) * 2),
             (ROW_H - 6) as u32,
         )
     }
 
     fn item_at(&self, x: i32, y: i32) -> Option<usize> {
-        self.items.iter().enumerate().find_map(|(index, _)| {
-            Self::row_rect(index)
-                .contains(Point::new(x, y))
-                .then_some(index)
-        })
+        let point = Point::new(x, y);
+        if !self.content_rect().contains(point) {
+            return None;
+        }
+        (0..self.items.len()).find(|&index| self.row_rect(index).contains(point))
     }
 
     fn select_current(&mut self) -> bool {
@@ -122,10 +166,15 @@ impl ClipmanApp {
             return false;
         };
         match clipboard::select_history_item(item.id, item.created_at_ms) {
-            Ok(()) => request_close(),
+            Ok(()) => {
+                self.trace_cache();
+                request_close();
+            }
             Err(ClipboardError::Empty) => {
                 self.reload();
-                self.status = String::from("Clipboard item is no longer available");
+                if matches!(self.load_state, LoadState::Ready | LoadState::Empty) {
+                    self.status = String::from("Clipboard item is no longer available");
+                }
             }
             Err(err) => {
                 self.items.clear();
@@ -180,28 +229,41 @@ impl ClipmanApp {
     }
 }
 
-impl App for ClipmanApp {
+impl App for ClipmanApp<'_> {
     fn view(&mut self, canvas: &mut Canvas, theme: &Theme) {
-        canvas.fill_rect(
-            Rect::new(0, 0, WIN_W, WIN_H),
-            Color::rgba(0x12, 0x12, 0x14, 0xE8),
-        );
-        let panel = Rect::new(0, 0, WIN_W, WIN_H);
+        let panel = Rect::new(0, 0, self.width, self.height);
         canvas.fill_rect(panel, theme.panel);
         canvas.draw_rect(panel, theme.border);
-        canvas.fill_rect(Rect::new(0, 0, WIN_W, HEADER_H as u32), theme.panel_alt);
-        canvas.hbar(0, HEADER_H - 1, WIN_W, 1, theme.border);
+        canvas.fill_rect(
+            Rect::new(0, 0, self.width, HEADER_H as u32),
+            theme.panel_alt,
+        );
+        canvas.hbar(0, HEADER_H - 1, self.width, 1, theme.border);
         canvas.draw_text(12, 14, "Sunlight Clipman", theme.text);
-        canvas.draw_text((WIN_W as i32) - 84, 14, "Win+V", theme.accent);
+        canvas.draw_text((self.width as i32) - 84, 14, "Win+V", theme.accent);
 
         match self.load_state {
             LoadState::Ready => {
+                let started = sunlight_ipc::monotonic_millis();
+                let content = self.content_rect();
+                if content.h == 0 {
+                    return;
+                }
+                let mut canvas = canvas.sub_canvas(content);
                 for (index, item) in self.items.iter().enumerate() {
-                    let rect = Self::row_rect(index);
+                    let mut rect = self.row_rect(index);
+                    rect.y -= HEADER_H;
+                    let Some(clip) = rect.intersect(Rect::new(0, 0, canvas.width, canvas.height))
+                    else {
+                        break;
+                    };
+                    let mut canvas = canvas.sub_canvas(clip);
+                    rect.x -= clip.x;
+                    rect.y -= clip.y;
                     let hovered = self.hover == Some(index);
                     let selected = self.selected == index;
                     let bg = if selected {
-                        theme.accent.darken(170)
+                        theme.panel_alt
                     } else if hovered {
                         theme.panel_alt.lighten(12)
                     } else if index % 2 == 0 {
@@ -221,10 +283,13 @@ impl App for ClipmanApp {
                         marker_rect.x + 7,
                         marker_rect.y + 7,
                         Self::kind_marker(item.kind),
-                        if selected { theme.bg } else { theme.text_dim },
+                        if selected {
+                            theme.text_on_accent
+                        } else {
+                            theme.text_dim
+                        },
                     );
 
-                    let summary = fit_text(&item.summary, 34);
                     let mime = fit_text(&item.mime, 18);
                     let meta = {
                         let mut out = String::new();
@@ -240,20 +305,31 @@ impl App for ClipmanApp {
                         out.push_str(&Self::age_text(item.created_at_ms));
                         out
                     };
-                    canvas.draw_text(rect.x + 56, rect.y + 10, &summary, theme.text);
-                    canvas.draw_text(
+                    let line_height = self.font.line_height();
+                    let preview_height = rect.h.saturating_sub(18) / line_height * line_height;
+                    let preview = Rect::new(
                         rect.x + 56,
-                        rect.y + 30,
-                        &meta,
-                        if selected {
-                            theme.accent_hover
-                        } else {
-                            theme.text_dim
-                        },
+                        rect.y + 4,
+                        rect.w.saturating_sub(64),
+                        preview_height,
                     );
-                    if item.is_current {
-                        canvas.draw_text(rect.right() - 50, rect.y + 10, "Now", theme.accent_hover);
+                    if let Some(label) = RichLabel::new(preview, &item.summary, &self.font) {
+                        label.draw(&mut canvas, theme);
                     }
+                    canvas.draw_text(rect.x + 56, rect.bottom() - 13, &meta, theme.text_dim);
+                    if item.is_current {
+                        canvas.draw_text(marker_rect.x + 7, rect.y + 37, "Now", theme.text_dim);
+                    }
+                }
+                if self.ready_draws < 2 {
+                    self.ready_draws += 1;
+                    clipboard::trace(format_args!(
+                        "[CLIPMAN] pid={} draw={} ms={} heap_live={}\n",
+                        sunlight_ipc::getpid(),
+                        self.ready_draws,
+                        sunlight_ipc::monotonic_millis().saturating_sub(started),
+                        sunlight_libc::alloc::heap_stats().requested_user_bytes,
+                    ));
                 }
             }
             LoadState::Empty => {
@@ -262,12 +338,7 @@ impl App for ClipmanApp {
             }
             LoadState::ServiceUnavailable => {
                 canvas.draw_text(72, 172, "Clipboard service unavailable", theme.danger);
-                canvas.draw_text(
-                    90,
-                    194,
-                    "Start sunlight-clipd and try again",
-                    theme.text_dim,
-                );
+                canvas.draw_text(90, 194, "Refocus or reopen to retry", theme.text_dim);
             }
             LoadState::Error => {
                 canvas.draw_text(100, 172, "Clipboard error", theme.danger);
@@ -279,22 +350,42 @@ impl App for ClipmanApp {
             }
         }
 
-        canvas.hbar(0, (WIN_H as i32) - FOOTER_H, WIN_W, 1, theme.border);
+        canvas.hbar(
+            0,
+            (self.height as i32) - FOOTER_H,
+            self.width,
+            1,
+            theme.border,
+        );
         canvas.fill_rect(
             Rect::new(
                 0,
-                (WIN_H as i32) - FOOTER_H + 1,
-                WIN_W,
+                (self.height as i32) - FOOTER_H + 1,
+                self.width,
                 (FOOTER_H - 1) as u32,
             ),
             theme.panel_alt,
         );
         let footer = fit_text(&self.status, 52);
-        canvas.draw_text(10, (WIN_H as i32) - 16, &footer, theme.text_dim);
+        canvas.draw_text(10, (self.height as i32) - 16, &footer, theme.text_dim);
+    }
+
+    fn window_event(&mut self, event: WindowEvent) -> bool {
+        let WindowEvent::Resized { width, height } = event;
+        self.width = width;
+        self.height = height;
+        self.hover = None;
+        true
     }
 
     fn update(&mut self, event: Event) -> bool {
         match event {
+            Event::MouseDown { x, y, button: 0 } => {
+                clipboard::trace(format_args!(
+                    "[CLIPMAN] pid={} down x={x} y={y}\n",
+                    sunlight_ipc::getpid(),
+                ));
+            }
             Event::FocusChanged { focused: true } => {
                 // Initial activation and later focus changes use the same path.
                 self.reload();
@@ -311,7 +402,13 @@ impl App for ClipmanApp {
                 }
             }
             Event::Click { x, y } => {
-                if let Some(index) = self.item_at(x, y) {
+                let hit = self.item_at(x, y);
+                clipboard::trace(format_args!(
+                    "[CLIPMAN] pid={} click x={x} y={y} item={:?}\n",
+                    sunlight_ipc::getpid(),
+                    hit.map(|index| self.items[index].id),
+                ));
+                if let Some(index) = hit {
                     self.selected = index;
                     return self.select_current();
                 }
@@ -321,6 +418,7 @@ impl App for ClipmanApp {
                 pressed: true,
                 ..
             } => {
+                self.trace_cache();
                 request_close();
                 return true;
             }
@@ -348,7 +446,16 @@ impl App for ClipmanApp {
 
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
-    let mut app = ClipmanApp::new();
+    let started = sunlight_ipc::monotonic_millis();
+    let Some(catalog) = FontCache::new(&[LATIN, ARABIC]) else {
+        debug_log("[CLIPMAN] could not register preview fonts\n");
+        ProcessExit::exit(1);
+    };
+    let context = RefCell::new(catalog);
+    let Some(font) = SizedFont::new(&context, 16, 0) else {
+        ProcessExit::exit(1);
+    };
+    let mut app = ClipmanApp::new(font, &context);
     let mut window = match Window::connect(WindowConfig {
         width: WIN_W,
         height: WIN_H,
@@ -358,7 +465,19 @@ pub extern "C" fn _start() -> ! {
         Some(window) => window,
         None => ProcessExit::exit(1),
     };
-    window.run(&mut app);
+    let theme = if cfg!(feature = "light-theme") {
+        Theme::sunlight_light()
+    } else {
+        Theme::sunlight_dark()
+    };
+    clipboard::trace(format_args!(
+        "[CLIPMAN] pid={} startup_ms={} font_bytes={} heap_live={}\n",
+        sunlight_ipc::getpid(),
+        sunlight_ipc::monotonic_millis().saturating_sub(started),
+        LATIN.len() + ARABIC.len(),
+        sunlight_libc::alloc::heap_stats().requested_user_bytes,
+    ));
+    window.run_with(&mut app, &theme);
     ProcessExit::exit(0);
 }
 

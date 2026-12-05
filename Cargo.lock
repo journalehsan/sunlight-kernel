@@ -2775,12 +2775,14 @@ dependencies = [
  "heapless",
  "sunlight-ipc",
  "sunlight-libc",
+ "unicode-segmentation",
 ]
 
 [[package]]
 name = "sunlight-clipman"
 version = "0.2.10123-alpha.2"
 dependencies = [
+ "sun-font",
  "sunlight-clipd",
  "sunlight-ipc",
  "sunlight-libc",

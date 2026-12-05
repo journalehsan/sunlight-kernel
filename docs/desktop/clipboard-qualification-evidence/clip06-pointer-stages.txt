@@ -1,0 +1,145 @@
+light
+[CLIP06 MOUSE] physical generation= 1 buttons= 0
+[CLIP06 ROUTER] receipt generation= 1 buttons= 0 time= 33210
+[CLIP06 DISPLAY] receipt generation= 1 buttons= 0 focus= 3 time= 33210
+[CLIP06 ROUTER] dispatch ack= 1 generation= 1 time= 33210
+[CLIP06 MOUSE] physical generation= 2 buttons= 0
+[CLIP06 ROUTER] receipt generation= 2 buttons= 0 time= 33250
+[CLIP06 DISPLAY] receipt generation= 2 buttons= 0 focus= 3 time= 33250
+[CLIP06 ROUTER] dispatch ack= 1 generation= 2 time= 33250
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 33350
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] dispatch ack= 0 generation= 3 time= 33450
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 33450
+[CLIP06 ROUTER] dispatch ack= 0 generation= 3 time= 33550
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 33560
+[CLIP06 DISPLAY] receipt generation= 3 buttons= 0 focus= 3 time= 33610
+[CLIP06 ROUTER] dispatch ack= 1 generation= 3 time= 33610
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 33630
+[CLIP06 DISPLAY] receipt generation= 3 buttons= 0 focus= 3 time= 33630
+[CLIP06 ROUTER] dispatch ack= 1 generation= 3 time= 33630
+[CLIP06 MOUSE] physical generation= 4 buttons= 0
+[CLIP06 ROUTER] receipt generation= 4 buttons= 0 time= 33640
+[CLIP06 DISPLAY] receipt generation= 4 buttons= 0 focus= 3 time= 33640
+[CLIP06 ROUTER] dispatch ack= 1 generation= 4 time= 33650
+[CLIP06 MOUSE] physical generation= 5 buttons= 0
+[CLIP06 ROUTER] receipt generation= 5 buttons= 0 time= 33680
+[CLIP06 DISPLAY] receipt generation= 5 buttons= 0 focus= 3 time= 33680
+[CLIP06 ROUTER] dispatch ack= 1 generation= 5 time= 33680
+[CLIP06 MOUSE] physical generation= 6 buttons= 0
+[CLIP06 ROUTER] receipt generation= 6 buttons= 0 time= 33710
+[CLIP06 DISPLAY] receipt generation= 6 buttons= 0 focus= 3 time= 33710
+[CLIP06 ROUTER] dispatch ack= 1 generation= 6 time= 33710
+[CLIP06 MOUSE] physical generation= 7 buttons= 0
+[CLIP06 ROUTER] receipt generation= 7 buttons= 0 time= 33740
+[CLIP06 DISPLAY] receipt generation= 7 buttons= 0 focus= 3 time= 33740
+[CLIP06 ROUTER] dispatch ack= 1 generation= 7 time= 33740
+[CLIP06 MOUSE] physical generation= 8 buttons= 0
+[CLIP06 ROUTER] receipt generation= 8 buttons= 0 time= 33780
+[CLIP06 DISPLAY] receipt generation= 8 buttons= 0 focus= 3 time= 33780
+[CLIP06 ROUTER] dispatch ack= 1 generation= 8 time= 33780
+[CLIP06 MOUSE] physical generation= 9 buttons= 0
+[CLIP06 ROUTER] receipt generation= 9 buttons= 0 time= 33820
+[CLIP06 DISPLAY] receipt generation= 9 buttons= 0 focus= 3 time= 33830
+[CLIP06 ROUTER] dispatch ack= 1 generation= 9 time= 33830
+[CLIP06 MOUSE] physical generation= 10 buttons= 0
+[CLIP06 ROUTER] receipt generation= 10 buttons= 0 time= 33870
+[CLIP06 DISPLAY] receipt generation= 10 buttons= 0 focus= 3 time= 33870
+[CLIP06 ROUTER] dispatch ack= 1 generation= 10 time= 33870
+[CLIP06 MOUSE] physical generation= 11 buttons= 0
+[CLIP06 ROUTER] receipt generation= 11 buttons= 0 time= 33890
+[CLIP06 ROUTER] dispatch ack= 0 generation= 11 time= 33990
+[CLIP06 MOUSE] physical generation= 11 buttons= 0
+[CLIP06 ROUTER] receipt generation= 11 buttons= 0 time= 34030
+[CLIP06 ROUTER] dispatch ack= 0 generation= 11 time= 34140
+[CLIP06 MOUSE] physical generation= 11 buttons= 0
+[CLIP06 MOUSE] physical generation= 11 buttons= 0
+[CLIP06 ROUTER] receipt generation= 11 buttons= 0 time= 34410
+[CLIP06 DISPLAY] receipt generation= 11 buttons= 0 focus= 3 time= 34420
+[CLIP06 ROUTER] dispatch ack= 1 generation= 11 time= 34420
+[CLIP06 MOUSE] physical generation= 12 buttons= 0
+[CLIP06 ROUTER] receipt generation= 12 buttons= 0 time= 34460
+[CLIP06 DISPLAY] receipt generation= 12 buttons= 0 focus= 3 time= 34490
+[CLIP06 ROUTER] dispatch ack= 1 generation= 12 time= 34490
+[CLIP06 MOUSE] physical generation= 13 buttons= 0
+[CLIP06 ROUTER] receipt generation= 13 buttons= 0 time= 34550
+[CLIP06 DISPLAY] receipt generation= 13 buttons= 0 focus= 3 time= 34550
+[CLIP06 ROUTER] dispatch ack= 1 generation= 13 time= 34550
+[CLIP06 MOUSE] physical generation= 14 buttons= 0
+[CLIP06 ROUTER] receipt generation= 14 buttons= 0 time= 34590
+[CLIP06 DISPLAY] receipt generation= 14 buttons= 0 focus= 3 time= 34600
+[CLIP06 ROUTER] dispatch ack= 1 generation= 14 time= 34620
+
+light-click
+[CLIP06 MOUSE] physical generation= 1 buttons= 0
+[CLIP06 ROUTER] receipt generation= 1 buttons= 0 time= 42940
+[CLIP06 DISPLAY] receipt generation= 1 buttons= 0 focus= 3 time= 42940
+[CLIP06 ROUTER] dispatch ack= 1 generation= 1 time= 42940
+[CLIP06 MOUSE] physical generation= 2 buttons= 0
+[CLIP06 ROUTER] receipt generation= 2 buttons= 0 time= 43650
+[CLIP06 DISPLAY] receipt generation= 2 buttons= 0 focus= 3 time= 43670
+[CLIP06 ROUTER] dispatch ack= 1 generation= 2 time= 43670
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 43700
+[CLIP06 DISPLAY] receipt generation= 3 buttons= 0 focus= 3 time= 43700
+[CLIP06 ROUTER] dispatch ack= 1 generation= 3 time= 43700
+[CLIP06 MOUSE] physical generation= 4 buttons= 0
+[CLIP06 ROUTER] receipt generation= 4 buttons= 0 time= 43730
+[CLIP06 DISPLAY] receipt generation= 4 buttons= 0 focus= 3 time= 43730
+[CLIP06 ROUTER] dispatch ack= 1 generation= 4 time= 43730
+[CLIP06 MOUSE] physical generation= 5 buttons= 1
+[CLIP06 ROUTER] receipt generation= 5 buttons= 1 time= 45250
+[CLIP06 ROUTER] dispatch ack= 0 generation= 5 time= 45350
+[CLIP06 MOUSE] physical generation= 6 buttons= 0
+[CLIP06 ROUTER] receipt generation= 6 buttons= 0 time= 49280
+[CLIP06 DISPLAY] receipt generation= 6 buttons= 0 focus= 3 time= 49290
+[CLIP06 ROUTER] dispatch ack= 1 generation= 6 time= 49290
+
+light-release
+[CLIP06 MOUSE] physical generation= 1 buttons= 0
+[CLIP06 ROUTER] receipt generation= 1 buttons= 0 time= 37050
+[CLIP06 DISPLAY] receipt generation= 1 buttons= 0 focus= 3 time= 37050
+[CLIP06 ROUTER] dispatch ack= 1 generation= 1 time= 37050
+[CLIP06 MOUSE] physical generation= 2 buttons= 0
+[CLIP06 ROUTER] receipt generation= 2 buttons= 0 time= 37100
+[CLIP06 DISPLAY] receipt generation= 2 buttons= 0 focus= 3 time= 37100
+[CLIP06 ROUTER] dispatch ack= 1 generation= 2 time= 37100
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 37150
+[CLIP06 DISPLAY] receipt generation= 3 buttons= 0 focus= 3 time= 37150
+[CLIP06 ROUTER] dispatch ack= 1 generation= 3 time= 37150
+[CLIP06 MOUSE] physical generation= 4 buttons= 1
+[CLIP06 ROUTER] receipt generation= 4 buttons= 1 time= 37420
+[CLIP06 ROUTER] retry generation= 4
+[CLIP06 ROUTER] dispatch ack= 0 generation= 4 time= 37620
+[CLIP06 MOUSE] physical generation= 5 buttons= 0
+[CLIP06 ROUTER] receipt generation= 5 buttons= 0 time= 41470
+[CLIP06 DISPLAY] receipt generation= 5 buttons= 0 focus= 3 time= 41480
+[CLIP06 ROUTER] dispatch ack= 1 generation= 5 time= 41480
+
+light-replay
+[CLIP06 MOUSE] physical generation= 1 buttons= 0
+[CLIP06 ROUTER] receipt generation= 1 buttons= 0 time= 37090
+[CLIP06 DISPLAY] receipt generation= 1 buttons= 0 focus= 3 time= 37090
+[CLIP06 ROUTER] dispatch ack= 1 generation= 1 time= 37100
+[CLIP06 MOUSE] physical generation= 2 buttons= 0
+[CLIP06 ROUTER] receipt generation= 2 buttons= 0 time= 37140
+[CLIP06 DISPLAY] receipt generation= 2 buttons= 0 focus= 3 time= 37140
+[CLIP06 ROUTER] dispatch ack= 1 generation= 2 time= 37140
+[CLIP06 MOUSE] physical generation= 3 buttons= 0
+[CLIP06 ROUTER] receipt generation= 3 buttons= 0 time= 37180
+[CLIP06 DISPLAY] receipt generation= 3 buttons= 0 focus= 3 time= 37180
+[CLIP06 ROUTER] dispatch ack= 1 generation= 3 time= 37180
+[CLIP06 MOUSE] physical generation= 4 buttons= 1
+[CLIP06 ROUTER] receipt generation= 4 buttons= 1 time= 37380
+[CLIP06 DISPLAY] receipt generation= 4 buttons= 1 focus= 3 time= 37620
+[CLIP06 DISPLAY] queued edges x= 640 y= 472 focus= 3
+[CLIP06 ROUTER] dispatch ack= 1 generation= 4 time= 37620
+[CLIP06 MOUSE] physical generation= 5 buttons= 0
+[CLIP06 ROUTER] receipt generation= 5 buttons= 0 time= 37690
+[CLIP06 DISPLAY] receipt generation= 5 buttons= 0 focus= 3 time= 37690
+[CLIP06 DISPLAY] queued edges x= 640 y= 472 focus= 3
+[CLIP06 ROUTER] dispatch ack= 1 generation= 5 time= 37690

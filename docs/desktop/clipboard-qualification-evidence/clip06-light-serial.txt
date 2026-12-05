@@ -1,0 +1,2108 @@
+[CPU-ID] logical=0 apic=0 bsp=true
+[CPU-ID] logical=1 apic=1 bsp=false
+[CPU] x87/SSE enabled; NXE active cpu_count=1
+[BOOT] Limine protocol boundary
+[BOOT] firmware mode: Legacy BIOS
+[BOOT] memory map entries: 13
+[BOOT] HHDM offset: 0xffff800000000000
+[BOOT] ACPI RSDP phys: 0xffff8000000f64b0
+[BOOT] framebuffer: 1024x768 pitch=4096 bpp=32 model=1
+[BOOT-DISPLAY] limine response base=0xfe000000 width=1024 height=768 pitch=4096 bpp=32 mapped_len=3145728
+[BOOT-DISPLAY-GEOMETRY] reported=1024x768 physical_fb=1024x768 pixels_per_scan_line=1024 pitch_bytes=4096 bytes_per_pixel=4 framebuffer_size=3145728 calculated_stride=4096 calculated_framebuffer_bytes=3145728
+[BOOT] SMP: 2 CPU(s) reported (BSP lapic=0)
+[BOOT] modules/initrd: none (embedded userspace)
+[BOOT] entering common kernel initialization
+══════════════════════════════════════
+  SunlightOS — Kernel Stable Boot    
+══════════════════════════════════════
+[SUNLIGHT BUILD]
+  git=devel
+  profile=debug
+  timestamp=2026-12-04T21:11:55Z
+  net_backends=virtio-net,vmxnet3
+  marker=VMXNET3-AUDIT-current-build
+[PMM] Initializing...
+[PMM] kernel image reserves phys 0x9a9a2000..0xada3ada8 (77977 frames, 304 MiB)
+[PMM] 3494/3798 MiB free
+[MEMORY-ACCOUNTING] RAMFS static file data=154951 KiB (embedded in kernel image)
+[MEMORY-ACCOUNTING] boot image residency: retained=0 (no second copy)
+[PMM] OK
+[VMM] Initializing...
+[VMM] OK
+[ACPI] RSDP structure located at physical address: 0xffff8000000f64b0
+[ACPI] Checksum verified completely. ACPI Revision: 0.0 (RSDT active)
+[ACPI] Found table: RSDT (Root System Description Table) at 0xbffe2375
+[ACPI] Found table: FACP at 0xbffe2221
+[ACPI] Found table: APIC at 0xbffe2295
+[ACPI] Found table: HPET at 0xbffe2315
+[ACPI] Found table: WAET at 0xbffe234d
+[ACPI] PM1a_CNT_BLK port assigned: 0x604
+[ACPI] PM1b_CNT_BLK port assigned: 0x0
+[ACPI] Enabling ACPI mode via SMI_CMD port 0xb2... Done.
+[ACPI] _S5 Sleep Types: a=0x0, b=0x0
+[ACPI] Initialization complete. System is ACPI revision 0
+[ACPI] OK
+[SMBIOS] using 2.x entry point v2.8 table_phys=0xf64f0 len=423
+[SMBIOS] system: QEMU Standard PC (i440FX + PIIX, 1996)
+[SMBIOS] bios: SeaBIOS Arch Linux 1.17.0-2-2
+[SMBIOS] identity_confidence=full
+[IDT] Loading interrupt descriptor table...
+[KBD] IRQ1 handler installed at vector 0x21
+[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11874 end_count=7872 elapsed_counts=4002 tsc_delta=8327652 tsc_hz=2482859687
+[TIME] TSC calibrated ~2482859687 Hz for internal accounting
+[CPU-ID] bsp logical=0 apic=0 tss=0xffffffff924cd768 ist_df=0xffffffff92554000 ist_nmi=0xffffffff92a20a20
+time: clocksource=lapic-periodic tick_hz=100 lapic_frequency_hz=62847800 lapic_initial_count=628478 calibration_reference=pit-calibrated-tsc tsc_frequency_hz=2482859687
+[IDT] LAPIC timer armed at ~100Hz (PIC IRQ0 masked); keyboard on PIC
+[IDT] OK
+[IDT] OK
+rtc: raw year=0x26 month=0x12 day=0x04 hour=0x21 minute=0x30 second=0x39 status_b=0x02 century_register=Some(50) century_raw=Some(32)
+rtc: mode=bcd hour_mode=24h stable_read=yes century_policy=acpi-register
+rtc: decoded_utc=2026-12-04T21:30:39Z assumed_basis=UTC
+wall: utc=2026-12-04T21:30:39Z unix=1796419839 boot_monotonic_ns=0 realtime_owner=boot-rtc
+[HEAP] Initializing 16 MiB kernel heap at 0xffffffff93200000...
+[HEAP] Test alloc OK: Vec of 16 items
+[HEAP] OK
+[ENTROPY] secure source=virtio-rng conditioner=ChaCha20 readiness=ready
+[ACPI] MADT: Local APIC base = 0xfee00000, flags = 0x1
+[ACPI] MADT:  Local APIC  proc_uid=  0  apic_id=  0  flags=0x1  [enabled]
+[ACPI] MADT:  Local APIC  proc_uid=  1  apic_id=  1  flags=0x1  [enabled]
+[ACPI] MADT:  I/O APIC    id=  0  addr=0xfec00000  gsi_base=0
+[ACPI] MADT:  IRQ override bus=0  src=  0  gsi=  2  flags=0x0
+[ACPI] MADT:  IRQ override bus=0  src=  5  gsi=  5  flags=0xd
+[ACPI] MADT:  IRQ override bus=0  src=  9  gsi=  9  flags=0xd
+[ACPI] MADT:  IRQ override bus=0  src= 10  gsi= 10  flags=0xd
+[ACPI] MADT:  IRQ override bus=0  src= 11  gsi= 11  flags=0xd
+[ACPI] MADT:  LAPIC NMI   proc_uid=255  lint=1  flags=0x0
+[ACPI] MADT: 2 logical processor(s) found, 2 usable
+[ACPI] MADT: 2 logical processor(s) detected (2 usable)
+[KBD] Initializing i8042 keyboard hardware
+[KBD-INIT] controller tx=0xad
+[KBD-INIT] controller tx=0xa7
+[KBD-INIT] controller tx=0x20
+[KBD-INIT] controller config initial=0x71
+[KBD-INIT] controller tx=0x60
+[KBD-INIT] controller data=0x70
+[KBD-INIT] controller tx=0xab
+[KBD-INIT] controller tx=0xae
+[KBD-INIT] controller tx=0x60
+[KBD-INIT] controller data=0x61
+[KBD-INIT] controller tx=0x20
+[KBD-INIT] controller config readback=0x61
+[KBD-INIT] translation=enabled (set 2 -> set 1)
+[KBD-INIT] keyboard tx=0xff attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] BAT=0xaa passed
+[KBD-INIT] keyboard tx=0xf5 attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] keyboard tx=0xf2 attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] identify[0]=0xab
+[KBD-INIT] identify[1]=0x41
+[KBD-INIT] keyboard tx=0xf0 attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] keyboard tx=0x02 attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] keyboard tx=0xed attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] keyboard tx=0x00 attempt=1
+[KBD-INIT] keyboard ACK
+[KBD-INIT] keyboard tx=0xf4 attempt=1
+[KBD-INIT] keyboard ACK
+[KBD] i8042 keyboard ready (translated set 2, IRQ1 enabled)
+[IOAPIC] keyboard IRQ1 -> GSI1 vector=0x21 apic=0
+[IOAPIC] mouse IRQ12 -> GSI12 vector=0x2c apic=0
+[IOAPIC] input routing active; legacy PIC masked
+[PCI]  1 GPU device(s) detected
+[BLK]  Scanning PCI...
+[BLK]  Found virtio-blk
+[BLK]  Negotiated features
+[BLK]  Queue initialized
+[BLK]  Read LBA 0 OK
+[BLK]  Found virtio-blk
+[BLK]  Discovered VirtIO PCI 00:05.0 parent=2
+[VFS-C2J1A] retained parent=2 queue=0x10c2000 bounce=0x10c6000 bytes=20480 bindings=1 aggregate_bytes=20480
+[PART] Superfloppy start=0 blocks=131072
+[VFS-C2J1A] retained parent=1 queue=0x10bd000 bounce=0x10c1000 bytes=20480 bindings=2 aggregate_bytes=40960
+[SYSCALL] Setting up MSRs...
+[SYSCALL] LSTAR = 0xffffffff80000114
+[SYSCALL] OK
+[SMP] Limine MP response: 2 CPU(s), BSP LAPIC ID=0
+[SMP] Starting AP0  proc_id=1  lapic_id=1  stack=0xffffffff92b1ea30..0xffffffff92b2ea30
+[CPU] x87/SSE enabled; NXE active cpu_count=2
+[SYSCALL] LSTAR = 0xffffffff80000114
+[CPU-ID] online logical=1 apic=1 tss=0xffffffff924cd7d8 ist_df=0xffffffff92b2ea30 ist_nmi=0xffffffff92a24a20
+[SMP] AP1 (LAPIC 1) online — TSS loaded, LAPIC timer armed
+[SMP] Phase-1 bring-up complete: 1 AP(s) online (2 total logical CPUs)
+[SCHED] Per-core work-stealing scheduler: 2 online core(s)
+[THERMAL-HW] Intel DTS unsupported (intel=false family=6 model=0x6 dts=0)
+[MM-0] NXE active on 2 CPU(s)
+[CAP]  Capability broker initialized
+[MM-0] unsafe fork rejection is atomic: OK
+[MM-1] user address/range arithmetic: OK
+[MM-1] page-aware copy, strings, permissions, atomic output, and swap policy: OK
+[MM-0] NXE and NX mapping flags: OK
+[MM-0] user-frame reuse sanitization: OK
+[MM-0] anonymous mmap W^X, NX, and zero-fill: OK
+[MM-0] temporary SHM views preserve persistent mappings: OK
+[MM-0] SHM NX, zero-fill, and peer preservation: OK
+[CAP] Created endpoint 0 for pid=53594
+[CAP] Created endpoint 1 for pid=53596
+[MM-0] framebuffer authority lifecycle: OK
+[MM-2A] anonymous mmap contract rejects unsupported semantics: OK
+[KFP2A3-TABLE] partial one/two-table allocation rollback PASS
+[MM-2A] injected mmap/SHM allocation rollback: OK
+[MM-2A] collision, cursor, SHM commit, live-content, and NX replacement: OK
+[SCHED] process_reaped pid=41216 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41216 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41216 cleared_msgs=0
+[SCHED] process_reaped pid=41217 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41217 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41217 cleared_msgs=0
+[SCHED] process_reaped pid=41218 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41218 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41218 cleared_msgs=0
+[SCHED] process_reaped pid=41219 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41219 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41219 cleared_msgs=0
+[SCHED] process_reaped pid=41220 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41220 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41220 cleared_msgs=0
+[SCHED] process_reaped pid=41221 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41221 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41221 cleared_msgs=0
+[SCHED] process_reaped pid=41222 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41222 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41222 cleared_msgs=0
+[SCHED] process_reaped pid=41223 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41223 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41223 cleared_msgs=0
+[SCHED] process_reaped pid=41224 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41224 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41224 cleared_msgs=0
+[SCHED] process_reaped pid=41225 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41225 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41225 cleared_msgs=0
+[SCHED] process_reaped pid=41226 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41226 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41226 cleared_msgs=0
+[SCHED] process_reaped pid=41227 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=41227 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=41227 cleared_msgs=0
+[SCHED] process_slot_reused idx=1 pid=45312 (reused reaped slot)
+[SCHED] CREATED process #1 'mm0-thread' idx=1 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=2 pid=45313 (reused reaped slot)
+[SCHED] CREATED process #2 'mm0-thread' idx=2 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=3 pid=45314 (reused reaped slot)
+[SCHED] CREATED process #3 'mm0-thread' idx=3 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=4 pid=45315 (reused reaped slot)
+[SCHED] CREATED process #4 'mm0-thread' idx=4 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=5 pid=45316 (reused reaped slot)
+[SCHED] CREATED process #5 'mm0-thread' idx=5 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=6 pid=45317 (reused reaped slot)
+[SCHED] CREATED process #6 'mm0-thread' idx=6 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=7 pid=45318 (reused reaped slot)
+[SCHED] CREATED process #7 'mm0-thread' idx=7 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=8 pid=45319 (reused reaped slot)
+[SCHED] CREATED process #8 'mm0-thread' idx=8 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=9 pid=45320 (reused reaped slot)
+[SCHED] CREATED process #9 'mm0-thread' idx=9 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=10 pid=45321 (reused reaped slot)
+[SCHED] CREATED process #10 'mm0-thread' idx=10 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=11 pid=45322 (reused reaped slot)
+[SCHED] CREATED process #11 'mm0-thread' idx=11 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_slot_reused idx=12 pid=45323 (reused reaped slot)
+[SCHED] CREATED process #12 'mm0-thread' idx=12 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_reaped pid=45312 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45312 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45312 cleared_msgs=0
+[SCHED] process_reaped pid=45313 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45313 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45313 cleared_msgs=0
+[SCHED] process_reaped pid=45314 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45314 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45314 cleared_msgs=0
+[SCHED] process_reaped pid=45315 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45315 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45315 cleared_msgs=0
+[SCHED] process_reaped pid=45316 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45316 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45316 cleared_msgs=0
+[SCHED] process_reaped pid=45317 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45317 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45317 cleared_msgs=0
+[SCHED] process_reaped pid=45318 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45318 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45318 cleared_msgs=0
+[SCHED] process_reaped pid=45319 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45319 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45319 cleared_msgs=0
+[SCHED] process_reaped pid=45320 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45320 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45320 cleared_msgs=0
+[SCHED] process_reaped pid=45321 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45321 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45321 cleared_msgs=0
+[SCHED] process_reaped pid=45322 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45322 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45322 cleared_msgs=0
+[SCHED] process_reaped pid=45323 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=45323 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=45323 cleared_msgs=0
+[SCHED] process_slot_reused idx=1 pid=49408 (reused reaped slot)
+[SCHED] CREATED process #13 'mm0-thread' idx=1 burst_score=256 tier=High (reused reaped slot)
+[SCHED] process_reaped pid=49408 name='mm0-thread' user_frames=0 page_tables=0 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=49408 frames=0 pts=0 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=49408 cleared_msgs=0
+[SCHED] process_reaped pid=40961 name='mm0-owner' user_frames=1 page_tables=4 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=40961 frames=1 pts=4 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=40961 cleared_msgs=0
+[MM-0] native borrower lifecycle: 12 finished/reaped + 12 recreated/reaped: OK
+[MM-0] thread address-space lifecycle: OK
+[SCHED] process_exit_begin external pid=48879 reason=self-test(SIGKILL-live)
+[SCHED] FINISHED process pid=48879 name='kill-test'
+[NATIVE-GROUP] terminal pid=48879 incarnation=45 vm=20 code=137 reason=self-test(SIGKILL-live)
+[SCHED] process_mark_finished pid=48879 name='kill-test' reason=self-test(SIGKILL-live) code=137 (external)
+[SCHED] terminating pid=48879 name='kill-test' reason=self-test(SIGKILL-live)
+[CAP] Created endpoint 0 for pid=51966
+[SCHED] process_reaped pid=48879 name='kill-test' user_frames=0 page_tables=1 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=48879 frames=0 pts=1 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=48879 cleared_msgs=0
+[SIG]  termination-path self-test: OK
+[SEC]  Token forge attempt: REJECTED (CapError::NotFound)
+[SEC]  word_count=9 attempt: REJECTED (IpcError::InvalidWordCount)
+[SEC]  kernel ptr attempt: REJECTED (PtrError::KernelAddress)
+[SEC]  badge forge attempt: REJECTED (overwritten by kernel)
+[SEC]  IPC multi-caller queue: OK
+[SEC]  IPC timeout cancellation target: OK
+[SEC]  IPC bounded queue/backpressure/reuse: OK
+[SEC]  IPC notification coalescing/elapsed time: OK
+[SEC]  IPC terminal arbitration/generation: OK
+[CAP] Created endpoint 0 for pid=28929
+[CAP] Created endpoint 1 for pid=28929
+[SEC]  IPC capability isolation/lifecycle: OK
+[SEC]  nameserver REGISTER ownership/identity: OK
+[SEC]  IPC deferred reply lifecycle: OK
+[SEC]  IPC deadline wake/race/late reply: OK
+[SEC]  IPC SMP terminal-state stress: 64 iterations OK
+[SEC]  dead process cap: REJECTED (CapError::Revoked)
+[SEC]  Security hardening: PASSED
+[ELF]  Static ELF loader initialized
+[KERN] spawn endpoint registered
+[IPC]  IPC bus initialized
+[IPC]  IpcMsg format: fixed 80-byte struct
+[IPC]  Syscalls: IpcCall IpcReplyWait IpcRecv NotifySend NotifyWait
+[IPC]  Fastpath check: enabled (stub)
+[KBD]  IRQ1 router initialized (driver: sunlight-kbd)
+[PROC] Spawning init (pid=1)...
+[PROC] Loading init ELF (49664 bytes)...
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=981d memsz=981d prot=ReadExec
+[ELF] PT_LOAD off=b000 vaddr=40a000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=c000 vaddr=40b000 filesz=10 memsz=10 prot=ReadWrite
+[SCHED] CREATED process #14 'init' idx=0 burst_score=256 tier=High
+[VFS-C1E6B] descriptor retirement verified
+[PROC] Spawning vfs_server (pid=3)...
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=7ced3 memsz=7ced3 prot=ReadExec
+[ELF] PT_LOAD off=7e000 vaddr=47d000 filesz=58ce9c0 memsz=58ce9c0 prot=Read
+[ELF] PT_LOAD off=594c9c0 vaddr=5d4b9c0 filesz=18 memsz=18 prot=ReadWrite
+[ELF] PT_LOAD off=594d000 vaddr=5d4c000 filesz=20 memsz=42070 prot=ReadWrite
+[SCHED] CREATED process #15 'vfs_server' idx=1 burst_score=256 tier=High
+[PROC] Spawning tty_server (pid=4)...
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=2d22e memsz=2d22e prot=ReadExec
+[ELF] PT_LOAD off=2f000 vaddr=42e000 filesz=2fb560 memsz=2fb560 prot=Read
+[ELF] PT_LOAD off=32a560 vaddr=729560 filesz=20 memsz=20 prot=ReadWrite
+[ELF] PT_LOAD off=32b000 vaddr=72a000 filesz=198 memsz=3a11 prot=ReadWrite
+[BOOT-DISPLAY] tty mapping cache=wc pages=768 p1_tables=2 required_len=3145728 mapped_len=3145728
+[SCHED] CREATED process #16 'tty_server' idx=2 burst_score=256 tier=High
+[VMXNET3-AUDIT] initialize_network_backend entered
+[VMXNET3] stage=NotProbed
+[VMXNET3-AUDIT] 15ad:07b0 absent from PCI enumeration
+[VMXNET3-AUDIT] probe call site reached, invoking probe_vmxnet3
+[VMXNET3] pci device 15ad:07b0 not present
+[VMXNET3] verify ethernet0.virtualDev = "vmxnet3"
+[VMXNET3-AUDIT] 15ad:07b0 absent — probe returned None, falling back to VirtIO scan
+[NET] failed stage=no supported PCI Ethernet backend
+[NET]  no supported Ethernet backend found
+[MMIO] map virt=0xffff80c000001000 phys=0xc000001000 len=0x800 pages=1 free_frames=865090
+[MMIO] complete pages=1 new=1 existing=0 huge_mapping=0 page_table_frames=2 free_frames=865088
+[MMIO] map virt=0xffff80c000003000 phys=0xc000003000 len=0x1000 pages=1 free_frames=865088
+[MMIO] complete pages=1 new=1 existing=0 huge_mapping=0 page_table_frames=0 free_frames=865088
+[MMIO] map virt=0xffff80c000001000 phys=0xc000001000 len=0x800 pages=1 free_frames=865088
+[MMIO] complete pages=1 new=0 existing=1 huge_mapping=0 page_table_frames=0 free_frames=865088
+[display] available virtio scanout 0: 1280x800 x=0 y=0 enabled=1 flags=0 pitch=unavailable format=virtio-gpu
+[display] current virtio scanout: 1280x800
+[GPU]  VirtIO GPU ready 1280x800
+[SVGA] VMware SVGA II (15ad:0405) not present
+[SunlightOS] Foundation Complete
+[HELIOS] Linux ELF compatibility layer loaded
+[HELIOS-ABI] write=43 dup=45 wait4=-29 enosys=-38 enoent=-2 eagain=-11 stat=144 timespec=16 ok
+[SCHED] CFS-style scheduler (round-robin baseline)
+[SCHED]  ✓ weighted CFS weight field
+[SCHED]  ✓ SCHED_FIFO real-time type field
+[SCHED]  ✓ cpu_mask CPU affinity field
+✓ Stabilization and Hardening scheduler verification PASSED
+[PROC] Entering scheduler — dropping to Ring 3
+══════════════════════════════════════
+[SCHED] process 0 'init' state=Ready
+[SCHED] Entering process 0 'init' at rsp=0xffffffff9320a380
+[SYSCALL] Unknown syscall 9223372036854775841
+[ init] SunlightOS init process started
+[ init] Waiting for system services to register...
+[CAP] Created endpoint 0 for pid=1
+[init] Name server: listening
+[init] nameserver long-name keys OK
+[VFS]  VFS server started
+[CAP] Created endpoint 1 for pid=3
+[init] nameserver registry integrity tests: OK
+[VFS-N1J] authenticated Registration { owner: EndpointOwner { endpoint: 1, pid: 3, incarnation: 50, address_space_generation: 25 }, epoch: 1 }
+[VFS-N1J] authenticated Registration { owner: EndpointOwner { endpoint: 1, pid: 3, incarnation: 50, address_space_generation: 25 }, epoch: 1 }
+[TTY]  TTY server started
+[LOGIN-TUI] service started
+[SYSCALL] mmap(0x0, 0x3e8000) -> 0x1000000000
+[GPU] attach_backing: va=0x1000000000 pages=1000 sg_entries=3 resource=1280x800
+[GPU] SET_SCANOUT 1280x800 OK (scanout 0, resource 3)
+[SYSCALL] mmap(0x0, 0x640000) -> 0x10003e8000
+[init] Registered kernel spawn endpoint
+[VFS]  Registered as 'vfs'
+[TTY-GPU] ready 1280x800 pitch=5120 resource=3 backing_bytes=4096000
+
+[SYSCALL] mmap(0x0, 0x80000) -> 0x1000000000
+[VFS-RPC] userspace dispatch injection rejected
+[VFS-RPC] negotiation handler OK dispatch=disabled
+[VFS-RPC] isolated directory pins and abandoned release OK transport=fixture
+[VFS-RPC] scope policy withdrawal and retained pins OK transport=fixture
+[VFS-RPC] registration policy lifecycle OK transport=fixture
+[VFS-RPC] service open objects shared offset/unlink/teardown OK transport=fixture
+[VFS-RPC] live mounted namespace pins shared with legacy handlers OK transport=fixture
+[VFS]  Test open /etc/motd
+[VFS]  Test read /etc/motd
+[VFS]  Read: "Welcome to SunlightOS\n"
+[VFS]  Fstat OK
+[VFS]  ENOENT test OK
+[VFS]  Bad handle test OK
+[SUNLIGHT-FS] request actor=unknown op=write path=<ipc-handle>
+[SUNLIGHT-FS] decision actor=unknown op=write path=<ipc-handle> result=deny reason=DeniedUnknownActor err=OperationNotPermitted
+[VFS]  IPC write policy OK
+[VFS]  Stat OK
+[SunlightOS] Phase 3.0 OK
+[VFS]  Permission model: Unix uid/gid/mode
+[VFS]  /etc/passwd: 2 users loaded
+[VFS]  /etc/group: 7 groups loaded
+[VFS]  Permission check: root bypasses OK
+[VFS]  Permission check: user read /etc/passwd OK
+[VFS]  Permission check: user read /etc/shadow EACCES OK
+[SHM]  alloc_shared_page: OK
+[SHM]  map_shared_page: OK
+[SHM]  shm_free: page unmapped OK
+[SHM]  shm_free: page unmapped OK
+[SHM]  alloc_shared_page: OK
+[SHM]  map_shared_page: OK
+[SHM]  VFS read 2048 bytes via shared memory: OK
+[SHM]  shm_free: page unmapped OK
+[SHM]  shm_free: page unmapped OK
+[SHM]  Shared memory grant: PASSED
+[VFS-RPC] boot root policy installed caller=1 epoch=1 transport=copy
+[VFS-RPC] root stat parked caller=1 request=1 epoch=1
+[VFS-RPC] authenticated kernel registration snapshot OK transport=copy
+[VFS-RPC] authenticated registration status OK transport=copy
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[init] VFS namespace ready before service spawn
+[VFS-C2J1A-NATIVE] acquired parent=1 source=1 start=0 blocks=131072 lease=1 epoch=1
+[LOGIN-TUI] background decoded (simg-v2)
+
+[LOGIN-GEOMETRY] reported=1280x800 physical_fb=1280x800 pixels_per_scan_line=1280 pitch_bytes=5120 bytes_per_pixel=4 framebuffer_size=4096000 calculated_stride=5120 calculated_framebuffer_bytes=4096000
+
+[LOGIN-SURFACE] dimensions=1280x800 frontbuffer_bytes=4096000 backbuffer_bytes=0 presentation=direct draw_rows=800 draw_row_bytes=5120
+
+[TTY] Framebuffer acquired
+[LOGIN-TUI] metrics acquired
+[LOGIN-TUI] background begin
+[TTY] Login rendered
+[LOGIN-TUI] first frame complete
+[CAP] Created endpoint 2 for pid=4
+[TTY]  endpoint created
+[VFS-C1E2] retained reservations=1 backends=1 lease=active descriptors=0
+[VFS-C1E10] pulled publication 2
+[VFS-C1E10] publication reply 2 errno=0
+[VFS-C2J1A-NATIVE] committed parent=1 lease=1
+[VFS-C1E10] publication reply 2 errno=0
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=7560 memsz=7560 prot=ReadExec
+[ELF] PT_LOAD off=9000 vaddr=408000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=a000 vaddr=409000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=2 envc=0 auxv=2 rsp=0x7fffffffef90
+[EXEC] Loaded ELF entry=0x404480, stack=0x7fffffffef90
+[SCHED] CREATED process #17 'storagectl' idx=3 burst_score=256 tier=High
+[TTY]  Registered as 'tty'
+[TTY]  Login screen ready
+[LOGIN-TUI] input ready
+[VFS-C1E5] ordinary mount inventory reached runtime owner
+[VFS-C1E5] ordinary mount inventory reached runtime owner
+[VFS-C2J1A-NATIVE] acquired parent=2 source=2 start=0 blocks=8388608 lease=2 epoch=1
+[VFS-C1E2] retained reservations=1 backends=1 lease=active descriptors=0
+[VFS-C1E10] pulled publication 10
+[VFS-C1E10] publication reply 10 errno=0
+[VFS-C2J1A-NATIVE] committed parent=2 lease=2
+[VFS-C1E10] publication reply 10 errno=0
+[FSTAB] automatic VirtIO mounted runtime=2 /mnt
+[FSTAB] automatic VirtIO mounted runtime=2 /mnt
+
+
+[FSTAB] apply PASS
+[FSTAB] apply PASS
+
+
+[SCHED] process_exit_begin reason=exit
+[SCHED] FINISHED process pid=5 name='storagectl'
+[NATIVE-GROUP] terminal pid=5 incarnation=52 vm=28 code=0 reason=exit
+[SCHED] process_mark_finished pid=5 name='storagectl' reason=exit code=0
+[SCHED] terminating pid=5 name='storagectl' reason=exit
+[FSTAB] boot apply complete
+[SCHED] process_reaped pid=5 name='storagectl' user_frames=522 page_tables=8 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=5 frames=522 pts=8 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=5 cleared_msgs=0
+[RUNTIME] verified resource published
+[RUNTIME] descriptor lifecycle passed
+[SPAWN] Request from pid=1 for path=/sbin/timer_server uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/timer_server (12712 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=318 memsz=318 prot=ReadExec
+[ELF] PT_LOAD off=2000 vaddr=401000 filesz=1000 memsz=1000 prot=Read
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffef20
+[RUNTIME] close object=Some(626) (inodes,data,index) (625, 13, 5) -> (624, 8, 4)
+[RUNTIME] close object=Some(625) (inodes,data,index) (624, 8, 4) -> (623, 3, 3)
+[SCHED] process_slot_reused idx=3 pid=6 (reused reaped slot)
+[SCHED] CREATED process #18 'timer_server' idx=3 burst_score=256 tier=High (reused reaped slot)
+[init] launched base service
+[SUNLIGHTD-SCHED] First time scheduled, rip=0x400000 idx=3
+[timer] Timer server started
+[CAP] Created endpoint 3 for pid=6
+[timer] Registered as 'time' with init name server
+[timer] Serving via ipc_reply_and_wait loop
+[timer] Listening for tick events...
+[SPAWN] Request from pid=1 for path=/sbin/sunlight-kbd uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/sunlight-kbd (12712 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=e45 memsz=e45 prot=ReadExec
+[ELF] PT_LOAD off=2000 vaddr=401000 filesz=1000 memsz=1000 prot=Read
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400290, stack=0x7fffffffef20
+[SCHED] CREATED process #19 'sunlight-kbd' idx=4 burst_score=256 tier=High
+[init] launched base service
+[KBD] sunlight-kbd starting
+[CAP] Created endpoint 4 for pid=7
+[KBD] found tty, ready to process keys
+[KBD] Registered user-space driver at endpoint 4
+[KBD] registered with kernel IRQ1 router
+[KBD] deviced unavailable; continuing without registration
+[SPAWN] Request from pid=1 for path=/sbin/sunlight-mouse uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/sunlight-mouse (20904 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=2b78 memsz=2b78 prot=ReadExec
+[ELF] PT_LOAD off=4000 vaddr=403000 filesz=1000 memsz=1000 prot=Read
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400400, stack=0x7fffffffef20
+[SCHED] CREATED process #20 'sunlight-mouse' idx=5 burst_score=256 tier=High
+[init] launched base service
+[MOUSE] sunlight-mouse starting
+
+[MOUSE] Initializing PS/2 mouse hardware
+[MOUSE] PS/2 pointing device ready in relative mode (id=0x0)
+[CAP] Created endpoint 5 for pid=8
+[MOUSE] Registered user-space driver at endpoint 5
+[MOUSE] registered with kernel IRQ12 router
+
+[MOUSE] deviced unavailable; continuing without registration
+
+[MOUSE] found tty, ready to process mouse events
+
+[MOUSE] pointer profile=
+Generic
+ invert_y=
+yes
+ base_sens=
+81920
+/65536 precise_zone<=
+2
+ normal_zone<=
+8
+ low_gain=
+65536
+/65536 mid_gain=
+81920
+/65536 max_gain=
+114688
+/65536
+
+[SPAWN] Request from pid=1 for path=/sbin/sunlight-usb-mouse uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/sunlight-usb-mouse (21040 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=2535 memsz=2535 prot=ReadExec
+[ELF] PT_LOAD off=4000 vaddr=403000 filesz=120 memsz=120 prot=Read
+[ELF] PT_LOAD off=4120 vaddr=403120 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=5000 vaddr=404000 filesz=0 memsz=98 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x4010d0, stack=0x7fffffffef20
+[SCHED] CREATED process #21 'sunlight-usb-mouse' idx=6 burst_score=256 tier=High
+[init] launched base service
+[USB-MOUSE] ring-3 xHCI HID driver starting
+
+[USB-MOUSE] no usable xHCI boot mouse
+
+[SCHED] process_exit_begin reason=exit
+[SCHED] FINISHED process pid=9 name='sunlight-usb-mouse'
+[NATIVE-GROUP] terminal pid=9 incarnation=56 vm=36 code=1 reason=exit
+[SCHED] process_mark_finished pid=9 name='sunlight-usb-mouse' reason=exit code=1
+[SCHED] terminating pid=9 name='sunlight-usb-mouse' reason=exit
+[SCHED] process_reaped pid=9 name='sunlight-usb-mouse' user_frames=517 page_tables=8 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=9 frames=517 pts=8 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=9 cleared_msgs=0
+[SPAWN] Request from pid=1 for path=/sbin/sunlight-swapd uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/sunlight-swapd (12792 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=4d5 memsz=4d5 prot=ReadExec
+[ELF] PT_LOAD off=2000 vaddr=401000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=3000 vaddr=402000 filesz=8 memsz=8 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffef20
+[SCHED] process_slot_reused idx=6 pid=10 (reused reaped slot)
+[SCHED] CREATED process #22 'sunlight-swapd' idx=6 burst_score=256 tier=High (reused reaped slot)
+[init] launched base service
+[SWAP-1] sunlight-swapd calculating fixed boot policy
+[SWAP-1] enabled pools=1 logical_mib=1899 physical_budget_kib=972540 admin_pid=10
+[SWAP-1] policy configured; fault path is kernel-resident
+[SCHED] process_exit_begin reason=exit
+[SCHED] FINISHED process pid=10 name='sunlight-swapd'
+[NATIVE-GROUP] terminal pid=10 incarnation=57 vm=38 code=0 reason=exit
+[SCHED] process_mark_finished pid=10 name='sunlight-swapd' reason=exit code=0
+[SCHED] terminating pid=10 name='sunlight-swapd' reason=exit
+[SCHED] process_reaped pid=10 name='sunlight-swapd' user_frames=515 page_tables=8 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=10 frames=515 pts=8 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=10 cleared_msgs=0
+[SPAWN] Request from pid=1 for path=/sbin/deviced uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/deviced (500496 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=65a5 memsz=65a5 prot=ReadExec
+[ELF] PT_LOAD off=8000 vaddr=407000 filesz=2f4 memsz=2f4 prot=Read
+[ELF] PT_LOAD off=82f8 vaddr=4072f8 filesz=8 memsz=8 prot=ReadWrite
+[ELF] PT_LOAD off=9000 vaddr=408000 filesz=710d8 memsz=710d8 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x401750, stack=0x7fffffffef20
+[SCHED] process_slot_reused idx=6 pid=11 (reused reaped slot)
+[SCHED] CREATED process #23 'deviced' idx=6 burst_score=256 tier=High (reused reaped slot)
+[init] launched base service
+[DEVICED] starting
+[CAP] Created endpoint 6 for pid=11
+[DEVICED] registered as 'deviced'
+[DEVICED] inventory ready records=10
+[SPAWN] Request from pid=1 for path=/sbin/sunlightd uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/sunlightd (148016 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=1dbe4 memsz=1dbe4 prot=ReadExec
+[ELF] PT_LOAD off=1f000 vaddr=41e000 filesz=4c70 memsz=4c70 prot=Read
+[ELF] PT_LOAD off=23c70 vaddr=422c70 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=24000 vaddr=423000 filesz=0 memsz=10008 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x409a60, stack=0x7fffffffef20
+[SCHED] CREATED process #24 'sunlightd' idx=7 burst_score=256 tier=High
+[init] launched base service
+[SUNLIGHTD] main() reached
+
+[SUNLIGHTD] Starting sunlightd v0.2
+[CAP] Created endpoint 7 for pid=12
+[SUNLIGHTD] Registered as 'sunlightd'
+[SPAWN] Request from pid=1 for path=/sbin/networkd uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/networkd (45616 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=8ab5 memsz=8ab5 prot=ReadExec
+[ELF] PT_LOAD off=a000 vaddr=409000 filesz=820 memsz=820 prot=Read
+[ELF] PT_LOAD off=a820 vaddr=409820 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=b000 vaddr=40a000 filesz=0 memsz=1 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x402d30, stack=0x7fffffffef20
+[SUNLIGHTD] enabled-state open failed: NoEntry
+[SUNLIGHTD] Loaded 22 service units
+[SUNLIGHTD] Autostart: parallel where possible, gated by service readiness
+[SUNLIGHTD] TLS waits for rand_service, sunlight-kv, and the network stack
+[SunlightOS] sunlightd OK
+[SCHED] CREATED process #25 'networkd' idx=8 burst_score=256 tier=High
+[init] launched base service
+[NETD] networkd v0 starting
+[CAP] Created endpoint 8 for pid=13
+[NETD] registered as 'networkd'
+[SPAWN] Request from pid=1 for path=/sbin/resolved uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/resolved (25088 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=3d65 memsz=3d65 prot=ReadExec
+[ELF] PT_LOAD off=5000 vaddr=404000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=6000 vaddr=405000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400f50, stack=0x7fffffffef20
+[SCHED] CREATED process #26 'resolved' idx=9 burst_score=256 tier=High
+[init] launched base service
+[RESOLVED] resolved v0 starting
+[CAP] Created endpoint 9 for pid=14
+[SUNLIGHTD] capability profile timezone_service uid=0 gid=0 caps=service-lifecycle,logging,vfs,time-sync
+[SPAWN] Request from pid=12 for path=/sbin/timezone_service uid=0 gid=0 caps=0x104c0
+[SPAWN] Loading /sbin/timezone_service (94768 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=7f35 memsz=7f35 prot=ReadExec
+[ELF] PT_LOAD off=9000 vaddr=408000 filesz=dc18 memsz=dc18 prot=Read
+[ELF] PT_LOAD off=16c18 vaddr=415c18 filesz=18 memsz=18 prot=ReadWrite
+[ELF] PT_LOAD off=17000 vaddr=416000 filesz=0 memsz=400e8 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400020, stack=0x7fffffffef20
+[RESOLVED] registered as 'resolved'
+[SPAWN] Request from pid=1 for path=/sbin/powerd uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/powerd (20984 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=22e5 memsz=22e5 prot=ReadExec
+[ELF] PT_LOAD off=4000 vaddr=403000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=5000 vaddr=404000 filesz=8 memsz=8 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400890, stack=0x7fffffffef20
+[RESOLVED] seeded system default OpenDNS
+[SCHED] CREATED process #27 'timezone_service' idx=10 burst_score=256 tier=High
+[SUNLIGHTD] spawned timezone_service pid=15
+[SUNLIGHTD] timezone.service: running (pid=15)
+[SunlightOS] timezone OK
+[SCHED] CREATED process #28 'powerd' idx=11 burst_score=256 tier=High
+[init] launched base service
+[TZ] Starting timezone_service
+[POWERD] powerd v0 starting (thermal constraints enabled)
+[CAP] Created endpoint 10 for pid=16
+[POWERD] registered as 'powerd'
+[SUNLIGHTD] capability profile niced uid=0 gid=0 caps=service-lifecycle,logging,scheduler-control
+[SPAWN] Request from pid=12 for path=/sbin/niced uid=0 gid=0 caps=0x80c0
+[SPAWN] Loading /sbin/niced (49672 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=9fa5 memsz=9fa5 prot=ReadExec
+[ELF] PT_LOAD off=b000 vaddr=40a000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=c000 vaddr=40b000 filesz=18 memsz=18 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400ec0, stack=0x7fffffffef20
+[SPAWN] Request from pid=1 for path=/sbin/thermald uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/thermald (29184 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=4715 memsz=4715 prot=ReadExec
+[ELF] PT_LOAD off=6000 vaddr=405000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=7000 vaddr=406000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x401000, stack=0x7fffffffef20
+[SCHED] CREATED process #29 'niced' idx=12 burst_score=256 tier=High
+[SUNLIGHTD] spawned niced pid=17
+[NICED] Starting sunlight-niced v0.1
+[NICED] Loaded 12 configs, 2 rules
+[SCHED] CREATED process #30 'thermald' idx=13 burst_score=256 tier=High
+[init] launched base service
+[NICED] TelemetryPage mapped (read-only)
+[THERMALD] sunlight-thermald starting (monitoring-first)
+[CAP] Created endpoint 11 for pid=17
+[CAP] Created endpoint 12 for pid=18
+[THERMALD] registered as 'thermald'
+[THERMALD] identity ready smbios=2.8 conf=2
+[THERMALD] device: QEMU Standard PC (i440FX + PIIX, 1996)
+[THERMALD] no thermal sensors (FirmwareAuto / Unavailable)
+[SPAWN] Request from pid=1 for path=/sbin/audiod uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/audiod (696832 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=ff9d memsz=ff9d prot=ReadExec
+[ELF] PT_LOAD off=11000 vaddr=410000 filesz=99000 memsz=99000 prot=Read
+[ELF] PT_LOAD off=aa000 vaddr=4a9000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x401a20, stack=0x7fffffffef20
+timezone: zone=UTC offset_seconds=0 dst=false application_point=timezone_service
+[NICED] Registered as 'niced'
+[SCHED] CREATED process #31 'audiod' idx=14 burst_score=256 tier=High
+[init] launched base service
+[AUDIOD] sunlight-audiod starting
+[CAP] Created endpoint 13 for pid=19
+[NICED] Monitor loop started (1Hz)
+[SunlightOS] niced OK
+local: 2026-12-04T21:30:40 weekday=Friday utc_epoch=1796419840
+[TZ] Zone database loaded
+[CAP] Created endpoint 14 for pid=15
+[CAP] Created endpoint 15 for pid=19
+[SUNLIGHTD] capability profile gcd uid=0 gid=0 caps=logging,scheduler-control
+[SPAWN] Request from pid=12 for path=/sbin/gcd uid=0 gid=0 caps=0x8080
+[SPAWN] Loading /sbin/gcd (45568 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=8e4d memsz=8e4d prot=ReadExec
+[ELF] PT_LOAD off=a000 vaddr=409000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=b000 vaddr=40a000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400450, stack=0x7fffffffef20
+[TZ] Registered as 'tz'
+[AUDIOD] registered as 'audiod.capture'
+[AUDIOD] registered as 'audiod'
+[SPAWN] Request from pid=1 for path=/sbin/sunlight-display uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/sunlight-display (1008176 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=29b69 memsz=29b69 prot=ReadExec
+[ELF] PT_LOAD off=2b000 vaddr=42a000 filesz=ca309 memsz=ca309 prot=Read
+[ELF] PT_LOAD off=f5310 vaddr=4f4310 filesz=18 memsz=18 prot=ReadWrite
+[ELF] PT_LOAD off=f6000 vaddr=4f5000 filesz=0 memsz=4061 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x415f20, stack=0x7fffffffef20
+[SCHED] CREATED process #32 'gcd' idx=15 burst_score=256 tier=High
+[SUNLIGHTD] spawned gcd pid=20
+[GCD] Starting sunlight-gcd v0.1
+[CAP] Created endpoint 16 for pid=20
+[AUDIOD] ready volume=65 muted=0 device=No audio output device available
+[AUDIOD] system-sounds theme=Sunlight Default enabled=1 volume=60 queue_cap=4
+[SCHED] CREATED process #33 'sunlight-display' idx=16 burst_score=256 tier=High
+[init] launched base service
+[DISPLAY] sunlight-display v2 (window manager) starting
+
+[CAP] Created endpoint 17 for pid=21
+[SUNLIGHTD] capability profile uac_service uid=0 gid=0 caps=authentication,logging,vfs,session-identity
+[SPAWN] Request from pid=12 for path=/sbin/uac_service uid=0 gid=0 caps=0x2000482
+[SPAWN] Loading /sbin/uac_service (127536 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=194d3 memsz=194d3 prot=ReadExec
+[ELF] PT_LOAD off=1b000 vaddr=41a000 filesz=3360 memsz=3360 prot=Read
+[ELF] PT_LOAD off=1e360 vaddr=41d360 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=1f000 vaddr=41e000 filesz=0 memsz=200038 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x401200, stack=0x7fffffffef20
+[DISPLAY] registered as display_server
+
+[GCD] Registered as 'gcd'
+[GCD] Registered as 'proc'
+[GCD] Subscribed to PROC_EXIT
+[SunlightOS] gcd OK
+[SPAWN] Request from pid=1 for path=/sbin/mezzo uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/mezzo (25088 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=3545 memsz=3545 prot=ReadExec
+[ELF] PT_LOAD off=5000 vaddr=404000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=6000 vaddr=405000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400470, stack=0x7fffffffef20
+[SCHED] CREATED process #34 'uac_service' idx=17 burst_score=256 tier=High
+[SUNLIGHTD] spawned uac_service pid=22
+[UAC] uac_service main() reached
+
+[UAC] Starting uac_service v0.1
+[CAP] Created endpoint 18 for pid=22
+[SCHED] CREATED process #35 'mezzo' idx=18 burst_score=256 tier=High
+[init] launched base service
+[CAP] Created endpoint 19 for pid=23
+[UAC] Registered as 'uac'
+[BOOT-DISPLAY] mapped width=
+1024
+x
+768
+ pitch=
+0x00001000
+ bpp=
+32
+ mapped_len=
+3145728
+
+
+[DISPLAY-GEOMETRY] reported=1024x768 physical_fb=1024x768 pixels_per_scan_line=1024 pitch_bytes=4096 bytes_per_pixel=4
+
+[DISPLAY-GEOMETRY] framebuffer_size=3145728 calculated_stride=4096 calculated_framebuffer_bytes=3145728
+
+[DISPLAY-LIMINE] immutable=true runtime_modes=false required_len=
+3145728
+ mapped_len=
+3145728
+ layout=valid
+
+[display] available mode 0: 
+1024
+[SPAWN] Request from pid=1 for path=/sbin/pty_server uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/pty_server (33280 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=5745 memsz=5745 prot=ReadExec
+[ELF] PT_LOAD off=7000 vaddr=406000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=8000 vaddr=407000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffef20
+x
+768
+ pitch=
+4096
+ bpp=
+32
+ format=limine-framebuffer current=yes
+
+[display] current mode: 
+1024
+x
+768
+
+
+[DISPLAY] VirtIO GPU reported 
+1280
+x
+800
+
+
+[SYSCALL] mmap(0x0, 0x3e8000) -> 0x1000000000
+[GPU] attach_backing: va=0x1000000000 pages=1000 sg_entries=3 resource=1280x800
+[SCHED] CREATED process #36 'pty_server' idx=19 burst_score=256 tier=High
+[init] launched base service
+[DISPLAY] gpu_attach_backing OK
+
+[DISPLAY] VirtIO scanout deferred until session activation (login stays on VGA output)
+
+[PTY] pty_server started
+
+[CAP] Created endpoint 20 for pid=24
+[DISPLAY] display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred
+
+[DISPLAY] compositor size 1280x800 pitch=5120
+
+[DISPLAY] back_buffer expected_len=
+1024000
+ actual_len=
+1024000
+[PTY] registered
+
+
+
+[DISPLAY-BUFFERS] compositor_target=1280x800 frontbuffer_bytes=4096000 backbuffer_allocation_bytes=4096000
+
+[DISPLAY] counters 
+startup
+: batches=
+0
+ cursor_x=
+640
+ cursor_y=
+[SPAWN] Request from pid=1 for path=/sbin/net_server uid=0 gid=0 caps=0xffffffffffffffff
+[SPAWN] Loading /sbin/net_server (227944 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=25275 memsz=25275 prot=ReadExec
+[ELF] PT_LOAD off=27000 vaddr=426000 filesz=2810 memsz=2810 prot=Read
+[ELF] PT_LOAD off=29810 vaddr=428810 filesz=20 memsz=20 prot=ReadWrite
+[ELF] PT_LOAD off=2a000 vaddr=429000 filesz=d7ec memsz=10eca8 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x409330, stack=0x7fffffffef20
+400
+ clamped=
+0
+ delta_capped=
+0
+ hw_move=
+0
+ sw_move=
+0
+ sw_redraw=
+0
+ desktop_redraw=
+0
+ dirty=
+0
+ full_present=
+0
+ rect_present=
+0
+ fb_copy=
+0
+ hw_cursor=
+0
+ drag_started=
+0
+ alt_tab=
+0
+ alt_tab_repeat=
+0
+ event_polls=
+0
+ events_available=
+0
+ wrong_window=
+0
+ pointer_other_window=
+0
+ button_queued=
+0
+ button_dequeued=
+0
+ button_queue_drops=
+0
+
+
+[DISPLAY] buffers ready
+
+[DISPLAY] metrics published generation=1
+
+[SCHED] CREATED process #37 'net_server' idx=20 burst_score=256 tier=High
+[init] launched base service
+[CAP] Created endpoint 21 for pid=25
+[NET]  Registered as 'net' with init
+[SUNLIGHTD] capability profile sunlight-sm uid=0 gid=0 caps=logging
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-sm uid=0 gid=0 caps=0x80
+[SPAWN] Loading /sbin/sunlight-sm (41472 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=78bd memsz=78bd prot=ReadExec
+[ELF] PT_LOAD off=9000 vaddr=408000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=a000 vaddr=409000 filesz=10 memsz=10 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400bb0, stack=0x7fffffffef20
+[NET] backend unavailable state=5 error=PCI device 15ad:07b0 not present stage=NotProbed detail=0x0
+[NET] DHCP disabled until a hardware frame backend is registered
+[SCHED] CREATED process #38 'sunlight-sm' idx=21 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-sm pid=26
+[SM] Starting sunlight-sm
+[CAP] Created endpoint 22 for pid=26
+[SM] Registered as 'sm'
+[SUNLIGHTD] capability profile sunlight-kv uid=0 gid=0 caps=logging
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-kv uid=0 gid=0 caps=0x80
+[SPAWN] Loading /sbin/sunlight-kv (70296 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=e2dd memsz=e2dd prot=ReadExec
+[ELF] PT_LOAD off=10000 vaddr=40f000 filesz=eb1 memsz=eb1 prot=Read
+[ELF] PT_LOAD off=10eb8 vaddr=40feb8 filesz=18 memsz=18 prot=ReadWrite
+[ELF] PT_LOAD off=11000 vaddr=410000 filesz=20 memsz=12a9 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x408110, stack=0x7fffffffef20
+[SunlightOS] uac OK
+[init] base service spawn pass complete
+[SCHED] CREATED process #39 'sunlight-kv' idx=22 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-kv pid=27
+[SUNLIGHT-KV] main() reached (no_std)
+
+[VFS-RPC] root stat parked caller=1 request=2 epoch=1
+[SUNLIGHT-KV] Starting sunlight-kv (SunlightOS mode)
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=27 request=3 epoch=1
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] native root stat caller resume/result copy OK transport=copy
+[VFS-RPC] root stat parked caller=1 request=4 epoch=1
+[VFS-RPC] root stat reply validated=true errno=2 bytes=0
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=27 request=5 epoch=1
+[VFS-RPC] root stat reply validated=true errno=2 bytes=0
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=6 epoch=1
+[SUNLIGHTD] capability profile sunlight-clipd uid=0 gid=0 caps=logging
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-clipd uid=0 gid=0 caps=0x80
+[SPAWN] Loading /sbin/sunlight-clipd (102960 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=106fd memsz=106fd prot=ReadExec
+[ELF] PT_LOAD off=12000 vaddr=411000 filesz=6ae0 memsz=6ae0 prot=Read
+[ELF] PT_LOAD off=18ae0 vaddr=417ae0 filesz=18 memsz=18 prot=ReadWrite
+[ELF] PT_LOAD off=19000 vaddr=418000 filesz=0 memsz=41059 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400a60, stack=0x7fffffffef20
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=7 epoch=1
+[SCHED] CREATED process #40 'sunlight-clipd' idx=23 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-clipd pid=28
+[CLIPD] starting
+[CAP] Created endpoint 23 for pid=28
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=8 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=9 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=10 epoch=1
+[CAP] Created endpoint 24 for pid=27
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=11 epoch=1
+[VFS-RPC] root stat reply validated=true errno=2 bytes=0
+[VFS-RPC] root stat result caller=1 status=0xfffffffffffffffe
+[VFS-RPC] root stat parked caller=1 request=12 epoch=1
+[VFS-RPC] root stat reply validated=true errno=20 bytes=0
+[VFS-RPC] root stat result caller=1 status=0xffffffffffffffec
+[VFS-RPC] root stat parked caller=1 request=13 epoch=1
+[VFS-RPC] root stat reply validated=true errno=20 bytes=0
+[VFS-RPC] root stat result caller=1 status=0xffffffffffffffec
+[VFS-RPC] native path stat traversal/provenance/errors OK transport=copy
+[VFS-RPC] root stat parked caller=1 request=14 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=15 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=16 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=17 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=18 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=19 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=20 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=21 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=22 epoch=1
+[VFS-RPC] root stat reply validated=true errno=2 bytes=0
+[VFS-RPC] root stat parked caller=1 request=23 epoch=1
+[VFS-RPC] root stat reply validated=true errno=20 bytes=0
+[VFS-RPC] root stat parked caller=1 request=24 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=25 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=26 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=27 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=28 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat result caller=1 status=0x0
+[VFS-RPC] root stat parked caller=1 request=29 epoch=1
+[VFS-RPC] root stat reply validated=true errno=2 bytes=0
+[VFS-RPC] root stat parked caller=1 request=30 epoch=1
+[VFS-RPC] root stat reply validated=true errno=20 bytes=0
+[VFS-RPC] root stat parked caller=1 request=31 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=1 request=32 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] Linux stat service routing/ABI/errors/copy recovery OK
+[VFS-RPC] native StatPath service routing/ABI/errors/copy recovery OK
+[CLIPD] registered
+[SUNLIGHT-KV] Registered as 'sunlight-kv'
+[SUNLIGHT-KV] Entering IPC loop
+[SUNLIGHTD] capability profile sunlight-dialogd uid=0 gid=0 caps=logging,user-session
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-dialogd uid=0 gid=0 caps=0x40080
+[SPAWN] Loading /sbin/sunlight-dialogd (1897288 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=f3200 memsz=f3200 prot=ReadExec
+[ELF] PT_LOAD off=f5000 vaddr=4f4000 filesz=da000 memsz=da000 prot=Read
+[ELF] PT_LOAD off=1cf000 vaddr=5ce000 filesz=78 memsz=18f6 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffef20
+[SCHED] CREATED process #41 'sunlight-dialogd' idx=24 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-dialogd pid=29
+[SYSCALL] mmap(0x0, 0x2000) -> 0x1000000000
+[DIALOGD] starting
+
+[CAP] Created endpoint 25 for pid=29
+[DIALOGD] registered
+
+[SUNLIGHTD] capability profile rand_service uid=0 gid=0 caps=logging
+[SPAWN] Request from pid=12 for path=/sbin/rand_service uid=0 gid=0 caps=0x80
+[SPAWN] Loading /sbin/rand_service (16888 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=1bdf memsz=1bdf prot=ReadExec
+[ELF] PT_LOAD off=3000 vaddr=402000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=4000 vaddr=403000 filesz=8 memsz=8 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400410, stack=0x7fffffffef20
+[SCHED] CREATED process #42 'rand_service' idx=25 burst_score=256 tier=High
+[SUNLIGHTD] spawned rand_service pid=30
+[RAND] Starting rand_service
+[CAP] Created endpoint 26 for pid=30
+[RAND] Registered as 'rand'
+[SUNLIGHTD] capability profile sunlight-tls uid=0 gid=0 caps=network,logging,secure-random,kv-store,time-sync
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-tls uid=0 gid=0 caps=0x10981
+[SPAWN] Loading /sbin/sunlight-tls (1217328 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=1000e7 memsz=1000e7 prot=ReadExec
+[ELF] PT_LOAD off=102000 vaddr=501000 filesz=25078 memsz=25078 prot=Read
+[ELF] PT_LOAD off=127078 vaddr=526078 filesz=48 memsz=48 prot=ReadWrite
+[ELF] PT_LOAD off=128000 vaddr=527000 filesz=10b8 memsz=2459 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x413640, stack=0x7fffffffef20
+[SCHED] CREATED process #43 'sunlight-tls' idx=26 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-tls pid=31
+[SUNLIGHT-TLS] main() reached (no_std)
+
+[SUNLIGHT-TLS] Starting sunlight-tls (real rustls)
+[CAP] Created endpoint 27 for pid=31
+[SUNLIGHTD] capability profile sunlight-docserv uid=0 gid=0 caps=logging,user-session
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-docserv uid=0 gid=0 caps=0x40080
+[SPAWN] Loading /sbin/sunlight-docserv (5035216 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=369710 memsz=369710 prot=ReadExec
+[ELF] PT_LOAD off=36b000 vaddr=76a000 filesz=162000 memsz=162000 prot=Read
+[ELF] PT_LOAD off=4cd000 vaddr=8cc000 filesz=200 memsz=594c prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffef20
+[SUNLIGHT-TLS] Registered as 'sunlight-tls'
+[SUNLIGHT-TLS] dbg: build_root_store start
+[SUNLIGHT-TLS] dbg: seed get index...
+[SYSCALL] mmap(0x0, 0x100000) -> 0x1000000000
+[SCHED] CREATED process #44 'sunlight-docserv' idx=27 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-docserv pid=32
+[SYSCALL] mmap(0x0, 0x40000) -> 0x1000000000
+[SYSCALL] mmap(0x0, 0x2000) -> 0x1000000000
+[SYSCALL] mmap(0x0, 0x40000) -> 0x1000002000
+[SUNLIGHT-TLS] dbg: seeding gtsr4 (525 bytes)...
+[CAP] Created endpoint 28 for pid=32
+[SHM]  alloc_shared_page: OK
+[DOCSERV] ready
+
+[SHM]  map_shared_page: OK
+[SHM]  shm_free: page unmapped OK
+[SUNLIGHTD] capability profile timed uid=0 gid=0 caps=network,service-lifecycle,logging,secure-random,vfs,time-sync
+[SPAWN] Request from pid=12 for path=/sbin/timed uid=0 gid=0 caps=0x105c1
+[SPAWN] Loading /sbin/timed (45584 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=87be memsz=87be prot=ReadExec
+[ELF] PT_LOAD off=a000 vaddr=409000 filesz=1000 memsz=1000 prot=Read
+[ELF] PT_LOAD off=b000 vaddr=40a000 filesz=20 memsz=20 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x403990, stack=0x7fffffffef20
+[SHM]  shm_free: page unmapped OK
+[SUNLIGHT-TLS] seeded kv trust store with 'gtsr4'
+[SUNLIGHT-TLS] dbg: seeding isrgx1 (1391 bytes)...
+[SCHED] CREATED process #45 'timed' idx=28 burst_score=256 tier=High
+[SUNLIGHTD] spawned timed pid=33
+[timed] Time daemon started (UTC + NTP)
+[SHM]  alloc_shared_page: OK
+[SHM]  map_shared_page: OK
+[SHM]  shm_free: page unmapped OK
+[CAP] Created endpoint 29 for pid=33
+[timed] Registered as 'timed'
+[SHM]  shm_free: page unmapped OK
+[SUNLIGHTD] capability profile sunlight-sessiond uid=0 gid=0 caps=spawn-user,logging,vfs,session-lock
+[SUNLIGHT-TLS] seeded kv trust store with 'isrgx1'
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-sessiond uid=0 gid=0 caps=0x800488
+[SPAWN] Loading /sbin/sunlight-sessiond (131592 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=1c212 memsz=1c212 prot=ReadExec
+[ELF] PT_LOAD off=1e000 vaddr=41d000 filesz=2000 memsz=2000 prot=Read
+[ELF] PT_LOAD off=20000 vaddr=41f000 filesz=18 memsz=18 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x40be00, stack=0x7fffffffef20
+[SHM]  alloc_shared_page: OK
+[SHM]  map_shared_page: OK
+[SHM]  shm_free: page unmapped OK
+[SCHED] CREATED process #46 'sunlight-sessiond' idx=29 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-sessiond pid=34
+[CAP] Created endpoint 30 for pid=34
+[SESSION-FOUNDATION] SERVICE_READY PASS
+
+[SESSION-CONFIG] SERVICE_READY PASS
+
+[SUNLIGHTD] capability profile wiseowl-memorydb uid=0 gid=0 caps=logging,secure-random
+[SPAWN] Request from pid=12 for path=/sbin/wiseowl-memorydb uid=0 gid=0 caps=0x180
+[SPAWN] Loading /sbin/wiseowl-memorydb (410160 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=5f614 memsz=5f614 prot=ReadExec
+[ELF] PT_LOAD off=61000 vaddr=460000 filesz=2320 memsz=2320 prot=Read
+[ELF] PT_LOAD off=63320 vaddr=462320 filesz=18 memsz=18 prot=ReadWrite
+[ELF] PT_LOAD off=64000 vaddr=463000 filesz=0 memsz=61 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x429c80, stack=0x7fffffffef20
+[SCHED] CREATED process #47 'wiseowl-memorydb' idx=30 burst_score=256 tier=High
+[SUNLIGHTD] spawned wiseowl-memorydb pid=35
+[WISEOWL-DB] starting wiseowl-memorydb
+[SUNLIGHT-TLS] dbg: seed done, loading index
+[VFS-RPC] root stat parked caller=35 request=33 epoch=1
+[VFS-RPC] root stat reply validated=true errno=2 bytes=0
+[SHM]  alloc_shared_page: OK
+[WISEOWL-DB] identity storage unavailable: Io
+[SHM]  map_shared_page: OK
+[SHM]  alloc_shared_page: OK
+[SHM]  map_shared_page: OK
+[SUNLIGHT-TLS] trust += gtsr4
+[SHM]  alloc_shared_page: OK
+[SHM]  map_shared_page: OK
+[SUNLIGHT-TLS] trust += isrgx1
+[SUNLIGHT-TLS] dbg: roots loaded n=2, building config
+[SUNLIGHT-TLS] dbg: provider ready
+[SUNLIGHT-TLS] client config ready (2 roots)
+[SUNLIGHT-TLS] Entering IPC loop
+[SUNLIGHTD] capability profile sunlight-account-broker uid=0 gid=0 caps=network,logging,secure-random,user-session
+[SPAWN] Request from pid=12 for path=/sbin/sunlight-account-broker uid=0 gid=0 caps=0x40181
+[SPAWN] Loading /sbin/sunlight-account-broker (107144 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=12a07 memsz=12a07 prot=ReadExec
+[ELF] PT_LOAD off=14000 vaddr=413000 filesz=5668 memsz=5668 prot=Read
+[ELF] PT_LOAD off=19668 vaddr=418668 filesz=48 memsz=48 prot=ReadWrite
+[ELF] PT_LOAD off=1a000 vaddr=419000 filesz=10 memsz=101038 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=7 auxv=2 rsp=0x7fffffffef20
+[EXEC] Loaded ELF entry=0x408900, stack=0x7fffffffef20
+[SCHED] CREATED process #48 'sunlight-account-broker' idx=31 burst_score=256 tier=High
+[SUNLIGHTD] spawned sunlight-account-broker pid=36
+[CAP] Created endpoint 31 for pid=36
+[ACCOUNT-BROKER] native service ready; production provider unconfigured; live-session KV storage ready
+[VFS-RPC] root stat parked caller=34 request=34 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=34 request=35 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VFS-RPC] root stat parked caller=34 request=36 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[SESSION-CONFIG] WELCOME_BUNDLE_DISCOVERED PASS
+
+[SESSION-CONFIG] ELIGIBLE_BUNDLES PASS
+
+[timer] 100 ticks elapsed
+[IPC]  round-trip test: 1000 calls OK
+[SunlightOS] Phase 2.6 OK
+[SYSCALL] setnice: pid=8 uid=0 0→-10
+[SYSCALL] setnice: pid=3 uid=0 0→-10
+[SYSCALL] setnice: pid=4 uid=0 0→-5
+[SYSCALL] setnice: pid=6 uid=0 -5→-5
+[SYSCALL] setnice: pid=7 uid=0 0→-10
+[SYSCALL] setnice: pid=8 uid=0 -10→-10
+[SYSCALL] setnice: pid=19 uid=0 0→-10
+[SYSCALL] setnice: pid=24 uid=0 0→-10
+[SYSCALL] setnice: pid=25 uid=0 0→-5
+[MOUSE] boosted to critical scheduler priority via niced
+
+[KBD] first hardware IRQ1 received
+[TTY]  Login success: root (uid=0, gid=0)
+[SunlightOS] Phase 3.7 OK
+[SESSION-CONFIG] PROFILE_DEFAULT PASS
+
+[SESSION-CONFIG] welcome not in catalog
+
+[SESSION-CONFIG] plan c=1 opt_plan=0 opt_rt=0 cat=0 prof=0 gen=1
+
+[SESSION-CONFIG] CURRENT_PLAN_IMMUTABLE PASS
+
+[SPAWN] Request from pid=34 for path=/bin/sunlight-vortex-shell uid=1 gid=1 caps=0x0
+[SPAWN] Loading /bin/sunlight-vortex-shell (5817168 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=17cac0 memsz=17cac0 prot=ReadExec
+[ELF] PT_LOAD off=17e000 vaddr=57d000 filesz=40e000 memsz=40e000 prot=Read
+[ELF] PT_LOAD off=58c000 vaddr=98b000 filesz=80 memsz=1938 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=9 auxv=2 rsp=0x7fffffffeed0
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffeed0
+[SCHED] CREATED process #49 'sunlight-vortex-shell' idx=32 burst_score=256 tier=High
+[SESSION-FOUNDATION] SHELL_STARTED PASS
+
+[SYSCALL] mmap(0x0, 0x2000) -> 0x1000000000
+[VORTEX] starting
+
+[SPAWN] Request from pid=34 for path=/bin/wayland uid=1 gid=1 caps=0x0
+[SPAWN] Loading /bin/wayland (74288 bytes)
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=f58b memsz=f58b prot=ReadExec
+[ELF] PT_LOAD off=11000 vaddr=410000 filesz=fd0 memsz=fd0 prot=Read
+[ELF] PT_LOAD off=11fd0 vaddr=410fd0 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=12000 vaddr=411000 filesz=0 memsz=70 prot=ReadWrite
+[EXEC] Stack: argc=0 envc=9 auxv=2 rsp=0x7fffffffeed0
+[EXEC] Loaded ELF entry=0x400000, stack=0x7fffffffeed0
+[SCHED] CREATED process #50 'wayland' idx=33 burst_score=256 tier=High
+[SESSION-FOUNDATION] SESSION_CREATED PASS
+
+[VFS-RPC] root stat parked caller=38 request=37 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[SYSCALL] mmap(0x0, 0x800000) -> 0x1000000000
+[SYSCALL] mmap(0x0, 0x1000000) -> 0x1000002000
+[WAYLAND] sessiond acknowledged listener
+
+[WAYLAND] ready /run/user/0/wayland-1-1
+
+[SYSCALL] mmap(0x0, 0x200000) -> 0x1001002000
+[SYSCALL] mmap(0x0, 0x2000) -> 0x1001202000
+[CAP] Created endpoint 32 for pid=39
+[VFS-RPC] root stat parked caller=37 request=38 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VORTEX] wallpaper preparation scheduled
+
+[VFS-RPC] root stat parked caller=37 request=39 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[VORTEX] screen 
+1280
+x
+800
+
+
+[VORTEX-SURFACE] dimensions=
+1280
+x
+800
+ stride_bytes=
+5120
+ surface_bytes=
+4096000
+ compositor_target=
+1280
+x
+800
+
+
+launch[0] source=unknown Vortex Shell phase=display_connect_start timestamp_ms=6070 pid=37
+
+launch[0] source=unknown Vortex Shell phase=display_connect_done timestamp_ms=6070 pid=37
+
+launch[0] source=unknown Vortex Shell phase=window_create_request_sent timestamp_ms=6080 pid=37
+
+[DISPLAY-SURFACE] role=desktop dimensions=1280x800 stride_bytes=5120 surface_bytes=4096000 compositor_target=1280x800
+
+[SYSCALL] mmap(0x0, 0x800000) -> 0x10003e8000
+launch[0] source=unknown Vortex S phase=display_server_received_window_create timestamp_ms=6090 pid=37
+
+[DISPLAY] create_window id=
+1
+ pos=
+0
+x
+0
+ size=
+1280
+x
+800
+
+
+[APP_LIFECYCLE] app_instance_created pid=37 name=Vortex S policy=System
+
+[APP_LIFECYCLE] app_window_attached pid=37 win_id=1
+
+[APP_LIFECYCLE] app_lifecycle_policy pid=37 policy=System
+
+launch[0] source=unknown Vortex S phase=window_registered timestamp_ms=6100 pid=37
+
+launch[0] source=unknown Vortex Shell phase=window_registered timestamp_ms=6100 pid=37
+
+[CAP] Created endpoint 33 for pid=37
+[SESSION-FOUNDATION] SHELL_READY PASS
+
+[SESSION-CONFIG] no optionals to schedule after shell ready
+
+[VORTEX] session component ready
+
+[VORTEX] desktop layer registered, entering event loop
+
+launch[0] source=unknown Vortex Shell phase=first_frame_or_first_draw timestamp_ms=6110 pid=37
+
+[GPU] SET_SCANOUT 1280x800 OK (scanout 0, resource 1)
+[DISPLAY] gpu_set_scanout OK — VirtIO output active
+
+[DISPLAY] cursor_mode=software (composited sprite)
+
+[DISPLAY] [SESSION] activated — Desktop owns framebuffer
+
+[DISPLAY] framebuffer ownership acquired
+
+[DISPLAY] first clear complete
+
+[SESSION] switched to F2 GraphicalDesktop
+[VORTEX][time] source=timezone_service local=2026-12-04T21:30:45 weekday_iso=5 formatted="Fri, Dec 4   9:30 PM"
+
+[ICON-SVG] pid=37 runtime raster ready
+
+launch[0] source=unknown Vortex Shell phase=on_ready_start timestamp_ms=6330 pid=37
+
+[VORTEX] on_ready: force shell chrome repaint
+
+launch[0] source=unknown Vortex Shell phase=window_visible_on_screen timestamp_ms=6810 pid=37
+
+launch[0] source=unknown Vortex Shell phase=on_ready_done timestamp_ms=6810 pid=37
+
+[VORTEX][diag] iter=
+3
+ last_ms=
+7490
+ event(in/tick/other/drop)=
+1
+/
+1
+/
+1
+/
+0
+ ipc_timeout=
+0
+ route(poll/available/dequeued/local/interleaved)=
+3
+/
+2
+/
+2
+/
+0
+/
+0
+ heap(cap/backing/request/free/largest)=
+16777216
+/
+3535216
+/
+3421823
+/
+13242000
+/
+13226208
+ heap(a/f/r/fail/live/high/blocks)=
+8658
+/
+6667
+/
+1790
+/
+0
+/
+1991
+/
+3535344
+/
+298
+ state(win/bg/timer/watch/fd/shm)=
+0
+/
+0
+/0/0/0/
+1
+
+
+[VORTEX] wallpaper decode ok
+
+[SYSCALL] mmap(0x0, 0x3e8000) -> 0x1001204000
+[VFS-RPC] root stat parked caller=37 request=40 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[THERMALD] idle-cost 10s: wakes=11 samples=10 idle_timeouts=11 wait_ms=1000
+[VORTEX] dock_app_click(
+Sunlight Terminal
+, 
+NotRunning
+, attempts=
+0
+, blocked=
+0
+)
+
+launch[1] source=shell app=terminal phase=launch_request_received timestamp_ms=16570 delta=0ms
+
+launch[1] source=shell app=terminal phase=duplicate_launch_check_done timestamp_ms=16570 delta=0ms
+
+launch[1] source=shell app=terminal phase=dock_state_launching timestamp_ms=16570 delta=0ms
+
+launch[1] source=shell app=terminal phase=spawn_start timestamp_ms=16570 delta=0ms
+
+launch[1] source=shell app=terminal phase=request_received timestamp_ms=16570 delta=0ms
+
+[VFS-RPC] root stat parked caller=37 request=41 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+launch[1] source=shell /bin/sunlight-terminal phase=app_resolved timestamp_ms=16580 delta=10ms
+
+[VFS-RPC] root stat parked caller=37 request=42 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+launch[1] source=shell /bin/sunlight-terminal phase=spawn_entered timestamp_ms=16580 delta=10ms
+
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=12659 memsz=12659 prot=ReadExec
+[ELF] PT_LOAD off=14000 vaddr=413000 filesz=c53a0 memsz=c53a0 prot=Read
+[ELF] PT_LOAD off=d93a0 vaddr=4d83a0 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=da000 vaddr=4d9000 filesz=1 memsz=107a prot=ReadWrite
+[EXEC] Stack: argc=2 envc=9 auxv=2 rsp=0x7fffffffee90
+[EXEC] Loaded ELF entry=0x409660, stack=0x7fffffffee90
+[SCHED] CREATED process #52 'sunlight-terminal' idx=35 burst_score=256 tier=High
+launch[1] source=shell /bin/sunlight-terminal phase=spawn_returned timestamp_ms=16600 delta=30ms pid=40
+
+launch[1] source=shell /bin/sunlight-terminal phase=process_created timestamp_ms=16600 delta=30ms pid=40
+
+launch[1] source=shell app=terminal phase=spawn_returned timestamp_ms=16600 delta=30ms pid=40
+
+launch[1] source=unknown trace phase=launch_trace_registered timestamp_ms=16600 delta=30ms pid=40
+
+launch[1] source=shell app=terminal phase=app_main_started timestamp_ms=16600 delta=30ms pid=40
+
+launch[1] source=shell app=terminal phase=process_created timestamp_ms=16600 delta=30ms pid=40
+
+[VORTEX] app_launch_started(
+Sunlight Terminal
+, pid=
+40
+)
+
+[TERM][TAB] tab=1 phase=tab_create_clicked t=16610ms
+
+[SYSCALL] mmap(0x0, 0x1000000) -> 0x1000000000
+[TERM][TAB] tab=1 phase=tab_state_allocated t=16630ms
+
+[TERM][TAB] tab=1 phase=tab_focused t=16630ms
+
+[TERM][TAB] tab=1 phase=pty_request_sent t=16630ms
+
+[PTY] create
+
+[TERM][TAB] tab=1 phase=pty_created t=16630ms
+
+[TERM][TAB] tab=1 phase=shell_spawn_requested t=16640ms
+
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=5017c memsz=5017c prot=ReadExec
+[ELF] PT_LOAD off=52000 vaddr=451000 filesz=18830 memsz=18830 prot=Read
+[ELF] PT_LOAD off=6a830 vaddr=469830 filesz=c8 memsz=c8 prot=ReadWrite
+[ELF] PT_LOAD off=6b000 vaddr=46a000 filesz=0 memsz=4720 prot=ReadWrite
+[EXEC] Stack: argc=5 envc=9 auxv=2 rsp=0x7fffffffee30
+[EXEC] Loaded ELF entry=0x4226f1, stack=0x7fffffffee30
+[SCHED] CREATED process #53 'sshl129' idx=36 burst_score=256 tier=High
+[TERM][TAB] tab=1 phase=shell_spawned t=16680ms
+
+[PTY-SHELL] starting PTY slave mode
+[SYSCALL] mmap(0x0, 0x100000) -> 0x1000000000
+[TERM][TAB] tab=1 phase=tab_attached_to_pty t=16680ms
+
+launch[1] source=shell Sunlight Terminal phase=display_connect_start timestamp_ms=16680 delta=110ms pid=40
+
+launch[1] source=shell Sunlight Terminal phase=display_connect_done timestamp_ms=16680 delta=110ms pid=40
+
+launch[1] source=shell Sunlight Terminal phase=window_create_request_sent timestamp_ms=16740 delta=170ms pid=40
+
+launch[1] source=unknown Sunlight phase=display_server_received_window_create timestamp_ms=16920 delta=350ms pid=40
+
+[DISPLAY] create_window id=
+2
+ pos=
+218
+x
+50
+ size=
+900
+x
+580
+
+
+[APP_LIFECYCLE] app_instance_created pid=40 name=Sunlight policy=ExitOnLastWindowClosed
+
+[APP_LIFECYCLE] app_window_attached pid=40 win_id=2
+
+[APP_LIFECYCLE] app_lifecycle_policy pid=40 policy=ExitOnLastWindowClosed
+
+launch[1] source=unknown Sunlight phase=window_registered timestamp_ms=16920 delta=350ms pid=40
+
+launch[1] source=shell Sunlight Terminal phase=window_registered timestamp_ms=16920 delta=350ms pid=40
+
+[CAP] Created endpoint 34 for pid=40
+launch[1] source=shell Sunlight Terminal phase=first_frame_or_first_draw timestamp_ms=16920 delta=350ms pid=40
+
+[TERM][TAB] tab=1 phase=first_tab_frame t=16930ms
+
+[PTY-SHELL] welcome+prompt written to PTY master_out
+
+launch[1] source=shell Sunlight Terminal phase=on_ready_start timestamp_ms=16990 delta=420ms pid=40
+
+launch[1] source=shell Sunlight Terminal phase=on_ready_done timestamp_ms=16990 delta=420ms pid=40
+
+launch[1] source=unknown Sunlight Terminal phase=window_visible_on_screen timestamp_ms=17350 delta=780ms pid=40
+
+[TERM] focus gained
+
+[VORTEX] app_launch_window_attached(
+Sunlight Terminal
+, 
+2
+)
+
+launch[1] source=shell app=terminal phase=dock_state_running timestamp_ms=17170 delta=600ms pid=40
+
+[SYSCALL] setnice: pid=40 uid=0 0→-10
+[DISPLAY] key win=2 keycode=0x58 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x35 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x32 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x31 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x14 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x35 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x2e ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x26 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x17 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x19 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x0c ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x19 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x16 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x30 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x26 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x17 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x1f ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x23 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x1c ctrl=false alt=false super=false shift=false
+
+[VFS-RPC] root stat parked caller=41 request=43 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[SYSCALL] mmap(0x0, 0x4230) -> 0x1000080000
+[EXEC] snapshot=16944 loader_capacity=16944 path=/mnt/clip-publish
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=182d memsz=182d prot=ReadExec
+[ELF] PT_LOAD off=3000 vaddr=402000 filesz=220 memsz=220 prot=Read
+[ELF] PT_LOAD off=3220 vaddr=402220 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=4000 vaddr=403000 filesz=0 memsz=9000 prot=ReadWrite
+[EXEC] Stack: argc=1 envc=17 auxv=2 rsp=0x7fffffffedb0
+[EXEC] Loaded ELF entry=0x400940, stack=0x7fffffffedb0
+[SCHED] CREATED process #54 'clip-publish' idx=37 burst_score=256 tier=High
+[EXEC] /mnt/clip-publish fg pid=42
+[CLIP01] pid=42 request=0xd101
+
+[CLIPD] request badge=42 uid=0 gen=100 session=1/1 label=0xd101
+[CLIPD] reply label=0xd1ff w0=1 w1=0 caps=0 sessions=1
+[CLIP01] reply=0xd1ff word0=1 word1=0
+
+[CLIP01] PASS
+
+[SCHED] process_exit_begin reason=exit
+[SCHED] FINISHED process pid=42 name='clip-publish'
+[NATIVE-GROUP] terminal pid=42 incarnation=92 vm=100 code=0 reason=exit
+[SCHED] process_mark_finished pid=42 name='clip-publish' reason=exit code=0
+[SCHED] terminating pid=42 name='clip-publish' reason=exit
+[SCHED] process_reaped pid=42 name='clip-publish' user_frames=524 page_tables=8 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=42 frames=524 pts=8 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=42 cleared_msgs=0
+[CLIPD] shm census request_pages=1 request_releases=1 request_release_failures=0 reply_allocs=0 reply_transfers=0 reply_releases=0 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[DISPLAY] key win=2 keycode=0x5b ctrl=false alt=false super=true shift=false
+
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=8060c memsz=8060c prot=ReadExec
+[ELF] PT_LOAD off=82000 vaddr=481000 filesz=d6040 memsz=d6040 prot=Read
+[ELF] PT_LOAD off=158040 vaddr=557040 filesz=128 memsz=128 prot=ReadWrite
+[ELF] PT_LOAD off=159000 vaddr=558000 filesz=1 memsz=10ca prot=ReadWrite
+[EXEC] Stack: argc=1 envc=9 auxv=2 rsp=0x7fffffffeeb0
+[EXEC] Loaded ELF entry=0x405350, stack=0x7fffffffeeb0
+[SCHED] process_slot_reused idx=37 pid=43 (reused reaped slot)
+[SCHED] CREATED process #55 'sunlight-clipman' idx=37 burst_score=256 tier=High (reused reaped slot)
+[SYSCALL] mmap(0x0, 0x40000) -> 0x1000000000
+launch[0] source=unknown Sunlight Clipman phase=display_connect_start timestamp_ms=34420 pid=43
+
+launch[0] source=unknown Sunlight Clipman phase=display_connect_done timestamp_ms=34420 pid=43
+
+launch[0] source=unknown Sunlight Clipman phase=window_create_request_sent timestamp_ms=34420 pid=43
+
+launch[0] source=unknown Sunlight phase=display_server_received_window_create timestamp_ms=34420 pid=43
+
+[DISPLAY] create_window id=
+3
+ pos=
+516
+x
+56
+ size=
+360
+x
+420
+
+
+[APP_LIFECYCLE] app_instance_created pid=43 name=Sunlight policy=ExitOnLastWindowClosed
+
+[APP_LIFECYCLE] app_window_attached pid=43 win_id=3
+
+[APP_LIFECYCLE] app_lifecycle_policy pid=43 policy=ExitOnLastWindowClosed
+
+launch[0] source=unknown Sunlight phase=window_registered timestamp_ms=34420 pid=43
+
+launch[0] source=unknown Sunlight Clipman phase=window_registered timestamp_ms=34430 pid=43
+
+[CAP] Created endpoint 35 for pid=43
+[CLIPMAN] pid=43 startup_ms=30 font_bytes=590016 heap_live=166569
+
+launch[0] source=unknown Sunlight Clipman phase=first_frame_or_first_draw timestamp_ms=34430 pid=43
+
+launch[0] source=unknown Sunlight Clipman phase=on_ready_start timestamp_ms=34440 pid=43
+
+launch[0] source=unknown Sunlight Clipman phase=on_ready_done timestamp_ms=34440 pid=43
+
+launch[0] source=unknown Sunlight Clipman phase=window_visible_on_screen timestamp_ms=34800 pid=43
+
+[TERM] focus lost
+
+[CLIPD] request badge=43 uid=0 gen=102 session=1/1 label=0xd104
+[CLIPD] reply label=0xd1ff w0=1 w1=102 caps=1 sessions=1
+[CLIP] pid=43 history request=0xd104 reply=0xd1ff w0=1 w1=102 caps=1
+
+[CLIPMAN] pid=43 refresh_ms=140 rows=1 status=Enter or click to select
+
+[CLIPMAN] pid=43 draw=1 ms=60 heap_live=177229
+
+[CLIPD] shm census request_pages=1 request_releases=1 request_release_failures=0 reply_allocs=1 reply_transfers=1 reply_releases=0 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=1 tracked=1 sessions=1
+[CLIP06 MOUSE] physical generation=
+1
+ buttons=
+0
+
+
+[CLIP06 ROUTER] receipt generation=
+1
+ buttons=
+0
+ time=
+37050
+
+
+[CLIP06 DISPLAY] receipt generation=
+1
+ buttons=
+0
+ focus=
+3
+ time=
+37050
+
+
+[CLIP06 ROUTER] dispatch ack=
+1
+ generation=
+1
+ time=
+37050
+
+
+[CLIP06 MOUSE] physical generation=
+2
+ buttons=
+0
+
+
+[CLIP06 ROUTER] receipt generation=
+2
+ buttons=
+0
+ time=
+37100
+
+
+[CLIP06 DISPLAY] receipt generation=
+2
+ buttons=
+0
+ focus=
+3
+ time=
+37100
+
+
+[CLIP06 ROUTER] dispatch ack=
+1
+ generation=
+2
+ time=
+37100
+
+
+[CLIP06 MOUSE] physical generation=
+3
+ buttons=
+0
+
+
+[CLIP06 ROUTER] receipt generation=
+3
+ buttons=
+0
+ time=
+37150
+
+
+[CLIP06 DISPLAY] receipt generation=
+3
+ buttons=
+0
+ focus=
+3
+ time=
+37150
+
+
+[CLIP06 ROUTER] dispatch ack=
+1
+ generation=
+3
+ time=
+37150
+
+
+[CLIPMAN] pid=43 draw=2 ms=0 heap_live=177229
+
+[CLIP06 MOUSE] physical generation=
+4
+ buttons=
+1
+
+
+[CLIP06 ROUTER] receipt generation=
+4
+ buttons=
+1
+ time=
+37420
+
+
+[MOUSE] tty input-router timeout count=
+1
+
+
+[TTY] display request timeout/failure label=
+3
+ timeout_ms=
+100
+
+
+[CLIP06 ROUTER] retry generation=
+4
+
+
+[CLIP06 ROUTER] dispatch ack=
+0
+ generation=
+4
+ time=
+37620
+
+
+[VORTEX][diag] iter=
+77
+ last_ms=
+37940
+ event(in/tick/other/drop)=
+50
+/
+25
+/
+2
+/
+0
+ ipc_timeout=
+0
+ route(poll/available/dequeued/local/interleaved)=
+76
+/
+52
+/
+52
+/
+0
+/
+0
+ heap(cap/backing/request/free/largest)=
+16777216
+/
+562976
+/
+442009
+/
+16214240
+/
+16194168
+ heap(a/f/r/fail/live/high/blocks)=
+10455
+/
+8330
+/
+1918
+/
+0
+/
+2125
+/
+10763000
+/
+335
+ state(win/bg/timer/watch/fd/shm)=
+0
+/
+1
+/0/0/0/
+1
+
+
+[CLIP06 MOUSE] physical generation=
+5
+ buttons=
+0
+
+
+[CLIP06 ROUTER] receipt generation=
+5
+ buttons=
+0
+ time=
+41470
+
+
+[CLIP06 DISPLAY] receipt generation=
+5
+ buttons=
+0
+ focus=
+3
+ time=
+41480
+
+
+[CLIP06 ROUTER] dispatch ack=
+1
+ generation=
+5
+ time=
+41480
+
+
+[DISPLAY] key win=3 keycode=0x1c ctrl=false alt=false super=false shift=false
+
+[CLIPD] request badge=43 uid=0 gen=102 session=1/1 label=0xd105
+[CLIPD] reply label=0xd1ff w0=1 w1=0 caps=0 sessions=1
+[CLIP] pid=43 history request=0xd105 reply=0xd1ff w0=1 w1=0 caps=0
+
+[CLIPMAN] pid=43 close layout_bytes=6013 mask_bytes=4504 layout_hits=2 mask_hits=61
+
+[APP_LIFECYCLE] app_window_detached pid=43 win_id=3 remaining=0
+
+[APP_LIFECYCLE] app_last_window_closed pid=43 name=Sunlight Clipman policy=ExitOnLastWindowClosed
+
+[APP_LIFECYCLE] app_terminate_requested pid=43 name=Sunlight Clipman signal=SIGTERM
+
+[SIG] 15 delivered: terminating process
+[SCHED] process_exit_begin reason=exit
+[SCHED] FINISHED process pid=43 name='sunlight-clipman'
+[NATIVE-GROUP] terminal pid=43 incarnation=93 vm=102 code=143 reason=exit
+[SCHED] process_mark_finished pid=43 name='sunlight-clipman' reason=exit code=143
+[SCHED] terminating pid=43 name='sunlight-clipman' reason=exit
+[SCHED] process_reaped pid=43 name='sunlight-clipman' user_frames=922 page_tables=10 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=43 frames=922 pts=10 swap=0 ipc_entries_cleared=1
+[SCHED] ipc_entries_reaped_for_process pid=43 cleared_msgs=1
+[CLIPD] shm census request_pages=1 request_releases=1 request_release_failures=0 reply_allocs=1 reply_transfers=1 reply_releases=1 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[APP_LIFECYCLE] zombie_app_reaped pid=43 name=Sunlight Clipman windows_cleaned=0
+
+[APP_LIFECYCLE] app_exited pid=43 name=Sunlight Clipman
+
+[APP_LIFECYCLE] app_instance_removed pid=43 name=Sunlight Clipman
+
+[TERM] focus gained
+
+[DISPLAY] key win=2 keycode=0x58 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x35 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x32 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x31 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x14 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x35 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x2e ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x26 ctrl=false alt=false super=false shift=false
+
+[TIME-CHECKPOINT] elapsed_target_secs=60 cpu=0 monotonic_ns=60000000000 global_ticks=6000 realtime_utc_unix=1796419899 realtime_base_unix=1796419839 realtime_base_ticks=0 last_update_owner=boot-rtc
+[TIME-CHECKPOINT] layer=timezone_service elapsed_target_secs=60 monotonic_ms=60420 realtime_utc_unix=1796419899 zone=UTC offset_seconds=0 local=2026-12-04T21:31:39 weekday=Friday
+[DISPLAY] key win=2 keycode=0x17 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x19 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x0c ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x13 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x12 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x14 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x13 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x17 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x12 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x2f ctrl=false alt=false super=false shift=false
+
+[VORTEX][diag] iter=
+117
+ last_ms=
+[DISPLAY] key win=2 keycode=0x12 ctrl=false alt=false super=false shift=false
+
+68940
+ event(in/tick/other/drop)=
+50
+/
+65
+/
+2
+/
+0
+ ipc_timeout=
+2
+ route(poll/available/dequeued/local/interleaved)=
+116
+/
+52
+/
+52
+/
+0
+/
+0
+ heap(cap/backing/request/free/largest)=
+16777216
+/
+562816
+/
+441965
+/
+16214400
+/
+16194168
+ heap(a/f/r/fail/live/high/blocks)=
+10919
+/
+8796
+/
+2002
+/
+0
+/
+2123
+/
+10763000
+/
+337
+ state(win/bg/timer/watch/fd/shm)=
+0
+/
+1
+/0/0/0/
+1
+
+
+[DISPLAY] key win=2 keycode=0x1c ctrl=false alt=false super=false shift=false
+
+[VFS-RPC] root stat parked caller=41 request=44 epoch=1
+[VFS-RPC] root stat reply validated=true errno=0 bytes=72
+[SYSCALL] mmap(0x0, 0x6230) -> 0x1000085000
+[EXEC] snapshot=25136 loader_capacity=25136 path=/mnt/clip-retrieve
+[ELF] PT_LOAD off=1000 vaddr=400000 filesz=30bd memsz=30bd prot=ReadExec
+[ELF] PT_LOAD off=5000 vaddr=404000 filesz=fe0 memsz=fe0 prot=Read
+[ELF] PT_LOAD off=5fe0 vaddr=404fe0 filesz=10 memsz=10 prot=ReadWrite
+[ELF] PT_LOAD off=6000 vaddr=405000 filesz=0 memsz=9000 prot=ReadWrite
+[EXEC] Stack: argc=1 envc=17 auxv=2 rsp=0x7fffffffedb0
+[EXEC] Loaded ELF entry=0x401820, stack=0x7fffffffedb0
+[SCHED] CREATED process #56 'clip-retrieve' idx=38 burst_score=256 tier=High
+[EXEC] /mnt/clip-retrieve fg pid=44
+[CLIP01] pid=44 request=0xd102
+
+[CLIPD] request badge=44 uid=0 gen=104 session=1/1 label=0xd102
+[CLIPD] reply label=0xd1ff w0=1 w1=112 caps=1 sessions=1
+[CLIP01] reply=0xd1ff word0=1 word1=112
+
+[CLIP01] id=1 mime=text/plain source=Some("clip-publish") len=62 hex=636c69703031204c6174696e20d981d8a7d8b1d8b3db8c20d8a7d984d8b9d8b1d8a8d98ad8a92043616665cc8120f09f98800a7365636f6e64206c696e65
+
+[CLIP01] PASS
+
+[SCHED] process_exit_begin reason=exit
+[SCHED] FINISHED process pid=44 name='clip-retrieve'
+[NATIVE-GROUP] terminal pid=44 incarnation=95 vm=104 code=0 reason=exit
+[SCHED] process_mark_finished pid=44 name='clip-retrieve' reason=exit code=0
+[SCHED] terminating pid=44 name='clip-retrieve' reason=exit
+[SCHED] process_reaped pid=44 name='clip-retrieve' user_frames=526 page_tables=8 swap_blocks=0 ipc_cleared=0
+[SCHED] process_resource_cleanup_summary pid=44 frames=526 pts=8 swap=0 ipc_entries_cleared=0
+[SCHED] ipc_entries_reaped_for_process pid=44 cleared_msgs=0
+[CLIPD] shm census request_pages=1 request_releases=1 request_release_failures=0 reply_allocs=2 reply_transfers=2 reply_releases=2 reply_release_failures=0 reply_alloc_failures=0 outstanding_reply_views=0 tracked=0 sessions=1
+[DISPLAY] key win=2 keycode=0x58 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x1f ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x23 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x16 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x14 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x20 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x18 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x11 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x31 ctrl=false alt=false super=false shift=false
+
+[DISPLAY] key win=2 keycode=0x1c ctrl=false alt=false super=false shift=false
+
+[TTY]  cmd: shutdown -> Requesting orderly shutdown
+[VFS-SHUTDOWN] before descriptions=0 refs=0
+[VFS-SHUTDOWN] before parent=2 status=Active committed=Some(2) active_lease=true pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=true retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] before parent=1 status=Active committed=Some(1) active_lease=true pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=true retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] synchronized lease=1
+[VFS-N1O] settled lease=1 pending=0 mapping_users=0 queue=0x10bd000 bounce=0x10c1000 retained_bytes=20480
+[VFS-N1O] released lease=1
+[VFS-SHUTDOWN] released lease=1
+[VFS-SHUTDOWN] synchronized lease=2
+[VFS-N1O] settled lease=2 pending=0 mapping_users=0 queue=0x10c2000 bounce=0x10c6000 retained_bytes=20480
+[VFS-N1O] released lease=2
+[VFS-SHUTDOWN] released lease=2
+[VFS-SHUTDOWN] service settlement complete
+[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0
+[VFS-SHUTDOWN] pre-S5 parent=2 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] pre-S5 parent=1 status=Vacant committed=None active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some(0) flush_pending=false retained_data=0 unresolved=false retained_dma=20480 reclaimed_dma=0
+[VFS-SHUTDOWN] settlement confirmed before ACPI S5
+[ACPI] Shutdown: PM1a_CNT=0x604 SLP_TYPa=0x0
+[ACPI] Enabling ACPI mode via SMI_CMD 0xb2
+[ACPI] Writing S5 0x2000 to PM1a_CNT 0x604

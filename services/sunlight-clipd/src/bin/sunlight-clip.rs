@@ -198,7 +198,7 @@ fn do_history(cap: CapabilityToken) -> i32 {
             index,
             item.id,
             item.kind.label(),
-            item.summary
+            item.summary.replace('\n', " ")
         );
     }
     0

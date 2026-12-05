@@ -354,6 +354,8 @@ fn send_display_request_inner(display_cap: &mut Option<CapabilityToken>, msg: Ip
         DISPLAY_ACTIVATION_TIMEOUT_MS
     } else if msg.label == KbdMsg::KEY_EVENT {
         DISPLAY_KEYBOARD_TIMEOUT_MS
+    } else if msg.label == MouseMsg::RAW_MOTION && msg.words[2] == MouseMsg::BUTTON_EDGE {
+        MouseMsg::BUTTON_ROUTE_TIMEOUT_MS
     } else {
         DISPLAY_IPC_TIMEOUT_MS
     };
@@ -1149,7 +1151,8 @@ fn forward_pointer_to_display(
     }
     let routed = IpcMsg::with_label(MouseMsg::RAW_MOTION)
         .word(0, report.pack())
-        .word(1, msg.words[1]);
+        .word(1, msg.words[1])
+        .word(2, msg.words[2]);
     send_display_request(display_cap, routed)
 }
 

@@ -1,4 +1,194 @@
 {
+  "clipboard_06": {
+    "qualification": "SUNLIGHT-CLIPBOARD-06",
+    "status": "PARTIAL",
+    "unicode_preview": {
+      "status": "PASS",
+      "backend": "Clipman-owned sun-font advanced context and RichLabel",
+      "fonts": [
+        "Inter 18pt Regular",
+        "Noto Naskh Arabic Regular 2.021"
+      ],
+      "legacy_bitmap_controls": true,
+      "max_preview_bytes": 64,
+      "max_history_items_per_session": 4,
+      "max_text_payload_bytes": 2048,
+      "narrow_guest_width_px": 224,
+      "narrow_live_window_resize": "NOT_RUN",
+      "sample_emoji_support": "missing glyph",
+      "evidence": [
+        "clipboard-qualification-evidence/clip06-dark.png",
+        "clipboard-qualification-evidence/clip06-light.png",
+        "clipboard-qualification-evidence/clip06-narrow.png"
+      ]
+    },
+    "text_restoration": {
+      "status": "PASS",
+      "native_mixed_script_payload_bytes": 62,
+      "native_edit_paste": "PASS",
+      "native_next_keystroke": "PASS",
+      "host_grapheme_and_truncated_long_round_trip": "PASS",
+      "native_long_payload": "PASS",
+      "stable_id_and_stale_selection_host": "PASS",
+      "evidence": [
+        "clipboard-qualification-evidence/clip06-edit-paste.png",
+        "clipboard-qualification-evidence/clip06-dark-serial.txt",
+        "clipboard-qualification-evidence/clip06-long-serial.txt",
+        "clipboard-qualification-evidence/clip06-long-steps.json"
+      ],
+      "native_long_payload_bytes": 1967,
+      "focus_regain_refresh": "PASS",
+      "clear_and_reopen": "PASS",
+      "normal_closure": "PASS"
+    },
+    "pointer": {
+      "status": "PASS",
+      "historical_timeout_reproduced": true,
+      "proven_loss_paths": [
+        "compositor request expiry before physical press receipt",
+        "distinct physical reports reuse a sequence after the caller times out"
+      ],
+      "bounded_button_route_timeout_ms": 2000,
+      "motion_route_timeout_ms": 100,
+      "native_press_route_ms": 240,
+      "focused_window_id": 3,
+      "clipman_pid": 43,
+      "screen_coordinates": [
+        640,
+        472
+      ],
+      "client_coordinates": [
+        179,
+        84
+      ],
+      "restore_item_id": 1,
+      "evidence": [
+        "clipboard-qualification-evidence/clip06-light.png",
+        "clipboard-qualification-evidence/clip06-after-pointer.png",
+        "clipboard-qualification-evidence/clip06-pointer-serial.txt",
+        "clipboard-qualification-evidence/clip06-light-serial.txt"
+      ]
+    },
+    "service_unavailability": {
+      "status": "PASS",
+      "clipman_pid": 43,
+      "refresh_ms": 0,
+      "previously_cached_rows_shown": 0,
+      "unavailable_enter_sent_restore": false,
+      "restart_refresh_ms": 70,
+      "recovered_state": "empty history",
+      "evidence": [
+        "clipboard-qualification-evidence/clip06-unavailable.png",
+        "clipboard-qualification-evidence/clip06-recovered.png",
+        "clipboard-qualification-evidence/clip06-service-serial.txt"
+      ]
+    },
+    "session_isolation": {
+      "service_boundary": "PASS",
+      "native_evidence": "CLIPBOARD-05",
+      "graphical": "NOT_RUN",
+      "reason": "sessiond has one active desktop and reattaches same-UID logins"
+    },
+    "secondary_gates": {
+      "pending_operation_fault_injection_native": "NOT_RUN",
+      "advanced_textinput_native": "NOT_RUN"
+    },
+    "resource_settlement": {
+      "status": "PASS",
+      "clipd_outstanding_reply_views": 0,
+      "released_leases": [
+        1,
+        2
+      ],
+      "pre_s5_descriptions": 0,
+      "pre_s5_references": 0,
+      "acpi_s5": true,
+      "qemu_exit_code": 0,
+      "evidence": [
+        "clipboard-qualification-evidence/clip06-light-serial.txt",
+        "clipboard-qualification-evidence/clip06-narrow-serial.txt",
+        "clipboard-qualification-evidence/clip06-service-serial.txt",
+        "clipboard-qualification-evidence/clip06-long-serial.txt",
+        "clipboard-qualification-evidence/clip06-long-steps.json"
+      ]
+    },
+    "performance": {
+      "status": "PASS",
+      "guest_clock_granularity_ms": 10,
+      "mini": {
+        "elf_bytes": 37496,
+        "startup_ms": 340,
+        "refresh_ms": 170,
+        "first_draw_ms": 10,
+        "repeated_draw_ms_below": 10,
+        "live_startup_heap_bytes": 25,
+        "live_after_preview_heap_bytes": 168,
+        "sampled_mapped_kib": 2944,
+        "cycles_reaped": 3
+      },
+      "advanced": {
+        "elf_bytes": 1413752,
+        "embedded_font_bytes": 590016,
+        "startup_ms": 30,
+        "refresh_ms": 140,
+        "first_draw_ms": 60,
+        "repeated_draw_ms_below": 10,
+        "live_startup_heap_bytes": 166569,
+        "live_after_preview_heap_bytes": 177229,
+        "layout_cache_accounted_bytes": 6013,
+        "glyph_cache_accounted_bytes": 4504,
+        "adaptive_heap_cap_bytes": 1048576,
+        "cycles_reaped": 3,
+        "sampled_mapped_kib": 4280
+      },
+      "limitations": "Point samples from the TCG guest. Mapped process pages include shared mappings. Requested heap and the accounted font caches describe different portions of memory.",
+      "evidence": [
+        "clipboard-qualification-evidence/clip06-mini-serial.txt",
+        "clipboard-qualification-evidence/clip06-mini-rss-serial.txt",
+        "clipboard-qualification-evidence/clip06-mini-cycles-serial.txt",
+        "clipboard-qualification-evidence/clip06-light-serial.txt",
+        "clipboard-qualification-evidence/clip06-long-serial.txt",
+        "clipboard-qualification-evidence/clip06-advanced-rss-serial.txt"
+      ],
+      "mapped_kib_difference": 1336
+    },
+    "tests": {
+      "clipd": {
+        "status": "PASS",
+        "passed": 20
+      },
+      "ipc": {
+        "status": "PASS",
+        "passed": 176
+      },
+      "sun_font": {
+        "status": "PASS",
+        "unit_passed": 13,
+        "integration_passed": 4
+      },
+      "sunlight_ui_app_rich_label": {
+        "status": "PASS",
+        "passed": 295
+      },
+      "display_pointer_filter": {
+        "status": "PASS",
+        "passed": 4
+      },
+      "display_full": {
+        "status": "FAIL",
+        "passed": 85,
+        "historical_failures": 6
+      },
+      "mouse_and_tty_host": {
+        "status": "BLOCKED",
+        "reason": "duplicate panic_impl in host harness"
+      },
+      "affected_native_builds": {
+        "status": "PASS"
+      }
+    },
+    "primary_objective": "PASS"
+  },
   "clipboard_05": {
     "qualification": "SUNLIGHT-CLIPBOARD-05",
     "status": "PARTIAL",

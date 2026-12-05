@@ -2359,6 +2359,10 @@ pub mod KbdMsg {
 pub mod MouseMsg {
     /// Raw mouse motion event: dx(i16) | dy(i16)<<16 | buttons(u8)<<32
     pub const RAW_MOTION: u64 = 0x3;
+    /// Word 2 of sequenced RAW_MOTION marks a physical button transition.
+    pub const BUTTON_EDGE: u64 = 1;
+    /// Keep a physical edge queued across a busy compositor redraw.
+    pub const BUTTON_ROUTE_TIMEOUT_MS: u64 = 2_000;
     /// Raw wheel scroll event from the pointing device.
     /// words[0] low 16 bits carry the signed wheel delta.
     pub const RAW_WHEEL: u64 = 0x4;

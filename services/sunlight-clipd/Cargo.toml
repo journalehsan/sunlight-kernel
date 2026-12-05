@@ -473,6 +473,7 @@ version = "0.2.10123-alpha.2"
 edition = "2021"
 
 [dependencies]
+unicode-segmentation = "=1.13.3"
 sunlight-ipc = { path = "../../ipc" }
 sunlight-libc = { path = "../../sunlight-libc" }
 heapless = "0.8"

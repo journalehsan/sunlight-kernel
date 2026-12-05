@@ -73,7 +73,7 @@ impl ClipboardItem {
 
     pub fn summary(&self) -> String {
         match self.kind {
-            ClipboardKind::Text => sanitize_summary(bytes_to_lossy(&self.payload).as_ref()),
+            ClipboardKind::Text => text_preview(bytes_to_lossy(&self.payload).as_ref()),
             ClipboardKind::FileList => summarize_file_list(&self.payload),
             ClipboardKind::Binary => format!("{} bytes ({})", self.payload.len(), self.mime),
         }
@@ -817,6 +817,33 @@ pub fn bytes_to_lossy(bytes: &[u8]) -> Cow<'_, str> {
     }
 }
 
+fn text_preview(text: &str) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+
+    let mut preview = String::new();
+    let mut ellipsis_boundary = 0;
+    for cluster in text.graphemes(true) {
+        let cluster = match cluster {
+            "\r\n" | "\r" | "\n" => "\n",
+            cluster if cluster.chars().all(char::is_control) => " ",
+            cluster => cluster,
+        };
+        if preview.len() + cluster.len() > MAX_SUMMARY_BYTES {
+            preview.truncate(ellipsis_boundary);
+            preview.push('…');
+            return preview;
+        }
+        preview.push_str(cluster);
+        if preview.len() + '…'.len_utf8() <= MAX_SUMMARY_BYTES {
+            ellipsis_boundary = preview.len();
+        }
+    }
+    if preview.trim().is_empty() {
+        return "(empty)".to_string();
+    }
+    preview
+}
+
 pub fn sanitize_summary(text: &str) -> String {
     let mut out = String::new();
     let mut truncated = false;
@@ -950,6 +977,46 @@ mod tests {
         decode_item, decode_set_request, encode_file_list, encode_item, encode_set_request,
         validate_request, ClipError, ClipboardKind, ClipboardSetRequest, ClipboardState,
     };
+
+    #[test]
+    fn text_preview_preserves_line_breaks_and_whole_graphemes() {
+        assert_eq!(
+            super::text_preview("سلام e\u{301}\r\nالعَرَبِيَّة"),
+            "سلام e\u{301}\nالعَرَبِيَّة"
+        );
+        let prefix = "a".repeat(super::MAX_SUMMARY_BYTES - 4);
+        let text = alloc::format!("{prefix}e\u{301}xyz");
+        assert_eq!(super::text_preview(&text), alloc::format!("{prefix}…"));
+
+        let text = alloc::format!("{prefix}👩\u{200d}💻 tail");
+        assert_eq!(super::text_preview(&text), alloc::format!("{prefix}…"));
+
+        let exact = alloc::format!("{}e\u{301}", "a".repeat(super::MAX_SUMMARY_BYTES - 3));
+        assert_eq!(super::text_preview(&exact), exact);
+    }
+
+    #[test]
+    fn truncated_preview_round_trip_keeps_the_listed_item_and_all_bytes() {
+        let text = alloc::format!("فارسی e\u{301}\r\n{}", "العربية ".repeat(120));
+        let mut state = ClipboardState::new();
+        let first = state.set_item(text_request(&text), 10).unwrap().current_id;
+        let listed = state.summaries().remove(0);
+        assert!(listed.summary.ends_with('…'));
+        assert!(listed.summary.len() <= super::MAX_SUMMARY_BYTES);
+        assert_eq!(listed.size as usize, text.len());
+
+        state.set_item(text_request("replacement"), 20).unwrap();
+        let summaries = super::encode_summary_list(&state.summaries());
+        let refreshed = super::decode_summary_list(&summaries).unwrap();
+        let refreshed = refreshed.iter().find(|item| item.id == first).unwrap();
+        assert_eq!(refreshed.created_at_ms, listed.created_at_ms);
+        assert_eq!(refreshed.summary, listed.summary);
+        assert_eq!(
+            state.select_listed_item(first, Some(listed.created_at_ms)),
+            Ok(first)
+        );
+        assert_eq!(state.current().unwrap().payload, text.as_bytes());
+    }
 
     #[test]
     fn cut_file_list_round_trips_and_remains_distinct_from_copy() {

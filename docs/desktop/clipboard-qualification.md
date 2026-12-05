@@ -1,3 +1,50 @@
+# SUNLIGHT-CLIPBOARD-06
+
+**PARTIAL qualification. The Unicode preview and native interaction gates passed.** Independent graphical-session and CLIPBOARD-04 secondary gates remain open.
+
+Clipman renders history summaries through the existing RichLabel and sun-font advanced backend. Each process owns one font context with embedded Inter and Noto Naskh Arabic. The selected row uses the current theme's text and surface colors, and controls and metadata still use the bitmap font. The normal build uses the dark theme. The Clipman-only `light-theme` build uses the toolkit's light theme.
+
+Clipd retains up to four items per live session, with the original payload limit of 2,048 text bytes. The history wire format carries up to 64 bytes of preview text per item. Clipd preserves line breaks in summaries and inserts an ellipsis at a whole grapheme boundary when the byte limit requires truncation. CR and CRLF become LF only in the display summary. Clipman displays at most two complete preview lines at its standard size and clips ink inside the row. The original bytes and logical order remain in clipd. Restore still sends the listed ID and creation timestamp to the session-aware API. Clipd rejects cleared, evicted, and mismatched references.
+
+The CLIPBOARD-05 replay reproduced the timeout during physical motion. The instrumented runs exposed two independent loss paths. TTY timed out waiting for display to accept a physical press, and a report accepted near the mouse driver's deadline could cause the next physical report to reuse the same generation. Display then suppressed that new report as a duplicate. The mouse driver now assigns a distinct generation to every report. Sequenced PS/2 button transitions get the same bounded compositor deadline as keyboard edges, which face the same full-redraw stalls under TCG. The mouse driver's deadline includes the compositor and endpoint lookup budgets. Motion-only reports keep their shorter deadlines. A trace build also tried one retry at the ordinary motion deadline. Both attempts could expire while display was busy. The fixture uses screen-relative QMP Y coordinates and reads the visible row position because the overlay can move after window creation. [Pointer traces before and after the fix](clipboard-qualification-evidence/clip06-pointer-stages.txt)
+
+| Gate | Result |
+| --- | --- |
+| Persian and Arabic shaping, mixed direction, combining marks, multiline and Inter/Noto fallback | **PASS.** Win+V opened the actual overlay in the authenticated guest. The sample emoji shows a missing-glyph marker with this font pair. The original emoji bytes survived restoration. [Dark](clipboard-qualification-evidence/clip06-dark.png) · [Light](clipboard-qualification-evidence/clip06-light.png) |
+| Physical pointer selection | **PASS.** The press reached display 240 ms after TTY received it, beyond the former 100 ms deadline. Generations 4 and 5 carried the press and release for focused window 3 at screen coordinates (640, 472). Clipman received (179, 84), hit item 1, obtained a successful restore reply, and closed. The desktop redrew and Terminal accepted the next command, which verified the restored bytes. [Pointer and IPC serial](clipboard-qualification-evidence/clip06-pointer-serial.txt) · [After closure](clipboard-qualification-evidence/clip06-after-pointer.png) |
+| Narrow preview | **PASS.** A qualification build set the initial width to 224 pixels. Its first paragraph reflowed at the smaller width and the row clipped further lines. The host RichLabel tests exercised width changes and parent clipping. [Narrow guest](clipboard-qualification-evidence/clip06-narrow.png) · [Narrow serial](clipboard-qualification-evidence/clip06-narrow-serial.txt) |
+| Stable references and byte-exact restoration | **PASS.** Host clipd tests passed stale selection, stable ID and timestamp, CRLF, combining marks, ZWJ graphemes, and a truncated long-text history round trip. The authenticated guest restored the 62-byte fixture, pasted it in Edit, and accepted a subsequent `z`. An independent GET verified all 62 bytes. A separate guest restored a retained 1,967-byte item using Down and Enter and verified every original byte. [Edit](clipboard-qualification-evidence/clip06-edit-paste.png) · [Long-item IPC](clipboard-qualification-evidence/clip06-long-serial.txt) |
+| Clipd unavailable and recovered | **PASS.** `sunlightctl stop` withdrew clipd. Existing Clipman PID 43 discarded its cached rows on a refresh below the 10 ms clock resolution and remained responsive to Enter without issuing a restore. After authorized restart it used a fresh lookup and refreshed the same window to empty history in 70 ms. [Unavailable](clipboard-qualification-evidence/clip06-unavailable.png) · [Recovered](clipboard-qualification-evidence/clip06-recovered.png) · [Service IPC](clipboard-qualification-evidence/clip06-service-serial.txt) |
+| Focus refresh, clear and reopen, and normal closure | **PASS.** Focus regain triggered a new history request for the same overlay. The long-item guest exercised both clear commands, reopened Clipman after each, and reaped each closed window's process. [Long-item steps](clipboard-qualification-evidence/clip06-long-steps.json) |
+| Resource settlement | **PASS.** The long-item guest ended with zero clipd reply views, released leases 1 and 2, and reported zero unresolved VFS descriptions and references before ordinary ACPI S5. QEMU exited 0. [Final serial](clipboard-qualification-evidence/clip06-long-serial.txt) |
+| Same-UID service isolation | **PASS, preserved.** The 20-test clipd suite includes independent sessions and revoked references. The CLIPBOARD-05 native two-session evidence remains below. |
+| Two independent graphical instances | **NOT_RUN.** Sessiond maintains one active desktop. Same-UID graphical login reattaches to it, and other users receive a busy result while it is active. The independent CLIPBOARD-05 fixture was a TTY session. |
+| CLIPBOARD-04 secondary gates | **NOT_RUN.** Pending-operation native fault injection and Advanced TextInput native clipboard interaction remain open. |
+
+### Performance
+
+The stock MiniType ELF is 37,496 bytes. The advanced ELF is 1,413,752 bytes, an increase of 1,376,256 bytes including 590,016 bytes of embedded font data. Clipman uses the native allocator's adaptive heap with a 1 MiB cap. It starts with a 256 KiB extent and can grow to fit the combined catalog, layout and glyph budgets.
+
+| One-item guest sample | MiniType | Advanced preview |
+| --- | ---: | ---: |
+| App start through window connection | 340 ms | 30 ms |
+| First history refresh through summary decode | 170 ms | 140 ms |
+| First row drawing | 10 ms | 60 ms |
+| Repeated row drawing | <10 ms | <10 ms |
+| Sampled mapped RSS | 2,944 KiB | 4,280 KiB |
+| Live requested heap at startup | 25 B | 166,569 B |
+| Live requested heap after row drawing | 168 B | 177,229 B |
+| Accounted layout and glyph mask objects at closure | 0 B | 6,013 B + 4,504 B |
+| Repeated Win+V launches with normal closure and process reap | 3 of 3 | 3 of 3 |
+
+These are single overlay samples from instrumented MiniType and advanced builds on the same release-desktop fixture. The guest clock resolves 10 ms increments and the timings include scheduler interference. Treat them as point samples. Heap figures count live allocator requests. RSS samples count mapped present user pages, including shared mappings. The 1,336 KiB difference is the observed whole-process increase. The startup heap difference of 166,544 bytes includes registration and fixed cache storage. The net difference after the first row is 177,061 bytes. The cache accounting excludes allocator metadata and face registration. Compare this with the font blob size separately. The [machine-readable ledger](clipboard-qualification-results.json) records the status of sampled RSS and repeated launches.
+
+### Validation
+
+The native services and both Clipman theme builds compiled. Host results were **PASS** for clipd (20), IPC (176), sun-font (13 unit and 4 integration tests), and sunlight-ui (295 with app and RichLabel). The compositor's 4 targeted pointer tests passed. Its full binary suite reproduced the same 6 CLIPBOARD-04 failures, with 85 passing. The mouse and TTY host tests were **BLOCKED** by duplicate `panic_impl` definitions under the host test harness. Native input testing used physical QMP devices. One final-build boot stalled during desktop startup. A second boot of the same ISO completed the pointer gate. Three launch and close cycles passed in the separate dark run.
+
+---
+
 # SUNLIGHT-CLIPBOARD-05
 
 **PARTIAL qualification, with the primary text workflow passing.** Clipman uses the authenticated desktop session's clipboard history. The daemon owns the current item and up to four retained entries per live session. It resolves every command from the IPC caller's authenticated session ID and epoch.

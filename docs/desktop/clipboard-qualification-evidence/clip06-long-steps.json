@@ -1,0 +1,32 @@
+[
+  {
+    "name": "native truncated long preview restored every original byte",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "cycle 1 closed and reaped",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "cycle 2 closed and reaped",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "cycle 3 closed and reaped",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "clear and reopen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "ACPI S5 QEMU exit",
+    "ok": true,
+    "detail": ""
+  }
+]

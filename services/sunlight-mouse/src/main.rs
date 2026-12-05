@@ -119,6 +119,7 @@ struct MouseState {
     diagnostics: MouseDiagnostics,
     tty_timeout_count: u64,
     raw_buttons: u8,
+    last_report_buttons: u8,
 }
 
 impl MouseState {
@@ -138,6 +139,7 @@ impl MouseState {
             diagnostics: MouseDiagnostics::new(),
             tty_timeout_count: 0,
             raw_buttons: 0,
+            last_report_buttons: 0,
         }
     }
 
@@ -599,16 +601,24 @@ fn flush_motion_batch(
         batch.buttons,
     );
     let generation = *next_generation;
+    // A timeout can leave the report accepted downstream. Each new report
+    // needs its own generation so display does not discard the next edge.
+    *next_generation = generation.wrapping_add(1).max(1);
     let metadata = (batch.packet_count as u64) | ((generation as u64) << 32);
+    let button_edge = core::mem::replace(&mut mouse_state.last_report_buttons, batch.buttons)
+        != batch.buttons;
     let msg = IpcMsg::with_label(MouseMsg::RAW_MOTION)
         .word(0, report.pack())
-        .word(1, metadata);
-    if ipc_call_timeout(tty_token, msg, INPUT_FORWARD_TIMEOUT_MS).is_ok() {
+        .word(1, metadata)
+        .word(2, if button_edge { MouseMsg::BUTTON_EDGE } else { 0 });
+    let timeout = if button_edge {
+        // Include the router's bounded display lookup in the caller's budget.
+        MouseMsg::BUTTON_ROUTE_TIMEOUT_MS + 2 * INPUT_FORWARD_TIMEOUT_MS
+    } else {
+        INPUT_FORWARD_TIMEOUT_MS
+    };
+    if ipc_call_timeout(tty_token, msg, timeout).is_ok() {
         mouse_state.diagnostics.forwarded_reports += 1;
-        *next_generation = next_generation.wrapping_add(1);
-        if *next_generation == 0 {
-            *next_generation = 1;
-        }
     } else {
         mouse_state.tty_timeout_count = mouse_state.tty_timeout_count.saturating_add(1);
         if mouse_state.tty_timeout_count == 1
