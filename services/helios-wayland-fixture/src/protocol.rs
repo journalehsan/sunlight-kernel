@@ -17,6 +17,8 @@ use geometry::{Geometry, WindowGeometry};
 const WIDTH: usize = 256;
 const HEIGHT: usize = 160;
 const TITLE: &str = "HeliosWL";
+const SHM_LIMIT: usize = 1024 * 1024;
+const BUFFER_LIMIT: usize = 3;
 const GLOBALS: &[&[u8]] = &[
     b"wl_compositor",
     b"wl_shm",
@@ -68,18 +70,19 @@ impl Drop for Descriptor {
 struct Message {
     bytes: [u8; 128],
     len: usize,
-    right: Option<(usize, Descriptor)>,
 }
 
 fn word(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
 
-fn receive(stream: &Descriptor) -> Result<Option<Message>, &'static str> {
+fn receive(
+    stream: &Descriptor,
+    pending_right: &mut Option<(usize, Descriptor)>,
+) -> Result<Option<Message>, &'static str> {
     let mut msg = Message {
         bytes: [0; 128],
         len: 0,
-        right: None,
     };
     let mut target = 8;
     while msg.len < target {
@@ -104,10 +107,13 @@ fn receive(stream: &Descriptor) -> Result<Option<Message>, &'static str> {
                 }
                 let fd = Descriptor(right as i32);
                 let byte = (right >> 32) as u8;
-                if msg.right.is_some() {
-                    return Err("second FD in request");
+                if pending_right.is_some() {
+                    return Err("second unconsumed FD");
                 }
-                msg.right = Some((msg.len, fd));
+                // libwayland can send several requests with the descriptor on
+                // the first byte of the batch. The next FD-bearing request
+                // consumes it in protocol order.
+                *pending_right = Some((msg.len, fd));
                 msg.bytes[msg.len] = byte;
                 msg.len += 1;
             }
@@ -167,7 +173,7 @@ struct Pool {
 
 impl Pool {
     fn map(fd: Descriptor, len: usize) -> Result<Self, &'static str> {
-        if !(1..=1024 * 1024).contains(&len) {
+        if !(1..=SHM_LIMIT).contains(&len) {
             return Err("invalid pool size");
         }
         let addr = unsafe {
@@ -202,6 +208,7 @@ impl Drop for Pool {
 #[derive(Clone, Copy)]
 struct Buffer {
     id: u32,
+    pool_slot: usize,
     layout: Option<(usize, usize, usize, usize)>,
 }
 
@@ -283,18 +290,15 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
     let mut presented_surface = 0;
     let mut regions: [Option<Region>; 32] = core::array::from_fn(|_| None);
     let mut surfaces: [Option<Surface>; 32] = core::array::from_fn(|_| None);
-    let mut pool_id = 0;
-    let mut pool = None;
-    let mut buffers = [None::<Buffer>; 3];
+    let mut pools: [Option<(u32, Pool)>; BUFFER_LIMIT] = core::array::from_fn(|_| None);
+    let mut buffers = [None::<Buffer>; BUFFER_LIMIT];
+    let mut pending_right = None;
     let mut frame = 0;
     let result = (|| {
-        while let Some(mut msg) = receive(stream)? {
+        while let Some(msg) = receive(stream, &mut pending_right)? {
             let bytes = &msg.bytes[..msg.len];
             let id = word(bytes, 0);
             let opcode = word(bytes, 4) & 0xffff;
-            if msg.right.is_some() && (id, opcode) != (bound[1], 0) {
-                return Err("FD outside create_pool");
-            }
             if id == 0 { return Err("null object"); }
             let surface_id = if surfaces.get(id as usize).is_some_and(Option::is_some) {
                 id
@@ -304,6 +308,9 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
             let shell = &mut shells[surface_id as usize];
             let xdg_id = shell.xdg;
             let toplevel_id = shell.top;
+            let pool_slot = pools.iter().position(|pool| {
+                pool.as_ref().is_some_and(|(pool_id, _)| *pool_id == id)
+            });
             match (id, opcode, msg.len) {
                 (1, 1, 12) if !registry && word(bytes, 8) == 2 => {
                     claim_object(&mut objects, 2)?;
@@ -490,16 +497,22 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
                     shell.acked = true;
                     log(format_args!("[WL-FIXTURE] ack_configure serial={}\n", shell.serial));
                 }
-                (id, 0, 16) if id != 0 && id == bound[1] && pool.is_none() => {
-                    pool_id = claim_object(&mut objects, word(bytes, 8))?;
-                    let (mark, fd) = msg.right.take().ok_or("missing pool FD")?;
+                (id, 0, 16) if id != 0 && id == bound[1] => {
+                    let (mark, fd) = pending_right.take().ok_or("missing pool FD")?;
                     let len = word(bytes, 12) as usize;
-                    pool = Some(Pool::map(fd, len)?);
+                    let mapped: usize = pools.iter().flatten().map(|(_, pool)| pool.len).sum();
+                    if len > SHM_LIMIT - mapped {
+                        return Err("connection pool size limit");
+                    }
+                    let slot = pools.iter_mut().find(|slot| slot.is_none()).ok_or("pool limit")?;
+                    let pool_id = claim_object(&mut objects, word(bytes, 8))?;
+                    *slot = Some((pool_id, Pool::map(fd, len)?));
                     log(format_args!(
                         "[WL-FIXTURE] create_pool bytes={len} fd_mark={mark}\n"
                     ));
                 }
-                (id, 0, 32) if id == pool_id && pool.is_some() => {
+                (_, 0, 32) if pool_slot.is_some() => {
+                    let pool_slot = pool_slot.unwrap();
                     let id = claim_object(&mut objects, word(bytes, 8))?;
                     let slot = buffers
                         .iter_mut()
@@ -507,7 +520,8 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
                         .ok_or("buffer limit")?;
                     *slot = Some(Buffer {
                         id,
-                        layout: layout(bytes, pool.as_ref().unwrap().len),
+                        pool_slot,
+                        layout: layout(bytes, pools[pool_slot].as_ref().unwrap().1.len),
                     });
                 }
                 (id, 1, 20)
@@ -564,11 +578,13 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
                             None
                         }
                     };
-                    if let Some((offset, stride, width, height)) = buffer.and_then(|b| b.layout) {
+                    if let Some((pool_slot, (offset, stride, width, height))) =
+                        buffer.and_then(|b| b.layout.map(|layout| (b.pool_slot, layout)))
+                    {
                         let count = width * height;
                         shell.pixels.clear();
                         shell.pixels.try_reserve_exact(count).map_err(|_| "SHM snapshot allocation")?;
-                        let pool = pool.as_ref().unwrap();
+                        let pool = &pools[pool_slot].as_ref().unwrap().1;
                         for row in 0..height {
                             for column in 0..width {
                                 let addr = unsafe { pool.addr.add(offset + row * stride + column * 4) };
@@ -678,6 +694,9 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
                 }
             }
         }
+        if pending_right.is_some() {
+            return Err("unconsumed FD at EOF");
+        }
         if !fixture { Ok(()) } else if frame == 2 {
             debug_log("[WL-FIXTURE] peer EOF after frame=2\n");
             Ok(())
@@ -685,7 +704,8 @@ pub(crate) fn serve(stream: &Descriptor, fixture: bool) -> Result<(), &'static s
             Err("EOF before two frames")
         }
     })();
-    drop(pool);
+    drop(pending_right);
+    drop(pools);
     let live = objects.count_ones();
     let region_count = regions.iter().flatten().count();
     let surface_count = surfaces.iter().flatten().count();

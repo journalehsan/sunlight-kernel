@@ -158,6 +158,13 @@ static void create_pool(int fd)
     uint32_t wire[1032] = {4, header(16, 0), 9, POOL,
         9, header(32, 0), 10, POOL - 4, WIDTH, HEIGHT, STRIDE, 1};
     unsigned words = 12;
+    if (batch_size == 60) {
+        /* Carry the pool FD on the first byte of ack_configure. */
+        uint32_t ack[] = {7, header(12, 4), 1};
+        memmove(wire + 3, wire, words * 4);
+        memcpy(wire, ack, sizeof ack);
+        words += 3;
+    }
     while (words * 4 < batch_size) {
         uint32_t damage[] = {6, header(24, 2), 0, 0, WIDTH, HEIGHT};
         memcpy(wire + words, damage, sizeof damage);
@@ -233,7 +240,8 @@ int main(int argc, char **argv)
     require(argc == 2, "[RIGHTS-BATCH] supply size\n");
     batch_size = strtoul(argv[1], NULL, 10);
     require(batch_size == 16 || batch_size == 17 || batch_size == 48 ||
-            batch_size == 292 || batch_size == 4096, "[RIGHTS-BATCH] invalid size\n");
+            batch_size == 60 || batch_size == 292 || batch_size == 4096,
+            "[RIGHTS-BATCH] invalid size\n");
     negative = 0;
 #endif
     require(negative || (directory && display), "[WL-CLIENT] FAIL missing environment\n");
@@ -270,7 +278,10 @@ void _start(void)
     request(6, 6);
     expect(8, 0, 20, WIDTH);
     expect(7, 0, 12, 1);
-    request(7, 4, 1);
+#ifdef SUNLIGHT_RIGHTS_BATCH
+    if (batch_size != 60)
+#endif
+        request(7, 4, 1);
 
     long fd = call(319, (long)"wl-fixture", 1, 0);
     require(fd >= 0 && call(77, fd, POOL, 0) == 0, "[WL-CLIENT] FAIL memfd size");
