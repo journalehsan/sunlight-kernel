@@ -147,31 +147,31 @@ class Guest:
         ppm = self.out / "pointer.ppm"
         self.request("screendump", {"filename": str(ppm)})
         screen = Image.open(ppm).convert("RGB")
-        sprite = Image.open(ROOT / "assets/cursors/pointer.tga").convert("RGBA")
-        samples = [(x, y, sprite.getpixel((x, y))[:3])
-                   for y in range(32) for x in range(32)
-                   if sprite.getpixel((x, y))[3] == 255]
-        sx, sy, color = samples[len(samples) // 2]
         raw = screen.tobytes()
-        start = 0
-        while True:
-            offset = raw.find(bytes(color), start)
-            if offset < 0:
-                raise RuntimeError("Native pointer sprite was not found")
-            start = offset + 1
-            if offset % 3:
-                continue
-            pixel = offset // 3
-            x, y = pixel % screen.width - sx, pixel // screen.width - sy
-            if x < -3 or y < -2 or x >= screen.width or y >= screen.height:
-                continue
-            if all(screen.getpixel((x + dx, y + dy)) == c for dx, dy, c in samples
-                   if 0 <= x + dx < screen.width and 0 <= y + dy < screen.height):
-                return x + 3, y + 2
+        # Native text fields switch the sprite and its hotspot on hover.
+        for name, hot_x, hot_y in [("pointer", 3, 2), ("text", 16, 15)]:
+            sprite = Image.open(ROOT / f"assets/cursors/{name}.tga").convert("RGBA")
+            samples = [(x, y, sprite.getpixel((x, y))[:3])
+                       for y in range(32) for x in range(32)
+                       if sprite.getpixel((x, y))[3] == 255]
+            sx, sy, color = samples[len(samples) // 2]
+            start = 0
+            while (offset := raw.find(bytes(color), start)) >= 0:
+                start = offset + 1
+                if offset % 3:
+                    continue
+                pixel = offset // 3
+                x, y = pixel % screen.width - sx, pixel // screen.width - sy
+                if not (0 <= x + hot_x < screen.width and 0 <= y + hot_y < screen.height):
+                    continue
+                if all(screen.getpixel((x + dx, y + dy)) == c for dx, dy, c in samples
+                       if 0 <= x + dx < screen.width and 0 <= y + dy < screen.height):
+                    return x + hot_x, y + hot_y
+        raise RuntimeError("Native pointer sprite was not found")
 
     def move(self, x, y):
         # Closed-loop hardware motion, not a compositor command or UI event.
-        for _ in range(90):
+        for _ in range(180):
             current_x, current_y = self.pointer()
             dx, dy = x - current_x, y - current_y
             if abs(dx) <= 3 and abs(dy) <= 3:
@@ -181,9 +181,10 @@ class Guest:
                 if delta:
                     amount = max(-16, min(16, int(delta / 1.5)))
                     amount = amount or (1 if delta > 0 else -1)
-                    events.append({"type": "rel", "data": {"axis": axis, "value": -amount if axis == "y" else amount}})
+                    # QMP uses screen coordinates. QEMU negates Y for PS/2.
+                    events.append({"type": "rel", "data": {"axis": axis, "value": amount}})
             self.request("input-send-event", {"events": events})
-            time.sleep(.06)
+            time.sleep(.2)
         raise RuntimeError(f"Native pointer did not reach {x},{y}")
 
     def launcher(self):

@@ -1,0 +1,615 @@
+{
+  "milestone": "HELIOS-QT-49",
+  "overall": "PARTIAL",
+  "retained_milestone": "HELIOS-QT-47",
+  "qt48": {
+    "evidence_root": "target/helios-qt-48",
+    "accelerated_replay": {
+      "status": "BLOCKED",
+      "reason": "/dev/kvm absent"
+    },
+    "tcg_replay": {
+      "status": "PARTIAL",
+      "accelerator": "tcg",
+      "cpu": "max",
+      "authenticated_desktop": "PASS",
+      "production_listener_ready": "PASS",
+      "qalculate_interpreter_handoff": "PASS",
+      "checkpoint_log": "tcg-approved-checkpoints.log",
+      "serial_log": "qal-tcg-approved/serial.log",
+      "committed_qalculate_file_mappings_at_checkpoint": 246,
+      "last_mapping_base": "0x10066e4000",
+      "application_observation_seconds": 1200,
+      "committed_qalculate_file_mappings_at_shutdown": 246,
+      "shutdown": {
+        "status": "PASS",
+        "qalculate_exit_during_shutdown": 127,
+        "qalculate_user_frames_reaped": 27829,
+        "qalculate_page_tables_reaped": 66,
+        "leases_released": [
+          1,
+          2
+        ],
+        "vfs_descriptions": 0,
+        "vfs_references": 0,
+        "ordinary_acpi_s5": true,
+        "qemu_exit": 0
+      }
+    },
+    "guest_gates": {
+      "post_correction_first_frame": "NOT_RUN",
+      "fourth_pool_and_buffer_acceptance": "NOT_RUN",
+      "exact_shm_and_compositor_census": "NOT_RUN",
+      "sustained_widgets_redraw_and_reclamation": "NOT_RUN",
+      "qalculate_keyboard_arithmetic_4": "NOT_RUN",
+      "qalculate_mouse_arithmetic_3_5": "NOT_RUN",
+      "qalculate_repeated_calculations_and_menu": "NOT_RUN",
+      "qt_client_resize": "NOT_RUN",
+      "qt_normal_close_and_exact_settlement": "NOT_RUN"
+    },
+    "release_build": {
+      "status": "PASS",
+      "artifact": "release.iso",
+      "sha256": "c5892e8f7038c1d914b7cca14f8b9eefb17f115e34e7a4bce45e4235a1656914"
+    },
+    "host_validation": {
+      "ownership_strict": "PASS",
+      "ownership_no_growth": "PASS",
+      "listener_ordinary": "PASS",
+      "listener_pointer_fixture": "PASS",
+      "geometry": {
+        "status": "PASS",
+        "passed": 3
+      },
+      "regions": {
+        "status": "PASS",
+        "passed": 3
+      },
+      "keyboard": {
+        "status": "PASS",
+        "passed": 6
+      },
+      "ipc": {
+        "status": "PASS",
+        "passed": 176
+      },
+      "helios_abi": {
+        "status": "PASS",
+        "passed": 32
+      },
+      "ui_library": {
+        "status": "PASS",
+        "passed": 278
+      },
+      "display_library": {
+        "status": "PASS",
+        "passed": 2
+      },
+      "display_metrics": {
+        "status": "PASS",
+        "passed": 9
+      },
+      "compositor": {
+        "status": "FAIL",
+        "passed": 88,
+        "failed": 6,
+        "same_failures_as_qt47": true
+      }
+    },
+    "qt47_pre_correction_census": {
+      "evidence": "target/helios-qt-47/qal-keyboard/serial.log",
+      "peak_admitted_pools": 3,
+      "peak_admitted_buffers": 3,
+      "mapped_pool_bytes": 994680,
+      "bytes_per_pool": 331560,
+      "bytes_requested_at_rejection": 1326240,
+      "surfaces": [
+        7
+      ],
+      "pairs": [
+        {
+          "pool": 8,
+          "buffer": 13,
+          "commits_and_server_releases": [
+            1,
+            4,
+            8
+          ]
+        },
+        {
+          "pool": 15,
+          "buffer": 16,
+          "commits_and_server_releases": [
+            2,
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "pool": 17,
+          "buffer": 18,
+          "commits_and_server_releases": [
+            6
+          ]
+        },
+        {
+          "pool": 19,
+          "buffer": 20,
+          "admitted": false,
+          "commits_and_server_releases": []
+        }
+      ],
+      "client_fd_number": 22,
+      "memfd_identities": null,
+      "pool_or_buffer_destroy_observed": false,
+      "client_dispatch_and_buffer_reuse_observed": true,
+      "leak_or_legitimate_overlap_determined": false
+    }
+  },
+  "evidence_root": "target/helios-qt-47",
+  "input_diagnosis": {
+    "status": "PASS",
+    "first_missing_boundary": "Production Wayland listener did not poll native windows or advertise a seat.",
+    "qt46_last_successful_boundary": "Physical keyboard routed to the calculator native window.",
+    "baseline_versions": {
+      "wl_seat": null,
+      "wl_keyboard": null,
+      "wl_pointer": null
+    },
+    "implemented_versions": {
+      "wl_seat": 1,
+      "wl_keyboard": 1,
+      "wl_pointer": 1,
+      "xdg_wm_base": 1
+    }
+  },
+  "host_validation": {
+    "ownership_strict": {
+      "status": "PASS",
+      "findings": 0,
+      "log": "strict.log"
+    },
+    "ownership_no_growth": {
+      "status": "PASS",
+      "new_findings": 0,
+      "log": "no-growth.log"
+    },
+    "keyboard_ipc_ui_libraries": {
+      "status": "PASS",
+      "passed": 474,
+      "log": "input-ipc-ui-tests.log"
+    },
+    "geometry_and_region": {
+      "status": "PASS",
+      "passed": 6
+    },
+    "display_input_lifecycle_tests": {
+      "status": "PASS",
+      "passed": 3,
+      "log": "display-hosted-tests.log"
+    },
+    "display_full": {
+      "status": "FAIL",
+      "passed": 88,
+      "failed": 6,
+      "baseline_passed": 85,
+      "baseline_failed": 6,
+      "log": "display-tests-final.log",
+      "baseline_log": "display-tests-baseline.log"
+    },
+    "production_and_fixture_builds": {
+      "status": "PASS",
+      "log": "check-final.log"
+    },
+    "release_build": {
+      "status": "PASS",
+      "log": "release-final-image-build.log"
+    },
+    "keymap": {
+      "status": "PASS",
+      "checked_keysyms": 8,
+      "log": "keymap-tests.log"
+    },
+    "transport_regressions": {
+      "status": "PASS",
+      "batched_60_byte_client_exit": 0,
+      "fragmented_client_exit": 0,
+      "frames_per_client": 2,
+      "log": "lifecycle-close/serial.log",
+      "qemu_exit": 0
+    },
+    "helios_abi_library": {
+      "status": "PASS",
+      "passed": 32,
+      "log": "compat-linux-tests.log"
+    }
+  },
+  "historical": {
+    "report": "docs/apps/helios-qt-fonts-and-first-window.md",
+    "qt46_vm_ledger_peak": 475,
+    "qt46_vm_ledger_capacity": 512,
+    "qt_widgets_first_window": "target/helios-qt-46/resume/widget-kvm/widget-first.png",
+    "qalculate_sha256": "28654b15b6ff7cc1cec7e95f0aa7848dd2473f57cbdab819149807d4f68643ac",
+    "qalculate_first_window": "target/helios-qt-46/resume/qal-kvm/qal-first.png"
+  },
+  "secondary_transport": {
+    "forced_eagain": "NOT_RUN",
+    "cancel_with_pending_right": "NOT_RUN",
+    "allocation_rollback": "NOT_RUN"
+  },
+  "libwayland_attachment_reuse": {
+    "status": "PASS",
+    "release_dispatch_count": 2,
+    "released_buffer_id": 10,
+    "case": "Existing Alpine libwayland attach mode asserts both dispatches and skips replaced pending attachments.",
+    "log": "libwayland/serial.log",
+    "qemu_exit": 0
+  },
+  "replay_setup": {
+    "fat_stderr_redirection": {
+      "status": "FAIL",
+      "last_boundary": "SunShell launched, then exited 1 before starting either Qt process",
+      "terminal": "widget/widget-outcome.ppm"
+    },
+    "short_loader_observation": {
+      "status": "PARTIAL",
+      "idle_budget_seconds": 150,
+      "qalculate_last_mapping_line": 2299,
+      "widgets_last_mapping_line": 2170,
+      "cause_of_exit": "Orderly shutdown began while loader was still active and its VFS pread returned Busy.",
+      "logs": [
+        "qal-load-aborted/serial.log",
+        "widget-load-aborted/serial.log"
+      ]
+    }
+  },
+  "seat_keymap_delivery": {
+    "status": "PASS",
+    "seat_version": 1,
+    "capabilities": 3,
+    "client_exit": 0,
+    "keymap_checks": [
+      "XKB V1",
+      "NUL terminator",
+      "file mapping",
+      "xkb_keymap_new_from_string"
+    ],
+    "log": "seat-transport/serial.log",
+    "capture": "seat-transport/keymap-dispatch.ppm",
+    "qemu_exit": 0,
+    "recovered_failures": [
+      {
+        "boundary": "Native libc mmap validation rejected MAP_SHARED before syscall.",
+        "log": "seat/serial.log",
+        "line": 1659
+      },
+      {
+        "boundary": "Socket rights ring supported peer-to-listener only.",
+        "log": "seat-shared/serial.log",
+        "line": 1660
+      }
+    ]
+  },
+  "qalculate_observed_replay": {
+    "status": "PARTIAL",
+    "program_pid": 43,
+    "readable_first_frame": "PASS",
+    "client_key_and_pointer_receipt": "PASS",
+    "client_buffer_release_receipt": "PASS",
+    "keyboard_arithmetic": "FAIL",
+    "mouse_arithmetic": "FAIL",
+    "menu": "NOT_RUN",
+    "client_resize": "NOT_RUN",
+    "normal_close": "FAIL",
+    "exit_code": -1,
+    "exit_cause": "The listener rejected xdg_wm_base.create_positioner used to construct an xdg_popup.",
+    "evidence": {
+      "serial": "qal-transport/serial.log",
+      "first_frame": "qal-transport/qal-first.png",
+      "keyboard_outcome": "qal-transport/qal-keyboard.png",
+      "rejected_request_line": 8771,
+      "client_trace_start_line": 8990
+    },
+    "reaped": {
+      "user_frames": 78241,
+      "page_tables": 178
+    }
+  },
+  "widgets_button_replay": {
+    "status": "PARTIAL",
+    "readable_first_frame": "PASS",
+    "button_activation": "PASS",
+    "field_edit": "NOT_RUN",
+    "native_focus_transfer": "PARTIAL",
+    "normal_close": "NOT_RUN",
+    "evidence": {
+      "serial": "widget-transport/serial.log",
+      "first_frame": "widget-transport/widget-first.png",
+      "button_label_changed": "widget-transport/widget-text.png"
+    }
+  },
+  "widgets_keyboard_replay": {
+    "status": "PARTIAL",
+    "physical_qt_pointer_and_field_edit": "PASS",
+    "field_sequence": [
+      "a",
+      "aB",
+      "aBc",
+      "aB",
+      "B",
+      "Bd"
+    ],
+    "focus_transfer_and_unfocused_x_rejection": "PASS",
+    "authentic_redraw_release_receipt": "PASS",
+    "client_resize": "NOT_RUN",
+    "normal_close": "FAIL",
+    "exit_code": -1,
+    "disconnect": "Qt reported Not supported; listener reported event write without recording errno.",
+    "user_frames_reaped": 71014,
+    "page_tables_reaped": 154,
+    "serial": "widget-keyboard/serial.log",
+    "field_capture": "widget-keyboard/widget-text.ppm",
+    "focus_return_capture": "widget-keyboard/widget-focus-return.ppm"
+  },
+  "qalculate_keyboard_replay": {
+    "status": "PARTIAL",
+    "presentations": 8,
+    "authentic_input_and_release_receipt": "PASS",
+    "keyboard_arithmetic": "FAIL",
+    "last_successful_boundary": "Qt dispatched pointer release, the first digit and Shift+Equal.",
+    "disconnect": "Fourth live 331560-byte SHM pool exceeded 1 MiB per-connection budget.",
+    "exit_code": -1,
+    "user_frames_reaped": 77733,
+    "page_tables_reaped": 177,
+    "serial": "qal-keyboard/serial.log",
+    "expression_capture": "qal-keyboard/qal-expression.ppm"
+  },
+  "keyboard_replays_shutdown": {
+    "status": "PASS",
+    "released_leases": [
+      1,
+      2
+    ],
+    "pre_s5_descriptions": 0,
+    "pre_s5_refs": 0,
+    "ordinary_acpi_s5": true,
+    "qemu_exit": 0
+  },
+  "shm_budget_followup": {
+    "source_checks": "PASS",
+    "max_live_pools_and_buffers": 4,
+    "max_bytes_per_pool": 1048576,
+    "max_bytes_per_connection": 4194304,
+    "accelerated_guest_replay": "BLOCKED",
+    "reason": "QEMU KVM initialization failed: /dev/kvm is absent."
+  },
+  "guest_wayland_lifecycle_fixture": {
+    "status": "PASS",
+    "application": "Alpine libwayland-client lifecycle probe",
+    "serial": "lifecycle-close/serial.log",
+    "physical_input": {
+      "status": "PASS",
+      "keyboard_enters": 2,
+      "keyboard_leaves": 1,
+      "delivered_edit_keys": 2,
+      "button_presses": 2,
+      "native_only_x_rejected": true,
+      "shift_mask": 1,
+      "window_geometry_offset_px": [
+        8,
+        4
+      ]
+    },
+    "resize": {
+      "status": "PASS",
+      "from_px": [
+        256,
+        160
+      ],
+      "to_px": [
+        330,
+        234
+      ],
+      "size_changes": 6,
+      "before": "lifecycle-close/before-input.png",
+      "after": "lifecycle-close/resized.png",
+      "final_configure_serial": 28
+    },
+    "authentic_buffer_release": {
+      "status": "PASS",
+      "frames": 11,
+      "client_release_callbacks": 11
+    },
+    "normal_close": {
+      "status": "PASS",
+      "trigger": "Physical native Ctrl+W close request",
+      "client_exit": 0,
+      "associated_windows_remaining": 0,
+      "screenshot": "lifecycle-close/closed.png",
+      "pending_configures_after_last_ack": 0
+    },
+    "reaped": {
+      "user_frames": 715,
+      "page_tables": 14
+    },
+    "settlement": {
+      "status": "PASS",
+      "released_leases": [
+        1,
+        2
+      ],
+      "unresolved_descriptions": 0,
+      "unresolved_vfs_references": 0,
+      "acpi_s5": true,
+      "qemu_exit": 0
+    },
+    "close_button": {
+      "status": "PASS",
+      "serial": "close-button/serial.log",
+      "close_sent_line": 1967,
+      "close_received_line": 1969,
+      "process_exit": 0,
+      "client_releases": 5,
+      "associated_windows_remaining": 0,
+      "before": "close-button/before-close-button.png",
+      "after": "close-button/closed.png",
+      "qemu_exit": 0,
+      "released_leases": [
+        1,
+        2
+      ],
+      "pre_s5_descriptions": 0,
+      "pre_s5_refs": 0
+    }
+  },
+  "interactive_resource_census": {
+    "status": "PARTIAL",
+    "peak_vm_ledger_records": null,
+    "final_vm_ledger_records": null,
+    "immutable_backing_refs": null,
+    "memfd_counters": null,
+    "historical_measurements": "QT-46 per-application census after desktop logout"
+  },
+  "release_image": {
+    "artifact": "interactive-final.iso",
+    "sha256": "f32cab8a868e56616885709a1e25d340a912f2ed68cfc3f1a843e8fa9919f2a6"
+  },
+  "qt49": {
+    "status": "PARTIAL",
+    "evidence_root": "target/helios-qt-49",
+    "accelerator": {
+      "kvm": "BLOCKED",
+      "reason": "/dev/kvm absent",
+      "actual": "tcg",
+      "cpu": "max",
+      "memory_mib": 4096,
+      "vcpus": 1
+    },
+    "fourth_pool_and_buffer": {
+      "status": "PASS",
+      "log": "focused-tcg-9/serial.log",
+      "peak_client_pools": 4,
+      "peak_client_buffers": 4,
+      "peak_client_fds": 4,
+      "peak_client_mappings": 4,
+      "captures": [
+        "focused-tcg-9/initial-0.ppm",
+        "focused-tcg-9/initial-1.ppm",
+        "focused-tcg-9/initial-2.ppm",
+        "focused-tcg-9/initial-3.ppm"
+      ]
+    },
+    "sustained_redraw": {
+      "status": "FAIL",
+      "required_cycles": 100,
+      "completed_cycles": 31,
+      "frames": 37,
+      "dispatched_releases": 36,
+      "failure": "FAIL cycle (errno=95) at sequence 31; exact cause unresolved",
+      "production_defect_established": false
+    },
+    "exhaustion": {
+      "status": "PARTIAL",
+      "fifth_pool": "disconnect: pool limit",
+      "fifth_buffer": "disconnect: buffer limit",
+      "subsequent_smoke": "PASS: four frames and four releases",
+      "concurrent_client_isolation": "NOT_RUN",
+      "exact_no_leak_census": "NOT_RUN"
+    },
+    "resize": {
+      "status": "FAIL",
+      "reason": "driver timed out awaiting resize begin"
+    },
+    "settlement": {
+      "status": "PARTIAL",
+      "focused_tcg_9": "driver terminated guest after exception; ordinary S5 NOT_RUN",
+      "earlier_tcg": "ordinary storage settlement and QEMU exit 0; does not settle later run",
+      "exact_backing_memfd_references": null,
+      "exact_object_occupancy": null,
+      "exact_compositor_references": null,
+      "final_resource_census": "NOT_RUN"
+    },
+    "validation": {
+      "ownership_strict": "PASS",
+      "ownership_no_growth": "PASS",
+      "retained_host_tests": "host-tests.log",
+      "compositor": "FAIL: historical 88 passed, six failures preserved"
+    },
+    "remaining_gates": [
+      "100 completed cycles",
+      "exact retained-owner diagnosis",
+      "exact SHM/memfd/compositor census",
+      "concurrent client isolation",
+      "native resize",
+      "focused final ordinary settlement",
+      "Qt Widgets repeated editing and resize",
+      "Qalculate arithmetic and normal closure"
+    ]
+  },
+  "helios_qt_50": {
+    "status": "PARTIAL",
+    "qt49_failure": {
+      "status": "FAIL",
+      "last_completed_sequence": 30,
+      "first_incomplete_sequence": 31,
+      "last_frame": 37,
+      "dispatched_releases": 36,
+      "first_incomplete_operation": "libwayland flush beginning with wl_buffer.destroy(9), followed by create, attach, damage, frame and commit",
+      "errno": 95,
+      "syscall": "sendmsg",
+      "iov_bytes": [
+        20,
+        84
+      ],
+      "ancillary_bytes": 0,
+      "flags": "0x4040",
+      "connection": "active when rejected; client exited 1 and listener continued",
+      "cause": "Linux Unix-stream sendmsg rejected a wrapped libwayland output ring with two vectors before enqueue",
+      "protocol_error": null,
+      "watchdog": false,
+      "trace": "target/helios-qt-50/trace-tcg/serial.log"
+    },
+    "correction": "Accept a two-element sendmsg vector and consume the first nonempty span through the existing stream/rights path",
+    "census": {
+      "status": "PARTIAL",
+      "historical_client_baseline": {
+        "pools": 4,
+        "buffers": 4,
+        "fds": 4,
+        "maps": 4
+      },
+      "listener_build_option": "SUNLIGHT_WAYLAND_CENSUS=1",
+      "outstanding": [
+        "kernel memfd identity and reference counts",
+        "socket event queue occupancy",
+        "compositor and IPC ownership"
+      ]
+    },
+    "workloads": {
+      "reuse": "NOT_RUN",
+      "buffers": "NOT_RUN",
+      "pools": "NOT_RUN",
+      "callbacks": "NOT_RUN",
+      "slots": "NOT_RUN"
+    },
+    "sustained_native": "NOT_RUN",
+    "resize": "NOT_RUN",
+    "concurrent_client_isolation": "NOT_RUN",
+    "exact_final_settlement": "NOT_RUN",
+    "accelerator": {
+      "diagnostic": "TCG",
+      "KVM": "BLOCKED: /dev/kvm absent"
+    },
+    "validation": {
+      "ownership_strict": "PASS",
+      "ownership_no_growth": "PASS",
+      "compat_linux_passed": 32,
+      "ipc_unit_passed": 176,
+      "ipc_integration_passed": 9,
+      "historical_compositor": "88 passed, six failures"
+    },
+    "qt_widgets_repeated_edit_resize_close": "NOT_RUN",
+    "qalculate_arithmetic_normal_close": "NOT_RUN"
+  }
+}

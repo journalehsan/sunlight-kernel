@@ -323,3 +323,51 @@ fn retained_views_disagree_on_visibility_of_the_same_mount() {
     drop((restricted, global));
     assert_eq!(namespace.shared().lock().open_handle_count(), 0);
 }
+
+#[cfg(feature = "vfs-persistent-kv")]
+#[test]
+fn session_kv_logs_require_attestation_and_close_with_their_description() {
+    use sunlight_fs::{vfs::OpenOptions, Credential};
+    use sunlight_ipc::vfs_rpc::file_transport as api;
+
+    let mut vfs = Vfs::new();
+    vfs.mount_tmpfs("/", Tmpfs::new(&[])).unwrap();
+    vfs.mkdir("/var", 0, 0, 0o755).unwrap();
+    vfs.mkdir("/var/lib", 0, 0, 0o755).unwrap();
+    for path in api::KV_SESSION_DIRS {
+        vfs.mkdir(path, 0, 0, 0o700).unwrap();
+    }
+    let namespace = DirectoryNamespace::mounted(vfs).unwrap();
+    let pair = namespace.pin("/", "/").unwrap();
+    let owner = Credential { uid: 0, gid: 0 };
+    let create = OpenOptions {
+        read: true,
+        write: true,
+        create_mode: Some(0o600),
+        ..OpenOptions::default()
+    };
+    let read = OpenOptions { read: true, ..OpenOptions::default() };
+    let open = |path, options, trusted| {
+        pair.open_file(path, owner, options, false, false, false, false, trusted, None)
+    };
+    let retained = namespace.shared();
+    let baseline = retained.lock().open_handle_count();
+    for path in api::KV_SESSION_LOGS {
+        assert!(matches!(open(path, create, false), Err(FsError::PermissionDenied)));
+        let file = open(path, create, true).unwrap();
+        assert_eq!(retained.lock().open_handle_count(), baseline + 1);
+        assert!(matches!(open(path, read, false), Err(FsError::PermissionDenied)));
+        drop(file);
+        assert_eq!(retained.lock().open_handle_count(), baseline);
+        drop(open(path, read, true).unwrap());
+        assert_eq!(retained.lock().open_handle_count(), baseline);
+    }
+    assert!(matches!(
+        open("/var/lib/./sunlight-kv/broker.store", read, false),
+        Err(FsError::PermissionDenied)
+    ));
+    assert!(matches!(
+        open(api::KV_STATE_LOGS[0], create, true),
+        Err(FsError::PermissionDenied)
+    ));
+}

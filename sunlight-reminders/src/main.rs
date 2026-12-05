@@ -4,7 +4,6 @@
 extern crate alloc;
 
 use alloc::{string::String, vec::Vec};
-use core::alloc::GlobalAlloc;
 
 use sun_font::{draw_text, draw_text_vcenter, measure_text, FontRole, TextStyle, VecFont};
 use sunlight_ipc::{
@@ -51,27 +50,9 @@ const KEY_ENTER: u8 = 0x1C;
 
 static mut KV_CAP_CACHE: CapabilityToken = CapabilityToken::INVALID;
 
-struct BumpAllocator;
-
-unsafe impl GlobalAlloc for BumpAllocator {
-    unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
-        static mut HEAP: [u8; 512 * 1024] = [0; 512 * 1024];
-        static mut NEXT: usize = 0;
-        let aligned = (NEXT + layout.align() - 1) & !(layout.align() - 1);
-        let end = aligned + layout.size();
-        if end > HEAP.len() {
-            return core::ptr::null_mut();
-        }
-        NEXT = end;
-        HEAP.as_mut_ptr().add(aligned)
-    }
-
-    unsafe fn dealloc(&self, _ptr: *mut u8, _layout: core::alloc::Layout) {}
-}
-
 #[cfg(not(test))]
 #[global_allocator]
-static ALLOC: BumpAllocator = BumpAllocator;
+static ALLOC: sunlight_libc::alloc::SunlightAlloc = sunlight_libc::alloc::SunlightAlloc;
 
 #[cfg(not(test))]
 #[panic_handler]
@@ -687,7 +668,8 @@ fn kv_get(key: &str) -> Result<Vec<u8>, KvClientError> {
     let reply_res = ipc_call_timeout(cap, msg, KV_TIMEOUT_MS);
     let _ = shm_free(key_tok);
     let reply = reply_res.map_err(|_| KvClientError::Unavailable)?;
-    if reply.label == KV_ERROR && reply.words[0] == 2 {
+    // GET_SHM2 uses 10 for a missing key. Older daemons used 2.
+    if reply.label == KV_ERROR && matches!(reply.words[0], 2 | 10) {
         return Err(KvClientError::NotFound);
     }
     if reply.label != KV_VALUE {
@@ -1065,7 +1047,7 @@ impl ReminderApp {
         };
 
         if store_result.is_err() {
-            self.status.set("Saved in memory only");
+            self.status.set("KV save unconfirmed");
         } else {
             self.status.set("Task saved");
         }
@@ -1097,7 +1079,7 @@ impl ReminderApp {
         self.tasks[index] = task;
         self.sort_tasks();
         if self.store.save_task(&task, Some(&previous)).is_err() {
-            self.status.set("Updated in memory only");
+            self.status.set("KV update unconfirmed");
         } else {
             self.status.set("Task updated");
         }
@@ -1116,7 +1098,7 @@ impl ReminderApp {
         };
         let task = self.tasks[index];
         if self.store.delete_task(&task).is_err() {
-            self.status.set("Delete failed; memory only");
+            self.status.set("KV delete unconfirmed");
         } else {
             self.status.set("Task deleted");
         }

@@ -47,7 +47,7 @@ pub fn socket_stream(index: u32, endpoint: usize) -> Option<(u32, u32)> {
 pub fn rights_stream(index: u32, endpoint: usize, sending: bool) -> Option<u32> {
     let pool = SOCKET_PAIRS.lock();
     let pair = pool.get(index as usize)?.as_ref()?;
-    (pair.native_listener && endpoint == usize::from(!sending)).then_some(pair.incoming[1])
+    pair.native_listener.then_some(pair.incoming[if sending { 1 - endpoint } else { endpoint }])
 }
 
 pub fn send_right(pool_idx: u32, owner: u32, payload: &[u8], right: QueuedSharedPage) -> Result<usize, u32> {
@@ -209,7 +209,10 @@ pub fn alloc_socketpair(native_listener: bool) -> u32 {
         idx as u32
     };
     if native_listener {
-        PIPE_POOL.lock()[second as usize].as_mut().expect("new ring").rights_owner = Some(index);
+        let mut pipes = PIPE_POOL.lock();
+        for ring in [first, second] {
+            pipes[ring as usize].as_mut().expect("new ring").rights_owner = Some(index);
+        }
     }
     index
 }

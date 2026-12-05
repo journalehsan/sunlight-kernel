@@ -6,7 +6,6 @@ extern crate alloc;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::alloc::GlobalAlloc;
 
 use sun_font::{draw_text, draw_text_vcenter, line_height, measure_text, FontRole, TextStyle};
 use sunlight_ipc::{
@@ -85,25 +84,9 @@ static ICON_ADD_TGA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon_add.
 static ICON_MENU_TGA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon_menu.tga"));
 static ICON_EVENT_TGA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon_event.tga"));
 
-struct BumpAllocator;
-unsafe impl GlobalAlloc for BumpAllocator {
-    unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
-        static mut HEAP: [u8; 512 * 1024] = [0; 512 * 1024];
-        static mut NEXT: usize = 0;
-        let aligned = (NEXT + layout.align() - 1) & !(layout.align() - 1);
-        let end = aligned + layout.size();
-        if end > HEAP.len() {
-            return core::ptr::null_mut();
-        }
-        NEXT = end;
-        HEAP.as_mut_ptr().add(aligned)
-    }
-    unsafe fn dealloc(&self, _: *mut u8, _: core::alloc::Layout) {}
-}
-
 #[cfg(not(test))]
 #[global_allocator]
-static ALLOC: BumpAllocator = BumpAllocator;
+static ALLOC: sunlight_libc::alloc::SunlightAlloc = sunlight_libc::alloc::SunlightAlloc;
 
 #[cfg(not(test))]
 #[panic_handler]
@@ -702,7 +685,8 @@ fn kv_get(key: &str) -> Result<Vec<u8>, KvClientError> {
         debug_log("[CALENDAR-KV] get timeout/error\n");
         KvClientError::Unavailable
     })?;
-    if reply.label == KV_ERROR && reply.words[0] == 2 {
+    // GET_SHM2 uses 10 for a missing key. Older daemons used 2.
+    if reply.label == KV_ERROR && matches!(reply.words[0], 2 | 10) {
         return Err(KvClientError::NotFound);
     }
     if reply.label != KV_VALUE {

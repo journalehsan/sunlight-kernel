@@ -243,3 +243,16 @@ Storage-manager reads now support caller-owned page chunks with offsets, and
 append no longer replaces a log after a failed or oversized read. SHM2 supports
 4096-byte values independently of key/header/ACL length. See
 [account-broker.md](account-broker.md) for native restart, TLS and UI gates.
+
+
+## VFS-owned logs on the ordinary desktop
+
+The migrated daemon uses two independent logs. A desktop boot without a
+`/state` attachment uses the VFS-owned root tmpfs at the live-session paths
+described above. A protected `/state` attachment uses
+`/state/sunlight-kv/{kv.store,broker.store}` on FAT and syncs before replying.
+Both paths use the same embedded-daemon attestation. VFS denies backing-log
+opens by ordinary clients, including ordinary root, and retains descriptor
+ownership through close. Application KV ACLs still apply to IPC requests.
+The original live-session section describes the pre-migration storage route.
+[Storage contract](../filesystems/vfs-persistent-kv-migration.md)

@@ -1171,6 +1171,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         183 if !linux_compat => sys_native_unix_listen(frame),
         184 if !linux_compat => sys_native_unix_accept(frame.rdi as i32),
         185 if !linux_compat => sys_native_unix_recv_fd(frame.rdi as i32),
+        188 if !linux_compat => sys_native_unix_send_fd(frame),
         160 => sys_foreground(frame),
         23 => sys_tty_stdin_push(frame),
         24 => sys_tty_stdout_pull(frame),
@@ -1507,8 +1508,8 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         }
         1061 if linux_compat => sys_linux_statfs(frame),
         1062 if linux_compat => sys_linux_sendmsg(frame),
-        1063 if linux_compat => sys_linux_ftruncate_memfd(frame),
-        1064 if linux_compat => sys_linux_memfd_create(frame),
+        1063 if linux_compat || current_is_wayland() => sys_linux_ftruncate_memfd(frame),
+        1064 if linux_compat || current_is_wayland() => sys_linux_memfd_create(frame),
         1065 if linux_compat => sys_linux_recvmsg(frame),
         #[cfg(feature = "vfs_c1e2_test")]
         1066 if linux_compat => sys_rename(frame, false),
@@ -7131,7 +7132,8 @@ fn service_open_at(
     };
     let mut options = access;
     #[cfg(feature = "vfs_c2k2b2_candidate")]
-    if !is_linux && matches!(path, "/state/sunlight-kv/kv.store" | "/state/sunlight-kv/broker.store")
+    if !is_linux
+        && (api::KV_STATE_LOGS.contains(&path) || api::KV_SESSION_LOGS.contains(&path))
         && crate::sched::with_scheduler(|sched| sched.current_process().trusted_kv_service)
     {
         options |= api::OPEN_TRUSTED_KV;
@@ -9961,6 +9963,20 @@ fn sys_native_unix_listen(frame: &SyscallFrame) -> u64 {
     }
 }
 
+// The authenticated ring-3 compositor uses the existing anonymous file
+// mechanism to back protocol keymaps sent to its session clients.
+fn current_is_wayland() -> bool {
+    let sched = crate::sched::SCHEDULER.lock();
+    let process = sched.current_process();
+    process.service_identity == ::sunlight_ipc::service_identity::WAYLAND
+        && !process.is_exiting()
+        && process.account_membership.is_some_and(|reference| {
+            crate::capability::CAP_BROKER
+                .lock()
+                .session_allocation_live(reference, crate::timekeeping::global_ticks())
+        })
+}
+
 fn sys_linux_memfd_create(frame: &SyscallFrame) -> u64 {
     use sunlight_compat_linux::abi;
     const MFD_CLOEXEC: u64 = 1;
@@ -10014,17 +10030,28 @@ fn sys_linux_sendmsg(frame: &mut SyscallFrame) -> u64 {
     }
     let field = |offset| u64::from_le_bytes(header[offset..offset + 8].try_into().unwrap());
     if field(0) != 0 || u32::from_le_bytes(header[8..12].try_into().unwrap()) != 0
-        || field(24) != 1
+        || !(1..=2).contains(&field(24))
     {
         return unsupported;
+    }
+    // A wrapped userspace ring supplies two vectors. A stream send may
+    // consume just the first nonempty vector. The caller retries the suffix,
+    // and SCM_RIGHTS travels only with the first successfully sent byte.
+    let mut iov = [0; 16];
+    if let Err(error) = copy_from_user(field(16), &mut iov) {
+        return error;
+    }
+    if field(24) == 2 && iov[8..] == [0; 8] {
+        let Some(second) = field(16).checked_add(16) else {
+            return linux_errno(abi::EFAULT as u64);
+        };
+        if let Err(error) = copy_from_user(second, &mut iov) {
+            return error;
+        }
     }
     let control = field(32);
     let control_len = field(40);
     if control_len == 0 {
-        let mut iov = [0; 16];
-        if let Err(error) = copy_from_user(field(16), &mut iov) {
-            return error;
-        }
         {
             let sched = crate::sched::SCHEDULER.lock();
             let Some(stream) = sched.current_shared_process().fd_table.get(frame.rdi as i32) else {
@@ -10032,6 +10059,7 @@ fn sys_linux_sendmsg(frame: &mut SyscallFrame) -> u64 {
             };
             let handle = stream.handle;
             if !handle.is_socket()
+                || handle.socket_endpoint() != 0
                 || pipe::rights_stream(handle.socket_index(), handle.socket_endpoint(), true).is_none()
             {
                 return unsupported;
@@ -10064,10 +10092,6 @@ fn sys_linux_sendmsg(frame: &mut SyscallFrame) -> u64 {
         return unsupported;
     }
     let fd = i32::from_le_bytes(ancillary[16..20].try_into().unwrap());
-    let mut iov = [0; 16];
-    if let Err(error) = copy_from_user(field(16), &mut iov) {
-        return error;
-    }
     let length = u64::from_le_bytes(iov[8..].try_into().unwrap());
     if length == 0 {
         return 0;
@@ -10088,7 +10112,7 @@ fn sys_linux_sendmsg(frame: &mut SyscallFrame) -> u64 {
         return linux_errno(abi::EBADF as u64);
     };
     let handle = stream.handle;
-    if !handle.is_socket() {
+    if !handle.is_socket() || handle.socket_endpoint() != 0 {
         return unsupported;
     }
     if !stream.rights.contains(CapRights::new(CapRights::WRITE)) {
@@ -10148,7 +10172,8 @@ fn sys_linux_recvmsg(frame: &mut SyscallFrame) -> u64 {
         };
         let handle = stream.handle;
         if !handle.is_socket()
-            || pipe::rights_stream(handle.socket_index(), handle.socket_endpoint(), true).is_none()
+            || handle.socket_endpoint() != 0
+            || pipe::rights_stream(handle.socket_index(), handle.socket_endpoint(), false).is_none()
         {
             return unsupported;
         }
@@ -10161,6 +10186,9 @@ fn sys_linux_recvmsg(frame: &mut SyscallFrame) -> u64 {
     frame.rdx = u64::from_le_bytes(iov[8..].try_into().unwrap());
     let result = sys_read_with_nonblocking(frame, flags & MSG_DONTWAIT != 0);
     (frame.rsi, frame.rdx) = (message, flags);
+    if frame.rcx == restart_ip && result == unsupported {
+        return recv_linux_wayland_right(frame.rdi as i32, message, header, &iov);
+    }
     if frame.rcx == restart_ip && (result as i64) >= 0 {
         header[8..12].fill(0);
         header[40..52].fill(0);
@@ -10169,6 +10197,66 @@ fn sys_linux_recvmsg(frame: &mut SyscallFrame) -> u64 {
         }
     }
     result
+}
+
+// Native Wayland keymaps carry one shared descriptor on a stream byte. The
+// preceding plain read stops at that byte; subsequent reads consume the rest
+// of the Wayland event without receiving the descriptor a second time.
+fn recv_linux_wayland_right(fd: i32, message: u64, mut header: [u8; 56], iov: &[u8; 16]) -> u64 {
+    use crate::process::{fd_table::CapRights, pipe};
+    use sunlight_compat_linux::abi;
+
+    let control = u64::from_le_bytes(header[32..40].try_into().unwrap());
+    let control_len = u64::from_le_bytes(header[40..48].try_into().unwrap());
+    let data = u64::from_le_bytes(iov[..8].try_into().unwrap());
+    let mut sched = crate::sched::SCHEDULER.lock();
+    let process = sched.current_shared_process_mut();
+    let Some(stream) = process.fd_table.get(fd) else {
+        return linux_errno(abi::EBADF as u64);
+    };
+    let handle = stream.handle;
+    if !handle.is_socket() || handle.socket_endpoint() != 0
+        || !stream.rights.contains(CapRights::new(CapRights::READ))
+    {
+        return linux_errno(abi::EOPNOTSUPP as u64);
+    }
+    let Some(ring) = pipe::rights_stream(handle.socket_index(), 0, false) else {
+        return linux_errno(abi::EOPNOTSUPP as u64);
+    };
+    let (received, byte) = match pipe::recv_right(ring, handle.socket_index(), &mut process.fd_table) {
+        Ok(value) => value,
+        Err(errno) => return linux_errno(errno as u64),
+    };
+    crate::process::epoll::refresh_after_io(handle, process);
+    sched.wake_linux_pipe(ring);
+
+    let hhdm = VirtAddr::new(crate::HHDM_REQ.response().unwrap().offset);
+    let deliver = control != 0 && control_len >= 20;
+    let copy = |address, bytes: &[u8]| {
+        crate::memory::user::copy_to_process_bytes(sched.current_process(), hhdm, address, bytes)
+    };
+    header[8..12].fill(0);
+    header[40..52].fill(0);
+    let publish = (|| {
+        copy(data, &[byte])?;
+        if deliver {
+            let mut ancillary = [0; 24];
+            ancillary[..8].copy_from_slice(&20u64.to_le_bytes());
+            ancillary[8..12].copy_from_slice(&1i32.to_le_bytes()); // SOL_SOCKET
+            ancillary[12..16].copy_from_slice(&1i32.to_le_bytes()); // SCM_RIGHTS
+            ancillary[16..20].copy_from_slice(&received.to_le_bytes());
+            let used = control_len.min(ancillary.len() as u64);
+            copy(control, &ancillary[..used as usize])?;
+            header[40..48].copy_from_slice(&used.to_le_bytes());
+        } else {
+            header[48..52].copy_from_slice(&8u32.to_le_bytes()); // MSG_CTRUNC
+        }
+        copy(message, &header)
+    })();
+    if !deliver || publish.is_err() {
+        let _ = sched.current_shared_process_mut().fd_table.close(received);
+    }
+    publish.map_or_else(|error| user_memory_failure_for(true, error), |()| 1)
 }
 
 fn sys_native_unix_recv_fd(fd: i32) -> u64 {
@@ -10181,7 +10269,7 @@ fn sys_native_unix_recv_fd(fd: i32) -> u64 {
         return linux_errno(abi::EBADF as u64);
     };
     let handle = stream.handle;
-    if !handle.is_socket() {
+    if !handle.is_socket() || handle.socket_endpoint() != 1 {
         return linux_errno(abi::EOPNOTSUPP as u64);
     }
     if !stream.rights.contains(CapRights::new(CapRights::READ)) {
@@ -10198,6 +10286,59 @@ fn sys_native_unix_recv_fd(fd: i32) -> u64 {
         }
         Err(error) => linux_errno(error as u64),
     }
+}
+
+/// Send one shared-page descriptor with a bounded payload on an accepted
+/// native stream. The descriptor is attached to the first payload byte, which
+/// matches the existing `NativeUnixRecvFd` consumption contract and the Linux
+/// `SCM_RIGHTS` batching used by libwayland clients.
+fn sys_native_unix_send_fd(frame: &mut SyscallFrame) -> u64 {
+    use crate::process::{fd_table::CapRights, pipe};
+    use sunlight_compat_linux::abi;
+
+    if !current_is_wayland() {
+        return linux_errno(abi::EACCES as u64);
+    }
+    let stream_fd = frame.rdi as i32;
+    let send_fd = frame.rsi as i32;
+    let length = frame.r10 as usize;
+    if length == 0 || length > pipe::PIPE_BUFFER_SIZE {
+        return linux_errno(abi::EINVAL as u64);
+    }
+    let mut payload = alloc::vec::Vec::new();
+    if payload.try_reserve_exact(length).is_err() {
+        return linux_errno(abi::ENOMEM as u64);
+    }
+    payload.resize(length, 0);
+    if let Err(error) = copy_from_user(frame.rdx, payload.as_mut_slice()) {
+        return error;
+    }
+    let mut sched = crate::sched::SCHEDULER.lock();
+    let process = sched.current_shared_process();
+    let Some(stream) = process.fd_table.get(stream_fd) else {
+        return linux_errno(abi::EBADF as u64);
+    };
+    let handle = stream.handle;
+    if !handle.is_socket() || handle.socket_endpoint() != 1 {
+        return linux_errno(abi::EOPNOTSUPP as u64);
+    }
+    if !stream.rights.contains(CapRights::new(CapRights::WRITE)) {
+        return linux_errno(abi::EACCES as u64);
+    }
+    let Some(ring) = pipe::rights_stream(handle.socket_index(), handle.socket_endpoint(), true) else {
+        return linux_errno(abi::EOPNOTSUPP as u64);
+    };
+    let right = match process.fd_table.retain_shared_page(send_fd) {
+        Ok(right) => right,
+        Err(error) => return linux_errno(error as u64),
+    };
+    let sent = match pipe::send_right(ring, handle.socket_index(), &payload, right) {
+        Ok(sent) => sent,
+        Err(error) => return linux_errno(error as u64),
+    };
+    crate::process::epoll::refresh_after_io(handle, process);
+    sched.wake_linux_pipe(ring);
+    sent as u64
 }
 
 fn sys_native_unix_accept(fd: i32) -> u64 {

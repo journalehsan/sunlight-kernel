@@ -231,6 +231,12 @@ pub enum SunlightSyscall {
     /// Try to accept one stream from a native Unix listener (listener FD).
     NativeUnixAccept = 184,
     NativeUnixRecvFd = 185,
+    /// Send one descriptor plus a bounded payload on an accepted native stream.
+    /// rdi=stream fd, rsi=descriptor to send, rdx=payload, r10=payload length.
+    NativeUnixSendFd = 188,
+    /// Anonymous keymap backing for the authenticated Wayland service.
+    NativeMemfdResize = 1063,
+    NativeMemfdCreate = 1064,
     /// rdi=storage operation, rsi=index/device ID/mount ID, rdx=record/path.
     StorageCtl = 168,
     /// Paged ReadDir: r10 is the entry offset.
@@ -1704,6 +1710,8 @@ pub mod sgp {
         /// `words[1]` contains the new surface generation, `words[2]` contains
         /// stride/length, and `caps[0]` is the replacement SHM surface.
         pub const EVENT_FLAG_RESIZED: u64 = 1 << 14;
+        /// The window manager requested a client-managed close.
+        pub const EVENT_FLAG_CLOSE_REQUESTED: u64 = 1 << 15;
         /// Opt-in marker in EVENT_POLL request `words[1]`. The low 63 bits are
         /// the last surface generation successfully mapped by the client.
         /// Old clients leave this word zero and retain the legacy poll format.

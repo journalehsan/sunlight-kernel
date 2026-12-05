@@ -248,6 +248,26 @@ pub fn sys_mmap(
     if flags == MAP_SHARED {
         return map_shared_fd(addr, length, prot, fd, offset, pmm, sched);
     }
+    // A read-only private view of a memfd or the shared page is the same
+    // backing frames with no write authority. libwayland clients map the
+    // keyboard keymap this way, so accept only that exact shape and keep the
+    // existing anonymous private path untouched.
+    if flags == MAP_PRIVATE
+        && fd >= 0
+        && prot == PROT_READ
+        && sched
+            .current_shared_process()
+            .fd_table
+            .get(fd)
+            .is_some_and(|descriptor| {
+                matches!(
+                    descriptor.handle,
+                    FileHandle::SHARED_PAGE | FileHandle::MEMFD
+                )
+            })
+    {
+        return map_shared_fd(addr, length, prot, fd, offset, pmm, sched);
+    }
     if flags & MAP_ANONYMOUS == 0 && sched.current_process().is_linux_compat() {
         return Err(MmapError::Unsupported);
     }

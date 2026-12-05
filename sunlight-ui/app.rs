@@ -521,6 +521,13 @@ impl Window {
         self.win_id
     }
 
+    /// Whether the most recent poll resolved this window in the compositor.
+    /// A native close removes the window and makes subsequent polls report a
+    /// stale window, which lets a host event loop forward a protocol close.
+    pub fn is_valid(&self) -> bool {
+        self.window_valid
+    }
+
     /// Poll the display server for the next event.
     ///
     /// Uses a bounded timeout so the caller can refresh state even when
@@ -550,65 +557,16 @@ impl Window {
         if let Some(event) = self.pending_event.take() {
             return event;
         }
-        self.event_counters.display_polls = self.event_counters.display_polls.wrapping_add(1);
         let idle_ms = timeout_ms.clamp(1, POLL_TIMEOUT_MS);
         let poll_started = monotonic_millis();
-        // Unbounded wait for the display reply — see doc comment above.
-        let reply = ipc_call(
-            self.display_ep,
-            IpcMsg::with_label(SgpMsg::EVENT_POLL)
-                .word(0, self.win_id)
-                .word(
-                    1,
-                    SgpMsg::EVENT_RESIZE_PROTOCOL_V1
-                        | (self.surface_generation & SgpMsg::EVENT_SURFACE_GENERATION_MASK),
-                ),
-        );
-        if reply.label != SgpMsg::REPLY {
-            idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
-            return Event::Tick;
-        }
-
-        if reply.words[3] & SgpMsg::EVENT_FLAG_WINDOW_VALID == 0 {
-            self.event_counters.wrong_window_replies =
-                self.event_counters.wrong_window_replies.wrapping_add(1);
-            self.window_valid = false;
-            idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
-            return Event::Tick;
-        }
-        self.window_valid = true;
-
-        if reply.words[3] & SgpMsg::EVENT_FLAG_RESIZED != 0 {
-            let Some(resized) = decode_resize_surface_reply(&reply) else {
+        let Some(words) = self.poll_window_snapshot() else {
+            if self.pending_window_event.is_none() {
                 idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
-                return Event::Tick;
-            };
-            let Ok(mapped) = shm_map(resized.cap) else {
-                // Keep the old valid pointer and generation. The compositor
-                // will repeat its current generation on the next poll.
-                idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
-                return Event::Tick;
-            };
-
-            let old_cap = self.shm_cap;
-            self.buffer = mapped as *mut u32;
-            self.buffer_size = resized.buffer_size;
-            self.buffer_stride_pixels = resized.stride_pixels;
-            self.shm_cap = resized.cap;
-            self.surface_generation = resized.generation;
-            self.width = resized.width;
-            self.height = resized.height;
-            CLIENT_WIDTH.store(resized.width, Ordering::Relaxed);
-            CLIENT_HEIGHT.store(resized.height, Ordering::Relaxed);
-            let _ = shm_free(old_cap);
-            self.pending_window_event = Some(WindowEvent::Resized {
-                width: resized.width,
-                height: resized.height,
-            });
+            }
             return Event::Tick;
-        }
+        };
 
-        let desktop_state = reply.words[3];
+        let desktop_state = words[3];
         self.event_counters.active_workspace_id =
             ((desktop_state & SgpMsg::EVENT_DESKTOP_ACTIVE_WORKSPACE_MASK)
                 >> SgpMsg::EVENT_DESKTOP_ACTIVE_WORKSPACE_SHIFT) as u8;
@@ -616,19 +574,19 @@ impl Window {
             desktop_state & SgpMsg::EVENT_DESKTOP_INTEGRATED_PANEL != 0;
 
         // words[0]: mouse_x (low 16) | mouse_y (high 16)
-        let packed = reply.words[0];
+        let packed = words[0];
         let mouse_x = (packed & 0xFFFF) as i32;
         let mouse_y = ((packed >> 16) & 0xFFFF) as i32;
 
         // words[1]: client-area origin (low 32 = clx, high 32 = cly)
-        let origin = reply.words[1];
+        let origin = words[1];
         if origin != 0 {
             self.client_x = (origin & 0xFFFF_FFFF) as i32;
             self.client_y = (origin >> 32) as i32;
         }
 
         // words[3]: mouse buttons plus focus/input-ownership flags.
-        let input_word = reply.words[3];
+        let input_word = words[3];
         let buttons = (input_word & 0xFF) as u8;
         let focused = input_word & SgpMsg::EVENT_FLAG_FOCUSED != 0;
         let pointer_owned = input_word & SgpMsg::EVENT_FLAG_POINTER_OWNED != 0;
@@ -642,7 +600,7 @@ impl Window {
         // poll — that was a common "terminal has focus but no typing" failure
         // mode for apps that handle FocusChanged and then expect the next
         // poll to still carry the key.
-        let key_word = reply.words[2];
+        let key_word = words[2];
         let wheel_event = if input_word & SgpMsg::EVENT_FLAG_WHEEL_VALID != 0 {
             let raw = ((packed & SgpMsg::EVENT_WHEEL_DELTA_MASK) >> SgpMsg::EVENT_WHEEL_DELTA_SHIFT)
                 as u16;
@@ -738,6 +696,65 @@ impl Window {
         Event::Tick
     }
 
+    /// Poll the native input snapshot without converting physical keys to text.
+    /// Resize notifications update the drawable mapping and are available via
+    /// `take_window_event`. A missing snapshot carries no input.
+    pub fn poll_window_snapshot(&mut self) -> Option<[u64; 8]> {
+        self.event_counters.display_polls = self.event_counters.display_polls.wrapping_add(1);
+        // Unbounded wait for the display reply — see doc comment above.
+        let reply = ipc_call(
+            self.display_ep,
+            IpcMsg::with_label(SgpMsg::EVENT_POLL)
+                .word(0, self.win_id)
+                .word(
+                    1,
+                    SgpMsg::EVENT_RESIZE_PROTOCOL_V1
+                        | (self.surface_generation & SgpMsg::EVENT_SURFACE_GENERATION_MASK),
+                ),
+        );
+        if reply.label != SgpMsg::REPLY {
+            return None;
+        }
+
+        if reply.words[3] & SgpMsg::EVENT_FLAG_WINDOW_VALID == 0 {
+            self.event_counters.wrong_window_replies =
+                self.event_counters.wrong_window_replies.wrapping_add(1);
+            self.window_valid = false;
+            return None;
+        }
+        self.window_valid = true;
+
+        if reply.words[3] & SgpMsg::EVENT_FLAG_RESIZED != 0 {
+            let Some(resized) = decode_resize_surface_reply(&reply) else {
+                return None;
+            };
+            let Ok(mapped) = shm_map(resized.cap) else {
+                // Keep the old valid pointer and generation. The compositor
+                // will repeat its current generation on the next poll.
+                return None;
+            };
+
+            let old_cap = self.shm_cap;
+            self.buffer = mapped as *mut u32;
+            self.buffer_size = resized.buffer_size;
+            self.buffer_stride_pixels = resized.stride_pixels;
+            self.shm_cap = resized.cap;
+            self.surface_generation = resized.generation;
+            self.width = resized.width;
+            self.height = resized.height;
+            CLIENT_WIDTH.store(resized.width, Ordering::Relaxed);
+            CLIENT_HEIGHT.store(resized.height, Ordering::Relaxed);
+            let _ = shm_free(old_cap);
+            self.pending_window_event = Some(WindowEvent::Resized {
+                width: resized.width,
+                height: resized.height,
+            });
+            return None;
+        }
+
+        Some(reply.words)
+    }
+
     /// Mark the current framebuffer contents as ready for composition.
     ///
     /// Frame publication waits without the generic short window-operation
@@ -822,7 +839,7 @@ impl Window {
             Ok(reply) if reply.label == SgpMsg::REPLY && reply.words[0] == 1) {
             return false;
         }
-        let _ = self.poll_event_timeout(1);
+        let _ = self.poll_window_snapshot();
         self.width == width && self.height == height
     }
 

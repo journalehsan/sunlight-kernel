@@ -4411,3 +4411,14 @@ limits. Both 4-vCPU Compatbench workload executions produced reports;
 benchmark scoring remains **PARTIAL**.
 [C2K8D2 report](vfs-single-core-retirement-closure.md) ·
 [Results ledger](vfs-single-core-retirement-closure-results.json)
+
+
+## SUNLIGHT-KV-01 ordinary desktop storage
+
+The migrated KV daemon selects storage from the authenticated VFS mount
+inventory after init finishes fstab. Protected `/state` continues to provide
+FAT-backed persistence. Diskless boots use the existing private live-session
+log paths on the root tmpfs. VFS checks the attested embedded KV identity,
+retained namespace, and backing filesystem for the selected paths.
+[Qualification](sunlight-kv-01-qualification.md) ·
+[Storage contract](vfs-persistent-kv-migration.md)

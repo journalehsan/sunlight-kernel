@@ -830,6 +830,8 @@ struct Window {
     /// One-poll marker distinguishing a real focus click from focus gained by
     /// keyboard/window management while a physical button happens to be held.
     focus_press_pending: bool,
+    client_managed_close: bool,
+    close_requested: bool,
     /// When true the window is collapsed to its titlebar only (shade/roll-up).
     /// Client content is not blitted. A second titlebar double-click restores it.
     rolled_up: bool,
@@ -1780,7 +1782,13 @@ fn topmost_window_idx_at(state: &CompositorState, cx: u32, cy: u32) -> Option<us
 }
 
 fn topmost_window_id_at(state: &CompositorState, cx: u32, cy: u32) -> Option<u64> {
-    topmost_window_idx_at(state, cx, cy).map(|idx| state.windows[idx].id)
+    topmost_window_idx_at(state, cx, cy)
+        .map(|index| &state.windows[index])
+        .filter(|window| {
+            !window.client_managed_close
+                || hit_test_window(window, cx, cy, state.fb_width, state.fb_height) == HitZone::ClientArea
+        })
+        .map(|window| window.id)
 }
 
 fn mouse_poll_words_for_window_with_wheel(
@@ -1790,7 +1798,7 @@ fn mouse_poll_words_for_window_with_wheel(
 ) -> (u64, u64, bool, bool) {
     let mouse_x = state.mouse_x;
     let mouse_y = state.mouse_y;
-    let target_id = topmost_window_id_at(&state, mouse_x as u32, mouse_y as u32);
+    let target_id = topmost_window_id_at(state, mouse_x as u32, mouse_y as u32);
     let focused_id = focused_window_id(state);
     if state.client_pointer_capture.is_some() && state.client_pointer_capture != focused_id {
         state.client_pointer_capture = None;
@@ -2043,6 +2051,7 @@ fn raise_window_by_id(state: &mut CompositorState, id: u64) {
         return;
     };
 
+    let previous_focus = focused_window_id(state);
     let win = state.windows.remove(pos);
     let target = if win.config.z_index_type == ZIndexType::OnTop {
         state.windows.len()
@@ -2054,6 +2063,13 @@ fn raise_window_by_id(state: &mut CompositorState, id: u64) {
             .unwrap_or(state.windows.len())
     };
     state.windows.insert(target, win);
+    if previous_focus != focused_window_id(state) {
+        if let Some(window) = state.windows.iter_mut()
+            .find(|window| Some(window.id) == previous_focus && window.client_managed_close)
+        {
+            window.pending_keys.clear();
+        }
+    }
 }
 
 fn has_desktop_window(state: &CompositorState) -> bool {
@@ -2891,8 +2907,37 @@ fn queue_application_key(state: &mut CompositorState, packed: u64, was_down: boo
                 win.id
             ));
         }
-        win.pending_keys.push(packed);
+        if !win.client_managed_close || !pressed || !was_down {
+            win.pending_keys.push(packed);
+        }
     }
+}
+
+// Reconstruct the physical keyboard state just before the transition returned
+// by this poll. The Wayland listener uses it in keyboard.enter on focus gain.
+fn keyboard_state_before_poll(
+    keyboard: &KeyboardState,
+    window: &Window,
+    event: Option<u64>,
+) -> [u64; 4] {
+    let mut keys = [0; 4];
+    for slot in 0..256 {
+        if keyboard.pressed[slot]
+            && (keyboard.key_owner[slot] == Some(window.id) || modifier_key((slot & 0x7f) as u8))
+        {
+            keys[slot / 64] |= 1 << (slot % 64);
+        }
+    }
+    let queue = &window.pending_keys;
+    let pending = (0..queue.len).rev().map(|index|
+        queue.buf[(queue.head + index) % KEY_EVENT_QUEUE_CAP]);
+    for raw in pending.chain(event).filter(|&raw| !sunlight_ipc::is_text_commit(raw)) {
+        let (code, down, _, _, _, _, _) = sunlight_ipc::unpack_key_event(raw);
+        let slot = key_slot(code, raw);
+        let bit = 1 << (slot % 64);
+        if down { keys[slot / 64] &= !bit; } else { keys[slot / 64] |= bit; }
+    }
+    keys
 }
 
 fn route_switcher_key(state: &mut CompositorState, packed: u64, was_down: bool, now: u64) -> bool {
@@ -2978,6 +3023,16 @@ fn route_switcher_key(state: &mut CompositorState, packed: u64, was_down: bool, 
         redraw_scene(state);
     }
     true
+}
+
+fn request_window_close(state: &mut CompositorState, win_id: u64) -> bool {
+    if let Some(window) = state.windows.iter_mut()
+        .find(|window| window.id == win_id && window.client_managed_close)
+    {
+        window.close_requested = true;
+        return false;
+    }
+    close_window(state, win_id, None)
 }
 
 fn close_window(state: &mut CompositorState, win_id: u64, requester_pid: Option<u64>) -> bool {
@@ -6253,6 +6308,8 @@ mod tests {
             last_mouse_y: 0,
             last_buttons: 0,
             focus_press_pending: false,
+            client_managed_close: false,
+            close_requested: false,
             rolled_up: false,
             saved_unrolled_h: h,
             workspace_id: 1,
@@ -6848,6 +6905,57 @@ mod tests {
         assert!(!desktop_search_shortcut_eligible(
             KEY_K, true, false, false, true, false, true, false
         ));
+    }
+
+    #[test]
+    fn client_managed_close_stays_attached_until_owner_destroys_window() {
+        let mut window = management_window(1, 1);
+        window.client_managed_close = true;
+        let mut state = management_state(vec![window]);
+        let owner = state.windows[0].owner_pid;
+
+        assert!(!request_window_close(&mut state, 1));
+        assert!(state.windows[0].close_requested);
+        assert!(close_window(&mut state, 1, Some(owner)));
+        assert!(state.windows.is_empty());
+    }
+
+    #[test]
+    fn client_managed_pointer_focus_excludes_native_chrome_and_input_holes() {
+        let mut window = test_window(
+            1, 40, 40, 220, 180, WindowType::Normal, WindowState::Normal, ZIndexType::Normal,
+        );
+        window.client_managed_close = true;
+        window.input_region = Some(vec![[20, 20, 140, 120]]);
+        let (client_x, client_y) = window.client_origin();
+        let mut state = test_state(vec![window]);
+
+        for (x, y, owned) in [
+            (80, 52, false),
+            (client_x + 10, client_y + 60, false),
+            (client_x + 60, client_y + 60, true),
+        ] {
+            state.mouse_x = x as u16;
+            state.mouse_y = y as u16;
+            let (_, flags, _, _) = mouse_poll_words_for_window_with_wheel(&mut state, 0, true);
+            assert_eq!(flags & SgpMsg::EVENT_FLAG_POINTER_OWNED != 0, owned);
+        }
+    }
+
+    #[test]
+    fn client_managed_keyboard_snapshot_precedes_queued_transitions() {
+        let mut window = management_window(1, 1);
+        window.client_managed_close = true;
+        let mut state = management_state(vec![window]);
+        keyboard_edge(&mut state, 0x2a, true, true, false);
+        keyboard_edge(&mut state, 0x2a, true, true, false);
+        keyboard_edge(&mut state, 0x2a, false, false, false);
+        let first = state.windows[0].pending_keys.pop();
+        assert_eq!(keyboard_state_before_poll(&state.keyboard, &state.windows[0], first), [0; 4]);
+        let release = state.windows[0].pending_keys.pop();
+        assert_eq!(keyboard_state_before_poll(&state.keyboard, &state.windows[0], release),
+                   [1 << 0x2a, 0, 0, 0]);
+        assert!(state.windows[0].pending_keys.pop().is_none());
     }
 
     #[test]
@@ -8733,6 +8841,9 @@ pub extern "C" fn _start() -> ! {
                                 .unwrap_or(state.windows.len())
                         };
 
+                        let wayland_owner = sunlight_ipc::validate_session_caller(
+                            owner_pid, sunlight_ipc::SESSION_CALLER_WAYLAND,
+                        );
                         state.windows.insert(
                             insert_at,
                             Window {
@@ -8775,6 +8886,8 @@ pub extern "C" fn _start() -> ! {
                                 last_mouse_y: 0,
                                 last_buttons: 0,
                                 focus_press_pending: false,
+                                client_managed_close: wayland_owner,
+                                close_requested: false,
                                 rolled_up: false,
                                 saved_unrolled_h: h,
                                 workspace_id: state.active_workspace_id,
@@ -8796,8 +8909,7 @@ pub extern "C" fn _start() -> ! {
                             owner_pid,
                             id,
                             window_title_str(&config.title),
-                            is_desktop_window || sunlight_ipc::validate_session_caller(
-                                owner_pid, sunlight_ipc::SESSION_CALLER_WAYLAND),
+                            is_desktop_window || wayland_owner,
                         );
                         launch_trace::log_phase_now(
                             trace,
@@ -9483,7 +9595,9 @@ pub extern "C" fn _start() -> ! {
                 let mut wake = IpcMsg::with_label(SgpMsg::REPLY);
                 state.debug_counters.display_poll_count =
                     state.debug_counters.display_poll_count.wrapping_add(1);
-                if let Some(win_idx) = event_poll_window_idx(&state, win_id) {
+                if let Some(win_idx) = event_poll_window_idx(&state, win_id)
+                    .filter(|&idx| state.windows[idx].owner_pid == msg.badge)
+                {
                     // Resize-aware clients opt in and include the last surface
                     // generation they mapped. Allocate at most once per poll,
                     // using the latest logical geometry, so rapid pointer
@@ -9558,9 +9672,10 @@ pub extern "C" fn _start() -> ! {
                     };
                     // While locked, only the presenter may receive keys. Drop any
                     // stale queued keys on other windows without marking them gone.
+                    let window_focused = focused_window_idx(&state) == Some(win_idx);
                     let key_event = {
                         let win = &mut state.windows[win_idx];
-                        if lock_isolates_this {
+                        if lock_isolates_this || (win.client_managed_close && !window_focused) {
                             win.pending_keys.clear();
                             None
                         } else {
@@ -9623,10 +9738,23 @@ pub extern "C" fn _start() -> ! {
                         } else {
                             0
                         };
+                    let close = if core::mem::take(&mut state.windows[win_idx].close_requested) {
+                        SgpMsg::EVENT_FLAG_CLOSE_REQUESTED
+                    } else { 0 };
                     wake = wake.word(0, mouse_word).word(1, cx | (cy << 32)).word(
                         3,
-                        button_word | SgpMsg::EVENT_FLAG_WINDOW_VALID | desktop_state,
+                        button_word | SgpMsg::EVENT_FLAG_WINDOW_VALID | desktop_state | close,
                     );
+                    if state.windows[win_idx].client_managed_close
+                        && button_word & SgpMsg::EVENT_FLAG_FOCUSED != 0
+                    {
+                        let keys = keyboard_state_before_poll(
+                            &state.keyboard, &state.windows[win_idx], key_event,
+                        );
+                        for (index, word) in keys.into_iter().enumerate() {
+                            wake = wake.word(4 + index, word);
+                        }
+                    }
                     if let Some(key_event) = key_event {
                         wake = wake.word(2, key_event);
                     }
@@ -9748,7 +9876,7 @@ pub extern "C" fn _start() -> ! {
                     consumed = true;
                 } else if pressed && !was_down && ctrl_down && keycode == KEY_W {
                     if let Some(focused) = focused_window_id(&state) {
-                        if close_window(&mut state, focused, None) {
+                        if request_window_close(&mut state, focused) {
                             mark_dirty_full(&mut state);
                             redraw_scene(&mut state);
                         }
@@ -9971,10 +10099,10 @@ pub extern "C" fn _start() -> ! {
                                 }
                             }
                             HitZone::CloseBtn => {
-                                let _ = close_window(&mut state, id, None);
+                                let removed = request_window_close(&mut state, id);
                                 state.active_drag = ActiveDrag::None;
-                                scene_changed = true;
-                                full_geometry_dirty = true;
+                                scene_changed |= removed;
+                                full_geometry_dirty |= removed;
                             }
                             HitZone::MaximizeBtn => {
                                 let state_damage_before = state

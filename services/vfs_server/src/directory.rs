@@ -244,6 +244,9 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
         };
         let caller = Credential { uid: request.uid, gid: request.gid };
         let authorize = |fs: &mut Vfs<Device>, path: &str, op| {
+            if cfg!(feature = "vfs-persistent-kv") && api::kv_session_path(path) {
+                return Err(FsError::PermissionDenied);
+            }
             authorize_write(fs, path, caller, op, request.arg1 & 1 != 0)
         };
         let paths = core::str::from_utf8(request.payload).map_err(|_| FsError::InvalidPath)?;
@@ -377,12 +380,30 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
             Backend::Mounted(fs) => {
                 let cwd = anchor.unwrap_or(self.directory);
                 let mut namespace = fs.lock();
+                use sunlight_ipc::vfs_rpc::file_transport as api;
                 let state_log = |candidate: &str| {
-                    ["/state/sunlight-kv/kv.store", "/state/sunlight-kv/broker.store"]
-                        .iter().any(|log| candidate.eq_ignore_ascii_case(log))
+                    api::KV_STATE_LOGS.iter().any(|log| candidate.eq_ignore_ascii_case(log))
                 };
-                if trusted_kv && (!state_log(path) || !namespace.is_trusted_state_path(path)) {
-                    return Err(FsError::PermissionDenied);
+                let session_log = |candidate: &str| {
+                    cfg!(feature = "vfs-persistent-kv") && api::KV_SESSION_LOGS.contains(&candidate)
+                };
+                if trusted_kv {
+                    if session_log(path) {
+                        let parent = path.rsplit_once('/').unwrap().0;
+                        let metadata = namespace.resolve_existing("/", parent, &caller)?.metadata;
+                        if namespace.handle_path(self.root, &mut [0; 1]) != Ok(1)
+                            || metadata.mount_id != namespace.metadata_handle(self.root)?.mount_id
+                            || metadata.capabilities != sunlight_fs::vfs::BackendCapabilities::TMPFS
+                            || metadata.native.file_type != FileType::Directory
+                            || metadata.native.uid != 0
+                            || metadata.native.gid != 0
+                            || metadata.native.mode & 0o077 != 0
+                        {
+                            return Err(FsError::PermissionDenied);
+                        }
+                    } else if !state_log(path) || !namespace.is_trusted_state_path(path) {
+                        return Err(FsError::PermissionDenied);
+                    }
                 }
                 if self.downloads_cwd
                     || (directory_open && !cfg!(feature = "vfs-c2i1-candidate"))
@@ -445,7 +466,13 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                         {
                             return Err(FsError::PermissionDenied);
                         }
-                        if path == "/var/lib/sunlight-kv/broker.store" {
+                        if trusted_kv && !(state_log(path) || session_log(path)) {
+                            return Err(FsError::PermissionDenied);
+                        }
+                        if (session_log(path) && !trusted_kv)
+                            || (!cfg!(feature = "vfs-persistent-kv")
+                                && path == api::KV_SESSION_LOGS[1])
+                        {
                             return Err(FsError::PermissionDenied);
                         }
                         if cfg!(feature = "vfs-c2e-candidate")
@@ -458,7 +485,9 @@ impl<Device: BlockDevice> DirectoryPair<Device> {
                     },
                     |fs, path| {
                         use sunlight_fs::FsOperation;
-                        if trusted_kv && state_log(path) && fs.is_trusted_state_path(path) {
+                        if trusted_kv
+                            && (session_log(path) || (state_log(path) && fs.is_trusted_state_path(path)))
+                        {
                             return Ok(());
                         }
                         if fs.is_protected_boot_path(path) {

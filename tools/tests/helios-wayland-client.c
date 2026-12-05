@@ -116,22 +116,28 @@ static unsigned event(uint32_t *words)
 
 static void expect(uint32_t id, uint32_t op, unsigned len, uint32_t argument)
 {
-    uint32_t words[16];
+    uint32_t words[16] = {0};
     require(event(words) == len && words[0] == id && (words[1] & 65535) == op &&
             (len < 12 || words[2] == argument), "[WL-CLIENT] FAIL unexpected event");
 }
 
 static void bind_globals(void)
 {
-    static const char *const interfaces[] = {"wl_compositor", "wl_shm", "xdg_wm_base"};
+    static const char *const interfaces[] = {"wl_compositor", "wl_shm", "xdg_wm_base", "wl_seat"};
     unsigned seen = 0;
     request(1, 1, 2);
-    for (unsigned index = 0; index < 3; ++index) {
-        uint32_t words[16];
+    request(1, 0, 13);
+    for (;;) {
+        uint32_t words[16] = {0};
         unsigned len = event(words);
+        if (words[0] == 13) {
+            require(len == 12 && words[1] == header(12, 0),
+                    "[WL-CLIENT] FAIL registry sync");
+            break;
+        }
         unsigned name = words[2];
         require(len >= 24 && words[0] == 2 && (words[1] & 65535) == 0 &&
-                name >= 1 && name <= 3 && !(seen & (1U << name)),
+                name >= 1 && name <= 4 && !(seen & (1U << name)),
                 "[WL-CLIENT] FAIL registry global");
         seen |= 1U << name;
         const char *interface = interfaces[name - 1];
@@ -143,10 +149,13 @@ static void bind_globals(void)
                 words[4 + padded / 4] == 1, "[WL-CLIENT] FAIL interface version");
         for (unsigned byte = 0; byte <= count; ++byte)
             require(wire[byte] == interface[byte], "[WL-CLIENT] FAIL interface name");
+        if (name == 4) continue;
         words[1] = header(len + 4, 0);
         words[5 + padded / 4] = name + 2;
         transfer(words, len + 4, 1);
     }
+    expect(1, 1, 12, 13);
+    require((seen & 0x0e) == 0x0e, "[WL-CLIENT] FAIL missing globals");
     expect(4, 0, 12, 0);
     expect(4, 0, 12, 1);
 }

@@ -159,6 +159,16 @@ pub const OPEN_EXECUTABLE: u64 = 128;
 /// Kernel-attested HostKeyAdmin, carried exclusively on the copied channel.
 pub const OPEN_PRIVATE: u64 = 256;
 pub const OPEN_TRUSTED_KV: u64 = 512;
+
+pub const KV_STATE_LOGS: [&str; 2] =
+    ["/state/sunlight-kv/kv.store", "/state/sunlight-kv/broker.store"];
+pub const KV_SESSION_LOGS: [&str; 2] =
+    ["/var/lib/sunlight/kv.store", "/var/lib/sunlight-kv/broker.store"];
+pub const KV_SESSION_DIRS: [&str; 2] = ["/var/lib/sunlight", "/var/lib/sunlight-kv"];
+
+pub fn kv_session_path(path: &str) -> bool {
+    KV_SESSION_DIRS.contains(&path) || KV_SESSION_LOGS.contains(&path)
+}
 // One retained service snapshot and one kernel loader input can coexist.
 // Both allocate on demand; together their payloads occupy at most 2164 pages.
 pub const MAX_EXECUTABLE_BYTES: usize = 1082 * 4096;

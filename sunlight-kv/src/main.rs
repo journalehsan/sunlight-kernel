@@ -4,8 +4,7 @@
 //! - "host" (default): full std implementation using direct filesystem append-only log
 //!   and Unix domain sockets for IPC (development / host tooling).
 //! - "sunlightos": no_std SunlightOS service using kernel IPC (endpoint + nameserver).
-//!   Backing store currently in-memory (full append-log + VFS integration is future work
-//!   once a convenient VFS client for services is available).
+//!   The migrated build replays private append logs through authenticated VFS.
 
 #![cfg_attr(feature = "sunlightos", no_std)]
 #![cfg_attr(feature = "sunlightos", no_main)]
@@ -398,6 +397,7 @@ fn read_exact(fd: Fd, buf: &mut [u8]) -> Result<(), libc::Errno> {
         match libc::read(fd, &mut buf[off..]) {
             Ok(0) => return Err(libc::Errno::Failed),
             Ok(n) => off += n,
+            #[cfg(not(feature = "persistent-state"))]
             Err(libc::Errno::Again) => libc::yield_now(),
             Err(e) => return Err(e),
         }
@@ -412,7 +412,6 @@ fn write_all(fd: Fd, buf: &[u8]) -> Result<(), libc::Errno> {
         match libc::write(fd, &buf[off..]) {
             Ok(0) => return Err(libc::Errno::Failed),
             Ok(n) => off += n,
-            Err(libc::Errno::Again) => libc::yield_now(),
             Err(e) => return Err(e),
         }
     }
@@ -856,8 +855,46 @@ fn open_or_create_store() -> Option<Fd> {
     }
 }
 
-#[cfg(feature = "sunlightos")]
-fn recover_store(fd: Fd) -> BTreeMap<String, (Vec<u8>, sunlight_kv::Acl)> {
+#[cfg(feature = "persistent-state")]
+type LiveMap = BTreeMap<String, (Vec<u8>, sunlight_kv::Acl)>;
+
+#[cfg(feature = "persistent-state")]
+fn recover_store(fd: Fd) -> Result<LiveMap, libc::Errno> {
+    let mut map = BTreeMap::new();
+    loop {
+        let mut bytes = [0; RecordHeader::SIZE];
+        let count = libc::read(fd, &mut bytes)?;
+        if count == 0 {
+            return Ok(map);
+        }
+        read_exact(fd, &mut bytes[count..])?;
+        let header = RecordHeader::from_bytes(&bytes).ok_or(libc::Errno::Inval)?;
+        if header.key_len == 0
+            || header.key_len as usize > SHM_PAGE
+            || header.value_len as usize > SHM_PAGE
+            || header.acl_len as usize > SHM_PAGE
+        {
+            return Err(libc::Errno::Inval);
+        }
+        let key_end = header.key_len as usize;
+        let value_end = key_end + header.value_len as usize;
+        let mut payload = vec![0; value_end + header.acl_len as usize];
+        read_exact(fd, &mut payload)?;
+        if crc32_ieee(&payload) != header.crc32 {
+            return Err(libc::Errno::Inval);
+        }
+        let key = core::str::from_utf8(&payload[..key_end]).map_err(|_| libc::Errno::Inval)?;
+        let acl = deserialize_acl(&payload[value_end..]).ok_or(libc::Errno::Inval)?;
+        match header.flags {
+            FLAG_PUT => { map.insert(String::from(key), (payload[key_end..value_end].to_vec(), acl)); }
+            FLAG_DELETE if key_end == value_end => { map.remove(key); }
+            _ => return Err(libc::Errno::Inval),
+        }
+    }
+}
+
+#[cfg(all(feature = "sunlightos", not(feature = "persistent-state")))]
+fn recover_legacy_store(fd: Fd) -> BTreeMap<String, (Vec<u8>, sunlight_kv::Acl)> {
     let mut map: BTreeMap<String, (Vec<u8>, sunlight_kv::Acl)> = BTreeMap::new();
     loop {
         let mut magic_buf = [0u8; 4];
@@ -1064,32 +1101,98 @@ fn flush_one_persist() {
 const BROKER_STORE: &[u8] = b"/var/lib/sunlight-kv/broker.store";
 
 #[cfg(feature = "persistent-state")]
-const STATE_GENERAL: &[u8] = b"/state/sunlight-kv/kv.store";
-#[cfg(feature = "persistent-state")]
-const STATE_BROKER: &[u8] = b"/state/sunlight-kv/broker.store";
+#[derive(Clone, Copy, Debug)]
+enum LogBackend {
+    Session,
+    State,
+}
 
 #[cfg(feature = "persistent-state")]
-fn open_state_log(path: &[u8]) -> Result<Fd, libc::Errno> {
+impl LogBackend {
+    fn select() -> Result<Self, i64> {
+        use sunlight_ipc::storage as api;
+        let mut row = [0; api::MOUNT_RECORD_SIZE];
+        // Init publishes the boot attachment and applies fstab before launching sunlightd.
+        // Query the committed namespace through the same read-only API as StorageCtl.
+        for index in 0..8 {
+            let result = unsafe {
+                libc::sys::syscall3(
+                    sunlight_ipc::SunlightSyscall::StorageCtl as u64,
+                    api::INVENTORY_MOUNTS,
+                    index,
+                    row.as_mut_ptr() as u64,
+                )
+            } as i64;
+            match result {
+                0 => return Ok(Self::Session),
+                1 => {
+                    let len = u64::from_le_bytes(row[24..32].try_into().unwrap());
+                    if len >= api::TARGET_MAX as u64 {
+                        return Err(-5);
+                    }
+                    if &row[32..32 + len as usize] == b"/state" {
+                        let protected = u64::from_le_bytes(row[16..24].try_into().unwrap());
+                        return if protected == 1 { Ok(Self::State) } else { Err(-13) };
+                    }
+                }
+                error if error < 0 => return Err(error),
+                _ => return Err(-5),
+            }
+        }
+        Ok(Self::Session)
+    }
+
+    fn path(self, index: usize) -> &'static [u8] {
+        use sunlight_ipc::vfs_rpc::file_transport as api;
+        match self {
+            Self::Session => api::KV_SESSION_LOGS[index].as_bytes(),
+            Self::State => api::KV_STATE_LOGS[index].as_bytes(),
+        }
+    }
+}
+
+// One IPC loop owns both logs. An uncertain append prevents later records
+// from being acknowledged beyond a possibly incomplete tail.
+#[cfg(feature = "persistent-state")]
+static mut LOG_BACKEND: LogBackend = LogBackend::Session;
+#[cfg(feature = "persistent-state")]
+static mut LOG_WRITE_FAILED: [bool; 2] = [false; 2];
+
+#[cfg(feature = "persistent-state")]
+fn open_native_log(path: &[u8]) -> Result<Fd, libc::Errno> {
     libc::open_with_flags_mode(path, libc::O_RDWR | libc::O_CREAT | libc::O_CLOEXEC, 0o600)
 }
 
 #[cfg(feature = "persistent-state")]
 fn persist_native(key: &str, record: &[u8]) -> Result<(), sunlight_kv::KvError> {
-    let path = if key.starts_with("account-broker:") { STATE_BROKER } else { STATE_GENERAL };
+    let index = usize::from(key.starts_with("account-broker:"));
+    if unsafe { LOG_WRITE_FAILED[index] } {
+        return Err(sunlight_kv::KvError::Internal);
+    }
+    let backend = unsafe { LOG_BACKEND };
     let append = || {
-        let fd = open_state_log(path)?;
-        let result = (|| {
-            libc::lseek(fd, 0, 2)?;
-            write_all(fd, record)?;
-            libc::file_sync(fd)
-        })();
+        let fd = open_native_log(backend.path(index))?;
+        let result = libc::lseek(fd, 0, 2).and_then(|_| {
+            let result = write_all(fd, record).and_then(|()| match backend {
+                LogBackend::Session => Ok(()),
+                LogBackend::State => libc::file_sync(fd),
+            });
+            if result.is_err() {
+                unsafe { LOG_WRITE_FAILED[index] = true; }
+            }
+            result
+        });
         let close = libc::close(fd);
+        if close.is_err() {
+            unsafe { LOG_WRITE_FAILED[index] = true; }
+        }
         result.and(close)
     };
     append().map_err(|error| {
         diag_note_error(diag_err::PERSIST_FAIL);
-        serial_println!("[KV] persistent append failed: {:?}", error);
-        sunlight_kv::KvError::InvalidRequest
+        unsafe { sat_inc(&mut DIAG.persist_flush_fail); }
+        serial_println!("[KV] {:?} append failed log={}: {:?}", backend, index, error);
+        sunlight_kv::KvError::Internal
     })?;
     unsafe {
         sat_inc(&mut DIAG.persist_flush_ok);
@@ -1099,27 +1202,31 @@ fn persist_native(key: &str, record: &[u8]) -> Result<(), sunlight_kv::KvError> 
 }
 
 #[cfg(feature = "persistent-state")]
-fn recover_native() -> Result<BTreeMap<String, (Vec<u8>, sunlight_kv::Acl)>, libc::Errno> {
-    for legacy in [SM_STORE_PATH, BROKER_STORE] {
-        match libc::stat(legacy) {
-            Err(libc::Errno::NoEntry) => {}
-            Ok(stat) if stat.size == 0 => {}
-            Err(error) => return Err(error),
-            Ok(_) => {
-                serial_println!("[KV] existing legacy log requires offline import");
-                return Err(libc::Errno::Exists);
+fn recover_native(backend: LogBackend) -> Result<LiveMap, libc::Errno> {
+    if matches!(backend, LogBackend::State) {
+        for legacy in [SM_STORE_PATH, BROKER_STORE] {
+            match libc::stat(legacy) {
+                Err(libc::Errno::NoEntry) => {}
+                Ok(stat) if stat.size == 0 => {}
+                Err(error) => return Err(error),
+                Ok(_) => {
+                    serial_println!("[KV] existing session log requires offline import");
+                    return Err(libc::Errno::Exists);
+                }
             }
         }
     }
-    let recover = |path, broker| {
-        let fd = open_state_log(path)?;
-        let mut records = recover_store(fd);
-        libc::close(fd)?;
-        records.retain(|key, _| key.starts_with("account-broker:") == broker);
+    let recover = |index| {
+        let path = backend.path(index);
+        let fd = open_native_log(path)?;
+        let result = recover_store(fd);
+        let close = libc::close(fd);
+        let mut records = result.and_then(|records| close.map(|()| records))?;
+        records.retain(|key, _| key.starts_with("account-broker:") == (index == 1));
         Ok::<_, libc::Errno>(records)
     };
-    let mut records = recover(STATE_GENERAL, false)?;
-    records.extend(recover(STATE_BROKER, true)?);
+    let mut records = recover(0)?;
+    records.extend(recover(1)?);
     Ok(records)
 }
 
@@ -1130,13 +1237,13 @@ fn append_broker_record(record: &[u8]) -> Result<(), sunlight_kv::KvError> {
         libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND,
         0o600,
     )
-    .map_err(|_| sunlight_kv::KvError::InvalidRequest)?;
+    .map_err(|_| sunlight_kv::KvError::Internal)?;
     let result = (|| {
         let mut rest = record;
         while !rest.is_empty() {
             match libc::write(fd, rest) {
                 Ok(n) if n > 0 => rest = &rest[n..],
-                _ => return Err(sunlight_kv::KvError::InvalidRequest),
+                _ => return Err(sunlight_kv::KvError::Internal),
             }
         }
         Ok(())
@@ -1209,6 +1316,20 @@ fn do_put_caller(key: &str, value: &[u8], caller: &Caller) -> Result<(), sunligh
         queue_persist_record(key, rec);
     }
     Ok(())
+}
+
+#[cfg(feature = "sunlightos")]
+fn mutation_error(reply: &mut IpcMsg, error: sunlight_kv::KvError, legacy_code: u64) {
+    reply.label = KV_ERROR;
+    if error == sunlight_kv::KvError::Internal {
+        // Use the existing SHM2 internal-error code. Code 2 is interpreted
+        // as a missing record by the application delete clients.
+        reply.words[0] = 12;
+        diag_note_error(diag_err::PERSIST_FAIL);
+    } else {
+        reply.words[0] = legacy_code;
+        diag_note_error(diag_err::ACL_OR_MISSING);
+    }
 }
 
 /// GET with a concrete [`Caller`]: namespace + per-key read ACL enforced.
@@ -1452,12 +1573,18 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
     serial_println!("[SUNLIGHT-KV] Starting sunlight-kv (SunlightOS mode)");
 
     #[cfg(feature = "persistent-state")]
-    let (live_map, volatile_only) = match recover_native() {
-        Ok(records) => (records, false),
-        Err(error) => {
-            serial_println!("[SUNLIGHT-KV] persistent startup failed: {:?}", error);
+    let (live_map, volatile_only) = {
+        let backend = LogBackend::select().unwrap_or_else(|errno| {
+            serial_println!("[SUNLIGHT-KV] mount inventory failed: errno={}", errno);
             libc::exit(1);
-        }
+        });
+        let records = recover_native(backend).unwrap_or_else(|error| {
+            serial_println!("[SUNLIGHT-KV] {:?} storage startup failed: {:?}", backend, error);
+            libc::exit(1);
+        });
+        serial_println!("[SUNLIGHT-KV] {:?} storage ready, live keys={}", backend, records.len());
+        unsafe { LOG_BACKEND = backend; }
+        (records, false)
     };
     #[cfg(not(feature = "persistent-state"))]
     let (live_map, volatile_only) = {
@@ -1468,7 +1595,7 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
             serial_println!("[KV][SM] initial store read via sm len={}", bytes.len());
             let fd_opt = open_or_create_store();
             if let Some(fd) = fd_opt {
-                let m = recover_store(fd);
+                let m = recover_legacy_store(fd);
                 unsafe {
                     LOG_FD = Some(fd);
                 }
@@ -1482,7 +1609,7 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                 (BTreeMap::new(), true)
             }
         } else if let Some(fd) = open_or_create_store() {
-            let m = recover_store(fd);
+            let m = recover_legacy_store(fd);
             unsafe {
                 LOG_FD = Some(fd);
             }
@@ -1496,7 +1623,7 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
     live_map.retain(|key, _| !key.starts_with("account-broker:"));
     let _ = libc::mkdir(b"/var/lib/sunlight-kv", 0o700);
     if let Ok(fd) = libc::open(BROKER_STORE) {
-        live_map.extend(recover_store(fd));
+        live_map.extend(recover_legacy_store(fd));
         let _ = libc::close(fd);
     }
     (live_map, volatile_only)
@@ -1518,7 +1645,10 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
     }
 
     let ep = endpoint_create();
-    nameserver_register("sunlight-kv", ep);
+    if ep.0 == 0 || !nameserver_register("sunlight-kv", ep) {
+        serial_println!("[SUNLIGHT-KV] registration failed");
+        libc::exit(1);
+    }
     serial_println!("[SUNLIGHT-KV] Registered as 'sunlight-kv'");
     serial_println!("[SUNLIGHT-KV] Entering IPC loop");
 
@@ -1527,9 +1657,8 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
     // an unsupported opcode must reply with KV_ERROR — otherwise clients
     // block forever waiting for a reply that never comes.
     //
-    // Persistence is best-effort: the in-memory store (LIVE) is updated first
-    // so the reply is prompt. If sunlight-sm cannot persist the record the
-    // volatile store remains correct and keeps serving GET/PUT/DELETE.
+    // Migrated writes complete before updating LIVE or replying to the client.
+    // The older non-migrated build queues general-log persistence separately.
     //
     // Per-request caller tracing is opt-in and off by default; build with
     // SUNLIGHT_KV_TRACE=1 only when auditing ACL resolution, otherwise every
@@ -1572,15 +1701,13 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                     decode_error = true;
                     diag_note_error(diag_err::EMPTY_KEY);
                 } else {
-                    if do_put_caller(&key, &val, &caller).is_ok() {
+                    if let Err(error) = do_put_caller(&key, &val, &caller) {
+                        mutation_error(&mut reply, error, 2);
+                    } else {
                         if TRACE_KV {
                             serial_println!("[KV] put key={} len={} ok (inline)", key, val.len());
                         }
                         reply.words[0] = 0;
-                    } else {
-                        reply.label = KV_ERROR;
-                        reply.words[0] = 2;
-                        diag_note_error(diag_err::ACL_OR_MISSING);
                     }
                 }
             }
@@ -1631,15 +1758,13 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                         Ok(ptr) => {
                             let val = unsafe { core::slice::from_raw_parts(ptr, vlen) }.to_vec();
                             let _ = shm_free(tok);
-                            if do_put_caller(&key, &val, &caller).is_ok() {
+                            if let Err(error) = do_put_caller(&key, &val, &caller) {
+                                mutation_error(&mut reply, error, 2);
+                            } else {
                                 if TRACE_KV {
                                     serial_println!("[KV] put key={} len={} ok (shm)", key, vlen);
                                 }
                                 reply.words[0] = 0;
-                            } else {
-                                reply.label = KV_ERROR;
-                                reply.words[0] = 2;
-                                diag_note_error(diag_err::ACL_OR_MISSING);
                             }
                         }
                         Err(_) => {
@@ -1704,14 +1829,12 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                     continue;
                 };
                 match String::from_utf8(key_bytes) {
-                    Ok(key) if !key.is_empty() && do_put_caller(&key, &value, &caller).is_ok() => {
-                        reply.words[0] = 0;
+                    Ok(key) if !key.is_empty() => {
+                        if let Err(error) = do_put_caller(&key, &value, &caller) {
+                            mutation_error(&mut reply, error, 2);
+                        }
                     }
-                    _ => {
-                        reply.label = KV_ERROR;
-                        reply.words[0] = 2;
-                        diag_note_error(diag_err::ACL_OR_MISSING);
-                    }
+                    _ => mutation_error(&mut reply, sunlight_kv::KvError::InvalidRequest, 2),
                 }
             }
             KV_GET_SHM2 => {
@@ -1765,14 +1888,12 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                     continue;
                 };
                 match String::from_utf8(key_bytes) {
-                    Ok(key) if !key.is_empty() && do_delete_caller(&key, &caller).is_ok() => {
-                        reply.words[0] = 0;
+                    Ok(key) if !key.is_empty() => {
+                        if let Err(error) = do_delete_caller(&key, &caller) {
+                            mutation_error(&mut reply, error, 2);
+                        }
                     }
-                    _ => {
-                        reply.label = KV_ERROR;
-                        reply.words[0] = 2;
-                        diag_note_error(diag_err::ACL_OR_MISSING);
-                    }
+                    _ => mutation_error(&mut reply, sunlight_kv::KvError::InvalidRequest, 2),
                 }
             }
             KV_DELETE => {
@@ -1782,11 +1903,8 @@ pub extern "C" fn _start(_argc: u64, _argv: *const *const u8, _envp: *const *con
                     decode_error = true;
                     diag_note_error(diag_err::EMPTY_KEY);
                 } else {
-                    if do_delete_caller(&key, &caller).is_ok() {
-                        reply.words[0] = 0;
-                    } else {
-                        reply.label = KV_ERROR;
-                        diag_note_error(diag_err::ACL_OR_MISSING);
+                    if let Err(error) = do_delete_caller(&key, &caller) {
+                        mutation_error(&mut reply, error, 0);
                     }
                 }
             }

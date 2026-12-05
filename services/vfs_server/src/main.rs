@@ -173,6 +173,12 @@ pub extern "C" fn _start() -> ! {
     #[cfg(feature = "vfs-persistent-kv")]
     let seed = alloc::boxed::Box::leak(filtered_seed.into_boxed_slice());
     mount_from_fstab(&mut vfs, seed);
+    #[cfg(feature = "vfs-persistent-kv")]
+    for path in sunlight_ipc::vfs_rpc::file_transport::KV_SESSION_DIRS {
+        if matches!(vfs.stat(path), Err(FsError::NotFound)) {
+            vfs.mkdir(path, 0, 0, 0o700).expect("private session KV directory");
+        }
+    }
     if option_env!("SUNLIGHT_QT27_CASE") == Some("wayland") {
         for plugin in sunlight_ipc::storage::runtime_resource::QT_PLUGINS {
             let parent = plugin.destination.rsplit_once('/').unwrap().0;
@@ -1035,7 +1041,10 @@ fn handle_request(state: &mut State, msg: IpcMsg) -> IpcMsg {
 
 /// Open a path in the service namespace.
 fn open_path(state: &mut State, path: &str) -> IpcMsg {
-    if cfg!(feature = "vfs-persistent-kv") && state.vfs.lock().is_trusted_state_path(path) {
+    if cfg!(feature = "vfs-persistent-kv")
+        && (sunlight_ipc::vfs_rpc::file_transport::KV_SESSION_LOGS.contains(&path)
+            || state.vfs.lock().is_trusted_state_path(path))
+    {
         return error_reply(FsError::PermissionDenied);
     }
     if sunlight_ipc::vfs_rpc::file_transport::private_child(path) {
@@ -1286,6 +1295,8 @@ fn protected_mutation(path: &str) -> bool {
     matches!(path, "/" | "/etc" | "/etc/sunlight")
         || path == "/run/user" || path.starts_with("/run/user/")
         || sunlight_ipc::vfs_rpc::file_transport::private_child(path)
+        || (cfg!(feature = "vfs-persistent-kv")
+            && sunlight_ipc::vfs_rpc::file_transport::kv_session_path(path))
 }
 
 fn mkdir_path(state: &mut State, path: &str, uid: u32, gid: u32, mode: u16) -> IpcMsg {

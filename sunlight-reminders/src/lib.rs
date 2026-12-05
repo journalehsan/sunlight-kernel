@@ -568,9 +568,9 @@ fn parse_date_parts(text: &str) -> Option<(i32, i32, i32)> {
     if (sep != b'-' && sep != b'/') || bytes[7] != sep {
         return None;
     }
-    let year = parse_i32(&text[0..4]);
-    let month = parse_i32(&text[5..7]);
-    let day = parse_i32(&text[8..10]);
+    let year = parse_u32(text.get(..4)?)? as i32;
+    let month = parse_u32(text.get(5..7)?)? as i32;
+    let day = parse_u32(text.get(8..10)?)? as i32;
     if month >= 1 && month <= 12 && day >= 1 && day <= days_in_month(year, month) {
         Some((year, month, day))
     } else {
@@ -595,16 +595,6 @@ fn days_in_month(year: i32, month: i32) -> i32 {
 
 fn is_leap_year(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
-}
-
-fn parse_i32(text: &str) -> i32 {
-    let mut value = 0i32;
-    for ch in text.chars() {
-        if ch.is_ascii_digit() {
-            value = value * 10 + (ch as i32 - '0' as i32);
-        }
-    }
-    value
 }
 
 fn parse_u32(text: &str) -> Option<u32> {
@@ -724,7 +714,15 @@ mod tests {
     #[test]
     fn date_and_time_validation_is_strict() {
         assert!(valid_date_str("2026-07-08"));
-        assert!(!valid_date_str("2026/07/08"));
+        assert!(valid_date_str("2026/07/08"));
+        assert_eq!(
+            normalize_date_str("2026/07/08").as_deref(),
+            Some("2026-07-08")
+        );
+        assert!(!valid_date_str("2026/07-08"));
+        assert!(!valid_date_str("2026-0x-08"));
+        assert!(!valid_date_str("2026-x7-08"));
+        assert!(!valid_date_str("2026-é-08"));
         assert!(!valid_date_str("2026-13-01"));
         assert!(valid_time_str(""));
         assert!(valid_time_str("09:05"));

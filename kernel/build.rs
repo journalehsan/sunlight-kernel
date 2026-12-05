@@ -1263,6 +1263,16 @@ fn main() {
             args: &["--release"],
         },
         EmbeddedBinary {
+            package: "sunlight-display",
+            output: "sunlight-display",
+            rustflags: service_rustflags,
+            args: if env::var_os("CARGO_FEATURE_HELIOS_WAYLAND_TEST").is_some() {
+                &["--release", "--features", "helios_wayland_test"]
+            } else {
+                &["--release"]
+            },
+        },
+        EmbeddedBinary {
             package: "sunlight-sessiond",
             output: "sunlight-sessiond",
             rustflags: service_rustflags,
@@ -1497,7 +1507,7 @@ fn main() {
             continue;
         }
         let path = release_dir.join(bin.output);
-        if matches!(bin.output, "sunlight-sessiond" | "wayland") {
+        if matches!(bin.output, "sunlight-display" | "sunlight-sessiond" | "wayland") {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
             build_package(workspace_root, &scratch_target_dir, &release_dir, bin);
             continue;

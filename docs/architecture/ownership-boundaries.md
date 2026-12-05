@@ -5,6 +5,13 @@ uses sessiond for service lifetime, VFS for the private runtime directory,
 the ring-3 Wayland process for protocol handling, and display for presentation.
 The kernel authenticates socket admission against the existing Account session
 and embedded service identity.
+Display owns physical input routing and native focus, resize, and close
+requests. The Wayland listener polls only its own windows and converts
+their native snapshots and lifecycle notifications to client protocol
+events. The listener owns the XKB keymap and uses the existing anonymous
+file and descriptor-transfer mechanisms to publish it. Native access to
+the memfd creation and sizing operations requires the live, authenticated
+Wayland service identity.
 
 This source audit covers the November 28, 2026 working tree around
 `d72ff2d3e`, including the VFS changes in progress. The ordinary build refers
@@ -46,10 +53,11 @@ to find the owner. Directory names alone are insufficient. The top-level
 `drivers/` crate is a stub, while actual drivers sit in the kernel, shared
 crates, and service binaries. [Driver crate](../../drivers/src/lib.rs)
 
-The opt-in [persistent KV candidate](../filesystems/vfs-persistent-kv-migration.md)
-keeps the two KV logs and their access policy in Ring 3. The kernel supplies
-embedded-image identity and file continuation transport; VFS owns the file
-descriptions and trusted FAT attachment.
+The migrated KV daemon owns record replay and key ACLs in Ring 3. It uses
+VFS-owned private logs on the root tmpfs or the protected FAT attachment.
+The kernel supplies embedded-image attestation and file continuation
+transport. VFS owns backend selection checks, path access and file
+descriptions. [KV storage contract](../filesystems/vfs-persistent-kv-migration.md)
 
 The [private user-data attachment](../apps/helios-git-authorized-user-storage.md)
 uses the same management capability, GPT extent validation, authenticated
