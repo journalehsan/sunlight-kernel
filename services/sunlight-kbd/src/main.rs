@@ -8,12 +8,15 @@
 #![no_main]
 
 use sunlight_ipc::{
-    debug_log, endpoint_create, getpid, ipc_call, ipc_call_timeout, ipc_recv,
-    nameserver_lookup_timeout, DevicedMsg, DriverCaps, DriverKind, DriverState, IpcMsg,
+    debug_log, endpoint_create, getpid, ipc_call, ipc_call_timeout, ipc_recv, ipc_reply,
+    nameserver_lookup_timeout, DevicedMsg, DriverCaps, DriverKind, DriverState, IpcMsg, KbdMsg,
     ProcessExit,
 };
 
-use sunlight_kbd::{Keyboard, Set1Decoder};
+use sunlight_kbd::{
+    sources::{modifier, Connection, Sources},
+    Keyboard, Set1Decoder,
+};
 
 /// Syscall wrappers for keyboard-specific operations.
 ///
@@ -115,19 +118,134 @@ pub extern "C" fn _start() -> ! {
     debug_log("[KBD] registered with kernel IRQ1 router");
     register_with_deviced(DriverState::Ready);
 
+    if !sunlight_ipc::nameserver_register(KbdMsg::DRIVER_ENDPOINT, my_endpoint) {
+        debug_log("[KBD] USB input endpoint registration failed");
+    } else {
+        debug_log("[KBD] USB input endpoint ready");
+    }
+
     let mut keyboard = Keyboard::default();
     let mut decoder = Set1Decoder::default();
+    let mut sources = Sources::default();
+    let mut usb_owner = 0;
+    let mut connection = Connection::default();
+    let mut repeat: Option<(u8, u64)> = None;
+    let mut live_refresh: Option<u64> = None;
     loop {
         while let Some(scancode) = kbd_pop_scancode() {
             let Some((scancode, extended)) = decoder.push(scancode) else {
                 continue;
             };
-            let (raw, commit) = keyboard.process(scancode, extended);
-            let _ = ipc_call(tty_token, IpcMsg::with_label(0x1).word(0, raw));
-            if let Some(commit) = commit {
-                let _ = ipc_call(tty_token, IpcMsg::with_label(0x1).word(0, commit));
+            let code = (scancode & 0x7f) | (u8::from(extended) << 7);
+            let down = scancode & 0x80 == 0;
+            if sources.ps2(code, down) {
+                publish(&mut keyboard, tty_token, code, down);
             }
         }
-        let _ = ipc_recv(my_endpoint);
+
+        let message = if let Some((code, deadline)) = repeat {
+            const REPEAT_INTERVAL_MS: u64 = 33;
+            let now = sunlight_ipc::monotonic_millis();
+            if !sources.usb_down(code) {
+                repeat = None;
+                continue;
+            }
+            // Give queued releases and detach snapshots priority over repeat,
+            // even if presentation took longer than the repeat interval.
+            if let Some(message) = sunlight_ipc::ipc_try_recv(my_endpoint) {
+                message
+            } else if now >= deadline {
+                if live_refresh
+                    .is_some_and(|time| now.saturating_sub(time) < KbdMsg::USB_REFRESH_MS)
+                {
+                    publish(&mut keyboard, tty_token, code, true);
+                    repeat = Some((
+                        code,
+                        sunlight_ipc::monotonic_millis().saturating_add(REPEAT_INTERVAL_MS),
+                    ));
+                    continue;
+                }
+                // During delivery backpressure, a physical release may already
+                // be in the USB queue. Only a refresh of the live state renews repeat.
+                ipc_recv(my_endpoint)
+            } else {
+                let Some(message) = sunlight_ipc::ipc_recv_timeout(my_endpoint, deadline - now)
+                else {
+                    continue;
+                };
+                message
+            }
+        } else {
+            ipc_recv(my_endpoint)
+        };
+
+        // IRQ1 only wakes this thread. Actual bytes come from the IRQ1 FIFO.
+        if message.badge == 0 {
+            continue;
+        }
+        if message.label != KbdMsg::USB_SNAPSHOT {
+            ipc_reply(IpcMsg::with_label(0));
+            continue;
+        }
+        if !sunlight_ipc::validate_session_caller(
+            message.badge,
+            sunlight_ipc::SESSION_CALLER_USB_MOUSE,
+        ) {
+            ipc_reply(IpcMsg::with_label(0));
+            continue;
+        }
+        let mut previous_owner = false;
+        if usb_owner != message.badge {
+            usb_owner = message.badge;
+            connection = Connection::default();
+            previous_owner = true;
+            debug_log("[KBD] USB HID source admitted");
+        }
+        let flags = message.words[3];
+        let connected = flags & KbdMsg::USB_ATTACHED != 0;
+        let mut edges = [(0, false); 28];
+        let mut count = 0;
+        let mut record = |key, down| {
+            edges[count] = (key, down);
+            count += 1;
+        };
+        if let Some(clear) = connection.accept(message.words[2], connected) {
+            live_refresh = (connected && flags & KbdMsg::USB_LIVE_REFRESH != 0)
+                .then(sunlight_ipc::monotonic_millis);
+            if previous_owner || clear {
+                sources.usb([0; 14], &mut record);
+                repeat = None;
+            }
+            if connected {
+                let mut keys = [0; 14];
+                keys[..8].copy_from_slice(&message.words[0].to_le_bytes());
+                keys[8..].copy_from_slice(&message.words[1].to_le_bytes()[..6]);
+                sources.usb(keys, &mut record);
+            }
+        }
+        // Acknowledge the snapshot before synchronous presentation in TTY.
+        // Lock changes made by these events are returned on the next sync.
+        ipc_reply(IpcMsg::with_label(KbdMsg::USB_SNAPSHOT_ACK).word(0, u64::from(keyboard.leds())));
+        for &(key, down) in &edges[..count] {
+            publish(&mut keyboard, tty_token, key, down);
+            if down && repeatable(key) {
+                repeat = Some((key, sunlight_ipc::monotonic_millis().saturating_add(500)));
+            }
+        }
+    }
+}
+
+fn repeatable(code: u8) -> bool {
+    !modifier(code) && !matches!(code, 0x3a..=0x46 | 0x57 | 0x58 | 0xb7)
+}
+
+fn publish(keyboard: &mut Keyboard, tty: sunlight_ipc::CapabilityToken, code: u8, down: bool) {
+    let (raw, commit) = keyboard.process(
+        (code & 0x7f) | if down { 0 } else { 0x80 },
+        code & 0x80 != 0,
+    );
+    let _ = ipc_call(tty, IpcMsg::with_label(KbdMsg::KEY_EVENT).word(0, raw));
+    if let Some(commit) = commit {
+        let _ = ipc_call(tty, IpcMsg::with_label(KbdMsg::KEY_EVENT).word(0, commit));
     }
 }

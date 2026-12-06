@@ -1511,7 +1511,7 @@ fn main() {
         if matches!(
             bin.output,
             "sunlight-display" | "sunlight-sessiond" | "wayland"
-                | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlight-tty-server" | "deviced"
+                | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlight-tty-server" | "deviced"
         ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
             build_package(workspace_root, &scratch_target_dir, &release_dir, bin);

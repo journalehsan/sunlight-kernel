@@ -259,18 +259,6 @@ impl App for RunnerApp {
     }
 
     fn update(&mut self, event: Event) -> bool {
-        match event {
-            Event::Key(ch) => trace(format_args!("[RUN] event Key ch=U+{:04X}\n", ch as u32)),
-            Event::KeyPress {
-                keycode,
-                pressed,
-                ctrl,
-                ..
-            } => trace(format_args!(
-                "[RUN] event KeyPress keycode={keycode:#04x} pressed={pressed} ctrl={ctrl}\n"
-            )),
-            _ => {}
-        }
         let (_, _, _, browse_rect, _, run_rect, cancel_rect) = self.layout();
         if self.open.update(event) || self.elevated.update(event) {
             trace(format_args!("[RUN] update redraw\n"));

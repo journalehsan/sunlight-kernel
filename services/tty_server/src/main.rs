@@ -3,6 +3,9 @@
 
 extern crate alloc;
 
+#[cfg(feature = "input-diagnostics")]
+mod input_diagnostics;
+
 use core::cell::RefCell;
 use sunlight_ipc::{
     debug_log, endpoint_create, get_time_utc, ipc_call, ipc_call_timeout,
@@ -79,6 +82,9 @@ enum VirtualTerminal {
 const KBD_LABEL: u64 = ShellMsg::KEY;
 const MOUSE_LABEL: u64 = MouseMsg::RAW_MOTION;
 const WHEEL_LABEL: u64 = MouseMsg::RAW_WHEEL;
+// Internal to TTY. A compositor retry represents the logical button mask
+// and is not an observation from either physical source.
+const POINTER_ROUTE_RETRY_SOURCE: u64 = 2;
 const OUTPUT_LABEL: u64 = ShellMsg::OUTPUT;
 const EXIT_LABEL: u64 = ShellMsg::EXIT;
 const DRAIN_LABEL: u64 = ShellMsg::DRAIN;
@@ -1161,16 +1167,15 @@ fn forward_pointer_to_display(
     if edge_or_retry {
         use core::fmt::Write;
         let now = monotonic_millis();
-        static mut BUDGET: sunlight_ipc::input_diag::Budget =
-            sunlight_ipc::input_diag::Budget::new();
-        if !unsafe { (*core::ptr::addr_of_mut!(BUDGET)).allow(now, 64) } {
-            return;
-        }
         let mut line = sunlight_ipc::input_diag::Line::new();
         let _ = write!(line, "[INPUT] time={} source={} buttons={} delivered={}",
-            now, if msg.words[3] == MouseMsg::USB_SOURCE { "usb" } else { "aux" },
+            now, match msg.words[3] {
+                MouseMsg::USB_SOURCE => "usb",
+                POINTER_ROUTE_RETRY_SOURCE => "retry",
+                _ => "aux",
+            },
             report.buttons, delivered);
-        debug_log(line.as_str());
+        sunlight_ipc::input_diag::emit(sunlight_ipc::input_diag::Source::Route, line.as_str());
     }
 }
 
@@ -1512,6 +1517,8 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
 
     #[cfg(feature = "heap-probe")]
     heap_probe::sample("ready", 0);
+    #[cfg(feature = "input-diagnostics")]
+    let mut diagnostic_viewer = input_diagnostics::Viewer::new();
     #[cfg(feature = "heap-probe")]
     heap_probe::check_growth();
     #[cfg(feature = "heap-probe")]
@@ -1523,8 +1530,14 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
         }
         heap_probe::sample("login-idle", 0);
     };
-    #[cfg(not(feature = "heap-probe"))]
+    #[cfg(not(any(feature = "heap-probe", feature = "input-diagnostics")))]
     let mut msg = sunlight_ipc::ipc_recv(ep);
+    #[cfg(all(not(feature = "heap-probe"), feature = "input-diagnostics"))]
+    let mut msg = if diagnostic_viewer.automatic() {
+        IpcMsg::with_label(0)
+    } else {
+        sunlight_ipc::ipc_recv(ep)
+    };
     let mut pointer_buttons = sunlight_tty::pointer::PointerButtons::default();
     let mut phase3_6_done = false;
     let mut session_keys = sunlight_tty::session_keys::SessionKeys::default();
@@ -1557,6 +1570,30 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
             {
                 // Still reply normally, but never route spoofed or consumed input.
                 msg.label = 0;
+            }
+        }
+        #[cfg(feature = "input-diagnostics")]
+        {
+            let tty_active = has_fb && active_vt == VirtualTerminal::Tty;
+            let was_visible = diagnostic_viewer.visible;
+            if msg.label == KbdMsg::KEY_EVENT
+                && diagnostic_viewer.handle_key(msg.words[0], tty_active)
+            {
+                msg.label = 0;
+            }
+            if diagnostic_viewer.visible && matches!(msg.label, MOUSE_LABEL | MouseMsg::RAW_WHEEL) {
+                msg.label = 0;
+            }
+            if was_visible && !diagnostic_viewer.visible && tty_active {
+                match state {
+                    TtyState::Login => render_login_fb(
+                        &login, fb_addr, fb32_w, fb32_h, fb32_p, &mut mouse, &login_bg,
+                    ),
+                    TtyState::Shell => render_active_shell_fb(
+                        fb_addr, fb32_w, fb32_h, fb32_p, &tabs, tab_count, active_tab,
+                        true, &mut mouse,
+                    ),
+                }
             }
         }
         match state {
@@ -2391,7 +2428,8 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                     let snapshot = IpcMsg::with_label(MouseMsg::RAW_MOTION)
                         .word(0, PointerReport::new(0, 0, buttons).pack())
                         .word(1, 1)
-                        .word(2, MouseMsg::BUTTON_EDGE);
+                        .word(2, MouseMsg::BUTTON_EDGE)
+                        .word(3, POINTER_ROUTE_RETRY_SOURCE);
                     forward_pointer_to_display(
                         &mut display_cap, snapshot, &mut desktop_pointer_release_gate,
                         &mut retry_pointer_buttons,
@@ -2567,6 +2605,10 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                         &mut mouse,
                     );
                 }
+            }
+            #[cfg(feature = "input-diagnostics")]
+            if has_fb && active_vt == VirtualTerminal::Tty {
+                diagnostic_viewer.refresh(monotonic_millis(), (fb_addr, fb32_w, fb32_h, fb32_p));
             }
             // Input IPC wakes immediately. A short deadline keeps foreground
             // output draining and clock/session maintenance responsive while

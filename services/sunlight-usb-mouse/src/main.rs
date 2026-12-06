@@ -7,8 +7,10 @@ mod usb_mouse;
 
 use sunlight_ipc::{
     getpid, ipc_call_timeout, nameserver_lookup, process_yield, DevicedMsg, DriverCaps, DriverKind,
-    DriverState, IpcMsg, MouseMsg, PointerReport, ProcessExit,
+    DriverState, IpcMsg, KbdMsg, MouseMsg, PointerReport, ProcessExit,
 };
+
+use sunlight_usb_mouse::keyboard::{Snapshot, Snapshots};
 
 const FORWARD_TIMEOUT_MS: u64 = 50;
 
@@ -23,39 +25,6 @@ fn debug_log(message: &str) {
             options(nostack)
         );
     }
-}
-
-#[cfg(feature = "usb_mouse_debug")]
-fn debug_u64(value: u64) {
-    let mut buffer = [0u8; 20];
-    let mut value = value;
-    let mut start = buffer.len();
-    loop {
-        start -= 1;
-        buffer[start] = b'0' + (value % 10) as u8;
-        value /= 10;
-        if value == 0 {
-            break;
-        }
-    }
-    debug_log(unsafe { core::str::from_utf8_unchecked(&buffer[start..]) });
-}
-
-#[cfg(feature = "usb_mouse_debug")]
-fn debug_i16(value: i16) {
-    if value < 0 {
-        debug_log("-");
-        debug_u64((-(value as i32)) as u64);
-    } else {
-        debug_u64(value as u64);
-    }
-}
-
-#[cfg(feature = "usb_mouse_debug")]
-fn debug_byte(value: u8) {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let bytes = [HEX[(value >> 4) as usize], HEX[(value & 0x0f) as usize]];
-    debug_log(unsafe { core::str::from_utf8_unchecked(&bytes) });
 }
 
 fn pack_short_name(name: &str) -> u64 {
@@ -107,7 +76,7 @@ fn diagnose_error(error: usb_mouse::Error, port: u8) {
             )
             .is_ok()
         {
-            debug_log(line.as_str());
+            sunlight_ipc::input_diag::emit(sunlight_ipc::input_diag::Source::Usb, line.as_str());
         }
     }
     #[cfg(not(feature = "usb_mouse_debug"))]
@@ -121,6 +90,7 @@ fn dispatch(
     event: usb_mouse::MouseEvent,
     tty: sunlight_ipc::CapabilityToken,
     previous: &mut u8,
+    _generation: u64,
 ) -> bool {
     let report = PointerReport::new(event.dx, event.dy, event.buttons);
     let edge = *previous != event.buttons;
@@ -135,6 +105,10 @@ fn dispatch(
         FORWARD_TIMEOUT_MS
     };
     let delivered = ipc_call_timeout(tty, message, timeout).is_ok();
+    #[cfg(feature = "usb_mouse_debug")]
+    if edge {
+        usb_mouse::trace_route(*previous, event.buttons, delivered, _generation);
+    }
     if delivered {
         *previous = event.buttons;
     }
@@ -179,33 +153,102 @@ pub extern "C" fn _start() -> ! {
     let poll_wait = sunlight_ipc::endpoint_create();
     let mut previous = 0;
     let mut pending_buttons = None;
+    let mut keyboard = Snapshots::new();
+    let mut keyboard_endpoint = None;
+    let mut next_keyboard_sync = 0;
+    let mut confirmed_keyboard = 0;
     loop {
-        if let Some(buttons) = pending_buttons {
+        if let Some((buttons, generation)) = pending_buttons {
             let snapshot = usb_mouse::MouseEvent {
                 buttons,
                 ..usb_mouse::MouseEvent::released()
             };
-            if dispatch(snapshot, tty, &mut previous) {
+            if dispatch(snapshot, tty, &mut previous, generation) {
                 pending_buttons = None;
             }
         }
-        match usb_mouse::poll() {
+        let now = sunlight_ipc::monotonic_millis();
+        if let Some(snapshot) = keyboard.next(now >= next_keyboard_sync) {
+            if keyboard_endpoint.is_none() {
+                keyboard_endpoint = sunlight_ipc::nameserver_lookup_timeout(
+                    KbdMsg::DRIVER_ENDPOINT,
+                    FORWARD_TIMEOUT_MS,
+                );
+            }
+            if let Some(endpoint) = keyboard_endpoint {
+                let mut packed = [0; 16];
+                packed[..14].copy_from_slice(&snapshot.keys);
+                let flags = if snapshot.attached {
+                    KbdMsg::USB_ATTACHED
+                        | if keyboard.is_drained() {
+                            KbdMsg::USB_LIVE_REFRESH
+                        } else {
+                            0
+                        }
+                } else {
+                    0
+                };
+                let message = IpcMsg::with_label(KbdMsg::USB_SNAPSHOT)
+                    .word(0, u64::from_le_bytes(packed[..8].try_into().unwrap()))
+                    .word(1, u64::from_le_bytes(packed[8..].try_into().unwrap()))
+                    .word(2, snapshot.generation)
+                    .word(3, flags);
+                match ipc_call_timeout(endpoint, message, FORWARD_TIMEOUT_MS) {
+                    Ok(reply) if reply.label == KbdMsg::USB_SNAPSHOT_ACK => {
+                        if snapshot.attached {
+                            if confirmed_keyboard != snapshot.generation {
+                                confirmed_keyboard = snapshot.generation;
+                                debug_log("[USB-HID] keyboard input route ready\n");
+                            }
+                            usb_mouse::keyboard_leds(
+                                snapshot.generation,
+                                (reply.words[0] & 7) as u8,
+                            );
+                        }
+                        keyboard.acknowledge(snapshot);
+                        next_keyboard_sync = now.saturating_add(KbdMsg::USB_REFRESH_MS);
+                    }
+                    Err(
+                        sunlight_ipc::IpcCallError::Timeout | sunlight_ipc::IpcCallError::QueueFull,
+                    ) => {}
+                    _ => keyboard_endpoint = None,
+                }
+            }
+        }
+        match usb_mouse::poll(keyboard.has_room()) {
             usb_mouse::Poll::Attached => {
                 register_with_deviced(DriverState::Ready);
                 debug_log("[USB-MOUSE] boot mouse ready\n");
             }
-            usb_mouse::Poll::Detached => {
-                if !dispatch(usb_mouse::MouseEvent::released(), tty, &mut previous) {
-                    pending_buttons = Some(0);
+            usb_mouse::Poll::Detached(generation) => {
+                if !dispatch(
+                    usb_mouse::MouseEvent::released(),
+                    tty,
+                    &mut previous,
+                    generation,
+                ) {
+                    pending_buttons = Some((0, generation));
                 } else {
                     pending_buttons = None;
                 }
                 register_with_deviced(DriverState::Starting);
                 debug_log("[USB-MOUSE] boot mouse detached\n");
             }
-            usb_mouse::Poll::Report(event) => {
+            usb_mouse::Poll::Report(event, generation) => {
                 let buttons = event.buttons;
-                pending_buttons = (!dispatch(event, tty, &mut previous)).then_some(buttons);
+                pending_buttons = (!dispatch(event, tty, &mut previous, generation))
+                    .then_some((buttons, generation));
+            }
+            usb_mouse::Poll::KeyboardAttached(generation) => {
+                keyboard.push(Snapshot::new(generation, true, [0; 14]));
+                debug_log("[USB-HID] boot keyboard ready\n");
+            }
+            usb_mouse::Poll::KeyboardDetached(generation) => {
+                keyboard.push(Snapshot::new(generation, false, [0; 14]));
+                debug_log("[USB-HID] boot keyboard detached\n");
+            }
+            usb_mouse::Poll::KeyboardReport(generation, keys) => {
+                keyboard.push(Snapshot::new(generation, true, keys));
             }
             usb_mouse::Poll::Idle => {
                 let _ = sunlight_ipc::ipc_recv_timeout(poll_wait, 10);

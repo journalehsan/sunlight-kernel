@@ -2693,6 +2693,7 @@ impl VortexShell {
     }
 
     fn arm_desktop_marquee(&mut self, anchor: Point) {
+        trace_selection("[DESKTOP] selection armed");
         self.selection_state = DesktopSelectState::Armed { anchor };
         self.suppress_next_click = false;
         self.clear_desktop_selection();
@@ -2705,6 +2706,7 @@ impl VortexShell {
                 let dx = (point.x - anchor.x).abs();
                 let dy = (point.y - anchor.y).abs();
                 if dx >= DRAG_THRESHOLD || dy >= DRAG_THRESHOLD {
+                    trace_selection("[DESKTOP] selection active");
                     self.selection_state = DesktopSelectState::Dragging {
                         anchor,
                         current: point,
@@ -2728,6 +2730,9 @@ impl VortexShell {
     }
 
     fn end_selection_gesture(&mut self) {
+        if !matches!(self.selection_state, DesktopSelectState::Idle) {
+            trace_selection("[DESKTOP] selection released");
+        }
         self.selection_state = DesktopSelectState::Idle;
     }
 
@@ -6135,6 +6140,12 @@ fn draw_desktop_icons(
             label_h,
             &TextStyle::new(FontRole::UiSmall, icon_color),
         );
+    }
+}
+
+fn trace_selection(message: &str) {
+    if option_env!("SUNLIGHT_INPUT_DIAGNOSTICS") == Some("1") {
+        sunlight_ipc::input_diag::emit(sunlight_ipc::input_diag::Source::Shell, message);
     }
 }
 

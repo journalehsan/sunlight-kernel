@@ -1480,6 +1480,15 @@ fn mediate_nameserver_register(
         UNAUTHORIZED_REGISTER_COUNT.fetch_add(1, Ordering::Relaxed);
         return Err(IpcError::InvalidCapability);
     }
+    if msg.words[0] == name_hash(sunlight_ipc::KbdMsg::DRIVER_ENDPOINT)
+        && !sched.processes.iter().any(|process| {
+            process.pid == caller_pid
+                && process.service_identity == sunlight_ipc::service_identity::KEYBOARD
+                && !process.is_exiting()
+        })
+    {
+        return Err(IpcError::InvalidCapability);
+    }
     if msg.words[0] == name_hash("sunlightd") {
         let process = sched
             .processes
@@ -1540,6 +1549,15 @@ fn mediate_nameserver_lookup(
     }
     if msg.words[0] == name_hash(sunlight_ipc::WISEOWL_CONTROL_PANEL_LIFECYCLE_ENDPOINT) {
         return if process.trusted_control_panel {
+            Ok(())
+        } else {
+            Err(IpcError::InvalidCapability)
+        };
+    }
+    if msg.words[0] == name_hash(sunlight_ipc::KbdMsg::DRIVER_ENDPOINT) {
+        return if process.service_identity == sunlight_ipc::service_identity::USB_MOUSE
+            && !process.is_exiting()
+        {
             Ok(())
         } else {
             Err(IpcError::InvalidCapability)

@@ -291,13 +291,25 @@ pub struct EndpointInfo {
 /// Select a boot mouse interrupt-IN endpoint from the default alternate
 /// settings. Descriptors for storage and other HID interfaces stay unclaimed.
 pub fn find_boot_mouse(data: &[u8]) -> Option<(u8, u8, EndpointInfo)> {
+    find_boot_interface(data, 2, 3)
+}
+
+pub fn find_boot_keyboard(data: &[u8]) -> Option<(u8, u8, EndpointInfo)> {
+    find_boot_interface(data, 1, 8)
+}
+
+fn find_boot_interface(
+    data: &[u8],
+    protocol: u8,
+    minimum_packet: u16,
+) -> Option<(u8, u8, EndpointInfo)> {
     let header = data.get(..9)?;
     let total_length = u16::from_le_bytes([header[2], header[3]]) as usize;
     if header[0] != 9 || header[1] != 2 || total_length != data.len() || header[5] == 0 {
         return None;
     }
     let mut descriptors = &data[9..];
-    let mut mouse_interface = None;
+    let mut boot_interface = None;
     while !descriptors.is_empty() {
         let length = usize::from(descriptors[0]);
         if length < 2 {
@@ -307,19 +319,19 @@ pub fn find_boot_mouse(data: &[u8]) -> Option<(u8, u8, EndpointInfo)> {
         descriptors = &descriptors[length..];
         match descriptor[1] {
             4 if length >= 9 => {
-                mouse_interface =
-                    (descriptor[3] == 0 && descriptor[5..8] == [3, 1, 2]).then_some(descriptor[2]);
+                boot_interface = (descriptor[3] == 0 && descriptor[5..8] == [3, 1, protocol])
+                    .then_some(descriptor[2]);
             }
             4 => return None,
             5 if length >= 7 => {
-                if let Some(interface) = mouse_interface {
+                if let Some(interface) = boot_interface {
                     let address = descriptor[2];
                     let max_packet = u16::from_le_bytes([descriptor[4], descriptor[5]]) & 0x07ff;
                     let interval = descriptor[6];
                     if address & 0xf0 == 0x80
                         && address & 0x0f != 0
                         && descriptor[3] & 3 == 3
-                        && max_packet >= 3
+                        && max_packet >= minimum_packet
                         && interval != 0
                     {
                         return Some((
@@ -369,6 +381,18 @@ mod completion_tests {
                 EndpointInfo {
                     address: 0x84,
                     max_packet: 4,
+                    interval: 10,
+                }
+            ))
+        );
+        assert_eq!(
+            find_boot_keyboard(&config),
+            Some((
+                1,
+                1,
+                EndpointInfo {
+                    address: 0x82,
+                    max_packet: 8,
                     interval: 10,
                 }
             ))

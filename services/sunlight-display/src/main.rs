@@ -2913,7 +2913,7 @@ fn modifier_key(code: u8) -> bool {
 }
 
 fn queue_application_key(state: &mut CompositorState, packed: u64, was_down: bool) {
-    let (code, pressed, shift, ctrl, alt, super_key, _) = sunlight_ipc::unpack_key_event(packed);
+    let (code, pressed, _, _, _, _, _) = sunlight_ipc::unpack_key_event(packed);
     let slot = key_slot(code, packed);
     if !pressed {
         state.keyboard.key_owner[slot] = None;
@@ -2922,10 +2922,6 @@ fn queue_application_key(state: &mut CompositorState, packed: u64, was_down: boo
         let win = &mut state.windows[index];
         if pressed && !was_down {
             state.keyboard.key_owner[slot] = Some(win.id);
-            debug_log(&alloc::format!(
-                "[DISPLAY] key win={} keycode={code:#04x} ctrl={ctrl} alt={alt} super={super_key} shift={shift}\n",
-                win.id
-            ));
         }
         if !win.client_managed_close || !pressed || !was_down {
             win.pending_keys.push(packed);
@@ -10289,10 +10285,6 @@ pub extern "C" fn _start() -> ! {
                 if buttons != prev_buttons || captured_before != state.client_pointer_capture {
                     use core::fmt::Write;
                     let now = sunlight_ipc::monotonic_millis();
-                    // The compositor event loop is the only writer.
-                    static mut BUDGET: sunlight_ipc::input_diag::Budget =
-                        sunlight_ipc::input_diag::Budget::new();
-                    if unsafe { (*core::ptr::addr_of_mut!(BUDGET)).allow(now, 64) } {
                         let mut line = sunlight_ipc::input_diag::Line::new();
                         let _ = write!(line,
                             "[COMPOSITOR] time={now} BUTTON_DOWN={:#x} BUTTON_UP={:#x} POINTER_CAPTURE={:?}->{:?} drag={}->{}",
@@ -10300,8 +10292,7 @@ pub extern "C" fn _start() -> ! {
                             state.client_pointer_capture, had_active_drag,
                             !matches!(state.active_drag, ActiveDrag::None),
                         );
-                        debug_log(line.as_str());
-                    }
+                    sunlight_ipc::input_diag::emit(sunlight_ipc::input_diag::Source::Display, line.as_str());
                 }
 
                 let transition_x = state.mouse_x;

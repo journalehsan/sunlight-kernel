@@ -1,4 +1,5 @@
 #![no_std]
+pub mod sources;
 /// PS/2 Scancode Set 1 keycodes
 mod keycode {
     pub const A: u8 = 0x1E;
@@ -53,12 +54,6 @@ mod keycode {
     pub const COMMA: u8 = 0x33;
     pub const PERIOD: u8 = 0x34;
     pub const SLASH: u8 = 0x35;
-    pub const LEFT_CTRL: u8 = 0x1D;
-    pub const LEFT_SHIFT: u8 = 0x2A;
-    pub const LEFT_ALT: u8 = 0x38;
-    pub const RIGHT_SHIFT: u8 = 0x36;
-    pub const LEFT_SUPER: u8 = 0x5B;
-    pub const RIGHT_SUPER: u8 = 0x5C;
 }
 
 /// Modifier state tracker
@@ -217,8 +212,14 @@ impl Set1Decoder {
 pub struct Keyboard {
     mods: Modifiers,
     composition: Option<(u32, u8)>,
+    down: [u64; 4],
+    locks: u8,
 }
 impl Keyboard {
+    pub fn leds(&self) -> u8 {
+        self.locks
+    }
+
     pub fn process(&mut self, scancode: u8, extended: bool) -> (u64, Option<u64>) {
         let pressed = scancode & 0x80 == 0;
         let code = scancode & 0x7f;
@@ -242,10 +243,39 @@ impl Keyboard {
         self.mods.ctrl = self.mods.sides & 12 != 0;
         self.mods.alt = self.mods.sides & 48 != 0;
         self.mods.super_key = self.mods.sides & 192 != 0;
-        let mut ascii = if pressed && !extended {
-            scancode_to_ascii(code, &self.mods)
+        let identity = code | (u8::from(extended) << 7);
+        let word = &mut self.down[usize::from(identity / 64)];
+        let mask = 1u64 << (identity % 64);
+        if pressed {
+            if *word & mask == 0 && !extended {
+                self.locks ^= match code {
+                    0x45 => 1,
+                    0x3a => 2,
+                    0x46 => 4,
+                    _ => 0,
+                };
+            }
+            *word |= mask;
         } else {
-            None
+            *word &= !mask;
+        }
+        let mut ascii = match (pressed, extended, code) {
+            (true, true, 0x1c) => Some(b'\n'),
+            (true, true, 0x35) => Some(b'/'),
+            (true, false, 0x37) => Some(b'*'),
+            (true, false, 0x4a) => Some(b'-'),
+            (true, false, 0x4e) => Some(b'+'),
+            (true, false, 0x47..=0x53) if (self.locks & 1 != 0) != self.mods.shift => {
+                Some(b"789-456+1230."[(code - 0x47) as usize])
+            }
+            (true, false, _) => scancode_to_ascii(code, &self.mods).map(|c| {
+                if self.locks & 2 != 0 && c.is_ascii_alphabetic() {
+                    c ^ 0x20
+                } else {
+                    c
+                }
+            }),
+            _ => None,
         };
         let mut commit = None;
         let was_composing = self.composition.is_some();
@@ -323,6 +353,28 @@ mod tests {
         assert_eq!(decoder.push(0x48), Some((0x48, false)));
         assert_eq!(decoder.push(0xe1), None);
         assert_eq!(decoder.push(0x48), Some((0x48, false)));
+    }
+
+    #[test]
+    fn lock_leds_toggle_once_per_press_and_keypad_uses_num_lock() {
+        let mut keyboard = Keyboard::default();
+        keyboard.process(0x45, false);
+        keyboard.process(0x45, false);
+        assert_eq!(keyboard.leds(), 1);
+        assert_eq!(
+            sunlight_ipc::unpack_text_commit(keyboard.process(0x4f, false).1.unwrap()),
+            Some('1')
+        );
+        keyboard.process(0xc5, false);
+        keyboard.process(0x45, false);
+        assert_eq!(keyboard.leds(), 0);
+        assert_eq!(keyboard.process(0x4f, false).1, None);
+        keyboard.process(0x3a, false);
+        assert_eq!(keyboard.leds(), 2);
+        assert_eq!(
+            sunlight_ipc::unpack_text_commit(keyboard.process(0x1e, false).1.unwrap()),
+            Some('A')
+        );
     }
 
     fn unicode(k: &mut Keyboard, digits: &[u8]) -> Option<char> {

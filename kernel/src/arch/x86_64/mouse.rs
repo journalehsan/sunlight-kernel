@@ -245,6 +245,9 @@ fn synaptics_clickpad_capabilities() -> Option<[u8; 3]> {
         caps,
         ext
     );
+    crate::input_diag::record(sunlight_ipc::input_diag::Source::Aux, format_args!(
+        "[SYNAPTICS] model={model:02x?} caps={caps:02x?} ext0c={ext:02x?}"
+    ));
     // The ClickPad sensor and the optional TrackPoint are separate devices.
     (model[2] & 0x80 != 0 && ext[0] & 0x10 != 0).then_some([caps[2], ext[0], ext[1]])
 }

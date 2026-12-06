@@ -33,32 +33,36 @@ class QmpPipe(Qmp):
         return self.process.stdout.readline()
 
 
-def run(iso, out, cpus, topology, image):
+def run(iso, out, cpus, topology, image, check_idle, machine):
     work = out / f"{cpus}cpu-{topology}"
     work.mkdir(parents=True, exist_ok=True)
     serial = work / "serial.log"
     serial.write_text("")
-    has_mouse = topology != "storage"
-    has_storage = topology != "mouse"
-    boot_mouse = topology == "combined"
+    has_mouse = topology not in ("storage", "ordinary")
+    shared = topology.startswith("shared-")
+    has_storage = topology in ("storage", "combined") or shared
+    boot_mouse = topology in ("mouse-cold", "combined", "shared-cold", "shared-storage-hotplug")
+    boot_storage = has_storage and topology != "shared-storage-hotplug"
     args = [
-        "qemu-system-x86_64", "-cdrom", str(iso), "-boot", "d", "-m", "1536",
+        "qemu-system-x86_64", "-machine", machine,
+        "-cdrom", str(iso), "-boot", "d", "-m", "1536",
         "-smp", str(cpus), "-display", "none", "-serial", f"file:{serial}",
         "-device", "virtio-rng-pci,disable-modern=on",
         "-qmp", "stdio", "-no-reboot",
     ]
     if has_mouse:
-        args += ["-device", "qemu-xhci,id=hid"]
+        args += ["-device", "qemu-xhci,id=hid" + (",p2=2,p3=0" if shared else "")]
         if boot_mouse:
             args += ["-device", "usb-mouse,bus=hid.0,port=2,id=mouse"]
     if has_storage:
         local_image = work / "storage.img"
         shutil.copyfile(image, local_image)
         args += [
-            "-device", "qemu-xhci,id=storage,p2=1,p3=0",
+            *([] if shared else ["-device", "qemu-xhci,id=storage,p2=1,p3=0"]),
             "-drive", f"id=fixture,file={local_image},if=none,format=raw",
-            "-device", "usb-storage,bus=storage.0,port=1,drive=fixture",
         ]
+        if boot_storage:
+            args += ["-device", f"usb-storage,bus={'hid' if shared else 'storage'}.0,port=1,drive=fixture"]
     (work / "command.json").write_text(json.dumps(args, indent=2) + "\n")
     with (work / "qemu.log").open("w") as log, subprocess.Popen(
         args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, bufsize=0
@@ -80,13 +84,53 @@ def run(iso, out, cpus, topology, image):
                 raise RuntimeError(f"QEMU exited early while waiting for {pattern!r}. See {work / 'qemu.log'}")
             raise RuntimeError(f"Timed out on {pattern!r} in {serial}")
 
+        def attach_idle(device_id):
+            start = len(read())
+            qmp.call("device_add", {"driver": "usb-mouse", "id": device_id,
+                                    "bus": "hid.0", "port": "2"})
+            wait(r"\[USB-MOUSE\] boot mouse ready", start)
+            if not check_idle:
+                return
+            time.sleep(1)
+            records = read()[start:]
+            if not re.search(r"\[USB-HW-INPUT\][^\n]* bound ", records):
+                raise RuntimeError(f"USB pointer diagnostics must be enabled for {serial}")
+            if re.search(
+                r"\[COMPOSITOR\][^\n]*BUTTON_DOWN=0x[1-9a-f]"
+                r"|\[USB-HW-INPUT\][^\n]* route [^\n]* down=0x[1-9a-f]",
+                records,
+            ):
+                raise RuntimeError(f"Idle USB attachment published a button down in {serial}")
+            print(f"{cpus} vCPU {topology} idle attach produced no button down", flush=True)
+
         try:
             wait(r"\[TTY\]  Login screen ready")
-            if has_storage:
+            if boot_storage and topology != "shared-cold":
                 wait(r"\[USB-MSC\] registered USB-backed disk")
+            qmp = QmpPipe(guest)
+            if shared:
+                if topology == "shared-mouse-hotplug":
+                    wait(r"\[USB-MOUSE\] no usable xHCI boot mouse")
+                    qmp.call("device_add", {"driver": "usb-mouse", "id": "mouse",
+                                            "bus": "hid.0", "port": "2"})
+                elif topology == "shared-storage-hotplug":
+                    wait(r"\[USB-MOUSE\] boot mouse ready")
+                    qmp.call("device_add", {"driver": "usb-storage", "id": "disk",
+                                            "bus": "hid.0", "port": "1", "drive": "fixture"})
+                else:
+                    wait(r"\[USB-MSC\] controller profile rejected")
+                    wait(r"\[USB-MOUSE\] boot mouse ready")
+                topology_dump = {
+                    "usb": qmp.call("human-monitor-command", {"command-line": "info usb"}),
+                    "qtree": qmp.call("human-monitor-command", {"command-line": "info qtree"}),
+                    "pci": qmp.call("query-pci"),
+                }
+                (work / "topology.json").write_text(json.dumps(topology_dump, indent=2) + "\n")
+                boot_mouse = has_mouse = False
             if boot_mouse:
                 wait(r"\[USB-MOUSE\] boot mouse ready")
-            qmp = QmpPipe(guest)
+            if topology == "mouse-login":
+                attach_idle("mouse")
             time.sleep(3)
             qmp.key("ret")
             qmp.type("root\n")
@@ -94,11 +138,9 @@ def run(iso, out, cpus, topology, image):
             print(f"{cpus} vCPU {topology} desktop ready", flush=True)
 
             if has_mouse:
-                if not boot_mouse:
-                    start = len(read())
-                    qmp.call("device_add", {"driver": "usb-mouse", "id": "mouse",
-                                            "bus": "hid.0", "port": "2"})
-                    wait(r"\[USB-MOUSE\] boot mouse ready", start)
+                wait(r"Vortex Shell phase=window_visible_on_screen")
+                if topology == "mouse":
+                    attach_idle("mouse")
 
                 def input_event(kind, **data):
                     qmp.call("input-send-event", {"events": [{"type": kind, "data": data}]})
@@ -137,8 +179,7 @@ def run(iso, out, cpus, topology, image):
                 qmp.call("device_del", {"id": "mouse"})
                 wait(r"\[USB-MOUSE\] boot mouse detached", start)
                 wait(r"\[COMPOSITOR\][^\n]*BUTTON_UP=0x1\b", start)
-                qmp.call("device_add", {"driver": "usb-mouse", "id": "mouse2", "bus": "hid.0", "port": "2"})
-                wait(r"\[USB-MOUSE\] boot mouse ready", start)
+                attach_idle("mouse2")
                 choose_mouse("QEMU HID Mouse")
                 edge("left", True, "0x1")
                 edge("left", False, "0x1")
@@ -163,9 +204,17 @@ def run(iso, out, cpus, topology, image):
                 raise RuntimeError(f"Guest shutdown failed in {serial}")
             if "[ACPI] Writing S5 " not in read():
                 raise RuntimeError(f"No native shutdown marker in {serial}")
-            if has_storage and "[VFS-SHUTDOWN] settlement confirmed before ACPI S5" not in read():
+            if shared:
+                storage_bound = "[USB-MSC] registered USB-backed disk" in read()
+                mouse_bound = "[USB-MOUSE] boot mouse ready" in read()
+                expected = (True, False) if topology == "shared-mouse-hotplug" else (False, True)
+                if (storage_bound, mouse_bound) != expected:
+                    raise RuntimeError(f"Unexpected binding on shared controller in {serial}")
+                print(f"BLOCKED {cpus} vCPU {topology} "
+                      f"storage_bound={storage_bound} mouse_bound={mouse_bound}", flush=True)
+            if boot_storage and topology != "shared-cold" and "[VFS-SHUTDOWN] settlement confirmed before ACPI S5" not in read():
                 raise RuntimeError(f"No storage settlement marker in {serial}")
-            print(f"PASS {cpus} vCPU {topology}", flush=True)
+            print(f"PASS {cpus} vCPU {topology} orderly shutdown", flush=True)
         finally:
             if guest.poll() is None:
                 guest.terminate()
@@ -177,16 +226,21 @@ def main():
     parser.add_argument("iso", type=Path)
     parser.add_argument("--out", type=Path, default=Path("target/hw-input-01-native"))
     parser.add_argument("--cpus", type=int, nargs="+", default=[1, 2, 4])
-    parser.add_argument("--topology", choices=("mouse", "storage", "combined"),
+    parser.add_argument("--machine", default="pc")
+    parser.add_argument("--topology", choices=("ordinary", "mouse", "mouse-cold", "mouse-login", "storage", "combined", "shared-cold",
+                                              "shared-mouse-hotplug", "shared-storage-hotplug"),
                         nargs="+", default=["mouse", "storage", "combined"])
+    parser.add_argument("--check-idle", action="store_true",
+                        help="require HW-INPUT-02 traces and check idle attachment")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     fixtures.OUT = args.out.resolve()
     image = None
-    if any(topology != "mouse" for topology in args.topology):
+    if any(topology in ("storage", "combined") or topology.startswith("shared-")
+           for topology in args.topology):
         _, image, _, _ = next(fixtures.fixtures())
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        cases = [(cpus, topology, pool.submit(run, args.iso.resolve(), fixtures.OUT, cpus, topology, image))
+        cases = [(cpus, topology, pool.submit(run, args.iso.resolve(), fixtures.OUT, cpus, topology, image, args.check_idle, args.machine))
                  for cpus in args.cpus for topology in args.topology]
         failed = False
         for cpus, topology, result in cases:

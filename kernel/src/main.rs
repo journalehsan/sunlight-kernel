@@ -45,6 +45,8 @@ use x86_64::{
 static PMM: spin::Mutex<PhysicalMemoryManager> = spin::Mutex::new(PhysicalMemoryManager::new());
 
 // Limine requests (firmware-neutral; BIOS and UEFI share this path)
+static EXECUTABLE_FILE_REQ: limine::request::ExecutableFileRequest =
+    limine::request::ExecutableFileRequest::new();
 static MEMMAP_REQ: limine::request::MemmapRequest = limine::request::MemmapRequest::new();
 static EXECUTABLE_ADDRESS_REQ: limine::request::ExecutableAddressRequest =
     limine::request::ExecutableAddressRequest::new();
@@ -764,6 +766,10 @@ pub extern "C" fn _start() -> ! {
         serial_println!("[KBD] Warning: hardware initialization failed; using recovery state");
     }
     interrupts::configure_input_interrupt_routing();
+
+    if let Some(response) = EXECUTABLE_FILE_REQ.response() {
+        input_diag::configure(response.executable_file().cmdline());
+    }
 
     // 4.5. PCI GPU count (class 0x03 = display controller)
     // SAFETY: PCI port I/O requires ring-0; performed before user-space starts.
@@ -2563,6 +2569,7 @@ mod storage;
 mod persistent_boot_mount;
 mod usb_xhci;
 mod usb_storage;
+mod input_diag;
 
 /// Serial boot boundary diagnostics shared by Legacy BIOS and UEFI.
 ///

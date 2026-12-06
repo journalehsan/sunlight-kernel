@@ -2,6 +2,7 @@
 use crate::{memory::vmm::VirtualMemoryManager, usb_xhci::Controller};
 use core::sync::atomic::{AtomicU64, Ordering};
 use sunlight_block::{usb_msc::Disk, BlockDevice};
+use sunlight_ipc::input_diag::Source;
 use sunlight_virtio::pci::{pci_read32, pci_write32};
 
 pub static DISK: spin::Mutex<Option<Disk<Controller>>> = spin::Mutex::new(None);
@@ -24,17 +25,17 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                 if (class >> 8) & 0xffffff != 0x0c0330 {
                     continue;
                 }
-                if option_env!("SUNLIGHT_INPUT_DIAGNOSTICS") == Some("1")
+                if crate::input_diag::enabled(Source::Usb)
                     && unsafe { pci_read32(bus, slot, function, 0) } == 0x8c31_8086
                 {
                     let [usb2, usb2_mask, usb3, usb3_mask] =
                         [0xd0, 0xd4, 0xd8, 0xdc].map(|reg| unsafe {
                             pci_read32(bus, slot, function, reg)
                         });
-                    crate::serial_println!(
+                    crate::input_diag::record(Source::Usb, format_args!(
                         "[USB-HW] PCI {:02x}:{:02x}.{} 8086:8c31 USB2PR={:#x} USB2PRM={:#x} USB3_PSSEN={:#x} USB3PRM={:#x}",
                         bus, slot, function, usb2, usb2_mask, usb3, usb3_mask,
-                    );
+                    ));
                 }
                 let low = unsafe { pci_read32(bus, slot, function, 0x10) };
                 if low & 1 != 0 || low & !15 == 0 {
@@ -104,6 +105,9 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                     function,
                     bar
                 );
+                crate::input_diag::record(Source::Usb, format_args!(
+                    "[USB-HW] storage probe PCI {bus:02x}:{slot:02x}.{function} bar={bar:#x}"
+                ));
                 let controller = unsafe {
                     Controller::initialize(
                         virtual_bar as *mut u8,
@@ -114,6 +118,9 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                 };
                 match controller {
                     Ok(controller) => {
+                        crate::input_diag::record(Source::Usb, format_args!(
+                            "[USB-HW] kernel retains controller bar={bar:#x}"
+                        ));
                         // Keep ownership even on SCSI/geometry rejection. Ring-3 cannot reset this controller.
                         match Disk::initialize(controller) {
                             Ok(mut disk) => {
@@ -228,6 +235,9 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                         { count += 1; }
                     }
                     Err(e) => {
+                        crate::input_diag::record(Source::Usb, format_args!(
+                            "[USB-HW] storage rejected controller bar={bar:#x} error={e:?}"
+                        ));
                         crate::serial_println!("[USB-MSC] controller profile rejected: {:?}", e);
                         // Stop before permitting legacy HID to reinitialize. If halt cannot
                         // be confirmed, retain reservation and all DMA buffers permanently.
@@ -246,6 +256,13 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64) {
                         }
                         if unsafe { core::ptr::read_volatile(op.add(4).cast::<u32>()) } & 1 != 0 {
                             RESERVED[count].store(0, Ordering::Release);
+                            crate::input_diag::record(Source::Usb, format_args!(
+                                "[USB-HW] storage halt confirmed; released bar={bar:#x}"
+                            ));
+                        } else {
+                            crate::input_diag::record(Source::Usb, format_args!(
+                                "[USB-HW] storage halt unconfirmed; retained bar={bar:#x}"
+                            ));
                         }
                         count += 1;
                     }

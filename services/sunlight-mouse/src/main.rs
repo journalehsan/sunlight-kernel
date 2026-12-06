@@ -110,8 +110,6 @@ enum PacketState {
 struct MouseState {
     clickpad: Option<Clickpad>,
     #[cfg(feature = "input-diagnostics")]
-    trace: sunlight_ipc::input_diag::Budget,
-    #[cfg(feature = "input-diagnostics")]
     trace_sequence: u64,
     packet_state: PacketState,
     byte0: u8,
@@ -133,8 +131,6 @@ impl MouseState {
         log_profile_startup(active);
         Self {
             clickpad: clickpad.then(Clickpad::default),
-            #[cfg(feature = "input-diagnostics")]
-            trace: Default::default(),
             #[cfg(feature = "input-diagnostics")]
             trace_sequence: 0,
             packet_state: PacketState::WaitingByte0,
@@ -165,9 +161,7 @@ impl MouseState {
                 let discarded = resync || (before.0 == 0 && after.0 == 0);
                 if after.0 == 0 || discarded {
                     self.trace_sequence += 1;
-                    if self.trace.allow(time, 96) {
-                        trace_packet(self.trace_sequence, time, byte, before, after, reports, discarded);
-                    }
+                    trace_packet(self.trace_sequence, time, byte, before, after, reports, discarded);
                 }
             }
             return reports;
@@ -600,7 +594,7 @@ fn trace_packet(
         let y = (u16::from(fourth & 0x20) << 7) | (u16::from(second & 0xf0) << 4) | u16::from(sixth);
         let _ = write!(line, " pt={} x={x} y={y} z={z} w={w}", u8::from(stick));
     }
-    syscall::debug_log(line.as_str());
+    sunlight_ipc::input_diag::emit(sunlight_ipc::input_diag::Source::Aux, line.as_str());
 }
 
 fn clamp_i32_to_i16(v: i32) -> i16 {

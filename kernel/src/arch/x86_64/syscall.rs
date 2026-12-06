@@ -679,7 +679,10 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 cfg!(all(debug_assertions, feature = "helios_wayland_test")) && native == 0x574c;
             let fat_mapping_checkpoint =
                 cfg!(all(debug_assertions, feature = "vfs_c1e12_test")) && native == 0xf1c7;
-            num = if capture_control || fat_mapping_checkpoint
+            let shell_pointer_trace = native == ::sunlight_ipc::input_diag::SYSCALL
+                && frame.rdi == ::sunlight_ipc::input_diag::EMIT
+                && process.service_identity == ::sunlight_ipc::service_identity::VORTEX_SHELL;
+            num = if capture_control || fat_mapping_checkpoint || shell_pointer_trace
                 || matches!(native, 1..=8 | 10..=18 | 21 | 25 | 32 | 33 | 39 | 72 | 86 | 92..=94 | 99)
             {
                 native
@@ -1516,6 +1519,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         #[cfg(feature = "vfs_c1e2_test")]
         1067 if linux_compat => sys_unlink(frame),
         1068 if linux_compat => sync_service_file(frame, true),
+        ::sunlight_ipc::input_diag::SYSCALL if !linux_compat => sys_input_diagnostic(frame),
         99 => debug_log(frame.rdi, frame.rsi),
         #[cfg(all(debug_assertions, feature = "helios_wayland_test"))]
         0x574c if !linux_compat => {
@@ -2365,12 +2369,15 @@ fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
     let kind = frame.rsi;
     let sched = crate::sched::SCHEDULER.lock();
     let caller = sched.current_process();
+    let keyboard_checks_usb = caller.service_identity == ::sunlight_ipc::service_identity::KEYBOARD
+        && kind == ::sunlight_ipc::SESSION_CALLER_USB_MOUSE;
     // sessiond validates tty callers; mezzo validates sessiond on
     // SESSION_ESTABLISH_TRUSTED (trusted_lock_service).
     if !caller.trusted_session_service
         && !caller.trusted_lock_service
         && !caller.trusted_tty_session_service
         && !caller.trusted_display_service
+        && !keyboard_checks_usb
         && !(caller.trusted_vfs_service && kind == ::sunlight_ipc::SESSION_CALLER_SESSION_SERVICE)
     {
         return 0;
@@ -2398,7 +2405,7 @@ fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
                 }),
         ),
         ::sunlight_ipc::SESSION_CALLER_USB_MOUSE => u64::from(
-            caller.trusted_tty_session_service
+            (caller.trusted_tty_session_service || keyboard_checks_usb)
                 && target.service_identity == ::sunlight_ipc::service_identity::USB_MOUSE
                 && !target.is_exiting(),
         ),
@@ -3492,6 +3499,65 @@ fn thread_spawn(frame: &mut SyscallFrame, shared_descriptors: bool) -> u64 {
         trampoline
     );
     new_tid as u64
+}
+
+fn sys_input_diagnostic(frame: &SyscallFrame) -> u64 {
+    use ::sunlight_ipc::{input_diag as abi, service_identity as identity};
+    if option_env!("SUNLIGHT_INPUT_DIAGNOSTICS") != Some("1") {
+        return u64::MAX;
+    }
+    let operation = frame.rdi;
+    let (source, tty) = {
+        let scheduler = crate::sched::SCHEDULER.lock();
+        let process = scheduler.current_process();
+        let source = match frame.r10 {
+            0 if process.service_identity == identity::USB_MOUSE => Some(abi::Source::Usb),
+            1 if process.service_identity == identity::AUX_MOUSE => Some(abi::Source::Aux),
+            2 if process.trusted_tty_session_service => Some(abi::Source::Route),
+            3 if process.trusted_display_service => Some(abi::Source::Display),
+            4 if process.service_identity == identity::VORTEX_SHELL => Some(abi::Source::Shell),
+            _ => None,
+        };
+        (source, process.trusted_tty_session_service)
+    };
+    if operation == abi::EMIT {
+        let Some(source) = source else { return u64::MAX };
+        if !crate::input_diag::enabled(source) {
+            return 0;
+        }
+        let mut bytes = [0; 256];
+        let length = (frame.rdx as usize).min(bytes.len());
+        if copy_from_user(frame.rsi, &mut bytes[..length]).is_err() {
+            return u64::MAX;
+        }
+        let Ok(line) = core::str::from_utf8(&bytes[..length]) else { return u64::MAX };
+        crate::input_diag::record(source, format_args!("{line}"));
+        return 0;
+    }
+    if !tty {
+        return u64::MAX;
+    }
+    if operation == abi::READ {
+        let mut line = abi::Line::new();
+        if !crate::input_diag::read(frame.r10, &mut line)
+            || line.as_str().len() as u64 > frame.rdx
+            || copy_to_user(frame.rsi, line.as_str().as_bytes()).is_err()
+        {
+            return u64::MAX;
+        }
+        return line.as_str().len() as u64;
+    }
+    if operation > abi::FREEZE || frame.rdx != core::mem::size_of::<abi::Status>() as u64 {
+        return u64::MAX;
+    }
+    let status = crate::input_diag::manage(operation);
+    let mut bytes = [0; 32];
+    for (word, value) in bytes.chunks_exact_mut(8).zip([
+        status.session, status.records, status.dropped, status.flags,
+    ]) {
+        word.copy_from_slice(&value.to_le_bytes());
+    }
+    if copy_to_user(frame.rsi, &bytes).is_err() { u64::MAX } else { 0 }
 }
 
 /// Syscall: DebugLog
@@ -15181,6 +15247,9 @@ fn sys_xhci_info(frame: &mut SyscallFrame) -> u64 {
 
                 let physical_bar = ((bar_high as u64) << 32) | (bar_low as u64 & !0xf);
                 if crate::usb_storage::reserved(physical_bar) {
+                    crate::input_diag::record(::sunlight_ipc::input_diag::Source::Usb, format_args!(
+                        "[USB-HW] Ring 3 grant denied PCI {bus:02x}:{slot:02x}.{function} reserved bar={physical_bar:#x}"
+                    ));
                     continue;
                 }
 
@@ -15214,6 +15283,9 @@ fn sys_xhci_info(frame: &mut SyscallFrame) -> u64 {
                 if size < 4096 || size > USB_MOUSE_MAX_BAR_SIZE || !size.is_power_of_two() {
                     return u64::MAX;
                 }
+                crate::input_diag::record(::sunlight_ipc::input_diag::Source::Usb, format_args!(
+                    "[USB-HW] Ring 3 grant PCI {bus:02x}:{slot:02x}.{function} bar={physical:#x} size={size:#x}"
+                ));
                 XHCI_BAR_PHYS.store(physical, core::sync::atomic::Ordering::Release);
                 XHCI_BAR_SIZE.store(size, core::sync::atomic::Ordering::Release);
                 frame.rdx = size;

@@ -62,6 +62,18 @@ mkdir -p "$ISO_ROOT/EFI/BOOT"
 
 cp "$KERNEL_ELF" "$ISO_ROOT/boot/sunlight-kernel.elf"
 cp "$LIMINE_CONF" "$ISO_ROOT/boot/limine/limine.conf"
+case "${SUNLIGHT_INPUT_CAPTURE:-}" in
+    "") ;;
+    usb|aux|both|auto)
+        capture_cmdline="input_diag=$SUNLIGHT_INPUT_CAPTURE"
+        if [[ "${SUNLIGHT_INPUT_CAPTURE_SERIAL:-0}" == 1 ]]; then
+            capture_cmdline+=" input_diag_serial=1"
+        fi
+        sed -i "/^[[:space:]]*kernel_path:/a\    cmdline: $capture_cmdline" \
+            "$ISO_ROOT/boot/limine/limine.conf"
+        ;;
+    *) echo "error: SUNLIGHT_INPUT_CAPTURE must be usb, aux, both, or auto" >&2; exit 1 ;;
+esac
 if [[ -n "${SUNLIGHT_BOOT_RESOURCE_MODULE:-}" ]]; then
     cp "$SUNLIGHT_BOOT_RESOURCE_MODULE" "$ISO_ROOT/boot/sunlight-resources.bin"
     sed -i '/^[[:space:]]*kernel_path:/a\    module_path: boot():/boot/sunlight-resources.bin' \

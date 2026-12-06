@@ -187,6 +187,7 @@ pub enum SunlightSyscall {
     SessionAuthConsume = 138,
     /// Session-manager-only validation of trusted login/session callers.
     ValidateSessionCaller = 139,
+    InputDiagnostic = 0xf1e5,
     /// Session-manager-only credentials + generation lookup for a live process PID.
     SessionGetCredentials = 140,
     MintAccountGrant = 151,
@@ -282,6 +283,7 @@ pub enum SunlightSyscall {
 pub mod service_identity {
     /// Kernel-provenance identity of the embedded hardware keyboard driver.
     pub const KEYBOARD: u64 = super::name_to_u64("keyboard");
+    pub const AUX_MOUSE: u64 = super::name_to_u64("auxmouse");
     pub const USB_MOUSE: u64 = super::name_to_u64("usbmouse");
     pub const VORTEX_SHELL: u64 = super::name_to_u64("vortex-shell");
     pub const WAYLAND: u64 = super::name_to_u64("wayland");
@@ -2363,6 +2365,15 @@ pub fn show_notification_from_with_options(
 #[allow(non_snake_case)]
 pub mod KbdMsg {
     pub const KEY_EVENT: u64 = 1;
+    /// Authenticated USB HID service to keyboard service. Words 0/1 contain
+    /// translated Set 1 identities (high bit E0), word 2 the connection
+    /// generation, word 3 attachment and live-refresh flags. Reply word 0 is HID LEDs.
+    pub const USB_SNAPSHOT: u64 = 2;
+    pub const USB_ATTACHED: u64 = 1;
+    pub const USB_LIVE_REFRESH: u64 = 2;
+    pub const USB_REFRESH_MS: u64 = 250;
+    pub const USB_SNAPSHOT_ACK: u64 = 3;
+    pub const DRIVER_ENDPOINT: &str = "sunlight-kbd";
 }
 
 #[allow(non_snake_case)]

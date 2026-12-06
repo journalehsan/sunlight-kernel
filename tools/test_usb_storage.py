@@ -21,6 +21,8 @@ def mouse_report(content):
     # DebugLog appends a newline to each existing HID diagnostic fragment;
     # concurrent service log lines may interleave those fragments.
     fragments = re.sub(r'(?m)^\[.*(?:\n|$)', '', content)
+    if re.search(r'(?m)^\[USB-HW-INPUT\][^\n]*emit_dx=37 emit_dy=-11(?:\s|$)', content):
+        return True
     return re.search(r'emit_dx=\s*37\s*emit_dy=\s*-\s*11(?:\s|$)', fragments) is not None
 
 
