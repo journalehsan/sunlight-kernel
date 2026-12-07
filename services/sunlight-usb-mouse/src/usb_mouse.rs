@@ -8,14 +8,17 @@
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{compiler_fence, Ordering};
+use storage::storage_log;
+pub(crate) use storage::storage_log as storage_evidence;
+use sunlight_block::usb_msc;
 use sunlight_usb_mouse::hid::{
-    decode_mouse_report, find_boot_keyboard, find_boot_mouse, transfer_length, EndpointInfo,
-    BOOT_MOUSE_LAYOUT,
+    decode_mouse_report, find_boot_keyboard, find_boot_mouse, EndpointInfo, BOOT_MOUSE_LAYOUT,
 };
+use sunlight_usb_mouse::xhci_event::transfer_length;
 
 const PAGE_SIZE: usize = 4096;
-const DMA_PAGES: usize = 7;
-const DEVICE_STRIDE: usize = 3 * PAGE_SIZE;
+const DMA_PAGES: usize = 13;
+const DEVICE_STRIDE: usize = 4 * PAGE_SIZE;
 const TRB_COUNT: usize = 16;
 const EVENT_TRB_COUNT: usize = 16;
 
@@ -29,6 +32,9 @@ const EP0_RING_OFF: usize = 0x3000;
 const INTERRUPT_RING_OFF: usize = 0x3100;
 const DATA_OFF: usize = 0x3200;
 const DATA_CAPACITY: usize = 256;
+const BULK_IN_RING_OFF: usize = 0x3400;
+const BULK_OUT_RING_OFF: usize = 0x3500;
+const BULK_DATA_OFF: usize = 0x4000;
 const MOUSE_REPORT_LENGTH: usize = 4;
 
 const USBCMD: usize = 0x00;
@@ -66,11 +72,12 @@ const TRB_TYPE_ADDRESS_DEVICE: u32 = 11;
 const TRB_TYPE_CONFIGURE_ENDPOINT: u32 = 12;
 const TRB_TYPE_EVALUATE_CONTEXT: u32 = 13;
 const TRB_TYPE_RESET_ENDPOINT: u32 = 14;
+const TRB_TYPE_STOP_ENDPOINT: u32 = 15;
 const TRB_TYPE_SET_DEQUEUE: u32 = 16;
-const TRB_TYPE_TRANSFER_EVENT: u32 = 32;
 const TRB_TYPE_COMMAND_COMPLETION: u32 = 33;
 
 const COMPLETION_SUCCESS: u8 = 1;
+const COMPLETION_STALL: u8 = 6;
 const COMPLETION_SHORT_PACKET: u8 = 13;
 
 const REQUEST_GET_DESCRIPTOR: u8 = 6;
@@ -120,6 +127,9 @@ pub enum Error {
     NoConnectedPort,
     CommandFailed,
     TransferFailed,
+    TransferStall,
+    Storage(usb_msc::Error),
+    InitialState,
     BadDescriptor,
     ProtocolMismatch,
     NoBootHid,
@@ -182,10 +192,14 @@ macro_rules! trace {
     ($driver:expr, $stage:literal, $($details:tt)*) => {};
 }
 
+mod storage;
+pub(crate) use storage::{runtime_supported, storage_device, storage_read, StorageDevice};
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
     Mouse,
     Keyboard,
+    Storage,
 }
 
 struct Device {
@@ -196,6 +210,11 @@ struct Device {
     endpoint_id: u8,
     ep0_ring: ProducerRing,
     interrupt_ring: ProducerRing,
+    bulk_in: ProducerRing,
+    bulk_out: ProducerRing,
+    storage: Option<usb_msc::Interface>,
+    storage_state: Option<usb_msc::ReadOnlyState>,
+    usb_id: u32,
     interrupt_trb: Option<u64>,
     completion: Option<Trb>,
     class: Option<Class>,
@@ -215,6 +234,11 @@ impl Device {
             endpoint_id: 0,
             ep0_ring: ProducerRing::new(base + EP0_RING_OFF),
             interrupt_ring: ProducerRing::new(base + INTERRUPT_RING_OFF),
+            bulk_in: ProducerRing::new(base + BULK_IN_RING_OFF),
+            bulk_out: ProducerRing::new(base + BULK_OUT_RING_OFF),
+            storage: None,
+            storage_state: None,
+            usb_id: 0,
             interrupt_trb: None,
             completion: None,
             class: None,
@@ -226,17 +250,15 @@ impl Device {
     }
 
     fn receive_completion(&mut self, event: Trb) -> bool {
-        if event.trb_type() == TRB_TYPE_TRANSFER_EVENT
-            && self.interrupt_trb.is_some_and(|pointer| {
-                sunlight_usb_mouse::hid::completion_matches(
-                    event.control,
-                    event.parameter,
-                    self.slot_id,
-                    self.endpoint_id,
-                    pointer,
-                )
-            })
-        {
+        if self.interrupt_trb.is_some_and(|pointer| {
+            sunlight_usb_mouse::xhci_event::transfer_matches(
+                event.control,
+                event.parameter,
+                self.slot_id,
+                self.endpoint_id,
+                pointer,
+            )
+        }) {
             self.completion = Some(event);
             return true;
         }
@@ -246,6 +268,7 @@ impl Device {
 
 struct XhciMouse {
     mmio: *mut u8,
+    bar_size: usize,
     operational: *mut u8,
     runtime: *mut u8,
     doorbells: *mut u8,
@@ -257,6 +280,8 @@ struct XhciMouse {
     faulted: bool,
     device: Device,
     other: Device,
+    third: Device,
+    direct: bool,
     next_generation: u64,
     command_ring: ProducerRing,
     event_dequeue: usize,
@@ -303,10 +328,15 @@ pub fn poll(accept_keyboard: bool) -> Poll {
 
 pub fn keyboard_leds(generation: u64, leds: u8) {
     // The main service loop is the only caller and owns the controller.
+    if !unsafe { DRIVER_READY } {
+        return;
+    }
     let driver = unsafe { &mut *addr_of_mut!(DRIVER).cast::<XhciMouse>() };
-    let swapped = driver.device.generation != generation && driver.other.generation == generation;
-    if swapped {
-        core::mem::swap(&mut driver.device, &mut driver.other);
+    for _ in 0..if driver.direct { 2 } else { 1 } {
+        if driver.device.generation == generation {
+            break;
+        }
+        driver.rotate_devices();
     }
     if !driver.faulted
         && driver.device.class == Some(Class::Keyboard)
@@ -318,9 +348,6 @@ pub fn keyboard_leds(generation: u64, leds: u8) {
             Ok(()) => driver.device.leds = Some(leds),
             Err(_) => driver.device.led_failed = true,
         }
-    }
-    if swapped {
-        core::mem::swap(&mut driver.device, &mut driver.other);
     }
 }
 
@@ -349,7 +376,7 @@ pub fn trace_route(previous: u8, buttons: u8, delivered: bool, generation: u64) 
 
 impl XhciMouse {
     fn initialize() -> Result<Self, Error> {
-        let (bar_phys, bar_size) = syscall::xhci_info().ok_or(Error::NoController)?;
+        let (bar_phys, bar_size, direct) = syscall::xhci_info().ok_or(Error::NoController)?;
         let mmio = syscall::map_mmio(bar_phys, bar_size).ok_or(Error::MapFailed)?;
         let (dma, dma_phys) = syscall::dma_alloc(DMA_PAGES).ok_or(Error::DmaFailed)?;
         unsafe { core::ptr::write_bytes(dma, 0, DMA_PAGES * PAGE_SIZE) };
@@ -360,6 +387,14 @@ impl XhciMouse {
         let hccparams1 = unsafe { read_volatile(mmio.add(0x10).cast::<u32>()) };
         let dboff = unsafe { read_volatile(mmio.add(0x14).cast::<u32>()) } as usize & !3;
         let rtsoff = unsafe { read_volatile(mmio.add(0x18).cast::<u32>()) } as usize & !0x1f;
+        let ports = (hcsparams1 >> 24) as u8;
+        if cap_length < 0x20
+            || cap_length + PORTSC_BASE + usize::from(ports) * PORT_STRIDE > bar_size
+            || rtsoff + 0x40 > bar_size
+            || dboff + 16 > bar_size
+        {
+            return Err(Error::InitialState);
+        }
         let operational = unsafe { mmio.add(cap_length) };
         let runtime = unsafe { mmio.add(rtsoff) };
         let doorbells = unsafe { mmio.add(dboff) };
@@ -373,6 +408,7 @@ impl XhciMouse {
 
         let mut driver = Self {
             mmio,
+            bar_size,
             operational,
             runtime,
             doorbells,
@@ -384,6 +420,8 @@ impl XhciMouse {
             faulted: false,
             device: Device::new(0),
             other: Device::new(DEVICE_STRIDE),
+            third: Device::new(2 * DEVICE_STRIDE),
+            direct,
             next_generation: 0,
             command_ring: ProducerRing::new(COMMAND_RING_OFF),
             event_dequeue: 0,
@@ -392,6 +430,16 @@ impl XhciMouse {
             bar_phys,
         };
 
+        if direct {
+            let status = driver.read_op32(USBSTS);
+            let command = driver.read_op32(USBCMD);
+            if status == u32::MAX
+                || status & (STS_HCH | STS_CNR) != STS_HCH
+                || command & (CMD_RUN_STOP | CMD_HCRST | (1 << 2)) != 0
+            {
+                return Err(Error::InitialState);
+            }
+        }
         driver.take_ownership(hccparams1)?;
         driver.reset_controller()?;
         if driver.read_op32(PAGESIZE) & 1 == 0 {
@@ -407,7 +455,13 @@ impl XhciMouse {
         let mut offset = ((hccparams1 >> 16) & 0xffff) as usize * 4;
         let mut hops = 0;
         while offset != 0 && hops < 64 {
+            if offset + 8 > self.bar_size {
+                return Err(Error::InitialState);
+            }
             let header = unsafe { read_volatile(self.mmio.add(offset).cast::<u32>()) };
+            if header == u32::MAX {
+                return Err(Error::InitialState);
+            }
             if header & 0xff == 1 {
                 let legacy = unsafe { self.mmio.add(offset).cast::<u32>() };
                 let mut value = unsafe { read_volatile(legacy) };
@@ -424,14 +478,22 @@ impl XhciMouse {
                 }
                 break;
             }
-            offset = ((header >> 8) & 0xff) as usize * 4;
+            let next = ((header >> 8) & 0xff) as usize * 4;
+            if next == 0 {
+                return Ok(());
+            }
+            offset += next;
             hops += 1;
+        }
+        if hops == 64 {
+            return Err(Error::InitialState);
         }
         Ok(())
     }
 
     fn reset_controller(&mut self) -> Result<(), Error> {
-        let command = self.read_op32(USBCMD) & !CMD_RUN_STOP;
+        self.wait_op_bits(USBSTS, STS_CNR, false)?;
+        let command = self.read_op32(USBCMD) & !(CMD_RUN_STOP | (1 << 2) | (1 << 3));
         // USBCMD.R/S: halt the controller before changing ring registers.
         self.write_op32(USBCMD, command);
         self.wait_op_bits(USBSTS, STS_HCH, true)?;
@@ -442,7 +504,7 @@ impl XhciMouse {
     }
 
     fn setup_rings(&mut self, hcsparams1: u32) -> Result<(), Error> {
-        let max_slots = (hcsparams1 & 0xff).min(2);
+        let max_slots = (hcsparams1 & 0xff).min(if self.direct { 3 } else { 2 });
         // DCBAA[0] is the scratchpad-array pointer and remains zero because
         // initialization rejected controllers that require scratchpads.
         unsafe { write_volatile(self.dma.add(DCBAA_OFF).cast::<u64>(), 0) };
@@ -457,7 +519,7 @@ impl XhciMouse {
         self.write_op64(DCBAAP, self.phys(DCBAA_OFF));
         // CRCR: install the command ring and initial producer cycle state.
         self.write_op64(CRCR, self.phys(COMMAND_RING_OFF) | 1);
-        // CONFIG.MaxSlotsEn: reserve at most two root-device slots.
+        // CONFIG.MaxSlotsEn: reserve only the supported root-device slots.
         self.write_op32(CONFIG, max_slots);
 
         let interrupter = unsafe { self.runtime.add(0x20) };
@@ -509,11 +571,18 @@ impl XhciMouse {
 
     fn release_slot(&mut self) -> Result<(), Error> {
         if self.device.slot_id != 0 {
-            self.command(Trb {
+            let result = self.command(Trb {
                 parameter: 0,
                 status: 0,
                 control: (TRB_TYPE_DISABLE_SLOT << 10) | ((self.device.slot_id as u32) << 24),
-            })?;
+            });
+            trace!(
+                self,
+                "disable-slot",
+                "result={:?}",
+                result.as_ref().map(|_| ())
+            );
+            result?;
         }
         // Only recycle endpoint memory after the controller has disabled the slot.
         // Drain old events before the same slot number or TRB address can be reused.
@@ -550,6 +619,15 @@ impl XhciMouse {
         }
         self.initialize_link(self.device.base + EP0_RING_OFF);
         self.initialize_link(self.device.base + INTERRUPT_RING_OFF);
+        self.initialize_link(self.device.base + BULK_IN_RING_OFF);
+        self.initialize_link(self.device.base + BULK_OUT_RING_OFF);
+    }
+
+    fn rotate_devices(&mut self) {
+        core::mem::swap(&mut self.device, &mut self.other);
+        if self.direct {
+            core::mem::swap(&mut self.other, &mut self.third);
+        }
     }
 
     fn poll_device(&mut self, accept_keyboard: bool) -> Poll {
@@ -560,13 +638,14 @@ impl XhciMouse {
                 break;
             }
         }
-        for _ in 0..2 {
-            core::mem::swap(&mut self.device, &mut self.other);
+        let slots = if self.direct { 3 } else { 2 };
+        for _ in 0..slots {
+            self.rotate_devices();
             if let Some(class) = self.device.class {
                 let status = self.read_op32(Self::port_offset(self.device.port));
                 if !self.faulted && status & (PORT_CCS | PORT_PED | PORT_CSC) == PORT_CCS | PORT_PED
                 {
-                    if class == Class::Keyboard && !accept_keyboard {
+                    if class == Class::Storage || (class == Class::Keyboard && !accept_keyboard) {
                         continue;
                     }
                     let report = self.poll_once();
@@ -593,6 +672,13 @@ impl XhciMouse {
                 return match class {
                     Class::Mouse => Poll::Detached(generation),
                     Class::Keyboard => Poll::KeyboardDetached(generation),
+                    Class::Storage => {
+                        storage_log(format_args!(
+                            "[USB-MSC-R3] removed generation={generation} faulted={}",
+                            self.faulted
+                        ));
+                        Poll::Idle
+                    }
                 };
             }
         }
@@ -600,14 +686,20 @@ impl XhciMouse {
             return Poll::Idle;
         }
 
-        if self.device.class.is_some() {
-            core::mem::swap(&mut self.device, &mut self.other);
+        for _ in 0..slots - 1 {
+            if self.device.class.is_none() {
+                break;
+            }
+            self.rotate_devices();
         }
         if self.device.class.is_some() {
             return Poll::Idle;
         }
         for port in 1..=self.max_ports {
-            if self.other.class.is_some() && self.other.port == port {
+            if [&self.other, &self.third]
+                .iter()
+                .any(|device| device.class.is_some() && device.port == port)
+            {
                 continue;
             }
             let offset = Self::port_offset(port);
@@ -622,8 +714,12 @@ impl XhciMouse {
                 continue;
             }
 
-            self.next_generation += 1;
-            self.device.generation = self.next_generation;
+            let Some(generation) = self.next_generation.checked_add(1) else {
+                self.faulted = true;
+                return Poll::Idle;
+            };
+            self.next_generation = generation;
+            self.device.generation = generation;
             self.device.port = port;
             trace!(
                 self,
@@ -633,10 +729,15 @@ impl XhciMouse {
                 status
             );
             self.clear_device_dma();
-            let result = self.reset_port(port).and_then(|_| self.enumerate_hid());
+            let result = self.reset_port(port).and_then(|_| self.enumerate_device());
             match result {
                 Ok(Class::Mouse) => return Poll::Attached,
                 Ok(Class::Keyboard) => return Poll::KeyboardAttached(self.device.generation),
+                Ok(Class::Storage) => return Poll::Idle,
+                Err(Error::Storage(error)) => storage_log(format_args!(
+                    "[USB-MSC-R3] error port={port} generation={} error={error:?}",
+                    self.device.generation
+                )),
                 Err(error) => crate::diagnose_error(error, port),
             }
             self.rejected_ports[usize::from(port)] = true;
@@ -648,7 +749,7 @@ impl XhciMouse {
         Poll::Idle
     }
 
-    fn enumerate_hid(&mut self) -> Result<Class, Error> {
+    fn enumerate_device(&mut self) -> Result<Class, Error> {
         trace!(self, "reset-complete", "speed={}", self.device.port_speed);
         let completion = self.command(Trb {
             parameter: 0,
@@ -745,11 +846,18 @@ impl XhciMouse {
             total_length as u16,
         )?;
         let data = &self.data()[..config_length];
-        let (class, (configuration, interface, endpoint)) = find_boot_mouse(data)
+        let binding = find_boot_mouse(data)
             .map(|binding| (Class::Mouse, binding))
-            .or_else(|| find_boot_keyboard(data).map(|binding| (Class::Keyboard, binding)))
-            .ok_or(Error::NoBootHid)?;
-        if self.other.class == Some(class) {
+            .or_else(|| find_boot_keyboard(data).map(|binding| (Class::Keyboard, binding)));
+        let Some((class, (configuration, interface, endpoint))) = binding else {
+            if self.direct && storage::has_interface(data) {
+                let interface = usb_msc::interface(data).map_err(Error::Storage)?;
+                self.enumerate_storage(interface)?;
+                return Ok(Class::Storage);
+            }
+            return Err(Error::NoBootHid);
+        };
+        if self.other.class == Some(class) || self.third.class == Some(class) {
             return Err(Error::DuplicateClass);
         }
 
@@ -847,6 +955,7 @@ impl XhciMouse {
         let average = match class {
             Class::Mouse => MOUSE_REPORT_LENGTH as u32,
             Class::Keyboard => 8,
+            Class::Storage => unreachable!(),
         };
         self.input_write(ctx, 4, average | ((endpoint.max_packet as u32) << 16));
     }
@@ -878,7 +987,7 @@ impl XhciMouse {
             | ((value as u64) << 16)
             | ((index as u64) << 32)
             | ((length as u64) << 48);
-        self.push_ep0(Trb {
+        let setup_trb = self.push_ep0(Trb {
             parameter: setup,
             status: 8,
             control: (TRB_TYPE_SETUP << 10) | (3 << 16) | (1 << 6),
@@ -897,7 +1006,7 @@ impl XhciMouse {
             control: (TRB_TYPE_STATUS << 10) | (1 << 5),
         });
         self.ring_doorbell(self.device.slot_id, 1);
-        let event = self.wait_transfer(1, data_trb)?;
+        let event = self.wait_transfer_with_setup(1, data_trb, Some(setup_trb))?;
         self.wait_transfer(1, status_trb)?;
         transfer_length(length as usize, event.status).ok_or(Error::TransferFailed)
     }
@@ -913,7 +1022,7 @@ impl XhciMouse {
             | ((request as u64) << 8)
             | ((value as u64) << 16)
             | ((index as u64) << 32);
-        self.push_ep0(Trb {
+        let setup_trb = self.push_ep0(Trb {
             parameter: setup,
             status: 8,
             control: (TRB_TYPE_SETUP << 10) | (0 << 16) | (1 << 6),
@@ -924,7 +1033,8 @@ impl XhciMouse {
             control: (TRB_TYPE_STATUS << 10) | (1 << 16) | (1 << 5),
         });
         self.ring_doorbell(self.device.slot_id, 1);
-        self.wait_transfer(1, status_trb).map(|_| ())
+        self.wait_transfer_with_setup(1, status_trb, Some(setup_trb))
+            .map(|_| ())
     }
 
     fn set_keyboard_leds(&mut self, leds: u8) -> Result<(), Error> {
@@ -1096,12 +1206,24 @@ impl XhciMouse {
     }
 
     fn wait_transfer(&mut self, endpoint: u8, pointer: u64) -> Result<Trb, Error> {
+        self.wait_transfer_with_setup(endpoint, pointer, None)
+    }
+
+    fn wait_transfer_with_setup(
+        &mut self,
+        endpoint: u8,
+        pointer: u64,
+        setup: Option<u64>,
+    ) -> Result<Trb, Error> {
         let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
         while sunlight_ipc::monotonic_millis() < deadline {
             if let Some(event) = self.pop_event() {
-                if self.matches_transfer(event, endpoint, pointer) {
+                if self.matches_transfer(event, endpoint, pointer)
+                    || setup.is_some_and(|setup| self.matches_transfer(event, endpoint, setup))
+                {
                     return match event.completion_code() {
                         COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => Ok(event),
+                        COMPLETION_STALL => Err(Error::TransferStall),
                         _ => Err(Error::TransferFailed),
                     };
                 }
@@ -1112,14 +1234,13 @@ impl XhciMouse {
     }
 
     fn matches_transfer(&self, event: Trb, endpoint: u8, pointer: u64) -> bool {
-        event.trb_type() == TRB_TYPE_TRANSFER_EVENT
-            && sunlight_usb_mouse::hid::completion_matches(
-                event.control,
-                event.parameter,
-                self.device.slot_id,
-                endpoint,
-                pointer,
-            )
+        sunlight_usb_mouse::xhci_event::transfer_matches(
+            event.control,
+            event.parameter,
+            self.device.slot_id,
+            endpoint,
+            pointer,
+        )
     }
 
     fn pop_event(&mut self) -> Option<Trb> {
@@ -1156,8 +1277,8 @@ impl XhciMouse {
                     | (1 << 3),
             )
         };
-        if !self.device.receive_completion(event) {
-            self.other.receive_completion(event);
+        if !self.device.receive_completion(event) && !self.other.receive_completion(event) {
+            self.third.receive_completion(event);
         }
         Some(event)
     }
@@ -1267,7 +1388,11 @@ impl XhciMouse {
     fn wait_op_bits(&self, offset: usize, mask: u32, set: bool) -> Result<(), Error> {
         let mut spins = SPIN_LIMIT;
         while spins != 0 {
-            if (self.read_op32(offset) & mask != 0) == set {
+            let value = self.read_op32(offset);
+            if value == u32::MAX {
+                break;
+            }
+            if (value & mask != 0) == set {
                 return Ok(());
             }
             spins -= 1;
@@ -1294,19 +1419,21 @@ mod syscall {
         }
     }
 
-    pub fn xhci_info() -> Option<(u64, usize)> {
+    pub fn xhci_info() -> Option<(u64, usize, bool)> {
         let address: u64;
         let size: u64;
+        let direct: u64;
         unsafe {
             core::arch::asm!(
                 "syscall",
                 inlateout("rax") SYS_XHCI_INFO => address,
                 lateout("rdx") size,
+                lateout("r8") direct,
                 lateout("rcx") _, lateout("r11") _,
                 options(nostack)
             );
         }
-        (address != 0 && address != u64::MAX).then_some((address, size as usize))
+        (address != 0 && address != u64::MAX).then_some((address, size as usize, direct == 1))
     }
 
     pub fn map_mmio(physical: u64, size: usize) -> Option<*mut u8> {

@@ -3,11 +3,56 @@
 
 import json
 import pathlib
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
+
+
+def require_settled_shutdown(output):
+    def after(marker, position):
+        found = output.find(marker, position)
+        if found < 0:
+            raise RuntimeError(f"missing ordered shutdown evidence: {marker}")
+        return found + len(marker)
+
+    start = after("[TTY]  Shutdown requested from login screen", 0)
+    settled = after("[VFS-SHUTDOWN] service settlement complete", start)
+    leases = set()
+    for parent in (1, 2):
+        before = re.search(
+            rf"^\[VFS-SHUTDOWN\] before parent={parent} status=Active "
+            r"committed=Some\((\d+)\) active_lease=true\b",
+            output[start:settled], re.MULTILINE,
+        )
+        if before is None:
+            raise RuntimeError(f"parent {parent}: missing active lease at shutdown")
+        lease = before.group(1)
+        if lease in leases:
+            raise RuntimeError(f"parent {parent}: duplicate lease identity at shutdown")
+        leases.add(lease)
+        synced = after(f"[VFS-SHUTDOWN] synchronized lease={lease}\n", start + before.end())
+        released = after(f"[VFS-SHUTDOWN] released lease={lease}\n", synced)
+        if released > settled:
+            raise RuntimeError(f"parent {parent}: release followed service settlement")
+
+    confirmed = after("[VFS-SHUTDOWN] settlement confirmed before ACPI S5", settled)
+    if "[VFS-SHUTDOWN] pre-S5 descriptions=0 refs=0\n" not in output[settled:confirmed]:
+        raise RuntimeError("live filesystem descriptions or references before S5")
+    for parent in (1, 2):
+        if not re.search(
+            rf"^\[VFS-SHUTDOWN\] pre-S5 parent={parent} status=Vacant committed=None "
+            r"active_lease=false pending_blocks=0 transport_pending=false mapping_users=Some\(0\) "
+            r"flush_pending=false retained_data=0 unresolved=false\b",
+            output[settled:confirmed], re.MULTILINE,
+        ):
+            raise RuntimeError(f"parent {parent}: missing settled pre-S5 inventory")
+    acpi = after("[ACPI] Shutdown:", confirmed)
+    s5 = after("[ACPI] Writing S5 ", acpi)
+    if output.find("[ACPI] Writing S5 ") + len("[ACPI] Writing S5 ") != s5:
+        raise RuntimeError("an earlier ACPI S5 preceded confirmed settlement")
 
 
 def main():
@@ -79,10 +124,7 @@ def main():
                 guest.terminate()
                 guest.wait(timeout=10)
     output = serial.read_text(errors="replace")
-    for marker in ("[TTY]  Shutdown requested from login screen", "[SYSCALL] shutdown requested",
-                   "[ACPI] Shutdown:"):
-        if marker not in output:
-            raise RuntimeError(f"missing shutdown evidence: {marker}")
+    require_settled_shutdown(output)
     for name in ("boot", "other"):
         image = work / f"{name}.raw"
         with (work / f"{name}-fsck.log").open("wb") as log:

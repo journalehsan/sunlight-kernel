@@ -352,18 +352,8 @@ fn find_boot_interface(
     None
 }
 
-pub fn completion_matches(control: u32, parameter: u64, slot: u8, endpoint: u8, trb: u64) -> bool {
-    control >> 24 == u32::from(slot)
-        && (control >> 16) & 0x1f == u32::from(endpoint)
-        && parameter == trb
-}
-
-pub fn transfer_length(requested: usize, event_status: u32) -> Option<usize> {
-    requested.checked_sub((event_status & 0x00ff_ffff) as usize)
-}
-
 #[cfg(test)]
-mod completion_tests {
+mod binding_tests {
     use super::*;
 
     #[test]
@@ -400,16 +390,5 @@ mod completion_tests {
         config[69] = 2;
         assert_eq!(find_boot_mouse(&config), None);
         assert_eq!(find_boot_mouse(&config[..70]), None);
-    }
-
-    #[test]
-    fn completion_requires_current_slot_endpoint_and_trb() {
-        let control = (1 << 24) | (3 << 16);
-        assert!(completion_matches(control, 0x110, 1, 3, 0x110));
-        assert!(!completion_matches(control, 0x100, 1, 3, 0x110));
-        assert!(!completion_matches(control, 0x110, 2, 3, 0x110));
-        assert!(!completion_matches(control, 0x110, 1, 1, 0x110));
-        assert_eq!(transfer_length(4, (13 << 24) | 1), Some(3));
-        assert_eq!(transfer_length(4, (13 << 24) | 5), None);
     }
 }

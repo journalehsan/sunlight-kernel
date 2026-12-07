@@ -1489,6 +1489,17 @@ fn mediate_nameserver_register(
     {
         return Err(IpcError::InvalidCapability);
     }
+    if msg.words[0] == name_hash(sunlight_ipc::usb_storage::ENDPOINT)
+        && (!crate::usb_storage::DIRECT_REQUESTED
+            || !sched.processes.iter().any(|process| {
+                process.pid == caller_pid
+                    && process.uid == 0
+                    && process.service_identity == sunlight_ipc::service_identity::USB_MOUSE
+                    && !process.is_exiting()
+            }))
+    {
+        return Err(IpcError::InvalidCapability);
+    }
     if msg.words[0] == name_hash("sunlightd") {
         let process = sched
             .processes
@@ -1563,6 +1574,13 @@ fn mediate_nameserver_lookup(
             Err(IpcError::InvalidCapability)
         };
     }
+    if msg.words[0] == name_hash(sunlight_ipc::usb_storage::ENDPOINT)
+        && crate::usb_storage::DIRECT_REQUESTED
+    {
+        // Discovery yields a SEND token only. The driver authenticates the
+        // live account and process incarnation on every operation.
+        return Ok(());
+    }
     let Some(mask) = process.service_lookup_restrictions else {
         return Ok(());
     };
@@ -1591,6 +1609,7 @@ pub(crate) fn registration_authorized(
 
 fn registration_identity_matches(process_name: &str, registered_name: u64) -> bool {
     let expected_process = match registered_name {
+        name if name == name_hash(sunlight_ipc::usb_storage::ENDPOINT) => "sunlight-usb-mouse",
         name if name == name_hash("display_server") => "sunlight-display",
         name if name == name_hash("mouse_driver") => "sunlight-mouse",
         name if name == name_hash("time") => "timer_server",

@@ -305,6 +305,7 @@ edition = "2021"
 usb_mouse_debug = []
 
 [dependencies]
+sunlight-block = { path = "../../sunlight-block" }
 sunlight-ipc = { path = "../../ipc" }
 
 [[bin]]

@@ -31,6 +31,8 @@ const PORT_STRIDE: usize = 0x10;
 
 const CMD_RUN_STOP: u32 = 1 << 0;
 const CMD_HCRST: u32 = 1 << 1;
+const CMD_INTE: u32 = 1 << 2;
+const CMD_HSEE: u32 = 1 << 3;
 const STS_HCH: u32 = 1 << 0;
 const STS_CNR: u32 = 1 << 11;
 
@@ -247,14 +249,23 @@ impl Controller {
     }
 
     fn reset_controller(&mut self) -> Result<(), Error> {
-        let command = self.read_op32(USBCMD) & !CMD_RUN_STOP;
+        // A previous reset may still be in progress. Operational writes must
+        // wait until the controller is ready.
+        self.wait_op_bits(USBCMD, CMD_HCRST, false)?;
+        self.wait_op_bits(USBSTS, STS_CNR, false)?;
+        let command = self.read_op32(USBCMD);
+        if command == u32::MAX {
+            return Err(Error::Offline);
+        }
+        let command = command & !(CMD_RUN_STOP | CMD_INTE | CMD_HSEE);
         // USBCMD.R/S: halt the controller before changing ring registers.
         self.write_op32(USBCMD, command);
         self.wait_op_bits(USBSTS, STS_HCH, true)?;
         // USBCMD.HCRST: restore the host controller to its reset state.
         self.write_op32(USBCMD, command | CMD_HCRST);
         self.wait_op_bits(USBCMD, CMD_HCRST, false)?;
-        self.wait_op_bits(USBSTS, STS_CNR, false)
+        self.wait_op_bits(USBSTS, STS_CNR, false)?;
+        self.wait_op_bits(USBSTS, STS_HCH, true)
     }
 
     fn setup_rings(&mut self, hcsparams1: u32) -> Result<(), Error> {
@@ -722,7 +733,11 @@ impl Controller {
     fn wait_op_bits(&self, offset: usize, mask: u32, set: bool) -> Result<(), Error> {
         let deadline = Deadline::new();
         while !deadline.expired() {
-            if (self.read_op32(offset) & mask != 0) == set {
+            let value = self.read_op32(offset);
+            if value == u32::MAX {
+                return Err(Error::Offline);
+            }
+            if (value & mask != 0) == set {
                 return Ok(());
             }
             core::hint::spin_loop();
@@ -734,18 +749,18 @@ impl Controller {
 fn endpoint_id(address: u8) -> u8 {
     (address & 15) * 2 + (address >> 7)
 }
-struct Deadline {
+pub(crate) struct Deadline {
     start: u64,
     budget: u64,
 }
 impl Deadline {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             start: unsafe { core::arch::x86_64::_rdtsc() },
             budget: crate::arch::x86_64::interrupts::tsc_hz().saturating_mul(2),
         }
     }
-    fn expired(&self) -> bool {
+    pub(crate) fn expired(&self) -> bool {
         self.budget == 0
             || unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(self.start) >= self.budget
     }

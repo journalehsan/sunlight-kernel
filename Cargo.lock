@@ -3522,6 +3522,7 @@ dependencies = [
 name = "sunlight-usb-mouse"
 version = "0.2.10151-alpha.2"
 dependencies = [
+ "sunlight-block",
  "sunlight-ipc",
 ]
 

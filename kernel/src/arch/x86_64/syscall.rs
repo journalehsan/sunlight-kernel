@@ -1363,6 +1363,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         128 => sys_svga_update(frame),
         129 => sys_svga_set_mode(frame),
         130 => sys_xhci_info(frame),
+        192 if !linux_compat => sys_usb_storage_client(frame),
         131 => sys_map_mmio(frame),
         132 => sys_dma_alloc(frame),
         147 => sys_hda_info(frame),
@@ -15200,8 +15201,90 @@ fn current_device_grant() -> Option<DeviceGrant> {
     }
 }
 
-fn current_process_is_usb_mouse_driver() -> bool {
-    matches!(current_device_grant(), Some(DeviceGrant::UsbMouse))
+use crate::usb_direct_grant::{Grant as DirectUsbGrant, Owner as UsbOwner};
+
+// Generation 1 is the only generation. Retain the record and DMA references
+// for the entire boot even if the owner exits or replaces its address space.
+static DIRECT_USB_GRANT: spin::Mutex<Option<DirectUsbGrant>> = spin::Mutex::new(None);
+
+fn authenticated_usb_owner() -> Option<UsbOwner> {
+    let scheduler = crate::sched::SCHEDULER.lock();
+    let process = scheduler.current_process();
+    (process.uid == 0
+        && process.service_identity == ::sunlight_ipc::service_identity::USB_MOUSE)
+        .then(|| UsbOwner {
+            pid: process.pid,
+            incarnation: process.foreground.incarnation,
+            address_space: process.address_space.identity().generation,
+        })
+}
+
+/// Authenticate the current call, or revalidate a previously captured client.
+fn sys_usb_storage_client(frame: &mut SyscallFrame) -> u64 {
+    if frame.rdi == u64::MAX {
+        let owner = {
+            let scheduler = crate::sched::SCHEDULER.lock();
+            let caps = crate::capability::CAP_BROKER.lock();
+            let Ok((_, pid)) = caps.token_owner(CapabilityToken(frame.rsi), CapabilityRights::SEND) else {
+                return 0;
+            };
+            let Some(service) = scheduler.processes.iter().find(|p| p.pid == pid && !p.is_exiting()) else {
+                return 0;
+            };
+            UsbOwner {
+                pid,
+                incarnation: service.foreground.incarnation,
+                address_space: service.address_space.identity().generation,
+            }
+        };
+        return u64::from(DIRECT_USB_GRANT.lock().as_ref().is_some_and(|grant| grant.belongs_to(owner)));
+    }
+    let Some(owner) = authenticated_usb_owner() else {
+        return 0;
+    };
+    if !DIRECT_USB_GRANT.lock().as_ref().is_some_and(|grant| grant.belongs_to(owner)) {
+        return 0;
+    }
+    let scheduler = crate::sched::SCHEDULER.lock();
+    let service = scheduler.current_process();
+    if service.pid != owner.pid
+        || service.foreground.incarnation != owner.incarnation
+        || service.address_space.identity().generation != owner.address_space
+    {
+        return 0;
+    }
+    if frame.rdi == ::sunlight_ipc::usb_storage::OWNER_CPU_SAMPLE {
+        return scheduler.current_process_index()
+            .map_or(u64::MAX, |index| scheduler.effective_runtime_at(index, now_ns()));
+    }
+    let reply = service.ipc_reply_target;
+    let pid = if frame.rdi == 0 {
+        let Some(reply) = reply else { return 0 };
+        reply.call.pid
+    } else {
+        frame.rdi as usize
+    };
+    let Some(client) = scheduler.processes.iter().find(|p| p.pid == pid && !p.is_exiting()) else {
+        return 0;
+    };
+    let incarnation = client.foreground.incarnation;
+    let address_space = client.address_space.identity().generation;
+    if client.uid != 0 || !client.account_membership.is_some_and(|session| {
+        crate::capability::CAP_BROKER.lock()
+            .session_allocation_live(session, crate::timekeeping::global_ticks())
+    }) {
+        return 0;
+    }
+    if frame.rdi == 0 {
+        if !crate::ipc::reply_target_matches_pending_request(pid, incarnation, client.pending_call, reply) {
+            return 0;
+        }
+    } else if frame.rsi != incarnation || frame.rdx != address_space {
+        return 0;
+    }
+    frame.r8 = incarnation;
+    frame.r9 = address_space;
+    pid as u64
 }
 
 /// Locate one PCI xHCI controller and return its BAR0 physical range.
@@ -15210,7 +15293,27 @@ fn current_process_is_usb_mouse_driver() -> bool {
 /// the resource assigned to class 0c:03, programming interface 30. BAR sizing
 /// is performed before bus mastering is enabled and then cached for map_mmio.
 fn sys_xhci_info(frame: &mut SyscallFrame) -> u64 {
-    if !current_process_is_usb_mouse_driver() {
+    let owner = authenticated_usb_owner();
+    frame.r8 = 0;
+    if crate::usb_storage::DIRECT_REQUESTED {
+        let physical = crate::usb_storage::DIRECT_BAR.load(core::sync::atomic::Ordering::Acquire);
+        if physical == 0 {
+            return if owner.is_some() { 0 } else { u64::MAX };
+        }
+        let size = crate::usb_storage::DIRECT_BAR_SIZE;
+        if !DirectUsbGrant::claim(&mut DIRECT_USB_GRANT.lock(), owner, physical, size) {
+            return u64::MAX;
+        }
+        let owner = owner.expect("direct claim requires authenticated owner");
+        frame.r8 = 1;
+        frame.rdx = size;
+        crate::serial_println!(
+            "[USB-DIRECT] claim PCI 00:04.0 pid={} incarnation={} vm={} generation=1 bar={physical:#x} size={size:#x} irq=poll",
+            owner.pid, owner.incarnation, owner.address_space
+        );
+        return physical;
+    }
+    if owner.is_none() {
         return u64::MAX;
     }
     use sunlight_virtio::pci::{pci_read32, pci_write32};
@@ -15269,9 +15372,6 @@ fn sys_xhci_info(frame: &mut SyscallFrame) -> u64 {
                 if is_64_bit {
                     unsafe { pci_write32(bus, slot, function, 0x14, bar_high) };
                 }
-                // Enable PCI memory decoding and DMA after restoring BAR0.
-                unsafe { pci_write32(bus, slot, function, 0x04, (command | 0x6) as u32) };
-
                 let physical = ((bar_high as u64) << 32) | (bar_low as u64 & !0xf);
                 let mask = if is_64_bit {
                     ((mask_high as u64) << 32) | (mask_low as u64 & !0xf)
@@ -15283,6 +15383,7 @@ fn sys_xhci_info(frame: &mut SyscallFrame) -> u64 {
                 if size < 4096 || size > USB_MOUSE_MAX_BAR_SIZE || !size.is_power_of_two() {
                     return u64::MAX;
                 }
+                unsafe { pci_write32(bus, slot, function, 4, u32::from(command | 6)) };
                 crate::input_diag::record(::sunlight_ipc::input_diag::Source::Usb, format_args!(
                     "[USB-HW] Ring 3 grant PCI {bus:02x}:{slot:02x}.{function} bar={physical:#x} size={size:#x}"
                 ));
@@ -15302,13 +15403,28 @@ fn sys_map_mmio(frame: &mut SyscallFrame) -> u64 {
     let Some(grant) = current_device_grant() else {
         return u64::MAX;
     };
+    if matches!(grant, DeviceGrant::UsbMouse) && authenticated_usb_owner().is_none() {
+        return u64::MAX;
+    }
     let (physical, size, vaddr, backing) = match grant {
-        DeviceGrant::UsbMouse => (
-            XHCI_BAR_PHYS.load(core::sync::atomic::Ordering::Acquire),
-            XHCI_BAR_SIZE.load(core::sync::atomic::Ordering::Acquire),
-            USB_MOUSE_MMIO_VADDR,
-            0x5848_4349u64,
-        ),
+        DeviceGrant::UsbMouse => {
+            let Some(owner) = authenticated_usb_owner() else {
+                return u64::MAX;
+            };
+            let (physical, size) = if crate::usb_storage::DIRECT_REQUESTED {
+                let direct = DIRECT_USB_GRANT.lock();
+                if !direct.as_ref().is_some_and(|grant| grant.permits_mmio(owner, frame.rdi, frame.rsi)) {
+                    return u64::MAX;
+                }
+                (frame.rdi, frame.rsi)
+            } else {
+                (
+                    XHCI_BAR_PHYS.load(core::sync::atomic::Ordering::Acquire),
+                    XHCI_BAR_SIZE.load(core::sync::atomic::Ordering::Acquire),
+                )
+            };
+            (physical, size, USB_MOUSE_MMIO_VADDR, 0x5848_4349u64)
+        }
         DeviceGrant::Audiod => (
             HDA_BAR_PHYS.load(core::sync::atomic::Ordering::Acquire),
             HDA_BAR_SIZE.load(core::sync::atomic::Ordering::Acquire),
@@ -15338,6 +15454,23 @@ fn sys_dma_alloc(frame: &mut SyscallFrame) -> u64 {
     let Some(grant) = current_device_grant() else {
         return u64::MAX;
     };
+    let mut direct = DIRECT_USB_GRANT.lock();
+    let usb = matches!(grant, DeviceGrant::UsbMouse);
+    let owner = if usb {
+        let Some(owner) = authenticated_usb_owner() else { return u64::MAX };
+        Some(owner)
+    } else {
+        None
+    };
+    let mut retained = if usb && crate::usb_storage::DIRECT_REQUESTED {
+        let Some(grant) = direct.as_mut() else { return u64::MAX };
+        if !owner.is_some_and(|owner| grant.permits_dma(owner)) {
+            return u64::MAX;
+        }
+        Some(grant)
+    } else {
+        None
+    };
     let (page_limit, vaddr) = match grant {
         DeviceGrant::UsbMouse => (USB_MOUSE_MAX_DMA_PAGES, USB_MOUSE_DMA_VADDR),
         DeviceGrant::Audiod => (AUDIOD_MAX_DMA_PAGES, AUDIOD_DMA_VADDR),
@@ -15355,6 +15488,17 @@ fn sys_dma_alloc(frame: &mut SyscallFrame) -> u64 {
         };
         (pid, physical.as_u64())
     };
+    let frames: [PhysAddr; USB_MOUSE_MAX_DMA_PAGES] =
+        core::array::from_fn(|index| PhysAddr::new(physical + index as u64 * 4096));
+    if retained.is_some() {
+        let mut pmm = crate::PMM.lock();
+        if !pmm.retain_backing_frames(pid as u32, &frames[..page_count]) {
+            for frame in &frames[..page_count] {
+                pmm.free_frame(*frame);
+            }
+            return u64::MAX;
+        }
+    }
     let result = map_usb_mouse_pages(
         vaddr,
         physical,
@@ -15365,10 +15509,17 @@ fn sys_dma_alloc(frame: &mut SyscallFrame) -> u64 {
     );
     if result == u64::MAX {
         let mut pmm = crate::PMM.lock();
+        if retained.is_some() {
+            pmm.release_backing_frames(&frames[..page_count]);
+        }
         for index in 0..page_count {
             pmm.free_frame(PhysAddr::new(physical + index as u64 * 4096));
         }
         return result;
+    }
+    if let Some(grant) = retained.as_mut() {
+        grant.record_dma(physical, page_count);
+        crate::serial_println!("[USB-DIRECT] DMA generation=1 base={physical:#x} pages={page_count} retained");
     }
     frame.rdx = physical;
     result

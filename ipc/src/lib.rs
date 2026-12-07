@@ -235,6 +235,7 @@ pub enum SunlightSyscall {
     /// Send one descriptor plus a bounded payload on an accepted native stream.
     /// rdi=stream fd, rsi=descriptor to send, rdx=payload, r10=payload length.
     NativeUnixSendFd = 188,
+    UsbStorageClient = 192,
     /// Anonymous keymap backing for the authenticated Wayland service.
     NativeMemfdResize = 1063,
     NativeMemfdCreate = 1064,
@@ -7266,3 +7267,5 @@ pub fn foreground_session_counts(session: u64, generation: u64) -> u64 {
 
 #[cfg(feature = "experimental-fastlane-authority")]
 pub mod fastlane_authority;
+
+pub mod usb_storage;

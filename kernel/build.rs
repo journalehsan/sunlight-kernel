@@ -14,6 +14,10 @@ struct EmbeddedBinary<'a> {
 fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RUNTIME");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_DIAG_LBA");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_DIAG_BLOCKS");
+    println!("cargo:rerun-if-changed=../sunlight-block/src/usb_msc.rs");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT18_CENSUS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT27");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_QT27_CASE");
@@ -1511,7 +1515,7 @@ fn main() {
         if matches!(
             bin.output,
             "sunlight-display" | "sunlight-sessiond" | "wayland"
-                | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlight-tty-server" | "deviced"
+                | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlightctl" | "sunlight-tty-server" | "deviced"
         ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
             build_package(workspace_root, &scratch_target_dir, &release_dir, bin);

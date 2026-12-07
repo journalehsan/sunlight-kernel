@@ -3,6 +3,7 @@
 #![no_std]
 #![no_main]
 
+mod storage_ipc;
 mod usb_mouse;
 
 use sunlight_ipc::{
@@ -150,6 +151,7 @@ pub extern "C" fn _start() -> ! {
     // The xHCI driver currently exposes polling, not an IRQ wait endpoint.
     // Use the existing receive deadline to park between empty polls (100 Hz),
     // matching the HID cadence without burning a core on immediate yields.
+    let mut storage = storage_ipc::Server::register();
     let poll_wait = sunlight_ipc::endpoint_create();
     let mut previous = 0;
     let mut pending_buttons = None;
@@ -215,6 +217,10 @@ pub extern "C" fn _start() -> ! {
                 }
             }
         }
+        if let Some(server) = &mut storage {
+            server.receive(0);
+            server.run_next();
+        }
         match usb_mouse::poll(keyboard.has_room()) {
             usb_mouse::Poll::Attached => {
                 register_with_deviced(DriverState::Ready);
@@ -251,7 +257,11 @@ pub extern "C" fn _start() -> ! {
                 keyboard.push(Snapshot::new(generation, true, keys));
             }
             usb_mouse::Poll::Idle => {
-                let _ = sunlight_ipc::ipc_recv_timeout(poll_wait, 10);
+                if let Some(server) = &mut storage {
+                    server.idle_wait();
+                } else {
+                    let _ = sunlight_ipc::ipc_recv_timeout(poll_wait, 10);
+                }
             }
         }
     }

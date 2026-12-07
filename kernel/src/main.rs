@@ -783,7 +783,7 @@ pub extern "C" fn _start() -> ! {
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     init_boot_block(hhdm_offset);
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
-    usb_storage::init(&mut vmm, hhdm_offset.as_u64());
+    usb_storage::init(&mut vmm, hhdm_offset.as_u64(), false);
 
     // 5.5. Bootstrap resource inventory
     #[cfg(feature = "boot_resources")]
@@ -801,7 +801,19 @@ pub extern "C" fn _start() -> ! {
     #[cfg(feature = "vfs_c2i1_candidate")]
     {
         persistent_boot_mount::configure(boot_seed);
-        usb_storage::init(&mut vmm, hhdm_offset.as_u64());
+        let direct_boot = usb_storage::DIRECT_REQUESTED && {
+            let mut buffer = [0; sunlight_fs::fstab::MAX_FSTAB_BYTES];
+            sunlight_fs::parse_boot_fstab(boot_seed, &mut buffer).is_ok_and(|table| {
+                table.into_iter().flatten().all(|entry| {
+                    matches!(
+                        (entry.device, entry.mountpoint, entry.fs_type, entry.options),
+                        ("/dev/sda1", "/boot", "bootfs", "defaults")
+                            | ("/dev/ram0", "/", "tmpfs", "defaults")
+                    )
+                })
+            })
+        };
+        usb_storage::init(&mut vmm, hhdm_offset.as_u64(), direct_boot);
     }
     #[cfg(feature = "vfs_c2i1_candidate")]
     init_boot_block(hhdm_offset);
@@ -2567,6 +2579,7 @@ fn init_boot_block(hhdm_offset: VirtAddr) {
 mod storage;
 #[cfg(feature = "vfs_c2i1_candidate")]
 mod persistent_boot_mount;
+mod usb_direct_grant;
 mod usb_xhci;
 mod usb_storage;
 mod input_diag;

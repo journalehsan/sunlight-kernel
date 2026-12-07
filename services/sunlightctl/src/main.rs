@@ -52,6 +52,8 @@ macro_rules! println {
     }};
 }
 
+mod usb_storage;
+
 // ── IPC opcodes (must match sunlightd/src/ipc.rs) ────────────────────────────
 const OP_START: u64 = 1;
 const OP_STOP: u64 = 2;
@@ -489,6 +491,7 @@ fn print_usage() {
     println!("Usage: sunlightctl <command> [options]");
     println!("Commands:");
     println!("  list                       List all managed services");
+    println!("  usb <command>              Read-only USB storage diagnostics");
     println!("  status <service>           Show detailed service status");
     println!("  start <service>            Start a service (even if disabled)");
     println!("  stop <service>             Stop a running service (bounded wait)");
@@ -558,6 +561,10 @@ pub extern "C" fn _start(argc: u64, argv: *const *const u8) -> ! {
     if cmd == "--help" || cmd == "-h" || cmd == "help" || cmd.is_empty() {
         print_usage();
         sunlight_libc::exit(0);
+    }
+
+    if cmd == "usb" {
+        sunlight_libc::exit(usb_storage::run(&args[2..]));
     }
 
     let cap = nameserver_lookup("sunlightd");

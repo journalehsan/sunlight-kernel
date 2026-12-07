@@ -129,3 +129,18 @@ bootstrap init image to sealed publication through the authenticated file
 channel. Ring 3 selects the release resource and verifies the staged inode
 against its pinned digest. The kernel authenticates the bootstrap caller,
 descriptor authority and completion. VM generation retention remains open.
+
+[HW-USB-06](../drivers/hw-usb-06-qualification.md) adds an opt-in initial
+controller grant for the Q35 qualification topology. Ring 0 checks boot
+dependencies and initial PCI/controller state, excludes the incumbent probe,
+authenticates the embedded controller process, and retains the grant's DMA
+frames. The Ring 3 owner configures slots and endpoints and runs HID and
+read-only Mass Storage over the same event ring. The incumbent Ring 0 storage
+path still supplies boot configurations that depend on it.
+
+[HW-USB-07](../drivers/hw-usb-07-qualification.md) adds an opt-in read-only
+diagnostic IPC endpoint to the direct Ring 3 USB owner. Ring 0 authenticates
+the current IPC caller and its live account session against the original
+controller grant. Ring 3 owns per-client device capabilities, BOT requests,
+result buffering, data copying and media generations. The endpoint supplies
+no VFS block registration path.

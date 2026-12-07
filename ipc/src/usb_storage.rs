@@ -1,0 +1,102 @@
+//! Native copied, read-only USB diagnostic protocol. All replies are call scoped.
+use crate::{raw_syscall, CapabilityToken, SunlightSyscall};
+
+pub const ENDPOINT: &str = "usbblk";
+pub const MAX_BYTES: usize = 4096;
+pub const CHUNK_BYTES: usize = 32;
+
+#[doc(hidden)]
+pub const OWNER_CPU_SAMPLE: u64 = u64::MAX - 1;
+
+/// CPU time charged to the current authenticated controller owner.
+pub fn owner_cpu_sample() -> Option<u64> {
+    let (ticks, _) = unsafe {
+        raw_syscall(
+            SunlightSyscall::UsbStorageClient,
+            OWNER_CPU_SAMPLE,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
+    };
+    (ticks != 0 && ticks != u64::MAX).then_some(ticks)
+}
+
+// Request words (all reserved words and capability slots must be absent).
+pub const LIST: u64 = 1; // index, returns grant, port/USB ID, blocks, block size
+pub const INFO: u64 = 2; // grant, same geometry reply
+pub const READ: u64 = 3; // grant, LBA, count, returns request ID
+pub const STATUS: u64 = 4; // request ID, returns byte count, duration in ms
+pub const CHUNK: u64 = 5; // request ID, byte offset aligned to CHUNK_BYTES
+pub const CANCEL: u64 = 6; // request ID, suppresses further delivery
+pub const RELEASE: u64 = 7; // request ID, drops a completed result
+
+pub const OK: u64 = 0;
+pub const DENIED: u64 = 1;
+pub const INVALID: u64 = 2;
+pub const OFFLINE: u64 = 3;
+pub const STALE: u64 = 4;
+pub const BUSY: u64 = 5;
+pub const PENDING: u64 = 6;
+pub const CANCELLED: u64 = 7;
+pub const TIMEOUT: u64 = 8;
+pub const TRANSPORT: u64 = 9;
+pub const SCSI: u64 = 10; // word 2 holds packed sense or zero
+pub const FENCED: u64 = 11;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Client {
+    pid: u64,
+    incarnation: u64,
+    address_space: u64,
+}
+
+impl Client {
+    pub fn current_call() -> Option<Self> {
+        Self::query(0, 0, 0)
+    }
+
+    pub fn is_live(self) -> bool {
+        Self::query(self.pid, self.incarnation, self.address_space) == Some(self)
+    }
+
+    fn query(pid: u64, incarnation: u64, address_space: u64) -> Option<Self> {
+        let (pid, reply) = unsafe {
+            raw_syscall(
+                SunlightSyscall::UsbStorageClient,
+                pid,
+                incarnation,
+                address_space,
+                0,
+                0,
+                0,
+                0,
+            )
+        };
+        (pid != 0 && pid != u64::MAX).then_some(Self {
+            pid,
+            incarnation: reply.words[0],
+            address_space: reply.words[1],
+        })
+    }
+}
+
+/// Authenticate the endpoint returned by discovery against the live grant.
+pub fn endpoint_is_owner(endpoint: CapabilityToken) -> bool {
+    let (result, _) = unsafe {
+        raw_syscall(
+            SunlightSyscall::UsbStorageClient,
+            u64::MAX,
+            endpoint.0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
+    };
+    result == 1
+}

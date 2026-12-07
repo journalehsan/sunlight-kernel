@@ -51,7 +51,7 @@ pub struct Interface {
     pub output: Endpoint,
 }
 /// Initial profile: one interface, alternate 0, USB2 high speed, two bulk pipes.
-/// Requiring a dedicated device/controller avoids competing ring owners.
+/// The controller transport owns the complete device and both endpoint rings.
 pub fn interface(data: &[u8]) -> Result<Interface, Error> {
     if data.len() < 9
         || data[0] != 9
@@ -227,6 +227,167 @@ impl<T: Transport> Bot<T> {
     }
 }
 
+fn probe_scsi<T: Transport>(bot: &mut Bot<T>) -> Result<(), Error> {
+    let mut inquiry = [0; 36];
+    scsi(bot, &[0x12, 0, 0, 0, 36, 0], true, &mut inquiry)?;
+    if inquiry[0] != 0 {
+        return Err(Error::Unsupported);
+    }
+    // Initial unit attention is consumed only before identities/geometry exist.
+    let mut ready = false;
+    for _ in 0..3 {
+        match scsi(bot, &[0; 6], false, &mut []) {
+            Ok(()) => {
+                ready = true;
+                break;
+            }
+            Err(Error::Sense(s)) if s.key == 6 || (s.key == 2 && s.asc == 4) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    if !ready {
+        return Err(Error::Offline);
+    }
+    Ok(())
+}
+
+fn scsi<T: Transport>(
+    bot: &mut Bot<T>,
+    cdb: &[u8],
+    input: bool,
+    data: &mut [u8],
+) -> Result<(), Error> {
+    match bot.command(cdb, input, data) {
+        Err(Error::Failed) => {
+            let mut bytes = [0; 18];
+            bot.command(&[3, 0, 0, 0, 18, 0], true, &mut bytes)?;
+            Err(Error::Sense(Sense::parse(&bytes)?))
+        }
+        result => result,
+    }
+}
+
+/// Diagnostic-only direct-access device. No write CDB or block registration.
+pub struct ReadOnlyDisk<T> {
+    bot: Bot<T>,
+    blocks: u64,
+    block_size: u32,
+}
+
+/// Per-connection BOT and geometry state, retained between transport borrows.
+pub struct ReadOnlyState {
+    blocks: u64,
+    block_size: u32,
+    next_tag: u32,
+    usable: bool,
+}
+
+impl ReadOnlyState {
+    pub fn geometry(&self) -> (u64, u32) {
+        (self.blocks, self.block_size)
+    }
+
+    pub fn attach<T: Transport>(self, transport: T) -> ReadOnlyDisk<T> {
+        ReadOnlyDisk {
+            bot: Bot {
+                transport,
+                next_tag: self.next_tag,
+                usable: self.usable,
+            },
+            blocks: self.blocks,
+            block_size: self.block_size,
+        }
+    }
+}
+
+impl<T: Transport> ReadOnlyDisk<T> {
+    pub fn initialize(transport: T) -> Result<Self, Error> {
+        let mut bot = Bot::new(transport);
+        probe_scsi(&mut bot)?;
+        let mut capacity = [0; 8];
+        scsi(
+            &mut bot,
+            &[0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            true,
+            &mut capacity,
+        )?;
+        let (last, block_size) = if capacity[..4] == [0xff; 4] {
+            let mut cdb = [0; 16];
+            cdb[0] = 0x9e;
+            cdb[1] = 0x10;
+            cdb[13] = 32;
+            let mut extended = [0; 32];
+            scsi(&mut bot, &cdb, true, &mut extended)?;
+            if extended[12] & 1 != 0 {
+                return Err(Error::Unsupported);
+            }
+            (
+                u64::from_be_bytes(extended[..8].try_into().unwrap()),
+                u32::from_be_bytes(extended[8..12].try_into().unwrap()),
+            )
+        } else {
+            (
+                u64::from(u32::from_be_bytes(capacity[..4].try_into().unwrap())),
+                u32::from_be_bytes(capacity[4..].try_into().unwrap()),
+            )
+        };
+        if !matches!(block_size, 512 | 1024 | 2048 | 4096) {
+            return Err(Error::SectorSize(block_size));
+        }
+        let blocks = last.checked_add(1).ok_or(Error::Status)?;
+        blocks
+            .checked_mul(u64::from(block_size))
+            .ok_or(Error::Status)?;
+        Ok(Self {
+            bot,
+            blocks,
+            block_size,
+        })
+    }
+
+    pub fn geometry(&self) -> (u64, u32) {
+        (self.blocks, self.block_size)
+    }
+
+    pub fn into_state(self) -> ReadOnlyState {
+        ReadOnlyState {
+            blocks: self.blocks,
+            block_size: self.block_size,
+            next_tag: self.bot.next_tag,
+            usable: self.bot.usable,
+        }
+    }
+
+    /// The caller can read at most one controller bounce buffer per command.
+    pub fn read(&mut self, lba: u64, bytes: &mut [u8]) -> Result<(), Error> {
+        let size = self.block_size as usize;
+        if bytes.is_empty() || bytes.len() > 4096 || bytes.len() % size != 0 {
+            return Err(Error::Unsupported);
+        }
+        let blocks = (bytes.len() / size) as u16;
+        let end = lba
+            .checked_add(u64::from(blocks))
+            .ok_or(Error::Unsupported)?;
+        if end > self.blocks {
+            return Err(Error::Unsupported);
+        }
+        scsi(&mut self.bot, &[0; 6], false, &mut [])?;
+        if end - 1 <= u64::from(u32::MAX) {
+            let mut cdb = [0; 10];
+            cdb[0] = 0x28;
+            cdb[2..6].copy_from_slice(&(lba as u32).to_be_bytes());
+            cdb[7..9].copy_from_slice(&blocks.to_be_bytes());
+            scsi(&mut self.bot, &cdb, true, bytes)
+        } else {
+            let mut cdb = [0; 16];
+            cdb[0] = 0x88;
+            cdb[2..10].copy_from_slice(&lba.to_be_bytes());
+            cdb[10..14].copy_from_slice(&u32::from(blocks).to_be_bytes());
+            scsi(&mut self.bot, &cdb, true, bytes)
+        }
+    }
+}
+
 pub struct Disk<T> {
     bot: Bot<T>,
     blocks: u64,
@@ -241,26 +402,7 @@ impl<T: Transport> Disk<T> {
             online: true,
             incarnation: crate::contract::new_incarnation().ok_or(Error::Offline)?,
         };
-        let mut inquiry = [0; 36];
-        disk.scsi(&[0x12, 0, 0, 0, 36, 0], true, &mut inquiry)?;
-        if inquiry[0] != 0 {
-            return Err(Error::Unsupported);
-        }
-        // Initial unit attention is consumed only before identities/geometry exist.
-        let mut ready = false;
-        for _ in 0..3 {
-            match disk.scsi(&[0; 6], false, &mut []) {
-                Ok(()) => {
-                    ready = true;
-                    break;
-                }
-                Err(Error::Sense(s)) if s.key == 6 || (s.key == 2 && s.asc == 4) => {}
-                Err(e) => return Err(e),
-            }
-        }
-        if !ready {
-            return Err(Error::Offline);
-        }
+        probe_scsi(&mut disk.bot)?;
         let mut capacity = [0; 8];
         disk.scsi(&[0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0], true, &mut capacity)?;
         let sector_size = u32::from_be_bytes(capacity[4..8].try_into().unwrap());
@@ -284,14 +426,7 @@ impl<T: Transport> Disk<T> {
     }
 
     fn scsi(&mut self, cdb: &[u8], input: bool, data: &mut [u8]) -> Result<(), Error> {
-        match self.bot.command(cdb, input, data) {
-            Err(Error::Failed) => {
-                let mut bytes = [0; 18];
-                self.bot.command(&[3, 0, 0, 0, 18, 0], true, &mut bytes)?;
-                Err(Error::Sense(Sense::parse(&bytes)?))
-            }
-            result => result,
-        }
+        scsi(&mut self.bot, cdb, input, data)
     }
     fn ready(&mut self) -> Result<(), BlockError> {
         if !self.online {
@@ -504,6 +639,45 @@ mod tests {
             reply(0x25, &[0, 0, 0, 31, 0, 0, 2, 0], 0),
         ]
     }
+    #[test]
+    fn read_only_extended_capacity_and_read_crossing_32_bit_boundary() {
+        let mut replies = startup();
+        replies[2].data[..4].fill(0xff);
+        let last = u64::from(u32::MAX) + 10;
+        let mut capacity = [0; 32];
+        capacity[..8].copy_from_slice(&last.to_be_bytes());
+        capacity[8..12].copy_from_slice(&512u32.to_be_bytes());
+        replies.extend([
+            reply(0x9e, &capacity, 0),
+            reply(0, &[], 0),
+            reply(0x88, &[19; 1024], 0),
+        ]);
+        let mut disk = ReadOnlyDisk::initialize(Fake::new(replies)).unwrap();
+        assert_eq!(disk.geometry(), (last + 1, 512));
+        let mut data = [0; 1024];
+        disk.read(u64::from(u32::MAX), &mut data).unwrap();
+        assert_eq!(data, [19; 1024]);
+        for invalid in [last, u64::MAX] {
+            assert_eq!(disk.read(invalid, &mut data), Err(Error::Unsupported));
+        }
+        assert_eq!(disk.read(0, &mut data[..513]), Err(Error::Unsupported));
+        assert!(disk.bot.transport.replies.is_empty());
+    }
+
+    #[test]
+    fn read_only_rejects_capacity_which_overflows_bytes() {
+        let mut replies = startup();
+        replies[2].data[..4].fill(0xff);
+        let mut capacity = [0; 32];
+        capacity[..8].copy_from_slice(&(u64::MAX / 512).to_be_bytes());
+        capacity[8..12].copy_from_slice(&512u32.to_be_bytes());
+        replies.push(reply(0x9e, &capacity, 0));
+        assert!(matches!(
+            ReadOnlyDisk::initialize(Fake::new(replies)),
+            Err(Error::Status)
+        ));
+    }
+
     #[test]
     fn command_wrapper_wire_format_and_bounds() {
         let b = cbw(0x12345678, 512, true, &[0x28; 10]).unwrap();
