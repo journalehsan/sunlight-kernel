@@ -144,3 +144,9 @@ the current IPC caller and its live account session against the original
 controller grant. Ring 3 owns per-client device capabilities, BOT requests,
 result buffering, data copying and media generations. The endpoint supplies
 no VFS block registration path.
+
+[HW-USB-09B](../drivers/hw-usb-09b-qualification.md) moves issuance for this
+endpoint to the existing Ring 3 storage manager. The kernel authenticates
+the pending client-to-provider-to-manager call chain. The manager owns the
+bounded grant table; the provider enforces the resulting scope, retains
+completed requests, and continues to own controller and DMA state.

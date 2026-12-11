@@ -268,6 +268,7 @@ fn prepare_qemu_firmware(cap: u64, pci_command: u16) -> Result<(), InitialFailur
         ));
     }
     crate::serial_println!("[USB-FW] preparation settled HCH=1 CNR=0 BME=0 rings=clear irq=masked");
+    crate::usb_boot_record::capture();
     Ok(())
 }
 

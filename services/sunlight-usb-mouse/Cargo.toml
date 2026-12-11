@@ -303,6 +303,7 @@ edition = "2021"
 
 [features]
 usb_mouse_debug = []
+usb_retirement_test = []
 
 [dependencies]
 sunlight-block = { path = "../../sunlight-block" }

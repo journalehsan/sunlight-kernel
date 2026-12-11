@@ -8,8 +8,10 @@ from pathlib import Path
 import subprocess
 import re
 import time
+import tempfile
 
 from test_hw_input_03_keyboard import UsbKeyboardQmp
+from usb_hid_latency import measure
 
 
 def digest(path):
@@ -29,8 +31,27 @@ class RuntimeKeyboardQmp(UsbKeyboardQmp):
         time.sleep(0.19)
 
 
-def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=False, lifecycle=False, takeover=False, owner_exit=False):
-    work.mkdir(parents=True, exist_ok=True)
+class BreakpointQmp(RuntimeKeyboardQmp):
+    def readline(self):
+        while True:
+            line = super().readline()
+            if line.strip() == b"blkdebug: Suspended request 'usb09a'":
+                self.held = True
+            elif line.strip() == b"blkdebug: Resuming request 'usb09a'":
+                self.held = False
+            else:
+                return line
+
+    def backend(self, command):
+        response = self.call("human-monitor-command", {
+            "command-line": f'qemu-io fixture-gate "{command} usb09a"',
+        })
+        if response.strip():
+            raise RuntimeError(f"backend {command}: {response}")
+
+
+def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=False, lifecycle=False, takeover=False, owner_exit=False, publication=False, retained=False, held_remove=False, authority=False, issuer_loss=False, active=None, repeats=1, future=False):
+    work.mkdir(parents=True, exist_ok=not (active or future))
     media = work / "fixture.img"
     with media.open("wb") as stream:
         stream.write(bytes((i * 29 + i // 512 * 17) & 255 for i in range(4096)))
@@ -58,10 +79,61 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
         command[2] = "q35"
         index = command.index("usb-kbd,id=keyboard,bus=usb.0,port=2")
         del command[index - 1:index + 1]
+    if future:
+        import secrets
+        import struct
+        record = [1, 63, secrets.randbelow(2**63-1)+1, 0x20, 3, 0x000146f4,
+                  8192, 512, 2, 4, 1024, 1, 3, 8, secrets.randbelow(2**64-1)+1]
+        provision = work / "host-record"
+        provision.write_bytes(struct.pack("<15Q", *record))
+        command += ["-fw_cfg", f"name=opt/sunlight/block-fixture,file={provision}"]
+        start = command.index("-blockdev")
+        del command[start:command.index("-device", start)]
+        hashes = {}
+        for name in ("fixture", "other", "protected"):
+            path = work / (name + ".img")
+            if name != "fixture":
+                with path.open("xb") as stream:
+                    stream.write(name.encode())
+                    stream.truncate(4*1024*1024)
+            hashes[name] = digest(path)
+            nodes = ["-blockdev", f"driver=file,node-name={name}-base,filename={path},read-only=on"]
+            if name == "protected":
+                nodes += ["-blockdev", f"driver=raw,node-name={name},file={name}-base,read-only=on"]
+            else:
+                overlay = work / (name+".qcow2")
+                subprocess.run(["qemu-img","create","-q","-f","qcow2",str(overlay),"4M"],check=True)
+                nodes += ["-blockdev", f"driver=file,node-name={name}-overlay,filename={overlay}",
+                          "-blockdev", f"driver=qcow2,node-name={name},file={name}-overlay,backing={name}-base"]
+            command[start:start] = nodes
+        command += ["-trace", f"enable=scsi_disk_new_request,file={work / 'commands.trace'}"]
+        (work/"provision.json").write_text(json.dumps(dict(record=record, fixtures=hashes,
+            attachments=["3:fixture","6:other","7:protected","8:fixture"]),indent=2))
     if audit:
         command.remove("-no-reboot")
     if firmware is not None:
         command.extend(["-bios", str(firmware)])
+    if held_remove:
+        raw = command.index("driver=raw,node-name=fixture-raw,file=fixture-file,read-only=on")
+        command[raw:raw+1] = ["driver=blkdebug,node-name=fixture-gate,image=fixture-file,read-only=on",
+                               "-blockdev", "driver=raw,node-name=fixture-raw,file=fixture-gate,read-only=on"]
+        command[:0] = ["stdbuf", "-oL"]
+        command += ["-trace", "enable=usb_xhci_xfer_*,file=" + str(work / "xhci.trace")]
+    if active:
+        from usb_read_gate import ReadGate
+        temporary = tempfile.TemporaryDirectory(prefix="usb09c-")
+        path = Path(temporary.name) / "nbd"
+        gate = ReadGate(media, path, work / "events.jsonl")
+        index = command.index("-blockdev")
+        command[index:command.index("-device", index)] = [
+            "-blockdev", f"driver=nbd,node-name=fixture,server.type=unix,server.path={path},read-only=on",
+        ]
+        events = work / "trace-events"
+        events.write_text("usb_xhci_fetch_trb\nusb_xhci_xfer_*\nusb_xhci_ep_stop\nusb_xhci_slot_disable\nusb_msd_*\nscsi_disk_new_request\nusb_port_detach\nscsi_req_cancel\nqmp_enter_device_del\nqmp_exit_device_del\n")
+        command += ["-trace", f"events={events},file={work / 'xhci.trace'}"]
+    if future or active:
+        index = command.index("usb-storage,id=disk,bus=usb.0,port=3,drive=fixture")
+        del command[index-1:index+1]
     (work / "command.json").write_text(json.dumps(command, indent=2) + "\n")
 
     def records():
@@ -93,7 +165,7 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, bufsize=0
         ) as guest:
             try:
-                qmp = RuntimeKeyboardQmp(guest) if runtime else UsbKeyboardQmp(guest)
+                qmp = BreakpointQmp(guest) if held_remove else RuntimeKeyboardQmp(guest) if runtime else UsbKeyboardQmp(guest)
                 if audit:
                     decision = ("[USB-DIRECT] reserved PCI", "[USB-DIRECT] denied PCI")
                     cold = wait(decision, timeout=90)
@@ -148,6 +220,10 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                     return
                 wait("[USB-MOUSE] boot mouse ready")
                 wait("[USB-HID] keyboard input route ready")
+                if future or active:
+                    wait("[USB-BLK] runtime endpoint ready")
+                    qmp.call("device_add", {"driver":"usb-storage","id":"disk","bus":"usb.0",
+                                             "port":"3","drive":"fixture",**({"serial":f"{record[-1]:016x}"} if future else {})})
                 wait("blocks=8192 block_size=512")
                 if fault_timeout and not runtime:
                     wait("blocks=1 bytes=512 fnv1a64=70fefb7cf41b6d25 fixture=true")
@@ -178,6 +254,10 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                                for line in topology["usb"].splitlines())
                 wait("[TTY]  Login screen ready")
                 wait("[SESSION-CONFIG] SERVICE_READY PASS")
+                if authority:
+                    wait("[BLOCK-PROBE] verified 512 fixture bytes")
+                    wait("[BLOCK-PROBE] range/write/flush/revoke PASS")
+                    wait("[BLOCK-PROBE] issuance denied")
                 qmp.key("ret")
                 qmp.type("root\n")
                 wait("[SESSION] switched to F2 GraphicalDesktop")
@@ -196,6 +276,8 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                 hotplug("keyboard", "usb-kbd", 2, "boot keyboard detached", "keyboard input route ready")
                 disk = {"driver": "usb-storage", "id": "disk", "bus": "usb.0",
                         "port": "3", "drive": "fixture"}
+                if future:
+                    disk["serial"] = f"{record[-1]:016x}"
                 if not stress and not runtime:
                     # Limit the real block backend's IOPS so input and disconnect can
                     # arrive during a pending, hardware-backed read TD.
@@ -268,6 +350,88 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                         time.sleep(0.35)
                         return trace[start:]
 
+                    if authority:
+                        if future:
+                            client("future allow", "future allow PASS")
+                            start = len(records())
+                            qmp.type("sunlightctl usb future detach\n")
+                            wait("for detach",start)
+                            for name, test in [("other","denied"),("protected","protected"),("fixture","allow")]:
+                                mark = len(records())
+                                qmp.call("device_del", {"id":"disk"})
+                                wait("[USB-MSC-R3] removed",mark)
+                                if name == "other":
+                                    wait("future detach PASS",start)
+                                qmp.call("device_add", dict(disk,drive=name,serial=disk["serial"] if name=="fixture" else "0000000000000000"))
+                                wait("[USB-MEDIUM] connection=",mark)
+                                client(f"future {test}", f"future {test} PASS")
+                            if issuer_loss:
+                                client("future restart","future restart PASS")
+                        trace = client("isolate 3", "foreign grant rejected Stale")
+                        grant = re.search(r"exit with grant=(\d+)", trace)[1]
+                        client(f"reuse {grant}", "foreign grant rejected Stale")
+                    if retained or authority:
+                        start = len(records())
+                        qmp.type("sunlightctl usb retain 3\n")
+                        ready = wait("ready for detach", start)
+                        request = re.search(r"retained request=(\d+) grant=\d+ ready for detach", ready[start:])
+                        if request is None:
+                            raise RuntimeError("missing retained request identity")
+                        qmp.call("device_del", {"id": "disk"})
+                        wait(f"retired request={request[1]} ready for reconnect", start)
+                        qmp.call("device_add", disk)
+                        trace = wait("[TTY]  exit: sunlightctl usb retain 3 ->", start)[start:]
+                        if ("[TTY]  exit: sunlightctl usb retain 3 -> 0" not in trace
+                                or len(re.findall(rf"\[USB-BLK\] terminal request={request[1]} ", trace)) != 1):
+                            raise RuntimeError("retained request regression")
+                        if authority:
+                            if issuer_loss:
+                                start = len(records())
+                                qmp.type("sunlightctl stop sunlight-sm\n")
+                                wait("Stopped sunlight-sm.service", start)
+                                trace = client("read 3 0 1", "error=Denied")
+                                if "status=OK" in trace:
+                                    raise RuntimeError("read accepted with the authority stopped")
+                                start = len(records())
+                                qmp.type("sunlightctl start sunlight-sm\n")
+                                wait("[SM] Registered as 'sm'", start)
+                                client("verify 3 0 1 70fefb7cf41b6d25", "fnv1a64=70fefb7cf41b6d25 status=OK")
+                            qmp.type("shutdown")
+                            try:
+                                qmp.key_edge("ret", True)
+                            except (OSError, EOFError, json.JSONDecodeError):
+                                if "[ACPI] Writing S5 " not in records():
+                                    raise
+                            if guest.wait(timeout=45) != 0 or "[ACPI] Writing S5 " not in records():
+                                raise RuntimeError("missing native shutdown")
+                        return
+
+                    if active:
+                        for iteration in range(repeats):
+                            cases = {"pair": ("cancel", "remove"), "retirement-pair": ("cancel", "retirement"), "lifecycle": ("queued", "exit", "revoke", "issuer")}
+                            for action in cases.get(active, (active,)):
+                                gate.note("begin", iteration=iteration+1, action=action)
+                                active_case(action, work, gate, qmp, wait, records, disk)
+                                gate.note("pass", iteration=iteration+1, action=action)
+                        return
+                    if held_remove:
+                        qmp.type("sunlightctl usb read 3 1 2")
+                        qmp.backend("break read_aio")
+                        start = len(records())
+                        qmp.key_edge("ret", True)
+                        wait("bulk-submit endpoint=", start, interval=0.005)
+                        qmp.backend("wait_break")
+                        if not getattr(qmp, "held", False):
+                            raise RuntimeError("backend suspension not witnessed")
+                        qmp.call("device_del", {"id": "disk"})
+                        wait("cancelled generation=", start, interval=0.005)
+                        qmp.backend("resume")
+                        trace = wait("error=Offline", start)[start:]
+                        if "bulk-complete" in trace or "status=Timeout" in trace:
+                            raise RuntimeError("unexpected transfer completion or timeout")
+                        qmp.key_edge("ret", False)
+                        return
+
                     if fault_timeout:
                         client("stress 3 0 2 3", "status=Timeout")
                         wait("boot mouse detached")
@@ -278,6 +442,10 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                         assert records().count("[USB-DIRECT] DMA generation=1") == 1
                         return
                     client("list", "blocks=8192 block_size=512")
+                    if publication:
+                        info = client("info 3", "read_only=true flush_supported=false max_bytes=4096")
+                        if not re.search(r"controller_generation=1 connection_generation=[1-9]\d* ", info):
+                            raise RuntimeError("Missing authenticated device generation")
                     client("read 3 0 1", "fnv1a64=70fefb7cf41b6d25 status=OK")
                     client("read 3 0 2", "fnv1a64=339f9cbf8622f125 status=OK")
                     client("read 3 8192 1", "error=Invalid")
@@ -337,6 +505,11 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                         raise RuntimeError(f"Missing mouse or keyboard overlap: {hid_slots} in {serial}")
                     wait("completed=8", start)
                     wait("[TTY]  exit: sunlightctl usb stress 3 1 2 8 -> 0", start)
+                    if publication:
+                        result = measure(records()[start:].splitlines())
+                        (work / "publication.json").write_text(json.dumps(result, indent=2) + "\n")
+                        if {sample["kind"] for sample in result["samples"] if sample["during"]} != {"mouse", "keyboard"}:
+                            raise RuntimeError("Missing acknowledged input during a pending storage data TD")
 
                     start = len(records())
                     qmp.type("sunlightctl usb stress 3 1 2 4")
@@ -366,12 +539,176 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
             finally:
                 if guest.poll() is None:
                     guest.terminate()
-                    guest.wait(timeout=15)
+                    try:
+                        guest.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        guest.kill()
+                        guest.wait()
     finally:
+        if future:
+            closed = {name:digest(work/(name+".img")) for name in hashes}
+            (work/"fixture-hashes.json").write_text(json.dumps(dict(before=hashes,after=closed),indent=2))
+            if closed != hashes:
+                raise RuntimeError("fixture hash changed")
+            for name in ("fixture","other"):
+                extents = json.loads(subprocess.check_output(["qemu-img","map","--output=json",
+                                      str(work/(name+".qcow2"))]))
+                if not extents or any(extent["data"] or extent["present"] for extent in extents):
+                    raise RuntimeError("guest allocated overlay sectors")
+            trace = (work/"commands.trace").read_text()
+            commands = [re.fullmatch(r"scsi_disk_new_request Command: .* data=([0-9a-f]{2})(?: [0-9a-f]{2})*\s*",line)
+                        for line in trace.splitlines()]
+            if not commands or any(not item or item[1] not in {"00","03","12","1a","25","28","5a","88","9e"} for item in commands):
+                raise RuntimeError("unexpected SCSI trace")
+        if active:
+            gate.close()
+            temporary.cleanup()
         after = digest(media)
         (work / "media-hashes.json").write_text(json.dumps({"before": before, "after": after}) + "\n")
         if after != before:
             raise RuntimeError(f"Fixture changed in {work}")
+
+
+def active_case(action, work, gate, qmp, wait, records, disk):
+    retirement = action == "retirement"
+    if retirement:
+        action = "remove"
+    if action == "queued":
+        start = len(records())
+        trace_file = work / "xhci.trace"
+        offset = trace_file.stat().st_size
+        qmp.type("sunlightctl usb queued 3\n")
+        data = wait("exit: sunlightctl usb queued 3 -> 0", start)[start:]
+        match = re.search(r"queued request=(\d+) revoked cancelled retired", data)
+        with trace_file.open() as stream:
+            stream.seek(offset)
+            if not match or "usb_msd_cmd_submit" in stream.read() or "dispatch request=" in data:
+                raise RuntimeError("queued cancellation reached transport or missing retirement")
+        return
+    args = {"remove":"unplug 3", "cancel":"armed 3", "exit":"leave 3",
+            "issuer":"issuer 3", "revoke":"revoke 3", "fence":"read 3 1 2"}[action]
+    qmp.type("sunlightctl usb " + args)
+    start = len(records())
+    trace_offset = (work / "xhci.trace").stat().st_size
+    gate.held.clear()
+    gate.release.clear()
+    gate.arm.set()
+    gate.note("armed", action=action)
+    qmp.key_edge("ret", True)
+    if not gate.held.wait(4):
+        raise RuntimeError("target NBD request did not arrive")
+    try:
+        prefix = wait("bulk-submit endpoint=", start, interval=0.001)
+        data = wait("bytes=1024\n", prefix.index("bulk-submit endpoint=", start), interval=0.001)[start:]
+        match = re.search(r"slot=(\d+) bulk-submit endpoint=(\d+) trb=(0x[0-9a-f]+) tag=(0x[0-9a-f]+) bytes=1024", data)
+        if not match:
+            raise RuntimeError("no target TD")
+        slot, ep, td, tag = match.groups()
+        with (work / "xhci.trace").open() as stream:
+            stream.seek(trace_offset)
+            raw = stream.read()
+        fetch = list(re.finditer(rf"fetch_trb addr 0x0*{td[2:]}, .*? p (0x[0-9a-f]+), s 0x00000400", raw))
+        if not fetch:
+            raise RuntimeError("target TRB not fetched")
+        packet = re.search(rf"xfer_start (\S+): slotid {slot}, epid {ep}, streamid 0\n(?:[^\n]*\n)*?usb_xhci_xfer_async (\1)\b", raw[fetch[-1].end():])
+        if not packet or re.search(rf"xfer_(?:success|error) {packet[1]}:", raw[fetch[-1].end()+packet.end():]):
+            raise RuntimeError("target packet not outstanding")
+        gate.note("outstanding", td=td, dma=fetch[-1][1], packet=packet[1], slot=slot, endpoint=ep)
+        gate.note("qmp-status", reply=qmp.call("query-status"))
+        qmp.key_edge("ret", False)
+        for down in (True, False):
+            pos = len(records())
+            qmp.call("input-send-event", {"events": [{"type":"btn","data":{"button":"left","down":down}}]})
+            wait(f"buttons={int(down)} dx=0 dy=0 ack=true", pos, timeout=1, interval=0.001)
+            pos = len(records())
+            qmp.key_edge("shift", down)
+            wait(" keyboard=", pos, timeout=1, interval=0.001)
+        if action == "remove":
+            from concurrent.futures import ThreadPoolExecutor
+            path = work / "xhci.trace"
+            offset = path.stat().st_size
+            gate.note("device-del-send")
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                reply = executor.submit(qmp.call, "device_del", {"id":"disk"})
+                deadline = time.monotonic() + 0.7
+                with path.open() as stream:
+                    stream.seek(offset)
+                    suffix = ""
+                    while "usb_port_detach" not in suffix and "scsi_req_cancel" not in suffix:
+                        suffix += stream.read()
+                        if time.monotonic() >= deadline:
+                            gate.release.set()
+                            raise RuntimeError("no emulated detach/cancel before backend release")
+                        time.sleep(0.001)
+                gate.note("emulator-detach-or-cancel", trace=suffix.splitlines()[-8:])
+                gate.release.set()
+                reply.result(timeout=3)
+            gate.note("device-del-reply")
+            wait("cancelled generation=", start, timeout=1, interval=0.001)
+            gate.note("guest-disconnect")
+        elif action == "fence":
+            wait("status=Timeout", start, timeout=2, interval=0.001)
+            gate.note("guest-timeout-before-release")
+        else:
+            qmp.call("input-send-event", {"events": [{"type":"rel","data":{"axis":"x","value":37}}]})
+            marker = {"cancel":"premature release denied", "exit":"exit: sunlightctl usb leave 3 -> 0",
+                      "issuer":"issuer observed pending", "revoke":"revoke observed pending"}[action]
+            wait(marker, start, timeout=1, interval=0.001)
+            gate.note("guest-" + action)
+    finally:
+        gate.release.set()
+    if action == "remove":
+        wait("Offline ready for reconnect", start)
+        wait("disable-slot result=Ok", start)
+        qmp.call("device_add", disk)
+        wait(f"exit: sunlightctl usb {args} -> 0", start)
+    elif action == "cancel":
+        wait("retained cancellation verified", start)
+        wait(f"exit: sunlightctl usb {args} -> 0", start)
+    elif action == "exit":
+        wait("client exited during request; result discarded", start)
+    elif action == "fence":
+        wait("boot keyboard detached", start)
+        wait("boot mouse detached", start)
+    else:
+        wait(f"{action} retained and denied", start)
+        wait(f"exit: sunlightctl usb {args} -> 0", start)
+    data = records()[start:]
+    request = re.search(r"accepted request=(\d+) client=(\([^)]+\)) controller=(\d+) connection=(\d+) grant=(\d+) lba=1 bytes=1024", data)
+    if not request:
+        raise RuntimeError("missing correlated request")
+    rid = request[1]
+    complete = f"bulk-complete endpoint={ep} trb={td} actual=1024"
+    if action == "cancel":
+        sequence = [f"cancel receipt request={rid} active=true", "premature release denied",
+                    complete, f"cancelled request={rid} transport=Ok(())", "retained cancellation verified"]
+        if data.count(complete) != 1 or data.count(sequence[3]) != 1 or f"terminal request={rid} " in data:
+            raise RuntimeError("duplicate or missing cancellation settlement")
+        cursor = 0
+        for marker in sequence:
+            cursor = data.index(marker, cursor) + len(marker)
+    if action == "remove":
+        if (f"cancelled generation={request[4]} endpoint={ep} trb={td}" not in data
+                or data.count(f"terminal request={rid} outcome=3\n") != 1
+                or f"port=3 gen={request[4]} slot={slot} disable-slot result=Ok" not in data):
+            raise RuntimeError("missing generation-specific removal settlement")
+    if retirement:
+        replay = re.search(r"\[USB-09E\] decoder old_gen=(\d+) new_gen=(\d+) old_tag=(0x\w+) new_tag=(0x\w+) old_trb=(0x\w+) new_trb=(0x\w+) slot=(\d+) ep=(\d+) dma=(0x\w+) accepted=false", data)
+        if not replay or replay[1] != request[4] or replay[1] == replay[2] or replay[5] != td or replay[5] == replay[6] or replay[3] == replay[4] or (replay[7], replay[8]) != (slot, ep):
+            raise RuntimeError("missing rejected old allocation on reused slot and endpoint")
+        expected = f"bulk-complete endpoint={ep} trb={replay[6]} actual=1024"
+        if data[replay.end():].count(expected) != 1 or "339f9cbf8622f125" not in data[replay.end():]:
+            raise RuntimeError("missing genuine replacement read")
+        with (work / "xhci.trace").open() as stream:
+            stream.seek(trace_offset)
+            hardware = stream.read()
+        if not re.search(rf"fetch_trb addr 0x0*{replay[6][2:]}, .*? p 0x0*{replay[9][2:]}, s 0x00000400", hardware) or int(replay[9],16) != int(fetch[-1][1],16):
+            raise RuntimeError("replacement DMA reuse not observed")
+        gate.note("retirement", old=td, replacement=replay[6], dma=replay[9],
+                  old_tag=replay[3], new_tag=replay[4], slot=slot, endpoint=ep,
+                  old_generation=replay[1], new_generation=replay[2])
+    gate.note("result", action=action, request=rid, client=request[2], controller=request[3],
+              connection=request[4], grant=request[5], hid=measure(data.splitlines())["samples"])
 
 
 def main():
@@ -381,7 +718,16 @@ def main():
     parser.add_argument("--cpus", nargs="+", type=int, default=[1, 2, 4], choices=[1, 2, 4])
     parser.add_argument("--firmware", type=Path)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--retained", action="store_true")
+    modes.add_argument("--authority", action="store_true")
+    parser.add_argument("--future", action="store_true")
+    parser.add_argument("--issuer-loss", action="store_true", help="stop and restart SM after the authority probe")
+    modes.add_argument("--held-remove", action="store_true")
+    modes.add_argument("--active", choices=("cancel", "remove", "retirement", "retirement-pair", "exit", "pair", "queued", "revoke", "issuer", "lifecycle", "fence"))
+    parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--guests", type=int, default=1)
     parser.add_argument("--runtime", action="store_true")
+    parser.add_argument("--publication", action="store_true", help="verify grant capabilities and HID route acknowledgments during a read")
     parser.add_argument("--lifecycle", action="store_true")
     parser.add_argument("--takeover", action="store_true", help="require settled firmware preparation before the grant")
     modes.add_argument("--audit", action="store_true")
@@ -389,14 +735,28 @@ def main():
     modes.add_argument("--stress", type=int, default=0)
     modes.add_argument("--timeout", action="store_true", help="hold the second read past its deadline")
     args = parser.parse_args()
-    if (args.lifecycle or args.owner_exit) and not args.runtime:
+    if args.future and not (args.authority and args.runtime and args.takeover):
+        parser.error("--future requires --authority --runtime --takeover")
+    if min(args.repeats, args.guests) < 1 or ((args.repeats, args.guests) != (1, 1) and not args.active):
+        parser.error("--repeats requires active mode and a positive count")
+    if args.active and not args.runtime:
+        parser.error("--active requires --runtime")
+    if args.issuer_loss and not args.authority:
+        parser.error("--issuer-loss requires --authority")
+    if args.publication and (not args.runtime or args.timeout or args.owner_exit or args.audit):
+        parser.error("--publication requires a runtime read scenario")
+    if (args.lifecycle or args.owner_exit or args.retained or args.held_remove or args.authority) and not args.runtime:
         parser.error("--lifecycle and --owner-exit require --runtime")
     if args.stress < 0:
         parser.error("--stress must be nonnegative")
     failures = []
     for cpus in args.cpus:
         try:
-            run(args.iso.resolve(), args.output.resolve() / f"{cpus}cpu", cpus, args.firmware, args.stress, args.timeout, args.audit, args.runtime, args.lifecycle, args.takeover, args.owner_exit)
+            for index in range(args.guests):
+                output = args.output.resolve()
+                if args.guests > 1:
+                    output /= f"boot-{index+1}"
+                run(args.iso.resolve(), output / f"{cpus}cpu", cpus, args.firmware, args.stress, args.timeout, args.audit, args.runtime, args.lifecycle, args.takeover, args.owner_exit, args.publication, args.retained, args.held_remove, args.authority, args.issuer_loss, args.active, args.repeats, args.future)
             case = "native read deadline and controller quarantine" if args.timeout else "direct USB fixture"
             if args.runtime:
                 case = "native USB runtime client"

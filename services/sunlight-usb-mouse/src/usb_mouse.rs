@@ -14,27 +14,32 @@ use sunlight_block::usb_msc;
 use sunlight_usb_mouse::hid::{
     decode_mouse_report, find_boot_keyboard, find_boot_mouse, EndpointInfo, BOOT_MOUSE_LAYOUT,
 };
-use sunlight_usb_mouse::xhci_event::transfer_length;
+use sunlight_usb_mouse::xhci_event::{
+    event_data_length, is_error_completion, is_stopped_completion, pointer_transfer_matches,
+    tagged_transfer_matches, transfer_length, TransferTags,
+};
 
 const PAGE_SIZE: usize = 4096;
-const DMA_PAGES: usize = 13;
-const DEVICE_STRIDE: usize = 4 * PAGE_SIZE;
-const TRB_COUNT: usize = 16;
-const EVENT_TRB_COUNT: usize = 16;
+const DMA_PAGES: usize = 16;
+const DEVICE_STRIDE: usize = 0x2800;
+const TRB_COUNT: usize = 64;
+const COMMAND_TRB_COUNT: usize = 128;
+const EVENT_TRB_COUNT: usize = 64;
 
 const DCBAA_OFF: usize = 0x0000;
 const COMMAND_RING_OFF: usize = 0x0800;
-const EVENT_RING_OFF: usize = 0x0900;
-const ERST_OFF: usize = 0x0a00;
-const DEVICE_CONTEXT_OFF: usize = 0x1000;
-const INPUT_CONTEXT_OFF: usize = 0x2000;
-const EP0_RING_OFF: usize = 0x3000;
-const INTERRUPT_RING_OFF: usize = 0x3100;
-const DATA_OFF: usize = 0x3200;
+const EVENT_RING_OFF: usize = 0x1000;
+const ERST_OFF: usize = 0x1400;
+const DEVICE0_OFF: usize = 0x1800;
+const DEVICE_CONTEXT_OFF: usize = 0x0000;
+const INPUT_CONTEXT_OFF: usize = 0x0800;
+const EP0_RING_OFF: usize = 0x1100;
+const INTERRUPT_RING_OFF: usize = 0x1500;
+const DATA_OFF: usize = 0x2100;
 const DATA_CAPACITY: usize = 256;
-const BULK_IN_RING_OFF: usize = 0x3400;
-const BULK_OUT_RING_OFF: usize = 0x3500;
-const BULK_DATA_OFF: usize = 0x4000;
+const BULK_IN_RING_OFF: usize = 0x1900;
+const BULK_OUT_RING_OFF: usize = 0x1d00;
+const BULK_DATA_OFF: usize = 0x2200;
 const MOUSE_REPORT_LENGTH: usize = 4;
 
 const USBCMD: usize = 0x00;
@@ -66,6 +71,7 @@ const TRB_TYPE_SETUP: u32 = 2;
 const TRB_TYPE_DATA: u32 = 3;
 const TRB_TYPE_STATUS: u32 = 4;
 const TRB_TYPE_LINK: u32 = 6;
+const TRB_TYPE_EVENT_DATA: u32 = 7;
 const TRB_TYPE_ENABLE_SLOT: u32 = 9;
 const TRB_TYPE_DISABLE_SLOT: u32 = 10;
 const TRB_TYPE_ADDRESS_DEVICE: u32 = 11;
@@ -160,14 +166,18 @@ struct ProducerRing {
     offset: usize,
     enqueue: usize,
     cycle: bool,
+    count: usize,
+    reused: bool,
 }
 
 impl ProducerRing {
-    const fn new(offset: usize) -> Self {
+    const fn new(offset: usize, count: usize) -> Self {
         Self {
             offset,
             enqueue: 0,
             cycle: true,
+            count,
+            reused: false,
         }
     }
 }
@@ -215,7 +225,11 @@ struct Device {
     storage: Option<usb_msc::Interface>,
     storage_state: Option<usb_msc::ReadOnlyState>,
     usb_id: u32,
+    write_protected: Option<bool>,
+    serial_number: Option<u64>,
     interrupt_trb: Option<u64>,
+    interrupt_tag: Option<u64>,
+    interrupt_reused: bool,
     completion: Option<Trb>,
     class: Option<Class>,
     generation: u64,
@@ -232,14 +246,18 @@ impl Device {
             port_speed: 0,
             slot_id: 0,
             endpoint_id: 0,
-            ep0_ring: ProducerRing::new(base + EP0_RING_OFF),
-            interrupt_ring: ProducerRing::new(base + INTERRUPT_RING_OFF),
-            bulk_in: ProducerRing::new(base + BULK_IN_RING_OFF),
-            bulk_out: ProducerRing::new(base + BULK_OUT_RING_OFF),
+            ep0_ring: ProducerRing::new(base + EP0_RING_OFF, TRB_COUNT),
+            interrupt_ring: ProducerRing::new(base + INTERRUPT_RING_OFF, TRB_COUNT),
+            bulk_in: ProducerRing::new(base + BULK_IN_RING_OFF, TRB_COUNT),
+            bulk_out: ProducerRing::new(base + BULK_OUT_RING_OFF, TRB_COUNT),
             storage: None,
             storage_state: None,
             usb_id: 0,
+            write_protected: None,
+            serial_number: None,
             interrupt_trb: None,
+            interrupt_tag: None,
+            interrupt_reused: false,
             completion: None,
             class: None,
             generation: 0,
@@ -250,16 +268,40 @@ impl Device {
     }
 
     fn receive_completion(&mut self, event: Trb) -> bool {
-        if self.interrupt_trb.is_some_and(|pointer| {
-            sunlight_usb_mouse::xhci_event::transfer_matches(
+        if self.completion.is_some() {
+            return false;
+        }
+        let Some(pointer) = self.interrupt_trb else {
+            return false;
+        };
+        let tagged = self.interrupt_tag.is_some_and(|tag| {
+            tagged_transfer_matches(
                 event.control,
                 event.parameter,
                 self.slot_id,
                 self.endpoint_id,
-                pointer,
+                tag,
             )
-        }) {
+        });
+        let error = !self.interrupt_reused
+            && is_error_completion(event.status)
+            && pointer_transfer_matches(
+                event.control,
+                event.parameter,
+                self.slot_id,
+                self.endpoint_id,
+                &[pointer],
+            );
+        if tagged || error {
             self.completion = Some(event);
+            #[cfg(feature = "usb_mouse_debug")]
+            storage_log(format_args!(
+                "[USB-HID-RX] time={} gen={} slot={} trb={:#x}",
+                sunlight_ipc::monotonic_millis(),
+                self.generation,
+                self.slot_id,
+                event.parameter
+            ));
             return true;
         }
         false
@@ -283,6 +325,10 @@ struct XhciMouse {
     third: Device,
     direct: bool,
     next_generation: u64,
+    tags: TransferTags,
+    replacement_rings: sunlight_usb_mouse::xhci_event::ReplacementRings,
+    #[cfg(feature = "usb_retirement_test")]
+    retired_sample: Option<(Trb, u64, u64)>,
     command_ring: ProducerRing,
     event_dequeue: usize,
     event_cycle: bool,
@@ -315,14 +361,14 @@ pub enum Poll {
     Idle,
 }
 
-pub fn poll(accept_keyboard: bool) -> Poll {
+pub fn poll(accept_mouse: bool, accept_keyboard: bool) -> Poll {
     unsafe {
         if !DRIVER_READY {
             return Poll::Idle;
         }
         (&mut *core::ptr::addr_of_mut!(DRIVER))
             .assume_init_mut()
-            .poll_device(accept_keyboard)
+            .poll_device(accept_mouse, accept_keyboard)
     }
 }
 
@@ -353,25 +399,12 @@ pub fn keyboard_leds(generation: u64, leds: u8) {
 
 #[cfg(feature = "usb_mouse_debug")]
 pub fn trace_route(previous: u8, buttons: u8, delivered: bool, generation: u64) {
-    // The single service thread calls this after poll has returned.
-    let driver = unsafe { &mut *addr_of_mut!(DRIVER).cast::<XhciMouse>() };
-    let swapped = driver.device.generation != generation && driver.other.generation == generation;
-    if swapped {
-        core::mem::swap(&mut driver.device, &mut driver.other);
-    }
-    trace!(
-        driver,
-        "route",
-        "previous={:#x} buttons={:#x} down={:#x} up={:#x} delivered={}",
-        previous,
-        buttons,
-        buttons & !previous,
-        previous & !buttons,
-        delivered
-    );
-    if swapped {
-        core::mem::swap(&mut driver.device, &mut driver.other);
-    }
+    use core::fmt::Write;
+    let mut line = sunlight_ipc::input_diag::Line::new();
+    let _ = writeln!(line, "[USB-HW-INPUT] time={} gen={} route previous={:#x} buttons={:#x} down={:#x} up={:#x} delivered={}",
+        sunlight_ipc::monotonic_millis(), generation, previous, buttons,
+        buttons & !previous, previous & !buttons, delivered);
+    sunlight_ipc::input_diag::emit(sunlight_ipc::input_diag::Source::Usb, line.as_str());
 }
 
 impl XhciMouse {
@@ -418,12 +451,16 @@ impl XhciMouse {
             max_ports: (hcsparams1 >> 24) as u8,
             rejected_ports: [false; 256],
             faulted: false,
-            device: Device::new(0),
-            other: Device::new(DEVICE_STRIDE),
-            third: Device::new(2 * DEVICE_STRIDE),
+            device: Device::new(DEVICE0_OFF),
+            other: Device::new(DEVICE0_OFF + DEVICE_STRIDE),
+            third: Device::new(DEVICE0_OFF + 2 * DEVICE_STRIDE),
             direct,
             next_generation: 0,
-            command_ring: ProducerRing::new(COMMAND_RING_OFF),
+            tags: TransferTags::default(),
+            replacement_rings: Default::default(),
+            #[cfg(feature = "usb_retirement_test")]
+            retired_sample: None,
+            command_ring: ProducerRing::new(COMMAND_RING_OFF, COMMAND_TRB_COUNT),
             event_dequeue: 0,
             event_cycle: true,
             #[cfg(feature = "usb_mouse_debug")]
@@ -508,7 +545,7 @@ impl XhciMouse {
         // DCBAA[0] is the scratchpad-array pointer and remains zero because
         // initialization rejected controllers that require scratchpads.
         unsafe { write_volatile(self.dma.add(DCBAA_OFF).cast::<u64>(), 0) };
-        self.initialize_link(COMMAND_RING_OFF);
+        self.initialize_link(COMMAND_RING_OFF, COMMAND_TRB_COUNT);
 
         let erst = unsafe { &mut *self.dma.add(ERST_OFF).cast::<ErstEntry>() };
         erst.segment_base = self.phys(EVENT_RING_OFF);
@@ -570,7 +607,25 @@ impl XhciMouse {
     }
 
     fn release_slot(&mut self) -> Result<(), Error> {
+        let mut cleared = Device::new(self.device.base);
         if self.device.slot_id != 0 {
+            for endpoint in 1..=31usize {
+                let address = self.device.base + DEVICE_CONTEXT_OFF + endpoint * self.context_size;
+                let state = unsafe { read_volatile(self.dma.add(address).cast::<u32>()) } & 7;
+                let operation = match state {
+                    0 | 3 => continue,
+                    1 => TRB_TYPE_STOP_ENDPOINT,
+                    2 => TRB_TYPE_RESET_ENDPOINT,
+                    _ => return Err(Error::TransferFailed),
+                };
+                self.command(Trb {
+                    parameter: 0,
+                    status: 0,
+                    control: (operation << 10) | ((endpoint as u32) << 16)
+                        | (u32::from(self.device.slot_id) << 24),
+                })?;
+                trace!(self, "retire-endpoint", "ep={} settled", endpoint);
+            }
             let result = self.command(Trb {
                 parameter: 0,
                 status: 0,
@@ -583,6 +638,19 @@ impl XhciMouse {
                 result.as_ref().map(|_| ())
             );
             result?;
+            let Some(bank) = self.replacement_rings.allocate_binding() else {
+                storage_log(format_args!("[USB-R3] retirement ring budget exhausted; controller fenced"));
+                return Err(Error::DmaFailed);
+            };
+            cleared.ep0_ring.offset = bank;
+            cleared.interrupt_ring.offset = bank + 0x400;
+            cleared.bulk_in.offset = bank + 0x800;
+            cleared.bulk_out.offset = bank + 0xc00;
+        } else {
+            cleared.ep0_ring.offset = self.device.ep0_ring.offset;
+            cleared.interrupt_ring.offset = self.device.interrupt_ring.offset;
+            cleared.bulk_in.offset = self.device.bulk_in.offset;
+            cleared.bulk_out.offset = self.device.bulk_out.offset;
         }
         // Only recycle endpoint memory after the controller has disabled the slot.
         // Drain old events before the same slot number or TRB address can be reused.
@@ -601,8 +669,6 @@ impl XhciMouse {
                 );
             }
         }
-        self.clear_device_dma();
-        let mut cleared = Device::new(self.device.base);
         cleared.generation = self.device.generation;
         cleared.port = self.device.port;
         self.device = cleared;
@@ -617,10 +683,10 @@ impl XhciMouse {
                 DEVICE_STRIDE,
             );
         }
-        self.initialize_link(self.device.base + EP0_RING_OFF);
-        self.initialize_link(self.device.base + INTERRUPT_RING_OFF);
-        self.initialize_link(self.device.base + BULK_IN_RING_OFF);
-        self.initialize_link(self.device.base + BULK_OUT_RING_OFF);
+        self.initialize_link(self.device.ep0_ring.offset, TRB_COUNT);
+        self.initialize_link(self.device.interrupt_ring.offset, TRB_COUNT);
+        self.initialize_link(self.device.bulk_in.offset, TRB_COUNT);
+        self.initialize_link(self.device.bulk_out.offset, TRB_COUNT);
     }
 
     fn rotate_devices(&mut self) {
@@ -630,7 +696,7 @@ impl XhciMouse {
         }
     }
 
-    fn poll_device(&mut self, accept_keyboard: bool) -> Poll {
+    fn poll_device(&mut self, accept_mouse: bool, accept_keyboard: bool) -> Poll {
         // A bounded pass preserves the other device's pending interrupt
         // completion while commands or EP0 requests run on this device.
         for _ in 0..EVENT_TRB_COUNT {
@@ -645,7 +711,10 @@ impl XhciMouse {
                 let status = self.read_op32(Self::port_offset(self.device.port));
                 if !self.faulted && status & (PORT_CCS | PORT_PED | PORT_CSC) == PORT_CCS | PORT_PED
                 {
-                    if class == Class::Storage || (class == Class::Keyboard && !accept_keyboard) {
+                    if class == Class::Storage
+                        || (class == Class::Keyboard && !accept_keyboard)
+                        || (class == Class::Mouse && !accept_mouse)
+                    {
                         continue;
                     }
                     let report = self.poll_once();
@@ -904,11 +973,11 @@ impl XhciMouse {
             _ => 8,     // low/full speed default before the first 8-byte descriptor
         };
         self.input_write(2, 1, (3 << 1) | (4 << 3) | ((max_packet as u32) << 16));
-        self.input_write(2, 2, self.phys(self.device.base + EP0_RING_OFF) as u32 | 1);
+        self.input_write(2, 2, self.phys(self.device.ep0_ring.offset) as u32 | 1);
         self.input_write(
             2,
             3,
-            (self.phys(self.device.base + EP0_RING_OFF) >> 32) as u32,
+            (self.phys(self.device.ep0_ring.offset) >> 32) as u32,
         );
         self.input_write(2, 4, 8);
     }
@@ -945,12 +1014,12 @@ impl XhciMouse {
         self.input_write(
             ctx,
             2,
-            self.phys(self.device.base + INTERRUPT_RING_OFF) as u32 | 1,
+            self.phys(self.device.interrupt_ring.offset) as u32 | 1,
         );
         self.input_write(
             ctx,
             3,
-            (self.phys(self.device.base + INTERRUPT_RING_OFF) >> 32) as u32,
+            (self.phys(self.device.interrupt_ring.offset) >> 32) as u32,
         );
         let average = match class {
             Class::Mouse => MOUSE_REPORT_LENGTH as u32,
@@ -987,28 +1056,41 @@ impl XhciMouse {
             | ((value as u64) << 16)
             | ((index as u64) << 32)
             | ((length as u64) << 48);
-        let setup_trb = self.push_ep0(Trb {
-            parameter: setup,
-            status: 8,
-            control: (TRB_TYPE_SETUP << 10) | (3 << 16) | (1 << 6),
-        });
         unsafe {
             core::ptr::write_bytes(self.dma.add(self.device.base + DATA_OFF), 0, DATA_CAPACITY)
         };
-        let data_trb = self.push_ep0(Trb {
-            parameter: self.phys(self.device.base + DATA_OFF),
-            status: length as u32,
-            control: (TRB_TYPE_DATA << 10) | (1 << 16) | (1 << 5) | (1 << 2),
-        });
-        let status_trb = self.push_ep0(Trb {
-            parameter: 0,
-            status: 0,
-            control: (TRB_TYPE_STATUS << 10) | (1 << 5),
-        });
+        let tag = self.next_tag()?;
+        let pointer = self
+            .push_ep0_td(&[
+                Trb {
+                    parameter: setup,
+                    status: 8,
+                    control: (TRB_TYPE_SETUP << 10) | (1 << 4) | (3 << 16) | (1 << 6),
+                },
+                Trb {
+                    parameter: self.phys(self.device.base + DATA_OFF),
+                    status: length as u32,
+                    control: (TRB_TYPE_DATA << 10) | (1 << 4) | (1 << 16),
+                },
+                Trb {
+                    parameter: 0,
+                    status: 0,
+                    control: (TRB_TYPE_STATUS << 10) | (1 << 4),
+                },
+                Self::event_data(tag),
+            ])
+            .ok_or(Error::TransferFailed)?;
         self.ring_doorbell(self.device.slot_id, 1);
-        let event = self.wait_transfer_with_setup(1, data_trb, Some(setup_trb))?;
-        self.wait_transfer(1, status_trb)?;
-        transfer_length(length as usize, event.status).ok_or(Error::TransferFailed)
+        let event = self.wait_tagged(
+            1,
+            tag,
+            &[pointer, pointer + 16, pointer + 32],
+            self.device.ep0_ring.reused,
+        )?;
+        let actual = event_data_length(event.status);
+        (actual <= length as usize)
+            .then_some(actual)
+            .ok_or(Error::TransferFailed)
     }
 
     fn control_no_data(
@@ -1022,40 +1104,63 @@ impl XhciMouse {
             | ((request as u64) << 8)
             | ((value as u64) << 16)
             | ((index as u64) << 32);
-        let setup_trb = self.push_ep0(Trb {
-            parameter: setup,
-            status: 8,
-            control: (TRB_TYPE_SETUP << 10) | (0 << 16) | (1 << 6),
-        });
-        let status_trb = self.push_ep0(Trb {
-            parameter: 0,
-            status: 0,
-            control: (TRB_TYPE_STATUS << 10) | (1 << 16) | (1 << 5),
-        });
+        let tag = self.next_tag()?;
+        let pointer = self
+            .push_ep0_td(&[
+                Trb {
+                    parameter: setup,
+                    status: 8,
+                    control: (TRB_TYPE_SETUP << 10) | (1 << 4) | (1 << 6),
+                },
+                Trb {
+                    parameter: 0,
+                    status: 0,
+                    control: (TRB_TYPE_STATUS << 10) | (1 << 4) | (1 << 16),
+                },
+                Self::event_data(tag),
+            ])
+            .ok_or(Error::TransferFailed)?;
         self.ring_doorbell(self.device.slot_id, 1);
-        self.wait_transfer_with_setup(1, status_trb, Some(setup_trb))
-            .map(|_| ())
+        self.wait_tagged(
+            1,
+            tag,
+            &[pointer, pointer + 16],
+            self.device.ep0_ring.reused,
+        )
+        .map(|_| ())
     }
 
     fn set_keyboard_leds(&mut self, leds: u8) -> Result<(), Error> {
         let setup = 0x0001_0000_0200_0921 | ((self.device.interface as u64) << 32);
-        self.push_ep0(Trb {
-            parameter: setup,
-            status: 8,
-            control: (TRB_TYPE_SETUP << 10) | (2 << 16) | (1 << 6),
-        });
-        self.push_ep0(Trb {
-            parameter: u64::from(leds),
-            status: 1,
-            control: (TRB_TYPE_DATA << 10) | (1 << 6),
-        });
-        let status_trb = self.push_ep0(Trb {
-            parameter: 0,
-            status: 0,
-            control: (TRB_TYPE_STATUS << 10) | (1 << 16) | (1 << 5),
-        });
+        let tag = self.next_tag()?;
+        let pointer = self
+            .push_ep0_td(&[
+                Trb {
+                    parameter: setup,
+                    status: 8,
+                    control: (TRB_TYPE_SETUP << 10) | (1 << 4) | (2 << 16) | (1 << 6),
+                },
+                Trb {
+                    parameter: u64::from(leds),
+                    status: 1,
+                    control: (TRB_TYPE_DATA << 10) | (1 << 4) | (1 << 6),
+                },
+                Trb {
+                    parameter: 0,
+                    status: 0,
+                    control: (TRB_TYPE_STATUS << 10) | (1 << 4) | (1 << 16),
+                },
+                Self::event_data(tag),
+            ])
+            .ok_or(Error::TransferFailed)?;
         self.ring_doorbell(self.device.slot_id, 1);
-        self.wait_transfer(1, status_trb).map(|_| ())
+        self.wait_tagged(
+            1,
+            tag,
+            &[pointer, pointer + 16, pointer + 32],
+            self.device.ep0_ring.reused,
+        )
+        .map(|_| ())
     }
 
     fn poll_once(&mut self) -> Poll {
@@ -1063,9 +1168,14 @@ impl XhciMouse {
             return Poll::Idle;
         };
         self.device.interrupt_trb = None;
+        self.device.interrupt_tag = None;
         let completion = event.completion_code();
         let requested = self.report_length();
-        let length = transfer_length(requested, event.status);
+        let length = if event.control & sunlight_usb_mouse::xhci_event::EVENT_DATA_FLAG != 0 {
+            Some(event_data_length(event.status))
+        } else {
+            transfer_length(requested, event.status)
+        };
         if self.device.class == Some(Class::Mouse) {
             trace!(
                 self,
@@ -1140,19 +1250,31 @@ impl XhciMouse {
                 self.report_length(),
             )
         };
-        let trb = Trb {
-            parameter: self.phys(self.device.base + DATA_OFF),
-            status: self.report_length() as u32,
-            // ISP requests a Transfer Event when a physical boot mouse returns
-            // its common 3-byte short report; IOC covers full 4-byte reports.
-            control: (TRB_TYPE_NORMAL << 10) | (1 << 2) | (1 << 5),
+        let Some(tag) = self.next_tag().ok() else {
+            self.faulted = true;
+            return;
         };
-        self.device.interrupt_trb = Some(Self::push_ring_raw(
+        let data = self.phys(self.device.base + DATA_OFF);
+        let length = self.report_length() as u32;
+        let Some(pointer) = Self::push_trbs(
             self.dma,
             self.dma_phys,
             &mut self.device.interrupt_ring,
-            trb,
-        ));
+            &[
+                Trb {
+                    parameter: data,
+                    status: length,
+                    control: (TRB_TYPE_NORMAL << 10) | (1 << 4),
+                },
+                Self::event_data(tag),
+            ],
+        ) else {
+            self.faulted = true;
+            return;
+        };
+        self.device.interrupt_trb = Some(pointer);
+        self.device.interrupt_tag = Some(tag);
+        self.device.interrupt_reused = self.device.interrupt_ring.reused;
         self.ring_doorbell(self.device.slot_id, self.device.endpoint_id);
     }
 
@@ -1166,16 +1288,20 @@ impl XhciMouse {
         })?;
         self.device.interrupt_ring.enqueue = 0;
         self.device.interrupt_ring.cycle = true;
+        // Rewinding to the first entry reuses addresses from this ring's
+        // first pass. Keep them marked so an address-only error completion is
+        // never accepted as belonging to the new pass.
+        self.device.interrupt_ring.reused = true;
         unsafe {
             core::ptr::write_bytes(
-                self.dma.add(self.device.base + INTERRUPT_RING_OFF),
+                self.dma.add(self.device.interrupt_ring.offset),
                 0,
                 TRB_COUNT * core::mem::size_of::<Trb>(),
             )
         };
-        self.initialize_link(self.device.base + INTERRUPT_RING_OFF);
+        self.initialize_link(self.device.interrupt_ring.offset, TRB_COUNT);
         self.command(Trb {
-            parameter: self.phys(self.device.base + INTERRUPT_RING_OFF) | 1,
+            parameter: self.phys(self.device.interrupt_ring.offset) | 1,
             status: 0,
             control: (TRB_TYPE_SET_DEQUEUE << 10)
                 | ((self.device.endpoint_id as u32) << 16)
@@ -1186,12 +1312,28 @@ impl XhciMouse {
     }
 
     fn command(&mut self, trb: Trb) -> Result<Trb, Error> {
-        let pointer = Self::push_ring_raw(self.dma, self.dma_phys, &mut self.command_ring, trb);
+        if self.command_ring.reused {
+            storage_log(format_args!(
+                "[USB-R3] command ring exhausted; controller fenced"
+            ));
+            self.faulted = true;
+            return Err(Error::ControllerTimeout);
+        }
+        let Some(pointer) = Self::push_trbs(
+            self.dma,
+            self.dma_phys,
+            &mut self.command_ring,
+            &[trb],
+        ) else {
+            self.faulted = true;
+            return Err(Error::ControllerTimeout);
+        };
         self.ring_doorbell(0, 0);
         let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
         while sunlight_ipc::monotonic_millis() < deadline {
             if let Some(event) = self.pop_event() {
-                if event.trb_type() == TRB_TYPE_COMMAND_COMPLETION && event.parameter == pointer {
+                if event.trb_type() == TRB_TYPE_COMMAND_COMPLETION && event.parameter == pointer
+                    && (trb.trb_type() == TRB_TYPE_ENABLE_SLOT || event.control >> 24 == trb.control >> 24) {
                     return if event.completion_code() == COMPLETION_SUCCESS {
                         Ok(event)
                     } else {
@@ -1205,24 +1347,48 @@ impl XhciMouse {
         Err(Error::ControllerTimeout)
     }
 
-    fn wait_transfer(&mut self, endpoint: u8, pointer: u64) -> Result<Trb, Error> {
-        self.wait_transfer_with_setup(endpoint, pointer, None)
-    }
-
-    fn wait_transfer_with_setup(
+    fn wait_tagged(
         &mut self,
         endpoint: u8,
-        pointer: u64,
-        setup: Option<u64>,
+        tag: u64,
+        addresses: &[u64],
+        reused: bool,
     ) -> Result<Trb, Error> {
         let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
         while sunlight_ipc::monotonic_millis() < deadline {
             if let Some(event) = self.pop_event() {
-                if self.matches_transfer(event, endpoint, pointer)
-                    || setup.is_some_and(|setup| self.matches_transfer(event, endpoint, setup))
-                {
+                if tagged_transfer_matches(
+                    event.control,
+                    event.parameter,
+                    self.device.slot_id,
+                    endpoint,
+                    tag,
+                ) {
                     return match event.completion_code() {
                         COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => Ok(event),
+                        COMPLETION_STALL => Err(Error::TransferStall),
+                        _ => Err(Error::TransferFailed),
+                    };
+                }
+                if is_stopped_completion(event.control, event.status) {
+                    continue;
+                }
+                if pointer_transfer_matches(
+                    event.control,
+                    event.parameter,
+                    self.device.slot_id,
+                    endpoint,
+                    addresses,
+                ) && is_error_completion(event.status)
+                {
+                    if reused {
+                        storage_log(format_args!(
+                            "[USB-R3] ambiguous pointer completion after ring reuse; controller fenced"
+                        ));
+                        self.faulted = true;
+                        return Err(Error::TransferFailed);
+                    }
+                    return match event.completion_code() {
                         COMPLETION_STALL => Err(Error::TransferStall),
                         _ => Err(Error::TransferFailed),
                     };
@@ -1230,17 +1396,23 @@ impl XhciMouse {
             }
             syscall::yield_now();
         }
+        self.faulted = true;
         Err(Error::ControllerTimeout)
     }
 
-    fn matches_transfer(&self, event: Trb, endpoint: u8, pointer: u64) -> bool {
-        sunlight_usb_mouse::xhci_event::transfer_matches(
-            event.control,
-            event.parameter,
-            self.device.slot_id,
-            endpoint,
-            pointer,
-        )
+    fn next_tag(&mut self) -> Result<u64, Error> {
+        self.tags.next().ok_or_else(|| {
+            self.faulted = true;
+            Error::TransferFailed
+        })
+    }
+
+    fn event_data(tag: u64) -> Trb {
+        Trb {
+            parameter: tag,
+            status: 0,
+            control: (TRB_TYPE_EVENT_DATA << 10) | (1 << 5),
+        }
     }
 
     fn pop_event(&mut self) -> Option<Trb> {
@@ -1283,35 +1455,64 @@ impl XhciMouse {
         Some(event)
     }
 
-    fn push_ep0(&mut self, trb: Trb) -> u64 {
-        Self::push_ring_raw(self.dma, self.dma_phys, &mut self.device.ep0_ring, trb)
+    fn push_ep0_td(&mut self, trbs: &[Trb]) -> Option<u64> {
+        Self::push_trbs(
+            self.dma,
+            self.dma_phys,
+            &mut self.device.ep0_ring,
+            trbs,
+        )
     }
 
-    fn push_ring_raw(dma: *mut u8, dma_phys: u64, ring: &mut ProducerRing, mut trb: Trb) -> u64 {
-        if ring.cycle {
-            trb.control |= 1;
-        } else {
-            trb.control &= !1;
+    fn push_trbs(
+        dma: *mut u8,
+        dma_phys: u64,
+        ring: &mut ProducerRing,
+        trbs: &[Trb],
+    ) -> Option<u64> {
+        let usable = ring.count.checked_sub(1)?;
+        if trbs.is_empty() || trbs.len() > usable {
+            return None;
         }
-        let offset = ring.offset + ring.enqueue * core::mem::size_of::<Trb>();
-        let pointer = unsafe { dma.add(offset).cast::<Trb>() };
-        unsafe { Self::publish_trb(pointer, trb) };
-        ring.enqueue += 1;
-        if ring.enqueue == TRB_COUNT - 1 {
-            let link_pointer = unsafe {
-                dma.add(ring.offset + (TRB_COUNT - 1) * core::mem::size_of::<Trb>())
-                    .cast::<Trb>()
-            };
-            let link = Trb {
-                parameter: dma_phys + ring.offset as u64,
-                status: 0,
-                control: (TRB_TYPE_LINK << 10) | (1 << 1) | ring.cycle as u32,
-            };
-            unsafe { Self::publish_trb(link_pointer, link) };
+        if ring.enqueue.checked_add(trbs.len())? > usable {
+            Self::publish_link(dma, dma_phys, ring, ring.enqueue);
             ring.enqueue = 0;
             ring.cycle = !ring.cycle;
+            ring.reused = true;
         }
-        dma_phys + offset as u64
+        let start = ring.enqueue;
+        for trb in trbs {
+            let mut published = *trb;
+            if ring.cycle {
+                published.control |= 1;
+            } else {
+                published.control &= !1;
+            }
+            let offset = ring.offset + ring.enqueue * core::mem::size_of::<Trb>();
+            let pointer = unsafe { dma.add(offset).cast::<Trb>() };
+            unsafe { Self::publish_trb(pointer, published) };
+            ring.enqueue += 1;
+        }
+        if ring.enqueue == usable {
+            Self::publish_link(dma, dma_phys, ring, usable);
+            ring.enqueue = 0;
+            ring.cycle = !ring.cycle;
+            ring.reused = true;
+        }
+        Some(dma_phys + (ring.offset + start * core::mem::size_of::<Trb>()) as u64)
+    }
+
+    fn publish_link(dma: *mut u8, dma_phys: u64, ring: &ProducerRing, index: usize) {
+        let link = Trb {
+            parameter: dma_phys + ring.offset as u64,
+            status: 0,
+            control: (TRB_TYPE_LINK << 10) | (1 << 1) | ring.cycle as u32,
+        };
+        let pointer = unsafe {
+            dma.add(ring.offset + index * core::mem::size_of::<Trb>())
+                .cast::<Trb>()
+        };
+        unsafe { Self::publish_trb(pointer, link) };
     }
 
     unsafe fn publish_trb(pointer: *mut Trb, trb: Trb) {
@@ -1321,7 +1522,7 @@ impl XhciMouse {
         write_volatile(addr_of_mut!((*pointer).control), trb.control);
     }
 
-    fn initialize_link(&self, offset: usize) {
+    fn initialize_link(&self, offset: usize, count: usize) {
         let link = Trb {
             parameter: self.phys(offset),
             status: 0,
@@ -1330,7 +1531,7 @@ impl XhciMouse {
         unsafe {
             write_volatile(
                 self.dma
-                    .add(offset + (TRB_COUNT - 1) * core::mem::size_of::<Trb>())
+                    .add(offset + (count - 1) * core::mem::size_of::<Trb>())
                     .cast::<Trb>(),
                 link,
             )

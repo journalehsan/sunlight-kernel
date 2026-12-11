@@ -1,0 +1,258 @@
+use sunlight_ipc::{block_grant::*, IpcMsg};
+
+#[derive(Clone, Copy)]
+struct Entry {
+    provider: Peer,
+    recipient: Peer,
+    device: Device,
+    generation: u64,
+    epoch: u64,
+    scope: Scope,
+}
+
+pub struct Table {
+    entries: [Option<Entry>; 4],
+    next: u64,
+}
+
+impl Table {
+    pub const fn new() -> Self {
+        Self {
+            entries: [None; 4],
+            next: 1,
+        }
+    }
+
+    pub fn dispatch(&mut self, msg: &IpcMsg) -> Option<IpcMsg> {
+        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | CHECK | REVOKE) {
+            return None;
+        }
+        Some(
+            self.authorize(msg)
+                .unwrap_or_else(|| IpcMsg::with_label(0xb1ff)),
+        )
+    }
+
+    fn authorize(&mut self, msg: &IpcMsg) -> Option<IpcMsg> {
+        if msg.word_count != 4 || msg.cap_count != 0 {
+            return None;
+        }
+        self.decide_with_record(msg, provider(), recipient(), live, boot_record())
+    }
+
+    #[cfg(test)]
+    fn decide(
+        &mut self,
+        msg: &IpcMsg,
+        provider: Option<Peer>,
+        recipient: Option<(Peer, u64)>,
+        live: impl Fn(Peer) -> bool,
+    ) -> Option<IpcMsg> {
+        self.decide_with_record(msg, provider, recipient, live, None)
+    }
+
+    fn decide_with_record(
+        &mut self, msg: &IpcMsg, provider: Option<Peer>, recipient: Option<(Peer,u64)>,
+        live: impl Fn(Peer)->bool, record: Option<[u64;15]>,
+    ) -> Option<IpcMsg> {
+        let provider = provider?;
+        let (recipient, role) = recipient?;
+        if !matches!(role, 1 | 2) {
+            return None;
+        }
+        let [mut generation, mut key, mut connection, mut controller, ..] = msg.words;
+        let mut scope = Scope::DIAGNOSTIC;
+        let mut epoch = 0;
+        if matches!(msg.label, ISSUE_WRITE | ISSUE_FLUSH) {
+            let [version, assertions, authorization, bdf, port, usb, blocks, size, first, count, max, owner, initial, reconnect, serial] = record?;
+            if serial == 0 || controller != serial { return None; }
+            controller = connection >> 32;
+            connection &= 0xffff_ffff;
+            if role != 1 || version != 1 || assertions != 0x3f || authorization == 0 ||
+                bdf != 0x20 || port != 3 || port != key & 0xff || usb != key >> 8 ||
+                owner != 1 || controller != owner || initial == 0 || reconnect <= initial ||
+                ![initial,reconnect].contains(&connection) || blocks != generation >> 32 ||
+                size != generation & 0xffff_ffff || !matches!(size,512|4096) ||
+                count == 0 || count > u32::MAX as u64 || first > u32::MAX as u64 ||
+                first.checked_add(count)? > blocks || max < size || max > 4096 {
+                return None;
+            }
+            epoch = authorization;
+            key = port;
+            generation = 0;
+            scope = Scope { rights: INFORMATION | if msg.label == ISSUE_WRITE { WRITE } else { FLUSH },
+                first, blocks: count, max_bytes: max };
+        }
+        let device = Device {
+            key,
+            connection,
+            controller,
+        };
+        if connection == 0 {
+            return None;
+        }
+        let same = |entry: &Entry| entry.recipient == recipient && entry.provider == provider;
+        let grant = if matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH) {
+            if generation != 0 {
+                return None;
+            }
+            let index = self
+                .entries
+                .iter()
+                .position(|entry| entry.as_ref().is_some_and(same))
+                .or_else(|| {
+                    self.entries.iter().position(|entry| {
+                        entry.is_none_or(|entry| !live(entry.recipient) || !live(entry.provider))
+                    })
+                })?;
+            if let Some(entry) =
+                self.entries[index].filter(|entry| same(entry) && entry.device == device && entry.scope == scope && entry.epoch == epoch)
+            {
+                entry
+            } else {
+                let entry = Entry {
+                    provider,
+                    recipient,
+                    device,
+                    generation: self.next,
+                    scope, epoch,
+                };
+                self.next = self.next.checked_add(1)?;
+                self.entries[index] = Some(entry);
+                if epoch != 0 {
+                    crate::serial_println!("[BLOCK-MEDIUM] epoch={} grant={} rights={} first={} blocks={} max={}", epoch, entry.generation,scope.rights,scope.first,scope.blocks,scope.max_bytes);
+                }
+                crate::serial_println!("[BLOCK-AUTH] issue role={} recipient={:?} provider={:?} generation={} device={:?}", role, recipient, provider, entry.generation, device);
+                entry
+            }
+        } else {
+            let slot = self.entries.iter_mut().find(|entry| {
+                entry.is_some_and(|entry| {
+                    same(&entry) && entry.generation == generation && entry.device == device
+                })
+            })?;
+            let entry = (*slot)?;
+            if entry.epoch != 0 && (role != 1 || record?[2] != entry.epoch) {
+                return None;
+            }
+            if msg.label == REVOKE {
+                *slot = None;
+            }
+            entry
+        };
+        let scope = grant.scope;
+        Some(
+            IpcMsg::with_label(GRANTED)
+                .word(0, grant.generation)
+                .word(1, scope.rights)
+                .word(2, scope.first << 32 | scope.blocks)
+                .word(3, scope.max_bytes),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const P: Peer = Peer(9, 14, 27);
+    const R: Peer = Peer(35, 82, 88);
+    fn msg(op: u64, generation: u64) -> IpcMsg {
+        IpcMsg::with_label(op)
+            .word(0, generation)
+            .word(1, 3)
+            .word(2, 4)
+            .word(3, 1)
+    }
+    #[test]
+    fn provisioning_binds_authority_attachment_geometry_and_scope() {
+        let record = [1,63,99,32,3,83700,8192,512,2,4,1024,1,3,8,777];
+        let issue = |op, connection:u64| IpcMsg::with_label(op)
+            .word(0,(8192 << 32) | 512).word(1,(83700 << 8) | 3)
+            .word(2,1 << 32 | connection).word(3,777);
+        let decide = |table: &mut Table, msg, record, provider, recipient|
+            table.decide_with_record(&msg,provider,recipient,|_|true,record);
+        let mut table = Table::new();
+        let admin = Some((R,1));
+        for op in [ISSUE_WRITE,ISSUE_FLUSH] {
+            let request = issue(op,3);
+            assert!(decide(&mut table,request,None,Some(P),admin).is_none());
+            assert!(decide(&mut table,request,Some(record),None,admin).is_none());
+            assert!(decide(&mut table,request,Some(record),Some(P),Some((R,2))).is_none());
+            for bit in 0..6 {
+                let mut changed = record;
+                changed[1] ^= 1 << bit;
+                assert!(decide(&mut table,request,Some(changed),Some(P),admin).is_none());
+            }
+            for (index,value) in [(0,2),(2,0),(3,31),(4,2),(5,1),(6,8191),(7,4096),
+                (8,u64::MAX),(9,8192),(10,5000),(11,2),(12,4),(13,2),(14,778)] {
+                let mut changed = record;
+                changed[index] = value;
+                assert!(decide(&mut table,request,Some(changed),Some(P),admin).is_none(),"{index}");
+            }
+            let grant = decide(&mut table,request,Some(record),Some(P),admin).unwrap();
+            let right = if op == ISSUE_WRITE { WRITE } else { FLUSH };
+            assert_eq!(grant.words[1],INFORMATION|right);
+            assert_eq!(grant.words[2],(2 << 32)|4);
+            let mut check = msg(CHECK,grant.words[0]);
+            check.words[2]=3;
+            assert!(decide(&mut table,check,Some(record),Some(P),admin).is_some());
+            let mut changed=record;
+            changed[2]+=1;
+            assert!(decide(&mut table,check,Some(changed),Some(P),admin).is_none());
+            assert!(decide(&mut table,check,Some(record),Some(Peer(9,15,27)),admin).is_none());
+            assert!(decide(&mut table,check,Some(record),Some(P),Some((Peer(35,83,88),1))).is_none());
+            assert!(decide(&mut Table::new(),check,Some(record),Some(P),admin).is_none());
+            assert!(decide(&mut table,issue(op,6),Some(record),Some(P),admin).is_none());
+            let fresh = decide(&mut table,issue(op,8),Some(record),Some(P),admin).unwrap();
+            assert_ne!(grant.words[0],fresh.words[0]);
+            assert!(decide(&mut table,check,Some(record),Some(P),admin).is_none());
+        }
+    }
+
+    #[test]
+    fn identity_binding_and_revocation() {
+        let mut table = Table::new();
+        let mut run = |op, provider, recipient| table.decide(&op, provider, recipient, |_| true);
+        let admin = Some((R, 1));
+        assert!(run(msg(ISSUE, 0), None, admin).is_none());
+        assert!(run(msg(ISSUE, 0), Some(P), None).is_none());
+        assert!(run(msg(ISSUE, 0), Some(P), Some((R, 0))).is_none());
+        let id = run(msg(ISSUE, 0), Some(P), admin).unwrap().words[0];
+        for recipient in [Peer(36, 82, 88), Peer(35, 83, 88), Peer(35, 82, 89)] {
+            assert!(run(msg(CHECK, id), Some(P), Some((recipient, 1))).is_none());
+        }
+        assert!(run(msg(CHECK, id), Some(Peer(9, 15, 27)), admin).is_none());
+        for index in 1..=3 {
+            let mut request = msg(CHECK, id);
+            request.words[index] += 1;
+            assert!(run(request, Some(P), admin).is_none());
+        }
+        assert!(run(msg(CHECK, id), Some(P), admin).is_some());
+        assert!(run(msg(REVOKE, id), Some(P), admin).is_some());
+        assert!(run(msg(CHECK, id), Some(P), admin).is_none());
+    }
+
+    #[test]
+    fn bounded_reap_and_empty_restarted_issuer() {
+        let mut table = Table::new();
+        let peer = |i: u64| Peer(10 + i, 100 + i, 200 + i);
+        for i in 0..4 {
+            assert!(table
+                .decide(&msg(ISSUE, 0), Some(P), Some((peer(i), 2)), |_| true)
+                .is_some());
+        }
+        assert!(table
+            .decide(&msg(ISSUE, 0), Some(P), Some((peer(4), 2)), |_| true)
+            .is_none());
+        assert!(table
+            .decide(&msg(ISSUE, 0), Some(P), Some((peer(4), 2)), |p| p
+                != peer(0))
+            .is_some());
+        assert!(table
+            .decide(&msg(CHECK, 1), Some(P), Some((peer(0), 2)), |_| true)
+            .is_none());
+        assert!(Table::new()
+            .decide(&msg(CHECK, 2), Some(P), Some((peer(1), 2)), |_| true)
+            .is_none());
+    }
+}

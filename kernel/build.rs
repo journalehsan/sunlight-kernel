@@ -15,6 +15,9 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RUNTIME");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_PROVISION");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_ACTIVE_TEST");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RETIREMENT_TEST");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_DIAG_LBA");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_DIAG_BLOCKS");
     println!("cargo:rerun-if-changed=../sunlight-block/src/usb_msc.rs");
@@ -1310,9 +1313,15 @@ fn main() {
         },
         EmbeddedBinary {
             package: "sunlight-sm",
+            output: "block-probe",
+            rustflags: service_rustflags,
+            args: &["--bin", "block-probe", "--release"],
+        },
+        EmbeddedBinary {
+            package: "sunlight-sm",
             output: "sunlight-sm",
             rustflags: service_rustflags,
-            args: &["--release"],
+            args: &["--bin", "sunlight-sm", "--release"],
         },
         EmbeddedBinary {
             package: "sunlight-solar",
@@ -1514,7 +1523,7 @@ fn main() {
         let path = release_dir.join(bin.output);
         if matches!(
             bin.output,
-            "sunlight-display" | "sunlight-sessiond" | "wayland"
+            "sunlight-sm" | "block-probe" | "sunlightd" | "sunlight-display" | "sunlight-sessiond" | "wayland"
                 | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlightctl" | "sunlight-tty-server" | "deviced"
         ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
@@ -1642,6 +1651,9 @@ fn build_package(
             }
             "sunlight-usb-mouse" => {
                 cmd.args(["--features", "usb_mouse_debug"]);
+                if env::var("SUNLIGHT_USB_RETIREMENT_TEST").as_deref() == Ok("1") {
+                    cmd.args(["--features", "usb_retirement_test"]);
+                }
             }
             _ => {}
         }

@@ -1885,7 +1885,9 @@ pub(crate) fn prepare_capability_child(
     process.trusted_clipboard_service = uid == 0 && is_trusted_clipboard_service_path(path);
     process.trusted_session_service = is_trusted_session_service_path(path);
     process.service_identity = if uid == 0 {
-        trusted_service_identity_for_path(path)
+        if path == "/sbin/block-probe" && sched.current_process().trusted_service_manager {
+            sunlight_ipc::service_identity::BLOCK_PROBE
+        } else { trusted_service_identity_for_path(path) }
     } else {
         0
     };
@@ -2168,6 +2170,7 @@ pub fn embedded_bytes_for_path(path: &str) -> Result<&'static [u8], SpawnError> 
         "/bin/fetch" | "/usr/bin/fetch" => Ok(crate::SUNLIGHT_FETCH_ELF_BYTES),
         // Storage Manager (whitelisted protected FS writes for services such as sunlight-kv).
         "/sbin/sunlight-sm" | "/usr/sbin/sunlight-sm" => Ok(crate::SUNLIGHT_SM_ELF_BYTES),
+        "/sbin/block-probe" | "/sbin/block-denied" => Ok(crate::BLOCK_PROBE_ELF_BYTES),
         "/bin/wayland" => Ok(crate::WAYLAND_ELF_BYTES),
         // Solar HTTP server with SBSP scripting engine.
         "/sbin/solar" | "/usr/sbin/solar" => Ok(crate::SOLAR_ELF_BYTES),

@@ -236,6 +236,7 @@ pub enum SunlightSyscall {
     /// rdi=stream fd, rsi=descriptor to send, rdx=payload, r10=payload length.
     NativeUnixSendFd = 188,
     UsbStorageClient = 192,
+    BlockPeer = 193,
     /// Anonymous keymap backing for the authenticated Wayland service.
     NativeMemfdResize = 1063,
     NativeMemfdCreate = 1064,
@@ -282,6 +283,7 @@ pub enum SunlightSyscall {
 /// `sunlight-kv` daemon derives matching keys from ACL identity strings, so the
 /// two sides agree without ever trusting a user-supplied service name.
 pub mod service_identity {
+    pub const BLOCK_PROBE: u64 = super::name_to_u64("block-read-probe");
     /// Kernel-provenance identity of the embedded hardware keyboard driver.
     pub const KEYBOARD: u64 = super::name_to_u64("keyboard");
     pub const AUX_MOUSE: u64 = super::name_to_u64("auxmouse");
@@ -869,6 +871,7 @@ pub enum ServiceCapability {
     ServiceNotify = 28,
     /// Activation of d3-parent only; grants neither endpoint lookup nor management.
     DemandActivateTest = 29,
+    BlockRead = 30,
 }
 
 impl ServiceCapability {
@@ -910,6 +913,7 @@ impl ServiceCapability {
             "demand-fixture" => Some(Self::DemandFixture),
             "service-notify" => Some(Self::ServiceNotify),
             "demand-activate-test" => Some(Self::DemandActivateTest),
+            "block-read" => Some(Self::BlockRead),
             _ => None,
         }
     }
@@ -946,11 +950,13 @@ impl ServiceCapability {
             Self::DemandFixture => "demand-fixture",
             Self::ServiceNotify => "service-notify",
             Self::DemandActivateTest => "demand-activate-test",
+            Self::BlockRead => "block-read",
         }
     }
 }
 
-pub const ALL_SERVICE_CAPABILITIES: [ServiceCapability; 30] = [
+pub const ALL_SERVICE_CAPABILITIES: [ServiceCapability; 31] = [
+    ServiceCapability::BlockRead,
     ServiceCapability::Network,
     ServiceCapability::Authentication,
     ServiceCapability::Pty,
@@ -991,6 +997,9 @@ pub fn service_capability_mask_to_names(mask: u64) -> impl Iterator<Item = &'sta
 }
 
 pub fn service_capability_allows_hashed_name(mask: u64, name_key: u64) -> bool {
+    if mask & ServiceCapability::BlockRead.bit() != 0 && name_key == name_to_u64("usbblk") {
+        return true;
+    }
     if mask & ServiceCapability::DemandFixture.bit() != 0
         && [
             "d1-fixture",
@@ -7269,3 +7278,4 @@ pub fn foreground_session_counts(session: u64, generation: u64) -> u64 {
 pub mod fastlane_authority;
 
 pub mod usb_storage;
+pub mod block_grant;

@@ -52,6 +52,7 @@ use sunlight_ipc::{
     CapabilityToken, IpcMsg, SmMsg,
 };
 use sunlight_libc as libc;
+mod block;
 
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
@@ -68,8 +69,9 @@ pub extern "C" fn _start() -> ! {
     serial_println!("[SM] Registered as 'sm'");
 
     let mut msg = ipc_recv(ep);
+    let mut grants = block::Table::new();
     loop {
-        let reply = handle(&msg);
+        let reply = grants.dispatch(&msg).unwrap_or_else(|| handle(&msg));
         msg = ipc_reply_and_wait(ep, reply);
     }
 }

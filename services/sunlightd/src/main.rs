@@ -587,6 +587,12 @@ WantedBy=sunlight.target
     if let Ok(unit) = parse_service_unit(sm_service.as_bytes()) {
         let _ = services.add(unit);
     }
+    if option_env!("SUNLIGHT_USB_RUNTIME") == Some("1") {
+        let unit = b"[Unit]\nDescription=Authenticated block read probe\nAfter=sunlight-sm.service\nRequires=sunlight-sm.service\n\n[Service]\nType=oneshot\nExecStart=/sbin/block-probe\nUser=root\nRestart=no\nCapability=block-read\n\n[Install]\nWantedBy=sunlight.target\n";
+        if let Ok(unit) = parse_service_unit(unit) { let _ = services.add(unit); }
+        let denied = b"[Unit]\nDescription=Unprivileged block caller\nAfter=sunlight-sm.service\n\n[Service]\nType=oneshot\nExecStart=/sbin/block-denied\nUser=root\nRestart=no\nCapability=logging\n\n[Install]\nWantedBy=sunlight.target\n";
+        if let Ok(unit) = parse_service_unit(denied) { let _ = services.add(unit); }
+    }
 
     // sunlight-kv.service - persistent key-value storage (append-only log backend)
     // The shared log uses sunlight-sm; broker-private records use KV-owned ramfs.

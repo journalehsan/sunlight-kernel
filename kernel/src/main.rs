@@ -325,6 +325,8 @@ static RUNAS_ELF_BYTES: &[u8] = embedded_service_bytes!("../../target/x86_64-unk
 // Storage Manager (sunlight-sm) for controlled protected writes.
 static SUNLIGHT_SM_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-sm");
+static BLOCK_PROBE_ELF_BYTES: &[u8] =
+    embedded_service_bytes!("../../target/x86_64-unknown-none/release/block-probe");
 static WAYLAND_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/wayland");
 // Solar HTTP server with SBSP scripting engine.
@@ -2580,6 +2582,7 @@ mod storage;
 #[cfg(feature = "vfs_c2i1_candidate")]
 mod persistent_boot_mount;
 mod usb_direct_grant;
+mod usb_boot_record;
 mod usb_xhci;
 mod usb_storage;
 mod input_diag;

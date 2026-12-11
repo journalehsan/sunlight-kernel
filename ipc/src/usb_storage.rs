@@ -33,6 +33,16 @@ pub const STATUS: u64 = 4; // request ID, returns byte count, duration in ms
 pub const CHUNK: u64 = 5; // request ID, byte offset aligned to CHUNK_BYTES
 pub const CANCEL: u64 = 6; // request ID, suppresses further delivery
 pub const RELEASE: u64 = 7; // request ID, drops a completed result
+pub const CAPABILITIES: u64 = 8;
+pub const WRITE: u64 = 9;
+pub const FLUSH: u64 = 10;
+pub const REVOKE_GRANT: u64 = 11;
+pub const REQUEST_WRITE: u64 = 14;
+pub const REQUEST_FLUSH: u64 = 15;
+pub const TRANSPORT_DISABLED: u64 = 16;
+pub const CAN_READ: u64 = 1;
+pub const CAN_WRITE: u64 = 2;
+pub const CAN_FLUSH: u64 = 4;
 
 pub const OK: u64 = 0;
 pub const DENIED: u64 = 1;
@@ -46,6 +56,8 @@ pub const TIMEOUT: u64 = 8;
 pub const TRANSPORT: u64 = 9;
 pub const SCSI: u64 = 10; // word 2 holds packed sense or zero
 pub const FENCED: u64 = 11;
+pub const READ_ONLY: u64 = 12;
+pub const UNSUPPORTED: u64 = 13;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Client {
@@ -55,6 +67,10 @@ pub struct Client {
 }
 
 impl Client {
+    pub fn process_identity(self) -> (u64, u64) {
+        (self.pid, self.incarnation)
+    }
+
     pub fn current_call() -> Option<Self> {
         Self::query(0, 0, 0)
     }

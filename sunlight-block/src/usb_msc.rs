@@ -358,6 +358,13 @@ impl<T: Transport> ReadOnlyDisk<T> {
         }
     }
 
+    pub fn write_protected(&mut self) -> Result<bool, Error> {
+        let mut header = [0; 4];
+        scsi(&mut self.bot, &[0x1a, 8, 0x3f, 0, 4, 0], true, &mut header)?;
+        if header[0] < 3 { return Err(Error::Status); }
+        Ok(header[2] & 0x80 != 0)
+    }
+
     /// The caller can read at most one controller bounce buffer per command.
     pub fn read(&mut self, lba: u64, bytes: &mut [u8]) -> Result<(), Error> {
         let size = self.block_size as usize;

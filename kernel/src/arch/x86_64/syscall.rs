@@ -1364,6 +1364,7 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         129 => sys_svga_set_mode(frame),
         130 => sys_xhci_info(frame),
         192 if !linux_compat => sys_usb_storage_client(frame),
+        193 if !linux_compat => sys_block_peer(frame),
         131 => sys_map_mmio(frame),
         132 => sys_dma_alloc(frame),
         147 => sys_hda_info(frame),
@@ -15219,6 +15220,64 @@ fn authenticated_usb_owner() -> Option<UsbOwner> {
         })
 }
 
+fn block_client_role(client: &crate::process::Process) -> u64 {
+    use ::sunlight_ipc::{service_identity, ServiceCapability};
+    if client.service_identity == service_identity::BLOCK_PROBE &&
+        client.service_lookup_restrictions.is_some_and(|mask| mask & ServiceCapability::BlockRead.bit() != 0) {
+        2
+    } else if client.uid == 0 && client.account_membership.is_some_and(|session| {
+        crate::capability::CAP_BROKER.lock().session_allocation_live(session, crate::timekeeping::global_ticks())
+    }) { 1 } else { 0 }
+}
+
+fn sys_block_peer(frame: &mut SyscallFrame) -> u64 {
+    use ::sunlight_ipc::service_identity;
+    let scheduler = crate::sched::SCHEDULER.lock();
+    let service = scheduler.current_process();
+    let find = |pid| scheduler.processes.iter().find(|p| p.pid == pid && !p.is_exiting());
+    let caller = |server: &crate::process::Process| {
+        let reply = server.ipc_reply_target?;
+        let peer = find(reply.call.pid)?;
+        crate::ipc::reply_target_matches_pending_request(peer.pid, peer.foreground.incarnation,
+            peer.pending_call, Some(reply)).then_some(peer)
+    };
+    let (peer, role) = if frame.rdi == 0 {
+        let Ok((_, pid)) = crate::capability::CAP_BROKER.lock().token_owner(CapabilityToken(frame.rsi), CapabilityRights::SEND) else { return 0 };
+        let Some(peer) = find(pid).filter(|p| p.service_identity == service_identity::STORAGE_MANAGER) else { return 0 };
+        (peer, 0)
+    } else {
+        if service.service_identity != service_identity::STORAGE_MANAGER { return 0; }
+        if frame.rdi == 4 {
+            let Some(word) = crate::usb_boot_record::word(frame.rsi as usize) else { return 0 };
+            frame.r8 = word;
+            return 1;
+        }
+        if frame.rdi == 3 {
+            let Some(peer) = find(frame.rsi as usize).filter(|p| p.foreground.incarnation == frame.rdx &&
+                p.address_space.identity().generation == frame.r8) else { return 0 };
+            (peer, 0)
+        } else {
+            let Some(provider) = caller(service) else { return 0 };
+            let owner = UsbOwner { pid: provider.pid, incarnation: provider.foreground.incarnation,
+                address_space: provider.address_space.identity().generation };
+            if provider.service_identity != service_identity::USB_MOUSE ||
+                !DIRECT_USB_GRANT.lock().as_ref().is_some_and(|g| g.belongs_to(owner)) { return 0; }
+            match frame.rdi {
+                1 => (provider, 0),
+                2 => {
+                    let Some(client) = caller(provider) else { return 0 };
+                    (client, block_client_role(client))
+                }
+                _ => return 0,
+            }
+        }
+    };
+    frame.r8 = peer.foreground.incarnation;
+    frame.r9 = peer.address_space.identity().generation;
+    frame.r10 = role;
+    peer.pid as u64
+}
+
 /// Authenticate the current call, or revalidate a previously captured client.
 fn sys_usb_storage_client(frame: &mut SyscallFrame) -> u64 {
     if frame.rdi == u64::MAX {
@@ -15269,10 +15328,7 @@ fn sys_usb_storage_client(frame: &mut SyscallFrame) -> u64 {
     };
     let incarnation = client.foreground.incarnation;
     let address_space = client.address_space.identity().generation;
-    if client.uid != 0 || !client.account_membership.is_some_and(|session| {
-        crate::capability::CAP_BROKER.lock()
-            .session_allocation_live(session, crate::timekeeping::global_ticks())
-    }) {
+    if block_client_role(client) == 0 {
         return 0;
     }
     if frame.rdi == 0 {

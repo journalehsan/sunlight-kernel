@@ -56,6 +56,8 @@ fn status(label: u64) -> &'static str {
         TRANSPORT => "Transport",
         SCSI => "SCSI",
         FENCED => "Fenced",
+        READ_ONLY => "ReadOnly",
+        UNSUPPORTED => "Unsupported",
         _ => "Invalid reply",
     }
 }
@@ -100,9 +102,97 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
         .ok_or("authenticated USB storage endpoint unavailable")?;
     if option_env!("SUNLIGHT_USB_RUNTIME") == Some("1") {
         match args {
+            ["future", test] => {
+                let issue = |label| retry(endpoint, IpcMsg::with_label(label).word(0,3));
+                if *test == "restart" {
+                    let old = checked(issue(REQUEST_WRITE)?)?.words[0];
+                    let write = |id| call(endpoint,IpcMsg::with_label(WRITE).word(0,id).word(1,2).word(2,1));
+                    if write(old)?.label != TRANSPORT_DISABLED { return Err("missing authorized boundary"); }
+                    let cap = nameserver_lookup("sunlightd").ok_or("supervisor unavailable")?;
+                    super::cmd_stop(cap,"sunlight-sm");
+                    if write(old)?.label != DENIED ||
+                        issue(REQUEST_WRITE)?.label != DENIED { return Err("issuer loss admitted write"); }
+                    super::cmd_start(cap,"sunlight-sm");
+                    let deadline = monotonic_millis()+5000;
+                    let fresh = loop {
+                        let reply=issue(REQUEST_WRITE)?;
+                        if reply.label == OK { break reply.words[0]; }
+                        if reply.label != DENIED { return Err("unexpected restart response"); }
+                        if monotonic_millis()>=deadline { return Err("issuer restart timeout"); }
+                        pause();
+                    };
+                    if write(old)?.label != STALE { return Err("issuer restart resurrected grant"); }
+                    if fresh == old || write(fresh)?.label != TRANSPORT_DISABLED { return Err("fresh grant failed"); }
+                    report(format_args!("future restart PASS old={old} fresh={fresh}"));
+                    return Ok(());
+                }
+                if *test == "denied" || *test == "protected" {
+                    let expected = if *test == "protected" { READ_ONLY } else { DENIED };
+                    for label in [REQUEST_WRITE, REQUEST_FLUSH] {
+                        if issue(label)?.label != expected { return Err("medium exclusion failed"); }
+                    }
+                } else if *test == "allow" || *test == "detach" {
+                    for (issue_op, op, other) in [(REQUEST_FLUSH,FLUSH,WRITE),(REQUEST_WRITE,WRITE,FLUSH)] {
+                        let grant = checked(issue(issue_op)?)?.words[0];
+                        let request = |label, lba| {
+                            let msg = IpcMsg::with_label(label).word(0,grant);
+                            if label == WRITE { msg.word(1,lba).word(2,1) } else { msg }
+                        };
+                        if call(endpoint,request(op,2))?.label != TRANSPORT_DISABLED ||
+                            call(endpoint,request(other,2))?.label != DENIED { return Err("rights boundary failed"); }
+                        if op == WRITE {
+                            if call(endpoint,request(op,1))?.label != INVALID { return Err("write range accepted"); }
+                            use core::fmt::Write;
+                            let mut id = heapless::String::<24>::new();
+                            write!(&mut id, "{grant}").map_err(|_| "grant format")?;
+                            let child = sunlight_libc::spawn(b"/bin/sunlightctl", &[b"sunlightctl", b"usb", b"reuse", id.as_bytes()], None)
+                                .map_err(|_| "child launch failed")?;
+                            if sunlight_libc::waitpid(child) != Ok(0) { return Err("foreign grant check failed"); }
+                            if *test == "detach" {
+                                report(format_args!("holding write grant={grant} for detach"));
+                                let deadline = monotonic_millis()+20000;
+                                while call(endpoint,request(op,2))?.label == TRANSPORT_DISABLED {
+                                    if monotonic_millis()>deadline { return Err("detach timeout"); }
+                                    pause();
+                                }
+                                if call(endpoint,request(op,2))?.label != OFFLINE { return Err("old device admitted"); }
+                                break;
+                            }
+                        }
+                        if call(endpoint,request(REVOKE_GRANT,0))?.label != OK ||
+                            call(endpoint,request(op,2))?.label != DENIED { return Err("revocation failed"); }
+                    }
+                } else { return Err("unknown future operation"); }
+                report(format_args!("future {test} PASS"));
+                return Ok(());
+            }
+            ["reuse", grant] => {
+                if call(endpoint,IpcMsg::with_label(WRITE).word(0,number(grant)?).word(1,2).word(2,1))?.label != STALE {
+                    return Err("foreign write grant accepted");
+                }
+                let reply = call(endpoint, IpcMsg::with_label(READ).word(0, number(grant)?).word(1, 0).word(2, 1))?;
+                if reply.label != STALE { return Err("foreign grant accepted or unexpected rejection"); }
+                report(format_args!("foreign grant rejected Stale"));
+                return Ok(());
+            }
+            ["isolate", port] => {
+                let grant = checked(retry(endpoint, IpcMsg::with_label(LIST).word(0, number(port)?))?)?.words[0];
+                use core::fmt::Write;
+                let mut id = heapless::String::<24>::new();
+                write!(&mut id, "{grant}").map_err(|_| "grant format")?;
+                let child = sunlight_libc::spawn(b"/bin/sunlightctl", &[b"sunlightctl", b"usb", b"reuse", id.as_bytes()], None)
+                    .map_err(|_| "child launch failed")?;
+                if sunlight_libc::waitpid(child) != Ok(0) { return Err("foreign grant check failed"); }
+                report(format_args!("exit with grant={grant}"));
+                return Ok(());
+            }
             ["probe", port] => return probe(endpoint, number(port)?),
             ["abandon", port] => return abandon(endpoint, number(port)?),
             ["watch", port] => return watch(endpoint, number(port)?),
+            ["retain", port] => return retained(endpoint, number(port)?),
+            [action @ ("armed" | "unplug" | "leave" | "queued" | "revoke" | "issuer"), port]
+                if option_env!("SUNLIGHT_USB_ACTIVE_TEST") == Some("1") =>
+                return active_probe(endpoint, number(port)?, action),
             ["parallel", port, iterations] => return parallel(port, iterations),
             _ => {}
         }
@@ -125,6 +215,12 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
         ["info", port] => {
             let grant = checked(call(endpoint, IpcMsg::with_label(LIST).word(0, number(port)?))?)?;
             geometry(checked(call(endpoint, IpcMsg::with_label(INFO).word(0, grant.words[0]))?)?);
+            let caps = checked(retry(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, grant.words[0]))?)?;
+            let [rights, controller, connection, max_bytes, ..] = caps.words;
+            report(format_args!(
+                "controller_generation={controller} connection_generation={connection} read_only={} flush_supported={} max_bytes={max_bytes}",
+                rights & CAN_WRITE == 0, rights & CAN_FLUSH != 0
+            ));
             return Ok(());
         }
         [command @ ("read" | "cancel"), port, lba, count] => (*command, *port, *lba, *count, ""),
@@ -261,6 +357,141 @@ fn abandon(endpoint: CapabilityToken, port: u64) -> Result<(), &'static str> {
     }
     report(format_args!("id={id} exiting with pending request"));
     Ok(())
+}
+
+fn active_probe(endpoint: CapabilityToken, port: u64, action: &str) -> Result<(), &'static str> {
+    let list = IpcMsg::with_label(LIST).word(0, port);
+    let old = checked(retry(endpoint, list)?)?.words[0];
+    if action == "queued" {
+        let read = IpcMsg::with_label(READ).word(0, old).word(1, 7).word(2, 1);
+        let id = checked(call(endpoint, read)?)?.words[0];
+        let op = |label| call(endpoint, IpcMsg::with_label(label).word(0, id));
+        checked(call(endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, old))?)?;
+        if call(endpoint, read)?.label != DENIED || op(STATUS)?.label != PENDING {
+            return Err("pre-submit revocation contract");
+        }
+        checked(op(CANCEL)?)?;
+        if op(STATUS)?.label != CANCELLED { return Err("queued cancellation lost"); }
+        checked(op(RELEASE)?)?;
+        if op(STATUS)?.label != STALE { return Err("queued slot not retired"); }
+        report(format_args!("queued request={id} revoked cancelled retired"));
+        return Ok(());
+    }
+    let read = IpcMsg::with_label(READ).word(0, old).word(1, 1).word(2, 2);
+    let id = checked(call(endpoint, read)?)?.words[0];
+    let op = |label| call(endpoint, IpcMsg::with_label(label).word(0, id));
+    let deadline = monotonic_millis() + 6000;
+    loop {
+        let status = op(STATUS)?;
+        if action == "unplug" && status.label == OFFLINE { break; }
+        if status.label != PENDING || monotonic_millis() >= deadline {
+            return Err("active action precondition lost");
+        }
+        if action != "unplug" && status.words[0] == 1 {
+            if matches!(action, "revoke" | "issuer") {
+                if action == "issuer" {
+                    let cap = nameserver_lookup("sunlightd").ok_or("supervisor unavailable")?;
+                    super::cmd_stop(cap, "sunlight-sm");
+                    if nameserver_lookup("sm").is_some() { return Err("issuer still live"); }
+                } else if call(endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, old))?.label != BUSY {
+                    return Err("unexpected active revoke");
+                }
+                report(format_args!("request={id} {action} observed pending"));
+                let original = read_result(endpoint, id, 1, 2, 1024, false)?;
+                if original.is_none() { return Err("admitted read lost"); }
+                if action == "revoke" {
+                    checked(call(endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, old))?)?;
+                }
+                if call(endpoint, read)?.label != DENIED
+                    || read_result(endpoint, id, 1, 2, 1024, false)? != original
+                { return Err("authority loss changed retention or allowed read"); }
+                checked(op(RELEASE)?)?;
+                report(format_args!("request={id} {action} retained and denied"));
+                return Ok(());
+            }
+            if action == "leave" {
+                report(format_args!("request={id} exiting on host edge"));
+                return Ok(());
+            }
+            checked(op(CANCEL)?)?;
+            if op(RELEASE)?.label != BUSY { return Err("premature release"); }
+            report(format_args!("request={id} premature release denied"));
+            if retry(endpoint, IpcMsg::with_label(STATUS).word(0, id))?.label != CANCELLED {
+                return Err("lost cancelled outcome");
+            }
+            for _ in 0..2 {
+                checked(op(CANCEL)?)?;
+                if op(STATUS)?.label != CANCELLED { return Err("retention changed"); }
+            }
+            checked(op(RELEASE)?)?;
+            if op(RELEASE)?.label != STALE { return Err("duplicate release"); }
+            report(format_args!("request={id} retained cancellation verified"));
+            return Ok(());
+        }
+        pause();
+    }
+    if call(endpoint, read)?.label != OFFLINE { return Err("removed generation accepted read"); }
+    checked(op(RELEASE)?)?;
+    report(format_args!("request={id} Offline ready for reconnect"));
+    replacement(endpoint, list, old, read)
+}
+
+fn retained(endpoint: CapabilityToken, port: u64) -> Result<(), &'static str> {
+    let list = IpcMsg::with_label(LIST).word(0, port);
+    let old = checked(retry(endpoint, list)?)?.words[0];
+    let read = IpcMsg::with_label(READ).word(0, old).word(1, 0).word(2, 2);
+    let id = checked(call(endpoint, read)?)?.words[0];
+    let expected = Some(0x339f9cbf8622f125);
+    if read_result(endpoint, id, 0, 2, 1024, false)? != expected {
+        return Err("incorrect original payload");
+    }
+    report(format_args!("retained request={id} grant={old} ready for detach"));
+    let deadline = monotonic_millis().saturating_add(6000);
+    while call(endpoint, IpcMsg::with_label(INFO).word(0, old))?.label != OFFLINE {
+        if monotonic_millis() >= deadline {
+            return Err("detach not observed");
+        }
+        pause();
+    }
+    if call(endpoint, read)?.label != OFFLINE {
+        return Err("removed generation accepted read");
+    }
+    for _ in 0..2 {
+        if call(endpoint, IpcMsg::with_label(CANCEL).word(0, id))?.label != STALE
+            || read_result(endpoint, id, 0, 2, 1024, false)? != expected
+        {
+            return Err("retained outcome changed");
+        }
+    }
+    checked(call(endpoint, IpcMsg::with_label(RELEASE).word(0, id))?)?;
+    for op in [STATUS, CANCEL, RELEASE] {
+        if call(endpoint, IpcMsg::with_label(op).word(0, id))?.label != STALE {
+            return Err("retired identity not stale");
+        }
+    }
+    report(format_args!("retired request={id} ready for reconnect"));
+    replacement(endpoint, list, old, read)
+}
+
+fn replacement(endpoint: CapabilityToken, list: IpcMsg, old: u64, read: IpcMsg) -> Result<(), &'static str> {
+    let expected = Some(0x339f9cbf8622f125);
+    let deadline = monotonic_millis().saturating_add(6000);
+    loop {
+        let reply = call(endpoint, list)?;
+        if reply.label == OK {
+            if reply.words[0] == old || call(endpoint, read)?.label != STALE {
+                return Err("replacement accepted old capability");
+            }
+            if transact(endpoint, reply.words[0], 0, 2, 1024, false)? != expected {
+                return Err("replacement read mismatch");
+            }
+            return Ok(());
+        }
+        if monotonic_millis() >= deadline {
+            return Err("replacement not observed");
+        }
+        pause();
+    }
 }
 
 fn watch(endpoint: CapabilityToken, port: u64) -> Result<(), &'static str> {
