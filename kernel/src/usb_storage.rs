@@ -11,6 +11,7 @@ use sunlight_virtio::pci::{pci_read32, pci_write32};
 pub static DISK: spin::Mutex<Option<Disk<Controller>>> = spin::Mutex::new(None);
 pub static DEVICE_ID: AtomicU64 = AtomicU64::new(0);
 static RESERVED: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+pub const DIAGNOSTIC_READ_ONLY: bool = matches!(option_env!("SUNLIGHT_USB_DIAGNOSTIC_READ_ONLY"), Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1');
 
 // Qualification profile: Q35 built-in qemu-xhci at an explicitly assigned BDF.
 pub const DIRECT_REQUESTED: bool = matches!(option_env!("SUNLIGHT_USB_DIRECT_QEMU"), Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1');
@@ -539,10 +540,15 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64, direct_boot: bool) {
                         // Keep ownership even on SCSI/geometry rejection. Ring-3 cannot reset this controller.
                         match Disk::initialize(controller) {
                             Ok(mut disk) => {
-                                let operations = sunlight_block::registry::READ
-                                    | sunlight_block::registry::WRITE
-                                    | sunlight_block::registry::FLUSH
-                                    | sunlight_block::registry::USB;
+                                use sunlight_block::registry::{FLUSH, READ, USB, WRITE};
+                                let operations = READ | USB
+                                    | if DIAGNOSTIC_READ_ONLY { 0 } else { WRITE | FLUSH };
+                                if DIAGNOSTIC_READ_ONLY {
+                                    crate::input_diag::record(
+                                        Source::Usb,
+                                        format_args!("[USB-HW] kernel storage read-only; write and flush disabled"),
+                                    );
+                                }
                                 let Some(id) = crate::storage::DEVICES
                                     .lock()
                                     .register_disk(disk.block_count(), operations)
@@ -578,6 +584,15 @@ pub fn init(vmm: &mut VirtualMemoryManager, hhdm: u64, direct_boot: bool) {
                                     }
                                 }
                                 crate::serial_println!("[USB-MSC] registered USB-backed disk id={} lun=0 blocks={} sector=512",id,disk.block_count());
+                                if DIAGNOSTIC_READ_ONLY {
+                                    crate::serial_println!(
+                                        "[USB-MSC] diagnostic parent={id}: read-only, writable service admission disabled"
+                                    );
+                                    *DISK.lock() = Some(disk);
+                                    DEVICE_ID.store(id, Ordering::Release);
+                                    count += 1;
+                                    continue;
+                                }
                                 #[cfg(feature = "vfs_c2j2b_candidate")]
                                 {
                                     if let Some(source) =

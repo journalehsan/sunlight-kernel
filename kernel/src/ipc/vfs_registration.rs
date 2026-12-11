@@ -1174,6 +1174,17 @@ fn register_service(
     Ok(())
 }
 
+pub(crate) fn is_registered_service(process: &crate::process::Process) -> bool {
+    process.trusted_vfs_service
+        && !process.is_exiting()
+        && RUNTIME.lock().registry.active().is_some_and(|registration| {
+            registration.owner.pid == process.pid as u64
+                && registration.owner.incarnation == process.foreground.incarnation
+                && registration.owner.address_space_generation
+                    == process.address_space.identity().generation
+        })
+}
+
 pub(super) fn register(
     caller_pid: usize,
     endpoint: u32,

@@ -304,6 +304,9 @@ edition = "2021"
 [features]
 usb_mouse_debug = []
 usb_retirement_test = []
+usb_wrap_test = []
+usb_short_test = []
+usb_write_test = ["sunlight-block/usb_write_test"]
 
 [dependencies]
 sunlight-block = { path = "../../sunlight-block" }

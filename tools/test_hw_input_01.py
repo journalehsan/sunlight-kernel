@@ -2,7 +2,9 @@
 """Exercise the diagnostic ISO through native QEMU USB and PS/2 input devices."""
 
 import argparse
+from collections import Counter
 import concurrent.futures
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -33,7 +35,8 @@ class QmpPipe(Qmp):
         return self.process.stdout.readline()
 
 
-def run(iso, out, cpus, topology, image, check_idle, machine):
+def run(iso, out, cpus, topology, image, check_idle, machine, read_only_storage=False,
+        ovmf=None, ovmf_vars=None):
     work = out / f"{cpus}cpu-{topology}"
     work.mkdir(parents=True, exist_ok=True)
     serial = work / "serial.log"
@@ -50,6 +53,11 @@ def run(iso, out, cpus, topology, image, check_idle, machine):
         "-device", "virtio-rng-pci,disable-modern=on",
         "-qmp", "stdio", "-no-reboot",
     ]
+    if ovmf:
+        variables = work / "OVMF_VARS.fd"
+        shutil.copyfile(ovmf_vars, variables)
+        args += ["-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={ovmf}",
+                 "-drive", f"if=pflash,format=raw,unit=1,file={variables}"]
     if has_mouse:
         args += ["-device", "qemu-xhci,id=hid" + (",p2=2,p3=0" if shared else "")]
         if boot_mouse:
@@ -57,9 +65,16 @@ def run(iso, out, cpus, topology, image, check_idle, machine):
     if has_storage:
         local_image = work / "storage.img"
         shutil.copyfile(image, local_image)
+        if read_only_storage:
+            before = hashlib.sha256(local_image.read_bytes()).hexdigest()
+            trace = work / "commands.trace"
+            events = work / "trace-events"
+            events.write_text("usb_xhci_reset\nscsi_disk_new_request\n")
+            args += ["-trace", f"events={events},file={trace}"]
         args += [
             *([] if shared else ["-device", "qemu-xhci,id=storage,p2=1,p3=0"]),
-            "-drive", f"id=fixture,file={local_image},if=none,format=raw",
+            "-drive", f"id=fixture,file={local_image},if=none,format=raw"
+            + (",readonly=on" if read_only_storage else ""),
         ]
         if boot_storage:
             args += ["-device", f"usb-storage,bus={'hid' if shared else 'storage'}.0,port=1,drive=fixture"]
@@ -212,8 +227,28 @@ def run(iso, out, cpus, topology, image, check_idle, machine):
                     raise RuntimeError(f"Unexpected binding on shared controller in {serial}")
                 print(f"BLOCKED {cpus} vCPU {topology} "
                       f"storage_bound={storage_bound} mouse_bound={mouse_bound}", flush=True)
-            if boot_storage and topology != "shared-cold" and "[VFS-SHUTDOWN] settlement confirmed before ACPI S5" not in read():
-                raise RuntimeError(f"No storage settlement marker in {serial}")
+            if boot_storage and topology != "shared-cold":
+                settlement = ("read-only, writable service admission disabled" if read_only_storage
+                              else "[VFS-SHUTDOWN] settlement confirmed before ACPI S5")
+                if settlement not in read():
+                    raise RuntimeError(f"No storage admission/settlement marker in {serial}")
+            if has_storage and read_only_storage:
+                trace_text = trace.read_text()
+                firmware_trace, reset, incumbent_trace = trace_text.rpartition("usb_xhci_reset")
+                guest_probe = re.search(
+                    r"scsi_disk_new_request Command: lun=0 tag=0x1 data=12 ", incumbent_trace
+                )
+                if not reset or not guest_probe:
+                    raise RuntimeError(f"Cannot identify the incumbent controller probe in {trace}")
+                pattern = r"scsi_disk_new_request .*?data=([0-9a-f]{2})"
+                firmware = re.findall(pattern, firmware_trace)
+                cdbs = re.findall(pattern, incumbent_trace)
+                after = hashlib.sha256(local_image.read_bytes()).hexdigest()
+                (work / "hashes.json").write_text(json.dumps(dict(
+                    before=before, after=after, firmware_cdbs=dict(Counter(firmware)),
+                    incumbent_cdbs=dict(Counter(cdbs)))))
+                if before != after or "28" not in cdbs or set(cdbs) - {"00", "03", "12", "1a", "25", "28"}:
+                    raise RuntimeError(f"Unexpected USB storage evidence in {trace}")
             print(f"PASS {cpus} vCPU {topology} orderly shutdown", flush=True)
         finally:
             if guest.poll() is None:
@@ -232,7 +267,13 @@ def main():
                         nargs="+", default=["mouse", "storage", "combined"])
     parser.add_argument("--check-idle", action="store_true",
                         help="require HW-INPUT-02 traces and check idle attachment")
+    parser.add_argument("--read-only-storage", action="store_true",
+                        help="use a read-only QEMU fixture and audit its SCSI commands")
+    parser.add_argument("--ovmf", type=Path)
+    parser.add_argument("--ovmf-vars", type=Path)
     args = parser.parse_args()
+    if bool(args.ovmf) != bool(args.ovmf_vars):
+        parser.error("--ovmf and --ovmf-vars must be supplied together")
     args.out.mkdir(parents=True, exist_ok=True)
     fixtures.OUT = args.out.resolve()
     image = None
@@ -240,7 +281,8 @@ def main():
            for topology in args.topology):
         _, image, _, _ = next(fixtures.fixtures())
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        cases = [(cpus, topology, pool.submit(run, args.iso.resolve(), fixtures.OUT, cpus, topology, image, args.check_idle, args.machine))
+        cases = [(cpus, topology, pool.submit(run, args.iso.resolve(), fixtures.OUT, cpus, topology,
+                  image, args.check_idle, args.machine, args.read_only_storage, args.ovmf, args.ovmf_vars))
                  for cpus in args.cpus for topology in args.topology]
         failed = False
         for cpus, topology, result in cases:

@@ -1,0 +1,73 @@
+use sunlight_ipc::{ipc_call_timeout, monotonic_millis, nameserver_lookup_timeout, process_yield,
+    usb_storage::*, CapabilityToken, IpcMsg};
+
+pub struct Volume {
+    endpoint: CapabilityToken,
+    grant: u64,
+    pub blocks: u64,
+    pub controller: u64,
+    pub connection: u64,
+}
+
+fn send(endpoint: CapabilityToken, msg: IpcMsg) -> Result<IpcMsg, u64> {
+    let reply = ipc_call_timeout(endpoint, msg, 2000).map_err(|_| TRANSPORT)?;
+    if reply.label != OK || reply.cap_count != 0 {
+        return Err(reply.label);
+    }
+    Ok(reply)
+}
+
+impl Volume {
+    pub fn acquire() -> Result<Self, u64> {
+        let endpoint = nameserver_lookup_timeout(ENDPOINT, 100).ok_or(OFFLINE)?;
+        if !endpoint_is_owner(endpoint) { return Err(DENIED); }
+        let geometry = send(endpoint, IpcMsg::with_label(REQUEST_VFS_READ).word(0, 3))?;
+        let [grant, port, blocks, size, ..] = geometry.words;
+        if geometry.word_count != 4 || grant == 0 || port & 255 != 3 || blocks == 0 || size != 512 {
+            return Err(INVALID);
+        }
+        let caps = send(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, grant))?;
+        let [rights, controller, connection, ..] = caps.words;
+        if caps.word_count != 4 || rights != CAN_READ || controller == 0 || connection == 0 {
+            return Err(DENIED);
+        }
+        Ok(Self { endpoint, grant, blocks, controller, connection })
+    }
+
+    pub fn revoke(&self) -> Result<(), u64> {
+        send(self.endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, self.grant)).map(|_| ())
+    }
+
+    pub fn read(&self, lba: u64, output: &mut [u8; 512]) -> Result<(), u64> {
+        if lba >= self.blocks { return Err(INVALID); }
+        let accepted = send(self.endpoint, IpcMsg::with_label(READ)
+            .word(0, self.grant).word(1, lba).word(2, 1))?;
+        let id = accepted.words[0];
+        if accepted.word_count != 1 || id == 0 { return Err(INVALID); }
+        let command = |op| IpcMsg::with_label(op).word(0, id);
+        let result = (|| {
+            let deadline = monotonic_millis().saturating_add(9000);
+            loop {
+                match send(self.endpoint, command(STATUS)) {
+                    Ok(reply) if reply.words[0] == 512 => break,
+                    Ok(_) => return Err(INVALID),
+                    Err(PENDING) if monotonic_millis() < deadline => process_yield(),
+                    Err(error) => return Err(error),
+                }
+            }
+            for (index, chunk) in output.chunks_exact_mut(CHUNK_BYTES).enumerate() {
+                let reply = send(self.endpoint, command(CHUNK).word(1, (index * CHUNK_BYTES) as u64))?;
+                if reply.word_count != 4 { return Err(INVALID); }
+                for (bytes, word) in chunk.chunks_exact_mut(8).zip(reply.words) {
+                    bytes.copy_from_slice(&word.to_le_bytes());
+                }
+            }
+            Ok(())
+        })();
+        if result.is_err() { let _ = send(self.endpoint, command(CANCEL)); }
+        let released = send(self.endpoint, command(RELEASE));
+        result?;
+        released?;
+        Ok(())
+    }
+}

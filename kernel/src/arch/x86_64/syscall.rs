@@ -7424,12 +7424,12 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
     if (0x100..=0x105).contains(&frame.rdi)
         || (cfg!(feature = "vfs-n1o-test") && (0x106..=0x109).contains(&frame.rdi))
         || (cfg!(feature = "vfs_c1e2_test") && frame.rdi == 0x10b)
-        || (cfg!(feature = "vfs_c2i1_candidate") && matches!(frame.rdi, 0x10d | 0x10e))
+        || (cfg!(feature = "vfs_c2i1_candidate") && matches!(frame.rdi, 0x10d..=0x110))
     {
         let op = frame.rdi;
         let lba = frame.rdx;
         if frame.r9 != 0 || frame.r10 != 0 || frame.r12 != 0
-            || (matches!(op, 0x100 | 0x103 | 0x104 | 0x106..=0x109 | 0x10b | 0x10d | 0x10e)
+            || (matches!(op, 0x100 | 0x103 | 0x104 | 0x106..=0x109 | 0x10b | 0x10d..=0x110)
                 && (frame.rsi != 0 || lba != 0))
         {
             return u64::MAX;
@@ -15222,6 +15222,12 @@ fn authenticated_usb_owner() -> Option<UsbOwner> {
 
 fn block_client_role(client: &crate::process::Process) -> u64 {
     use ::sunlight_ipc::{service_identity, ServiceCapability};
+    if crate::usb_storage::DIRECT_REQUESTED
+        && ::sunlight_ipc::block_grant::VFS_READ_PROFILE
+        && crate::ipc::vfs_registration::is_registered_service(client)
+    {
+        return ::sunlight_ipc::block_grant::VFS_ROLE;
+    }
     if client.service_identity == service_identity::BLOCK_PROBE &&
         client.service_lookup_restrictions.is_some_and(|mask| mask & ServiceCapability::BlockRead.bit() != 0) {
         2
@@ -15315,6 +15321,11 @@ fn sys_usb_storage_client(frame: &mut SyscallFrame) -> u64 {
     if frame.rdi == ::sunlight_ipc::usb_storage::OWNER_CPU_SAMPLE {
         return scheduler.current_process_index()
             .map_or(u64::MAX, |index| scheduler.effective_runtime_at(index, now_ns()));
+    }
+    if frame.rdi == ::sunlight_ipc::usb_storage::OWNER_INVENTORY {
+        if !::sunlight_ipc::block_grant::VFS_READ_PROFILE { return 0; }
+        drop(scheduler);
+        return crate::storage::direct_usb_inventory(frame.rsi, frame.rdx).unwrap_or(0);
     }
     let reply = service.ipc_reply_target;
     let pid = if frame.rdi == 0 {

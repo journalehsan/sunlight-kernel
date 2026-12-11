@@ -289,6 +289,53 @@ impl IoOutcome {
     }
 }
 
+/// Whether a mutating command (WRITE or FLUSH) may have reached the device.
+/// Anything after the transport was handed the command is `PossiblySubmitted`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Submission {
+    NotSubmitted,
+    PossiblySubmitted,
+}
+
+/// What the device or transport established about a mutating command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MutationEnd {
+    /// Device status GOOD for the whole transfer.
+    Completed,
+    /// Device reported a failure status. The affected range is not known to be unchanged.
+    DeviceFailed,
+    /// Device reported the command unsupported.
+    Unsupported,
+    /// Transport failure, timeout, fence, removal or cancellation: no device status.
+    Unestablished,
+}
+
+/// Logical outcome of WRITE or FLUSH. DMA settlement is reported separately.
+///
+/// A command never handed to the transport is not an executed write. Once
+/// possibly submitted, only a device status establishes an outcome; anything
+/// else is `Uncertain` and must never be retried automatically. No device
+/// status here establishes physical durability.
+pub fn mutation_outcome(
+    operation: Operation,
+    submission: Submission,
+    end: MutationEnd,
+) -> (Completion, Durability) {
+    if operation == Operation::Read {
+        return (Completion::Failed, Durability::NotApplicable);
+    }
+    match (submission, end) {
+        (Submission::NotSubmitted, MutationEnd::Completed) => {
+            (Completion::Uncertain, Durability::Uncertain)
+        }
+        (Submission::NotSubmitted, _) => (Completion::Unavailable, Durability::NotApplicable),
+        (_, MutationEnd::Completed) => (Completion::Completed, Durability::NotEstablished),
+        (_, MutationEnd::DeviceFailed) => (Completion::Failed, Durability::NotEstablished),
+        (_, MutationEnd::Unsupported) => (Completion::Unsupported, Durability::NotEstablished),
+        (_, MutationEnd::Unestablished) => (Completion::Uncertain, Durability::Uncertain),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

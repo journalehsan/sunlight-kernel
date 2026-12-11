@@ -51,7 +51,9 @@ impl<D: BlockDevice> DeviceWithdrawal<D> {
 
     pub fn synchronize(&mut self) -> Result<(), FsError> {
         self.synchronized = false;
-        self.backend.sync_dir("/")?;
+        if !self.device().is_read_only() {
+            self.backend.sync_dir("/")?;
+        }
         self.synchronized = true;
         Ok(())
     }
@@ -244,6 +246,27 @@ impl<D: BlockDevice> Vfs<D> {
         self.mounts.iter().flatten().find_map(|mount| {
             mount.device_attachment.as_ref().map(|_| u64::from(mount.tag) + 1)
         })
+    }
+
+    pub fn disconnected_attachment(&self, removed: impl Fn(&D) -> bool) -> Option<(u64, usize, bool)> {
+        self.mounts.iter().flatten().find_map(|mount| {
+            let state = mount.device_attachment.as_ref()?;
+            let FsNode::Fat(backend) = &mount.fs else { return None };
+            (!mount.protected && backend.fat.device().is_read_only() && removed(backend.fat.device()))
+                .then_some((u64::from(mount.tag) + 1, mount.open_handles as usize, !state.closed()))
+        })
+    }
+
+    pub fn retry_device_withdrawal(&mut self, work: DeviceWithdrawal<D>) -> Result<(), FsError> {
+        let index = self.device_attachment_index(work.id)?;
+        let mount = self.mounts[index].as_mut().unwrap();
+        if !matches!(&mount.device_attachment, Some(DeviceState::Settling(transaction))
+            if Arc::ptr_eq(transaction, &work.transaction)) {
+            return Err(FsError::BadHandle);
+        }
+        mount.fs = FsNode::Fat(work.backend);
+        mount.device_attachment = Some(DeviceState::Closing);
+        Ok(())
     }
 
     fn prepare_device_retirement(

@@ -2164,6 +2164,9 @@ impl sunlight_block::BlockDevice for KernelBlkDev {
         buf: &[u8; sunlight_block::BLOCK_SIZE],
     ) -> Result<(), sunlight_block::BlockError> {
         if matches!(self, Self::Usb) {
+            if usb_storage::DIAGNOSTIC_READ_ONLY {
+                return Err(sunlight_block::BlockError::Unsupported);
+            }
             return sunlight_block::BlockDevice::write_block(
                 usb_storage::DISK
                     .lock()
@@ -2180,6 +2183,9 @@ impl sunlight_block::BlockDevice for KernelBlkDev {
 
     fn flush(&mut self) -> Result<(), sunlight_block::BlockError> {
         if matches!(self, Self::Usb) {
+            if usb_storage::DIAGNOSTIC_READ_ONLY {
+                return Err(sunlight_block::BlockError::Unsupported);
+            }
             return sunlight_block::BlockDevice::flush(
                 usb_storage::DISK
                     .lock()
@@ -2194,7 +2200,17 @@ impl sunlight_block::BlockDevice for KernelBlkDev {
 
     fn geometry(&self) -> Result<sunlight_block::contract::Geometry, sunlight_block::BlockError> {
         if matches!(self, Self::Usb) {
-            return usb_storage::DISK.lock().as_ref().ok_or(sunlight_block::BlockError::Unavailable)?.geometry();
+            use sunlight_block::contract::Knowledge;
+            let mut geometry = usb_storage::DISK
+                .lock()
+                .as_ref()
+                .ok_or(sunlight_block::BlockError::Unavailable)?
+                .geometry()?;
+            if usb_storage::DIAGNOSTIC_READ_ONLY {
+                geometry.read_only = Knowledge::Known(true);
+                geometry.flush = Knowledge::Unsupported;
+            }
+            return Ok(geometry);
         }
         VIRTIO_BLK.lock().0.as_ref().map(|d| d.geometry()).ok_or(sunlight_block::BlockError::Unavailable)
     }

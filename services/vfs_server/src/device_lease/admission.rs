@@ -71,7 +71,7 @@ pub struct Rights {
 pub(super) struct Grant {
     pub(super) session: Session,
     extent: Extent,
-    rights: Rights,
+    pub(super) rights: Rights,
 }
 
 pub(super) struct Medium {

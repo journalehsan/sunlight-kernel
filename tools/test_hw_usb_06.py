@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 import re
+import sys
 import time
 import tempfile
 
@@ -50,16 +51,24 @@ class BreakpointQmp(RuntimeKeyboardQmp):
             raise RuntimeError(f"backend {command}: {response}")
 
 
-def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=False, lifecycle=False, takeover=False, owner_exit=False, publication=False, retained=False, held_remove=False, authority=False, issuer_loss=False, active=None, repeats=1, future=False):
+def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=False, lifecycle=False, takeover=False, owner_exit=False, publication=False, retained=False, held_remove=False, authority=False, issuer_loss=False, active=None, repeats=1, future=False, wrap=None, short=False, write=None, reboot_image=None):
     work.mkdir(parents=True, exist_ok=not (active or future))
+    overlap = write in {"write-overlap", "flush-overlap"}
+    flush_timeout = write in {"flush-uncertain", "flush-overlap"}
+    gated_mutation = write in {"uncertain", "write-overlap"} or flush_timeout
+    flush = write in {"flush", "flush-matrix"} or flush_timeout
+    multi = write in {"matrix", "flush-matrix"}
     media = work / "fixture.img"
-    with media.open("wb") as stream:
-        stream.write(bytes((i * 29 + i // 512 * 17) & 255 for i in range(4096)))
-        stream.truncate(4 * 1024 * 1024)
+    if reboot_image:
+        media.hardlink_to(reboot_image)
+    else:
+        with media.open("xb" if future else "wb") as stream:
+            stream.write(bytes((i * 29 + i // 512 * 17) & 255 for i in range(4096)))
+            stream.truncate(4 * 1024 * 1024)
     before = digest(media)
     serial = work / "serial.log"
     serial.write_text("")
-    read_limit = "x-bps-read=128" if fault_timeout else "x-iops-read=4"
+    read_limit = "x-bps-read=128" if fault_timeout else "x-iops-read=200" if (wrap or short) else "x-iops-read=4"
     command = [
         "qemu-system-x86_64", "-machine", "q35,i8042=off", "-smp", str(cpus),
         "-m", "1536", "-cdrom", str(iso), "-boot", "d", "-display", "none",
@@ -82,7 +91,7 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
     if future:
         import secrets
         import struct
-        record = [1, 63, secrets.randbelow(2**63-1)+1, 0x20, 3, 0x000146f4,
+        record = [1, 127 if flush else 63, secrets.randbelow(2**63-1)+1, 0x20, 3, 0x000146f4,
                   8192, 512, 2, 4, 1024, 1, 3, 8, secrets.randbelow(2**64-1)+1]
         provision = work / "host-record"
         provision.write_bytes(struct.pack("<15Q", *record))
@@ -102,11 +111,24 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                 nodes += ["-blockdev", f"driver=raw,node-name={name},file={name}-base,read-only=on"]
             else:
                 overlay = work / (name+".qcow2")
-                subprocess.run(["qemu-img","create","-q","-f","qcow2",str(overlay),"4M"],check=True)
-                nodes += ["-blockdev", f"driver=file,node-name={name}-overlay,filename={overlay}",
+                backing = ["-F", "raw", "-b", str(path)] if write else []
+                subprocess.run(["qemu-img","create","-q","-f","qcow2", *backing, str(overlay),"4M"],check=True)
+                nodes += ["-blockdev", f"driver=file,node-name={name}-overlay,filename={overlay},cache.direct=off,cache.no-flush=off",
                           "-blockdev", f"driver=qcow2,node-name={name},file={name}-overlay,backing={name}-base"]
             command[start:start] = nodes
         command += ["-trace", f"enable=scsi_disk_new_request,file={work / 'commands.trace'}"]
+        if gated_mutation:
+            from usb_read_gate import ReadGate
+            write_socket = tempfile.TemporaryDirectory(prefix="usb10b-")
+            gated_media = media
+            if overlap:
+                gated_media = work / "gated.img"
+                gated_media.write_bytes(media.read_bytes())
+            write_gate = ReadGate(gated_media, Path(write_socket.name) / "nbd", work / "write-gate.jsonl",
+                                  write_payload=None if flush_timeout else bytes([0xa5]) * 512,
+                                  hold_flush=flush_timeout, succeed=overlap)
+            command += ["-blockdev", "driver=nbd,node-name=fixture-gate,export=,"
+                         f"server.type=unix,server.path={write_gate.path}"]
         (work/"provision.json").write_text(json.dumps(dict(record=record, fixtures=hashes,
             attachments=["3:fixture","6:other","7:protected","8:fixture"]),indent=2))
     if audit:
@@ -131,7 +153,11 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
         events = work / "trace-events"
         events.write_text("usb_xhci_fetch_trb\nusb_xhci_xfer_*\nusb_xhci_ep_stop\nusb_xhci_slot_disable\nusb_msd_*\nscsi_disk_new_request\nusb_port_detach\nscsi_req_cancel\nqmp_enter_device_del\nqmp_exit_device_del\n")
         command += ["-trace", f"events={events},file={work / 'xhci.trace'}"]
-    if future or active:
+    if wrap or short:
+        events = work / "trace-events"
+        events.write_text("usb_xhci_fetch_trb\nusb_xhci_xfer_*\nusb_xhci_ep_*\nusb_msd_*\nscsi_disk_new_request\n")
+        command += ["-trace", f"events={events},file={work / 'xhci.trace'}"]
+    if future or active or wrap or short:
         index = command.index("usb-storage,id=disk,bus=usb.0,port=3,drive=fixture")
         del command[index-1:index+1]
     (work / "command.json").write_text(json.dumps(command, indent=2) + "\n")
@@ -220,10 +246,10 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                     return
                 wait("[USB-MOUSE] boot mouse ready")
                 wait("[USB-HID] keyboard input route ready")
-                if future or active:
+                if future or active or wrap or short:
                     wait("[USB-BLK] runtime endpoint ready")
                     qmp.call("device_add", {"driver":"usb-storage","id":"disk","bus":"usb.0",
-                                             "port":"3","drive":"fixture",**({"serial":f"{record[-1]:016x}"} if future else {})})
+                                             "port":"3","drive":"fixture-gate" if gated_mutation else "fixture",**({"serial":f"{record[-1]:016x}"} if future else {})})
                 wait("blocks=8192 block_size=512")
                 if fault_timeout and not runtime:
                     wait("blocks=1 bytes=512 fnv1a64=70fefb7cf41b6d25 fixture=true")
@@ -340,6 +366,10 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                 qmp.key("ret")
                 wait("[TTY]  Built-in shell ready")
                 if runtime:
+                    if write or reboot_image:
+                        ready = wait("[TTY]  sunshell registered as 'sshl'")
+                        if "[TTY-IPC] shell cap lookup succeeded" not in ready:
+                            qmp.key("shift")
                     wait("[TTY-IPC] shell cap lookup succeeded")
 
                     def client(args, marker, timeout=30):
@@ -349,6 +379,87 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                         trace = wait(f"[TTY]  exit: sunlightctl usb {args} ->", start, timeout=15)
                         time.sleep(0.35)
                         return trace[start:]
+
+                    if reboot_image:
+                        client(f"verify 3 1 5 {fnv(media.read_bytes()[512:3072])}", "status=OK")
+                    if write:
+                        original = media.read_bytes()
+                        start, end = 1024, 1536
+                        expected = original[:start] + bytes([0xa5]) * 512 + original[end:]
+                        verify = lambda lba, data: client(
+                            f"verify 3 {lba} {len(data)//512} {fnv(data)}", "status=OK")
+                        verify(1, original[512:3072] if multi else original[512:2048])
+                        if gated_mutation:
+                            args = "flush 3" if flush_timeout else "write 3 request-scoped 2 1 fill:a5"
+                            qmp.type(f"sunlightctl usb {args}")
+                            write_gate.arm.set()
+                            mark = len(records())
+                            qmp.key_edge("ret", True)
+                            if not write_gate.held.wait(8):
+                                raise RuntimeError("mutation backend suspension not witnessed")
+                            (work / "mutation-suspended").touch()
+                            if overlap:
+                                qmp.key_edge("ret", False)
+                                def mouse(event, marker):
+                                    pos = len(records())
+                                    qmp.call("input-send-event", {"events": [event]})
+                                    trace = wait(marker, pos, timeout=1, interval=0.001)
+                                    write_gate.note("mouse", evidence=next(line for line in trace[pos:].splitlines() if marker in line))
+
+                                mouse({"type": "rel", "data": {"axis": "x", "value": 23}}, "dx=23 dy=0 ack=true")
+                                for down in (True, False):
+                                    mouse({"type": "btn", "data": {"button": "left", "down": down}},
+                                          f"buttons={int(down)} dx=0 dy=0 ack=true")
+                                    pos = len(records())
+                                    qmp.key_edge("shift", down)
+                                    trace = wait(" keyboard=", pos, timeout=1, interval=0.001)
+                                    write_gate.note("keyboard", evidence=next(line for line in trace[pos:].splitlines() if " keyboard=" in line))
+                                if "possibly_submitted=1 outcome=" in records()[mark:] or write_gate.release.is_set():
+                                    raise RuntimeError("mutation terminated before input was acknowledged")
+                                write_gate.release.set()
+                                wait("possibly_submitted=1 outcome=0 (OK)", mark, timeout=15)
+                                wait(f"[TTY]  exit: sunlightctl usb {args} -> 0", mark)
+                                return
+                            wait("possibly_submitted=1 outcome=17", mark, timeout=15)
+                            wait("dma_settled=false", mark)
+                            write_gate.note("client-indeterminate")
+                            write_gate.release.set()
+                            qmp.key_edge("ret", False)
+                            return
+                        client("write 3 request-scoped 2 1 fill:a5", "possibly_submitted=1 outcome=0 (OK)")
+                        if multi:
+                            client("write 3 request-scoped 3 2 fill:5a", "possibly_submitted=1 outcome=0 (OK)")
+                        if flush:
+                            client("flush 3", "possibly_submitted=1 outcome=0 (OK)")
+                        if multi:
+                            verify(1, expected[512:1536] + bytes([0x5a]) * 1024 + original[2560:3072])
+                        else:
+                            verify(1, expected[512:2048])
+                        mark = len(records())
+                        qmp.call("input-send-event", {"events": [
+                            {"type": "rel", "data": {"axis": "x", "value": 23}},
+                        ]})
+                        wait("emit_dx=23", mark)
+                        for name, failure in (("other", "Denied"), ("protected", "ReadOnly")):
+                            mark = len(records())
+                            qmp.call("device_del", {"id": "disk"})
+                            wait("[USB-MSC-R3] removed", mark)
+                            qmp.call("device_add", dict(disk, drive=name, serial="0000000000000000"))
+                            wait("[USB-MEDIUM] connection=", mark)
+                            client("write 3 request-scoped 2 1 fill:a5", f"error={failure}")
+                            if flush:
+                                client("flush 3", f"error={failure}")
+                    if write or reboot_image:
+                        qmp.type("shutdown")
+                        try:
+                            qmp.key_edge("ret", True)
+                        except (OSError, EOFError, json.JSONDecodeError):
+                            if "[ACPI] Writing S5 " not in records():
+                                raise
+                        if guest.wait(timeout=45) != 0 or "[ACPI] Writing S5 " not in records():
+                            raise RuntimeError("missing native shutdown")
+                        (work / "s5.json").write_text(json.dumps({"exit": guest.returncode}))
+                        return
 
                     if authority:
                         if future:
@@ -406,6 +517,22 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                                 raise RuntimeError("missing native shutdown")
                         return
 
+                    if wrap or short:
+                        if short:
+                            short_case(work, qmp, wait, records, client)
+                        else:
+                            wrap_case(wrap, work, qmp, wait, records, client)
+                        if wrap not in (None, "default"):
+                            return
+                        qmp.type("shutdown")
+                        try:
+                            qmp.key_edge("ret", True)
+                        except (OSError, EOFError, json.JSONDecodeError):
+                            if "[ACPI] Writing S5 " not in records():
+                                raise
+                        if guest.wait(timeout=45) != 0 or "[ACPI] Writing S5 " not in records():
+                            raise RuntimeError("missing native shutdown")
+                        return
                     if active:
                         for iteration in range(repeats):
                             cases = {"pair": ("cancel", "remove"), "retirement-pair": ("cancel", "retirement"), "lifecycle": ("queued", "exit", "revoke", "issuer")}
@@ -545,21 +672,60 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                         guest.kill()
                         guest.wait()
     finally:
+        if gated_mutation:
+            write_gate.close()
+            write_socket.cleanup()
+        if write and sys.exc_info()[1] is not None:
+            (work / "guest-failure.txt").write_text(str(sys.exc_info()[1]) + "\n")
         if future:
             closed = {name:digest(work/(name+".img")) for name in hashes}
             (work/"fixture-hashes.json").write_text(json.dumps(dict(before=hashes,after=closed),indent=2))
             if closed != hashes:
                 raise RuntimeError("fixture hash changed")
             for name in ("fixture","other"):
+                if write and name == "fixture":
+                    continue
                 extents = json.loads(subprocess.check_output(["qemu-img","map","--output=json",
                                       str(work/(name+".qcow2"))]))
-                if not extents or any(extent["data"] or extent["present"] for extent in extents):
+                if not extents or any((extent["data"] or extent["present"])
+                                      and (not write or extent["depth"] == 0) for extent in extents):
                     raise RuntimeError("guest allocated overlay sectors")
             trace = (work/"commands.trace").read_text()
             commands = [re.fullmatch(r"scsi_disk_new_request Command: .* data=([0-9a-f]{2})(?: [0-9a-f]{2})*\s*",line)
                         for line in trace.splitlines()]
-            if not commands or any(not item or item[1] not in {"00","03","12","1a","25","28","5a","88","9e"} for item in commands):
+            allowed = {"00","03","12","1a","25","28","5a","88","9e"}
+            if write:
+                allowed.add("2a")
+            if flush:
+                allowed.add("35")
+            if not commands or any(not item or item[1] not in allowed for item in commands):
                 raise RuntimeError("unexpected SCSI trace")
+            if write:
+                raw = gated_media if overlap else work / "resolved.img"
+                if not overlap:
+                    subprocess.run(["qemu-img", "convert", "-O", "raw", str(work / "fixture.qcow2"), str(raw)], check=True)
+                actual = raw.read_bytes()
+                baseline = media.read_bytes()
+                expected = baseline if flush_timeout else baseline[:1024] + bytes([0xa5]) * 512 + baseline[1536:]
+                cdbs = [] if flush_timeout else ["2a 00 00 00 00 02 00 00 01 00"]
+                if multi:
+                    expected = expected[:1536] + bytes([0x5a]) * 1024 + expected[2560:]
+                    cdbs.append("2a 00 00 00 00 03 00 00 02 00")
+                writes = [item[0].strip() for item in commands if item[1] == "2a"]
+                (work / "write-verification.json").write_text(json.dumps(dict(
+                    writes=writes, offset=1024, length=0 if flush_timeout else 1536 if multi else 512, base_sha256=digest(media),
+                    resolved_sha256=digest(raw), expected_sha256=hashlib.sha256(expected).hexdigest(),
+                    region_sha256=hashlib.sha256(actual[1024:1024 if flush_timeout else 2560 if multi else 1536]).hexdigest(),
+                    exact=actual == expected), indent=2))
+                contents_ok = (actual == baseline if flush_timeout else
+                               actual[:1024] == baseline[:1024] and actual[1536:] == baseline[1536:]
+                               if write == "uncertain" else actual == expected)
+                if not contents_ok or [line.split("data=")[1] for line in writes] != cdbs:
+                    raise RuntimeError("unexpected WRITE(10) trace or resolved media contents")
+                if flush:
+                    mutations = [item[0].split("data=")[1].strip() for item in commands if item[1] in {"2a", "35"}]
+                    if mutations != cdbs + ["35 00 00 00 00 00 00 00 00 00"]:
+                        raise RuntimeError(f"unexpected mutation ordering: {mutations}")
         if active:
             gate.close()
             temporary.cleanup()
@@ -567,6 +733,150 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
         (work / "media-hashes.json").write_text(json.dumps({"before": before, "after": after}) + "\n")
         if after != before:
             raise RuntimeError(f"Fixture changed in {work}")
+
+
+def wrap_case(kind, work, qmp, wait, records, client):
+    """Drive genuine reads until the live bulk-IN ring reuses a recorded TRB."""
+    with (work / "fixture.img").open("rb") as stream:
+        expected = 0xcbf29ce484222325
+        for byte in stream.read(1536)[512:]:
+            expected = ((expected ^ byte) * 0x100000001b3) & ((1 << 64) - 1)
+    lba1 = f"{expected:016x}"
+    start = len(records())
+    client(f"verify 3 1 2 {lba1}", f"fnv1a64={lba1} status=OK")
+    record = re.search(r"\[USB-09F\] record trb=(0x\w+) tag=(0x\w+) cycle=(\d) slot=(\d+) ep=(\d+) dma=(0x\w+) event=(0x\w+)/(0x\w+)/(0x\w+)", records()[start:])
+    if not record:
+        raise RuntimeError("no recorded genuine 1024-byte completion")
+    batches = 0
+    while "[USB-09F] reuse " not in records()[start:]:
+        batches += 1
+        if batches > 8:
+            raise RuntimeError("recorded TRB address was not reused")
+        mark = len(records())
+        qmp.type(f"sunlightctl usb verify 3 1 2 {lba1}\n")
+        wait("[TTY]  exit: sunlightctl usb verify 3 1 2", mark, timeout=30)
+        if "[USB-09F] reuse " in records()[start:]:
+            break
+        time.sleep(0.35)
+        mark = len(records())
+        qmp.type("sunlightctl usb stress 3 1 2 20\n")
+        trace = wait("[TTY]  exit: sunlightctl usb stress 3 1 2 20 ->", mark, timeout=60)[mark:]
+        if "[USB-09F] reuse " in trace:
+            break
+        if "completed=20" not in trace:
+            raise RuntimeError("wrap traffic failed before reuse")
+        time.sleep(0.35)
+    data = records()[start:]
+    reuse = re.search(r"\[USB-09F\] reuse trb=(0x\w+) old_tag=(0x\w+) new_tag=(0x\w+) old_cycle=(\d) new_cycle=(\d) slot=(\d+) ep=(\d+) dma=(0x\w+) ring_reused=true", data)
+    if not reuse or reuse[1] != record[1] or reuse[2] != record[2] or reuse[2] == reuse[3]:
+        raise RuntimeError("reuse does not match the recorded TD")
+    injected = re.findall(r"\[USB-09F\] injected n=(\d) trb=(0x\w+) tag=(0x\w+) event=(\S+) disposition=(\w+)", data)
+    with (work / "xhci.trace").open() as stream:
+        hardware = stream.read()
+    fetches = re.findall(rf"usb_xhci_fetch_trb addr 0x0*{reuse[1][2:]}, TR_NORMAL, p (0x[0-9a-f]+), s 0x00000400", hardware)
+    if len(fetches) < 2 or any(int(f, 16) != int(reuse[8], 16) for f in fetches):
+        raise RuntimeError(f"controller did not fetch the reused TRB twice: {fetches}")
+    reads = re.findall(r"\[USB-BLK-CLIENT\] id=\d+ lba=1 blocks=2 requested=1024 returned=1024 duration_ms=\d+ fnv1a64=([0-9a-f]{16}) status=OK", data)
+    if kind == "default" and (not reads or set(reads) != {lba1}):
+        raise RuntimeError("independent read integrity failed")
+    outcome = dict(record=record.groups(), reuse=reuse.groups(), injected=injected, batches=batches,
+                   hardware_fetches=len(fetches), verified_reads=len(reads))
+    if kind == "default":
+        if [d for *_, d in injected] != ["Ignore"] * 4:
+            raise RuntimeError(f"stale events were not ignored: {injected}")
+        genuine = re.findall(rf"\[USB-09F\] genuine trb={reuse[1]} tag={reuse[3]} event=(\S+) disposition=(Complete[^\n]*)", data)
+        if len(genuine) != 1 or "length: 1024" not in genuine[0][1]:
+            raise RuntimeError(f"replacement not completed exactly once: {genuine}")
+        stall = wait("[USB-09F] stall-recovery result=", start, timeout=30)[start:]
+        pointer = re.search(r"\[USB-09F\] pointer-error ep=(\d+) event_ptr=(0x\w+) cc=6 state=2 dequeue=(0x\w+) cycle=(\d) confirmed=true", stall)
+        if (not pointer or "genuine-stall result=Err(Stall)" not in stall
+                or "stall-recovery result=Ok(())" not in stall or "controller fenced" in stall):
+            raise RuntimeError("genuine stall on reused address not recovered")
+        outcome["stall"] = pointer.groups()
+        time.sleep(0.5)
+        client(f"verify 3 1 2 {lba1}", f"fnv1a64={lba1} status=OK")
+        client("verify 3 0 1 70fefb7cf41b6d25", "fnv1a64=70fefb7cf41b6d25 status=OK")
+        start = len(records())
+        qmp.call("input-send-event", {"events": [{"type": "rel", "data": {"axis": "x", "value": 15}}]})
+        wait("emit_dx=15", start, timeout=5)
+        qmp.key_edge("shift", True)
+        qmp.key_edge("shift", False)
+        wait(" keyboard=", start, timeout=5)
+    else:
+        if len(injected) != 1 or injected[0][4] != "Fence":
+            raise RuntimeError(f"ambiguous pointer event not fenced: {injected}")
+        fenced = wait("ambiguous bulk completion after ring reuse; controller fenced", start, timeout=10)[start:]
+        trace = wait("[TTY]  exit: sunlightctl usb", start, timeout=30)[start:]
+        late = records()[start:]
+        after = late[late.index("[USB-09F] reuse"):]
+        if (re.search(rf"\[USB-09F\] genuine trb={reuse[1]} ", late)
+                or re.search(r"^\[USB-BLK-CLIENT\] id=\d+ .*status=OK$", after, re.M)
+                or not re.search(r"^\[USB-BLK-CLIENT\] id=\d+ lba=1 blocks=2 requested=1024 returned=0 .*status=Transport", after, re.M)):
+            raise RuntimeError("ambiguous event produced a completion")
+        outcome["terminal"] = re.search(r"^\[USB-BLK-CLIENT\] (id=\d+ .*status=Transport.*)$", after, re.M)[1]
+        wait("boot keyboard detached", start, timeout=10)
+        wait("boot mouse detached", start, timeout=10)
+        time.sleep(1)
+        with (work / "xhci.trace").open() as stream:
+            tail = stream.read()[len(hardware):]
+        if re.search(r"usb_xhci_fetch_trb addr \S+, TR_NORMAL", tail):
+            raise RuntimeError("fenced controller fetched another transfer")
+        outcome["hid_fenced"] = True
+        time.sleep(2)
+        if records().count("[USB-DIRECT] DMA generation=1") != 1:
+            raise RuntimeError("fenced arena reallocated")
+        outcome["fence"] = True
+    (work / "wrap.json").write_text(json.dumps(outcome, indent=2) + "\n")
+
+
+SHORT = re.compile(r"\[USB-10A\] short n=(\d+) requested=(\d+) actual=(\d+) cc=(\d+) ed=(\d) event=(\S+) tag=(0x\w+) slot=(\d+) ep=(\d+) trb=(0x\w+) cycle=(\d) ring_reused=(\w+) ep_state=(\d) dequeue=(0x\w+) dma=(0x\w+)")
+
+
+def short_case(work, qmp, wait, records, client):
+    """Genuine short packets on the live bulk-IN ring, before and after reuse."""
+    with (work / "fixture.img").open("rb") as stream:
+        image = stream.read(1536)
+    def fnv(data):
+        value = 0xcbf29ce484222325
+        for byte in data:
+            value = ((value ^ byte) * 0x100000001b3) & ((1 << 64) - 1)
+        return f"{value:016x}"
+    lba1, lba0 = fnv(image[512:1536]), fnv(image[:512])
+    start = len(records())
+    client(f"verify 3 1 2 {lba1}", f"fnv1a64={lba1} status=OK")
+    batches = 0
+    while not any(m[11] == "true" for m in SHORT.findall(records()[start:])):
+        batches += 1
+        if batches > 6:
+            raise RuntimeError("bulk-IN ring did not wrap")
+        client("stress 3 1 2 20", "completed=20")
+    client(f"verify 3 1 2 {lba1}", f"fnv1a64={lba1} status=OK")
+    client(f"verify 3 0 1 {lba0}", f"fnv1a64={lba0} status=OK")
+    data = records()[start:]
+    events = SHORT.findall(records())
+    fresh = [e for e in events if e[11] == "false"]
+    reused = [e for e in events if e[11] == "true"]
+    if not all(any(e[1] == size for e in group) for group in (fresh, reused) for size in ("512", "1536")):
+        raise RuntimeError("missing short packets before or after wrap")
+    for e in events:
+        requested, actual, cc, ed = int(e[1]), int(e[2]), int(e[3]), int(e[4])
+        if cc != 13 or ed != 1 or actual >= requested or (requested, actual) not in ((512, 13), (1536, 1024)):
+            raise RuntimeError(f"unexpected short event {e}")
+    with (work / "xhci.trace").open() as stream:
+        hardware = stream.read()
+    reused_trbs = sorted({e[9] for e in reused} & {e[9] for e in fresh})
+    reads = re.findall(r"\[USB-BLK-CLIENT\] id=\d+ lba=1 blocks=2 requested=1024 returned=1024 duration_ms=\d+ fnv1a64=([0-9a-f]{16}) status=OK", data)
+    if not reads or set(reads) != {lba1}:
+        raise RuntimeError("short-packet read integrity failed")
+    if "controller fenced" in data or "status=Transport" in data or "[USB-10A] overlength" in data:
+        raise RuntimeError("short packet fenced or failed")
+    short_success = len(re.findall(r"usb_xhci_xfer_success", hardware))
+    start = len(records())
+    qmp.call("input-send-event", {"events": [{"type": "rel", "data": {"axis": "x", "value": 15}}]})
+    wait("emit_dx=15", start, timeout=5)
+    (work / "short.json").write_text(json.dumps(dict(
+        fresh=fresh, reused=reused, reused_trbs_seen_fresh=reused_trbs, batches=batches,
+        verified_reads=len(reads), xfer_success_traces=short_success), indent=2) + "\n")
 
 
 def active_case(action, work, gate, qmp, wait, records, disk):
@@ -711,6 +1021,13 @@ def active_case(action, work, gate, qmp, wait, records, disk):
               connection=request[4], grant=request[5], hid=measure(data.splitlines())["samples"])
 
 
+def fnv(data):
+    value = 0xcbf29ce484222325
+    for byte in data:
+        value = ((value ^ byte) * 0x100000001b3) & ((1 << 64) - 1)
+    return f"{value:016x}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("iso", type=Path)
@@ -721,9 +1038,21 @@ def main():
     modes.add_argument("--retained", action="store_true")
     modes.add_argument("--authority", action="store_true")
     parser.add_argument("--future", action="store_true")
+    parser.add_argument("--write", action="store_const", const="focus", help="first disposable single-block WRITE(10)")
+    parser.add_argument("--write-matrix", dest="write", action="store_const", const="matrix")
+    parser.add_argument("--flush", dest="write", action="store_const", const="flush")
+    parser.add_argument("--flush-matrix", dest="write", action="store_const", const="flush-matrix")
+    parser.add_argument("--flush-uncertain", dest="write", action="store_const", const="flush-uncertain")
+    parser.add_argument("--write-overlap", dest="write", action="store_const", const="write-overlap")
+    parser.add_argument("--flush-overlap", dest="write", action="store_const", const="flush-overlap")
+    parser.add_argument("--write-uncertain", dest="write", action="store_const", const="uncertain")
     parser.add_argument("--issuer-loss", action="store_true", help="stop and restart SM after the authority probe")
     modes.add_argument("--held-remove", action="store_true")
     modes.add_argument("--active", choices=("cancel", "remove", "retirement", "retirement-pair", "exit", "pair", "queued", "revoke", "issuer", "lifecycle", "fence"))
+    modes.add_argument("--wrap", choices=("default", "success", "short", "error", "buffer"),
+                       help="live bulk ring wrap scenario; the ISO must be built with the matching SUNLIGHT_USB_WRAP_CLASS")
+    modes.add_argument("--short", action="store_true",
+                       help="genuine bulk short packets; the ISO must be built with SUNLIGHT_USB_SHORT_TEST=1")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--guests", type=int, default=1)
     parser.add_argument("--runtime", action="store_true")
@@ -737,9 +1066,12 @@ def main():
     args = parser.parse_args()
     if args.future and not (args.authority and args.runtime and args.takeover):
         parser.error("--future requires --authority --runtime --takeover")
+    if args.write and (not args.future or (args.write not in {"matrix", "flush-matrix"}
+                                         and (args.cpus != [1] or args.firmware is not None))):
+        parser.error("write qualification requires --future; focus and uncertainty require stock SeaBIOS with --cpus 1")
     if min(args.repeats, args.guests) < 1 or ((args.repeats, args.guests) != (1, 1) and not args.active):
         parser.error("--repeats requires active mode and a positive count")
-    if args.active and not args.runtime:
+    if (args.active or args.wrap or args.short) and not args.runtime:
         parser.error("--active requires --runtime")
     if args.issuer_loss and not args.authority:
         parser.error("--issuer-loss requires --authority")
@@ -756,7 +1088,11 @@ def main():
                 output = args.output.resolve()
                 if args.guests > 1:
                     output /= f"boot-{index+1}"
-                run(args.iso.resolve(), output / f"{cpus}cpu", cpus, args.firmware, args.stress, args.timeout, args.audit, args.runtime, args.lifecycle, args.takeover, args.owner_exit, args.publication, args.retained, args.held_remove, args.authority, args.issuer_loss, args.active, args.repeats, args.future)
+                run(args.iso.resolve(), output / f"{cpus}cpu", cpus, args.firmware, args.stress, args.timeout, args.audit, args.runtime, args.lifecycle, args.takeover, args.owner_exit, args.publication, args.retained, args.held_remove, args.authority, args.issuer_loss, args.active, args.repeats, args.future, args.wrap, args.short, args.write)
+                if args.write in {"flush", "flush-matrix"}:
+                    run(args.iso.resolve(), output / f"{cpus}cpu-reboot", cpus, args.firmware, 0, False,
+                        runtime=True, takeover=True, future=True,
+                        reboot_image=output / f"{cpus}cpu" / "resolved.img")
             case = "native read deadline and controller quarantine" if args.timeout else "direct USB fixture"
             if args.runtime:
                 case = "native USB runtime client"

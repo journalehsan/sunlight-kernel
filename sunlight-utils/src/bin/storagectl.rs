@@ -199,6 +199,110 @@ fn apply_fstab() -> Result<(), i64> {
     }
 }
 
+fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
+    use sunlight_libc as fs;
+    let mut row = [0; api::INVENTORY_RECORD_SIZE];
+    let mut source = None;
+    for index in 0..api::MAX_DEVICES {
+        if control(api::INVENTORY, index as u64, row.as_mut_ptr() as u64)? == 0 { break; }
+        if word(&row, 4) == 17 && word(&row, 1) == 0 {
+            if source.replace(word(&row, 0)).is_some() { return Err(-22); }
+        }
+    }
+    let source = source.ok_or(-2)?;
+    diagnostic(format_args!("[USB-FAT] mounting source={source}"));
+    mount(source, b"/mnt")?;
+    let mut mounts = [0; api::MOUNT_RECORD_SIZE];
+    let mut id = None;
+    for index in 0.. {
+        if control(api::LIST_MOUNTS, index, mounts.as_mut_ptr() as u64)? == 0 { break; }
+        if word(&mounts, 1) == source && &mounts[32..36] == b"/mnt" { id = Some(word(&mounts, 0)); }
+    }
+    let id = id.ok_or(-2)?;
+    diagnostic(format_args!("[USB-FAT] mount={id} source={source}"));
+    let mut entries = [fs::DirEntry::zeroed(); 8];
+    let count = fs::read_dir(b"/mnt", &mut entries).map_err(|_| -5)?;
+    let mut names = 0;
+    for entry in &entries[..count] {
+        diagnostic(format_args!("[USB-FAT] entry={}", core::str::from_utf8(entry.name_bytes()).unwrap_or("?")));
+        if entry.name_bytes().eq_ignore_ascii_case(b"README.TXT") { names |= 1; }
+        if entry.name_bytes().eq_ignore_ascii_case(b"DATA.BIN") { names |= 2; }
+    }
+    if names != 3 { return Err(-2); }
+    for (path, expected) in [(b"/mnt/README.TXT".as_slice(), 24usize), (b"/mnt/DATA.BIN",8192)] {
+        let fd = fs::open(path).map_err(|_| -2)?;
+        let mut hash = 0xcbf29ce484222325u64;
+        let mut pos = 0;
+        let mut data = [0; 1024];
+        loop {
+            let count = fs::read(fd, &mut data).map_err(|_| -5)?;
+            if count == 0 { break; }
+            for &byte in &data[..count] {
+                if pos >= expected || byte != if expected == 24 { b"SunlightOS HW-USB-11A-1\n"[pos] }
+                    else { (pos * 29 + pos / 512 * 17) as u8 } { return Err(-5); }
+                hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+                pos += 1;
+            }
+        }
+        fs::close(fd).map_err(|_| -5)?;
+        if pos != expected { return Err(-5); }
+        diagnostic(format_args!("[USB-FAT] read={} bytes={pos} fnv={hash:016x}", core::str::from_utf8(path).unwrap()));
+    }
+    if mode == b"usb-closed" {
+        diagnostic(format_args!("[USB-FAT] remove armed mount={id}"));
+    } else if mode != b"usb-read" {
+        let fd = fs::open(b"/mnt/DATA.BIN").map_err(|_| -2)?;
+        if fs::read(fd, &mut [0; 1]).map_err(|_| -5)? != 1 { return Err(-5); }
+        diagnostic(format_args!("[USB-FAT] remove armed mount={id}"));
+        let deadline = sunlight_ipc::monotonic_millis() + 30000;
+        loop {
+            if control(api::INVENTORY, 0, row.as_mut_ptr() as u64)? == 0 { break; }
+            if sunlight_ipc::monotonic_millis() >= deadline { return Err(-5); }
+            sunlight_ipc::process_yield();
+        }
+        if fs::read(fd, &mut [0; 1]).is_ok() || fs::open(b"/mnt/README.TXT").is_ok() { return Err(-5); }
+        diagnostic(format_args!("[USB-FAT] invalidated attachment rejected"));
+        if mode == b"usb-held" {
+            fs::close(fd).map_err(|_| -5)?;
+            return Ok(());
+        }
+        while control(api::INVENTORY, 0, row.as_mut_ptr() as u64)? == 0 {
+            if sunlight_ipc::monotonic_millis() >= deadline { return Err(-5); }
+            sunlight_ipc::process_yield();
+        }
+        let replacement = word(&row, 0);
+        if replacement == source || fs::read(fd, &mut [0; 1]).is_ok()
+            || fs::open(b"/mnt/README.TXT").is_ok() { return Err(-5); }
+        fs::close(fd).map_err(|_| -5)?;
+        diagnostic(format_args!("[USB-FAT] old descriptor rejected replacement={replacement}"));
+        if mode == b"usb-replace" {
+            let _ = control(api::UNMOUNT, id, 0);
+            mount(replacement, b"/mnt")?;
+            let mut fresh = None;
+            for index in 0.. {
+                if control(api::LIST_MOUNTS, index, mounts.as_mut_ptr() as u64)? == 0 { break; }
+                if word(&mounts, 1) == replacement { fresh = Some(word(&mounts, 0)); }
+            }
+            let fresh = fresh.ok_or(-2)?;
+            if fresh == id || control(api::UNMOUNT, id, 0).is_ok() { return Err(-5); }
+            let fd = fs::open(b"/mnt/README.TXT").map_err(|_| -2)?;
+            let mut data = [0; 64];
+            let count = fs::read(fd, &mut data).map_err(|_| -5)?;
+            fs::close(fd).map_err(|_| -5)?;
+            if &data[..count] != b"replacement HW-USB-11A-2\n" { return Err(-5); }
+            control(api::UNMOUNT, fresh, 0)?;
+            diagnostic(format_args!("[USB-FAT] verified replacement mount={fresh}"));
+        }
+    } else {
+        let error = fs::mkdir(b"/mnt/NEW", 0o755).expect_err("read-only mount admitted mutation");
+        diagnostic(format_args!("[USB-FAT] mutation rejected {error:?}"));
+        control(api::UNMOUNT, id, 0)?;
+        if fs::open(b"/mnt/README.TXT").is_ok() { return Err(-5); }
+        diagnostic(format_args!("[USB-FAT] unmounted mount={id}"));
+    }
+    Ok(())
+}
+
 fn run(args: &[&[u8]]) -> Result<(), i64> {
     match args {
         [b"qt29-done"] if option_env!("SUNLIGHT_QT27_CASE") == Some("vm") => {
@@ -281,6 +385,12 @@ fn run(args: &[&[u8]]) -> Result<(), i64> {
                     word(&record, 2),
                     path
                 );
+            }
+        }
+        [mode @ (b"usb-read" | b"usb-remove" | b"usb-closed" | b"usb-held" | b"usb-replace")] if sunlight_ipc::block_grant::VFS_READ_PROFILE => {
+            if let Err(error) = usb_read_fixture(mode) {
+                diagnostic(format_args!("[USB-FAT] failed errno={error}"));
+                return Err(error);
             }
         }
         [b"mount", id, target] => mount(number(id)?, target)?,

@@ -697,6 +697,7 @@ sunlight-libc = { path = "../../sunlight-libc" }
 heapless = "0.8"
 
 [features]
+usb_write_test = []
 session-h4-test = []
 
 [[bin]]

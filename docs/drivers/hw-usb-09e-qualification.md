@@ -147,6 +147,7 @@ QEMU tagged source SHA-256
 | RETIRED-RESOURCE-ISOLATION | PASS | Retired binding cannot match replacement TD or revive old grant in focused scenario. |
 | RESOURCE-QUARANTINE | PASS | Existing timeout regression rerun: fenced all three devices and retained DMA. |
 | BOUNDED-RESOURCE-USAGE | PASS | Twelve replacement banks with permanent exhaustion; host allocator does not wrap. |
+| NATIVE-LIFECYCLE-STRESS | PASS | Clean-tree rerun: six cells, each ≥100 counted cancel+retirement transactions; failed boots excluded. |
 | HID-RESPONSIVENESS | PASS | Mouse/keyboard during held transfer; no physical or general latency guarantee. |
 | BLOCK-AUTHORIZATION-REGRESSION | PASS | 09E authority/issuer-loss, lifecycle, fence and replacement regressions. Active revocation still Busy. |
 | FIXTURE-INTEGRITY | PASS | 09E closed fixtures; historical 09D failure remains a failure. |
@@ -172,3 +173,41 @@ reached desktop and S5. The first protected FAT attempt could not bind QMP
 (EPERM); its retry passed S5, fsck and content comparison on both closed
 images. The first matrix invocations also failed socket creation for all six
 cells before guest qualification; the permitted retries use new directories.
+
+## Clean-tree rerun (`target/hw-usb-09e/r3`)
+
+Rebuilt from committed `f22b2417b` with the reproduction flags above; ISO
+SHA-256 `0b3177c1d4b8001b927f65925de07ad41df17f41065b1617700304f9973245c7`.
+No source changed for this rerun. `focus/1cpu` (SeaBIOS) passed: old
+generation 3 tag 0x90 TD 0x10c72c0, replacement generation 6 tag 0xb0 TD
+0x10ca960, slot 3, EP 3, shared bounce page 0x10c7a00, `accepted=false`,
+then exactly one genuine completion and a verified read.
+
+`python3 tools/audit_hw_usb_09e.py target/hw-usb-09e/r3` (`ledger.json`):
+
+| Cell | Closed boots | Cancels | Retirements with stale rejection | CDBs |
+|---|---:|---:|---:|---:|
+| SeaBIOS/1 | 13 | 55 | 56 | 636 |
+| SeaBIOS/2 | 10 | 50 | 50 | 560 |
+| SeaBIOS/4 | 10 | 50 | 50 | 560 |
+| OVMF/1 | 10 | 50 | 50 | 560 |
+| OVMF/2 | 10 | 50 | 50 | 560 |
+| OVMF/4 | 10 | 50 | 50 | 560 |
+
+All 306 guest-native decoder injections were rejected; none was accepted
+and no ambiguity fence fired. Every retirement reused slot 3, EP 3 and the
+same bounce page with a different TD address. TRB-address reuse across
+bindings stays prohibited and is not counted as reuse. Every closed fixture
+hash matched and every traced CDB was in the read-only allowlist: no WRITE
+or SYNCHRONIZE CACHE. No resource was quarantined outside the separate fence
+regression. Active stress boots end by harness teardown, not S5.
+
+Failed or incomplete attempts, all excluded: `stress-{sea,ovmf}/boot-1`
+produced empty serial logs when launched under `nohup` (host launcher issue;
+relaunched with `setsid` into `stress2-*`). `stress2-sea/boot-6/1cpu` logged
+`[TTY-IPC] shell cap lookup failed` before any USB case; its cause was not
+investigated here. `sea1-extra` added six SeaBIOS/1 boots to reach the
+100-transaction target. Hosted reruns passed 72 block, 179 IPC, 3 SM and
+29 USB-owner tests; both VFS guards reported zero. The gate table stands,
+including all three BLOCKED write-readiness levels: the duplicate after
+descriptor wrap within a live ring is still undistinguishable.

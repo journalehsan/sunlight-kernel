@@ -9,10 +9,15 @@ import time
 
 
 class ReadGate:
-    def __init__(self, media, path, journal):
+    def __init__(self, media, path, journal, write_payload=None, hold_flush=False, succeed=False,
+                 read_range=(512, 1024)):
+        self.read_range = read_range
         self.media = media
         self.journal = journal
         self.path = path
+        self.write_payload = write_payload
+        self.hold_flush = hold_flush
+        self.succeed = succeed
         self.arm = threading.Event()
         self.held = threading.Event()
         self.release = threading.Event()
@@ -42,19 +47,53 @@ class ReadGate:
                     continue
             else:
                 return
-            with client, self.media.open("rb") as disk, client.makefile("rb") as requests:
+            with client, self.media.open("r+b" if self.succeed and self.write_payload else "rb") as disk, client.makefile("rb") as requests:
                 client.sendall(struct.pack(">8sQQI124x", b"NBDMAGIC", 0x420281861253,
-                                           os.fstat(disk.fileno()).st_size, 3))
+                                           os.fstat(disk.fileno()).st_size,
+                                           5 if self.hold_flush else 3 if self.write_payload is None else 1))
                 while header := requests.read(28):
                     magic, op, cookie, offset, length = struct.unpack(">IIQQI", header)
-                    if magic != 0x25609513 or op not in (0, 2) or length > 4 * 1024 * 1024:
+                    if magic != 0x25609513 or op not in (0, 1, 2, 3) or length > 4 * 1024 * 1024:
                         raise ValueError("unexpected NBD request")
                     if op == 2:
                         return
+                    if op == 3:
+                        if self.succeed and self.hold_flush and self.held.is_set() and not offset and not length:
+                            os.fsync(disk.fileno())
+                            self.note("flush-teardown-reply", cookie=cookie)
+                            client.sendall(struct.pack(">IIQ", 0x67446698, 0, cookie))
+                            continue
+                        if not self.hold_flush or not self.arm.is_set() or offset or length:
+                            raise ValueError("unexpected fixture flush")
+                        self.arm.clear()
+                        self.note("flush-hold", cookie=cookie)
+                        self.held.set()
+                        if not self.release.wait(10):
+                            raise TimeoutError("independent flush backend watchdog")
+                        if self.succeed:
+                            os.fsync(disk.fileno())
+                        self.note("flush-success-reply" if self.succeed else "flush-failure-reply", cookie=cookie)
+                        client.sendall(struct.pack(">IIQ", 0x67446698, 0 if self.succeed else 5, cookie))
+                        continue
+                    if op == 1:
+                        if (self.write_payload is None or not self.arm.is_set()
+                                or (offset, length) != (1024, len(self.write_payload))
+                                or requests.read(length) != self.write_payload):
+                            raise ValueError("unauthorized fixture write")
+                        self.arm.clear()
+                        self.note("write-hold", cookie=cookie, offset=offset, length=length)
+                        self.held.set()
+                        if not self.release.wait(10):
+                            raise TimeoutError("independent write backend watchdog")
+                        if self.succeed and os.pwrite(disk.fileno(), self.write_payload, offset) != length:
+                            raise OSError("short fixture write")
+                        self.note("write-success-reply" if self.succeed else "write-failure-reply", cookie=cookie)
+                        client.sendall(struct.pack(">IIQ", 0x67446698, 0 if self.succeed else 5, cookie))
+                        continue
                     data = os.pread(disk.fileno(), length, offset)
                     if len(data) != length:
                         raise ValueError("short fixture read")
-                    if self.arm.is_set() and (offset, length) == (512, 1024):
+                    if self.arm.is_set() and (offset, length) == self.read_range:
                         self.arm.clear()
                         self.note("hold", cookie=cookie, offset=offset, length=length)
                         self.held.set()

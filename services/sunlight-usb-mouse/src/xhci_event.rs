@@ -11,9 +11,14 @@ pub const TRANSFER_EVENT: u32 = 32;
 pub const EVENT_DATA_FLAG: u32 = 1 << 2;
 pub const EVENT_DATA_TRB: u32 = 7;
 pub const COMPLETION_SUCCESS: u8 = 1;
+pub const COMPLETION_DATA_BUFFER_ERROR: u8 = 2;
+pub const COMPLETION_TRANSACTION_ERROR: u8 = 4;
 pub const COMPLETION_STALL: u8 = 6;
 pub const COMPLETION_SHORT_PACKET: u8 = 13;
 pub const COMPLETION_STOPPED: u8 = 26;
+pub const COMPLETION_STOPPED_LENGTH_INVALID: u8 = 27;
+pub const COMPLETION_STOPPED_SHORT_PACKET: u8 = 28;
+pub const ENDPOINT_HALTED: u32 = 2;
 
 /// Match a completion that carries an Event Data tag.
 pub fn tagged_transfer_matches(
@@ -55,12 +60,20 @@ pub fn completion_code(status: u32) -> u8 {
 pub fn is_error_completion(status: u32) -> bool {
     !matches!(
         completion_code(status),
-        COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET | COMPLETION_STOPPED
+        COMPLETION_SUCCESS
+            | COMPLETION_SHORT_PACKET
+            | COMPLETION_STOPPED
+            | COMPLETION_STOPPED_LENGTH_INVALID
+            | COMPLETION_STOPPED_SHORT_PACKET
     )
 }
 
 pub fn is_stopped_completion(control: u32, status: u32) -> bool {
-    (control >> 10) & 0x3f == TRANSFER_EVENT && completion_code(status) == COMPLETION_STOPPED
+    (control >> 10) & 0x3f == TRANSFER_EVENT
+        && matches!(
+            completion_code(status),
+            COMPLETION_STOPPED | COMPLETION_STOPPED_LENGTH_INVALID | COMPLETION_STOPPED_SHORT_PACKET
+        )
 }
 
 /// Event Data completions report the transferred length, not a residual.
@@ -70,6 +83,81 @@ pub fn event_data_length(status: u32) -> usize {
 
 pub fn transfer_length(requested: usize, event_status: u32) -> Option<usize> {
     requested.checked_sub((event_status & 0x00ff_ffff) as usize)
+}
+
+/// The single transfer descriptor a synchronous waiter has outstanding on
+/// one endpoint. `addresses` are its TRB addresses; `addresses_reused` is
+/// true once the producer ring has wrapped, so an address may also name an
+/// earlier TD of the same live ring.
+pub struct Outstanding<'a> {
+    pub slot: u8,
+    pub endpoint: u8,
+    pub tag: u64,
+    pub addresses: &'a [u64],
+    pub addresses_reused: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Disposition {
+    /// The outstanding TD's own Event Data tag reported Success or Short
+    /// Packet. `length` is the Event Data Transfer Length Accumulator.
+    Complete { code: u8, length: usize },
+    /// The TD terminated with an error that is attributable to it.
+    Failed { code: u8 },
+    /// A pointer-only error at an address the wrapped ring has reused. It
+    /// names the outstanding TD only if the endpoint context independently
+    /// shows that endpoint halted on that TD; see `halt_confirms`.
+    Unconfirmed { code: u8 },
+    /// Not attributable to the outstanding TD; it changes no request state.
+    Ignore,
+    /// Attributable only by an address that may belong to another TD, or a
+    /// pointer-only success that these TDs never request. The endpoint's
+    /// hardware state is unknown and its DMA must stay reserved.
+    Fence,
+}
+
+/// Correlate one Transfer Event with the outstanding TD.
+///
+/// Only an Event Data tag can establish success. Every TD ends in an Event
+/// Data TRB with IOC and no earlier TRB requests IOC or ISP, so an ED=0
+/// success or short packet is outside the contract and fences. Stops are
+/// never requested while a waiter is outstanding; they cannot complete it.
+/// The Event Ring cycle bit is never used as transfer identity.
+pub fn classify(control: u32, parameter: u64, status: u32, td: &Outstanding<'_>) -> Disposition {
+    let code = completion_code(status);
+    if tagged_transfer_matches(control, parameter, td.slot, td.endpoint, td.tag) {
+        return match code {
+            COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => Disposition::Complete {
+                code,
+                length: event_data_length(status),
+            },
+            _ => Disposition::Failed { code },
+        };
+    }
+    if is_stopped_completion(control, status)
+        || !pointer_transfer_matches(control, parameter, td.slot, td.endpoint, td.addresses)
+    {
+        return Disposition::Ignore;
+    }
+    if !is_error_completion(status) {
+        return Disposition::Fence;
+    }
+    if td.addresses_reused {
+        return Disposition::Unconfirmed { code };
+    }
+    Disposition::Failed { code }
+}
+
+/// Whether the output endpoint context proves that the endpoint halted on
+/// the outstanding TD: state Halted and a TR Dequeue Pointer within the TD
+/// whose DCS equals the cycle the TD was published with in this pass. The
+/// controller dequeued past an earlier TD at the same address, and the
+/// driver recovered every earlier halt before submitting again, so a stale
+/// event cannot leave the live endpoint halted on these TRBs.
+pub fn halt_confirms(context_state: u32, context_dequeue: u64, td: &Outstanding<'_>, cycle: bool) -> bool {
+    context_state & 7 == ENDPOINT_HALTED
+        && td.addresses.contains(&(context_dequeue & !0xf))
+        && context_dequeue & 1 == u64::from(cycle)
 }
 
 /// Monotonic software identity carried in an Event Data TRB. Zero is never
@@ -457,5 +545,260 @@ mod tests {
         assert!(!request.reclaimable());
         request.hardware_live = false;
         assert!(request.reclaimable());
+    }
+
+    /// A request driven only by the production `classify`/`halt_confirms`
+    /// contract, with a DMA page and an immutable terminal outcome.
+    struct Live {
+        tag: u64,
+        addresses: [u64; 2],
+        reused: bool,
+        cycle: bool,
+        outcome: Option<Disposition>,
+        publications: usize,
+        fenced: bool,
+        cancelled: bool,
+        dma_reserved: bool,
+        page: [u8; 4],
+    }
+
+    impl Live {
+        fn new(tag: u64, first: u64, reused: bool) -> Self {
+            Self {
+                tag,
+                addresses: [first, first + 16],
+                reused,
+                cycle: !reused,
+                outcome: None,
+                publications: 0,
+                fenced: false,
+                cancelled: false,
+                dma_reserved: true,
+                page: [0; 4],
+            }
+        }
+
+        fn td(&self) -> Outstanding<'_> {
+            Outstanding {
+                slot: 3,
+                endpoint: 3,
+                tag: self.tag,
+                addresses: &self.addresses,
+                addresses_reused: self.reused,
+            }
+        }
+
+        fn deliver(&mut self, control: u32, parameter: u64, status: u32, context: (u32, u64)) -> Disposition {
+            if self.fenced {
+                return Disposition::Ignore;
+            }
+            let mut disposition = classify(control, parameter, status, &self.td());
+            if let Disposition::Unconfirmed { code } = disposition {
+                disposition = if halt_confirms(context.0, context.1, &self.td(), self.cycle) {
+                    Disposition::Failed { code }
+                } else {
+                    Disposition::Fence
+                };
+            }
+            match disposition {
+                Disposition::Complete { .. } | Disposition::Failed { .. } => {
+                    if self.outcome.is_none() && !self.cancelled {
+                        self.outcome = Some(disposition);
+                        self.publications += 1;
+                        if matches!(disposition, Disposition::Complete { .. }) {
+                            self.page = [0x5a; 4];
+                        }
+                    }
+                    self.dma_reserved = false;
+                }
+                Disposition::Fence => self.fenced = true,
+                _ => {}
+            }
+            disposition
+        }
+
+        fn reclaim(&mut self) -> bool {
+            !self.dma_reserved && !self.fenced
+        }
+    }
+
+    const IDLE: (u32, u64) = (1, 0);
+    const OLD_TRB: u64 = 0x10c_a900;
+
+    fn ptr_event(code: u8) -> (u32, u64, u32) {
+        let (control, parameter) = pointer(3, 3, OLD_TRB);
+        (control, parameter, status(code) | 1024)
+    }
+
+    #[test]
+    fn valid_tagged_completion_reports_event_data_length_not_residual() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter) = tagged(3, 3, 0x200);
+        assert_eq!(
+            live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE),
+            Disposition::Complete { code: COMPLETION_SUCCESS, length: 1024 }
+        );
+        assert!(live.reclaim());
+    }
+
+    #[test]
+    fn wrong_tag_old_tag_and_wrong_slot_or_endpoint_after_wrap_are_ignored() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        for (slot, endpoint, tag) in [(3, 3, 0x201), (3, 3, 0x1ff), (3, 3, 0x80), (2, 3, 0x200), (3, 4, 0x200)] {
+            let (control, parameter) = tagged(slot, endpoint, tag);
+            assert_eq!(
+                live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE),
+                Disposition::Ignore
+            );
+        }
+        assert_eq!((live.outcome, live.page, live.dma_reserved), (None, [0; 4], true));
+        assert!(!live.reclaim());
+    }
+
+    #[test]
+    fn duplicate_tagged_completion_cannot_republish() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter) = tagged(3, 3, 0x200);
+        live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE);
+        live.deliver(control, parameter, status(COMPLETION_SHORT_PACKET) | 3, IDLE);
+        assert_eq!(live.publications, 1);
+        assert_eq!(live.outcome, Some(Disposition::Complete { code: COMPLETION_SUCCESS, length: 1024 }));
+    }
+
+    #[test]
+    fn delayed_untagged_success_and_short_packet_at_reused_address_fence() {
+        for code in [COMPLETION_SUCCESS, COMPLETION_SHORT_PACKET] {
+            for reused in [false, true] {
+                let mut live = Live::new(0x200, OLD_TRB, reused);
+                let (control, parameter, status) = ptr_event(code);
+                assert_eq!(live.deliver(control, parameter, status, IDLE), Disposition::Fence);
+                assert_eq!((live.outcome, live.page), (None, [0; 4]));
+                assert!(live.dma_reserved && !live.reclaim());
+            }
+        }
+    }
+
+    #[test]
+    fn delayed_untagged_error_at_reused_address_fences_without_halt_witness() {
+        for code in [COMPLETION_STALL, COMPLETION_TRANSACTION_ERROR, COMPLETION_DATA_BUFFER_ERROR] {
+            let mut live = Live::new(0x200, OLD_TRB, true);
+            let (control, parameter, status) = ptr_event(code);
+            assert_eq!(live.deliver(control, parameter, status, IDLE), Disposition::Fence);
+            assert_eq!(live.outcome, None);
+            assert!(!live.reclaim());
+        }
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter, status) = ptr_event(COMPLETION_STALL);
+        let wrong_cycle = (ENDPOINT_HALTED, OLD_TRB | 1);
+        assert_eq!(live.deliver(control, parameter, status, wrong_cycle), Disposition::Fence);
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let elsewhere = (ENDPOINT_HALTED, 0x10c_a800);
+        assert_eq!(live.deliver(control, parameter, status, elsewhere), Disposition::Fence);
+    }
+
+    #[test]
+    fn legitimate_stall_on_live_wrapped_ring_is_attributed_and_recoverable() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter, code) = ptr_event(COMPLETION_STALL);
+        let halted_here = (ENDPOINT_HALTED, OLD_TRB);
+        assert_eq!(
+            live.deliver(control, parameter, code, halted_here),
+            Disposition::Failed { code: COMPLETION_STALL }
+        );
+        assert!(!live.fenced && live.reclaim());
+        let mut fresh = Live::new(0x10, 0x2000, false);
+        let (control, _) = pointer(3, 3, 0x2010);
+        assert_eq!(
+            fresh.deliver(control, 0x2010, status(COMPLETION_STALL), IDLE),
+            Disposition::Failed { code: COMPLETION_STALL }
+        );
+    }
+
+    #[test]
+    fn legitimate_short_packet_uses_tag_and_event_data_length() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter) = tagged(3, 3, 0x200);
+        assert_eq!(
+            live.deliver(control, parameter, status(COMPLETION_SHORT_PACKET) | 13, IDLE),
+            Disposition::Complete { code: COMPLETION_SHORT_PACKET, length: 13 }
+        );
+    }
+
+    #[test]
+    fn stopped_events_never_complete_or_fence() {
+        for code in [COMPLETION_STOPPED, COMPLETION_STOPPED_LENGTH_INVALID, COMPLETION_STOPPED_SHORT_PACKET] {
+            let mut live = Live::new(0x200, OLD_TRB, true);
+            let (control, parameter, status) = ptr_event(code);
+            assert_eq!(live.deliver(control, parameter, status, IDLE), Disposition::Ignore);
+            assert!(!live.fenced && live.outcome.is_none() && live.dma_reserved);
+        }
+    }
+
+    #[test]
+    fn completion_after_cancellation_settles_dma_without_changing_outcome() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        live.cancelled = true;
+        let (control, parameter) = tagged(3, 3, 0x200);
+        live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE);
+        assert_eq!((live.outcome, live.publications), (None, 0));
+        assert!(live.reclaim());
+    }
+
+    #[test]
+    fn completion_after_fence_changes_nothing() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter, code) = ptr_event(COMPLETION_SUCCESS);
+        live.deliver(control, parameter, code, IDLE);
+        let (control, parameter) = tagged(3, 3, 0x200);
+        assert_eq!(
+            live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE),
+            Disposition::Ignore
+        );
+        assert!(live.outcome.is_none() && live.dma_reserved && !live.reclaim());
+    }
+
+    #[test]
+    fn tagged_error_is_a_failure_not_success() {
+        let mut live = Live::new(0x200, OLD_TRB, true);
+        let (control, parameter) = tagged(3, 3, 0x200);
+        assert_eq!(
+            live.deliver(control, parameter, status(COMPLETION_TRANSACTION_ERROR), IDLE),
+            Disposition::Failed { code: COMPLETION_TRANSACTION_ERROR }
+        );
+        assert_eq!(live.page, [0; 4]);
+    }
+
+    #[test]
+    fn exhausted_sequence_cannot_reissue_a_live_identity() {
+        let mut tags = TransferTags(u64::MAX - 1);
+        let last = tags.next().unwrap();
+        assert_eq!(tags.next(), None);
+        let live = Live::new(last, OLD_TRB, true);
+        let (control, parameter) = tagged(3, 3, 0);
+        assert_eq!(classify(control, parameter, status(COMPLETION_SUCCESS), &live.td()), Disposition::Ignore);
+    }
+
+    #[test]
+    fn many_ring_traversals_with_old_events_never_cross_requests() {
+        let mut next = TransferTags::default();
+        let mut history: [(u64, u64); 64] = [(0, 0); 64];
+        for round in 0..512usize {
+            let slot = round % 31;
+            let address = 0x1000 + slot as u64 * 32;
+            let tag = next.next().unwrap();
+            let mut live = Live::new(tag, address, round >= 31);
+            for &(old_tag, old_address) in history.iter().filter(|entry| entry.0 != 0) {
+                let (control, parameter) = tagged(3, 3, old_tag);
+                assert_eq!(live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE), Disposition::Ignore);
+                if old_address == address {
+                    assert!(live.reused);
+                }
+            }
+            assert!(live.outcome.is_none() && live.dma_reserved);
+            let (control, parameter) = tagged(3, 3, tag);
+            live.deliver(control, parameter, status(COMPLETION_SUCCESS) | 1024, IDLE);
+            assert_eq!(live.publications, 1);
+            history[round % 64] = (tag, address);
+        }
     }
 }

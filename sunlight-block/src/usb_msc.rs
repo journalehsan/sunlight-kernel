@@ -175,12 +175,29 @@ impl<T: Transport> Bot<T> {
         }
     }
     pub fn command(&mut self, cdb: &[u8], input: bool, data: &mut [u8]) -> Result<(), Error> {
+        self.submit(cdb, input, data).1
+    }
+    /// As `command`, also reporting whether the CBW was handed to the
+    /// transport. A command is never replayed, whatever the result.
+    pub fn submit(
+        &mut self,
+        cdb: &[u8],
+        input: bool,
+        data: &mut [u8],
+    ) -> (crate::contract::Submission, Result<(), Error>) {
+        use crate::contract::Submission::*;
         if !self.usable {
-            return Err(Error::Offline);
+            return (NotSubmitted, Err(Error::Offline));
         }
         let tag = self.next_tag;
-        self.next_tag = self.next_tag.checked_add(1).ok_or(Error::Offline)?;
-        let mut wrapper = cbw(tag, data.len(), input, cdb)?;
+        let Some(next) = self.next_tag.checked_add(1) else {
+            return (NotSubmitted, Err(Error::Offline));
+        };
+        let mut wrapper = match cbw(tag, data.len(), input, cdb) {
+            Ok(wrapper) => wrapper,
+            Err(error) => return (NotSubmitted, Err(error)),
+        };
+        self.next_tag = next;
         let result = self.exchange(&mut wrapper, tag, input, data);
         if matches!(result, Err(e) if e != Error::Failed) {
             // Never replay a possibly executed WRITE. Recover only for a future command.
@@ -188,7 +205,7 @@ impl<T: Transport> Bot<T> {
                 self.usable = false;
             }
         }
-        result
+        (PossiblySubmitted, result)
     }
     fn exchange(
         &mut self,
@@ -365,6 +382,56 @@ impl<T: Transport> ReadOnlyDisk<T> {
         Ok(header[2] & 0x80 != 0)
     }
 
+    #[cfg(feature = "usb_write_test")]
+    pub fn qualification_write10(
+        &mut self,
+        lba: u64,
+        bytes: &mut [u8],
+    ) -> (crate::contract::Submission, Result<(), Error>) {
+        use crate::contract::Submission::NotSubmitted;
+        let size = self.block_size as usize;
+        if !matches!(size, 512 | 4096) || bytes.is_empty() || bytes.len() > 4096
+            || bytes.len() % size != 0
+        {
+            return (NotSubmitted, Err(Error::Unsupported));
+        }
+        let blocks = (bytes.len() / size) as u16;
+        if lba.checked_add(u64::from(blocks))
+            .is_none_or(|end| end > self.blocks || end - 1 > u64::from(u32::MAX))
+        {
+            return (NotSubmitted, Err(Error::Unsupported));
+        }
+        let mut cdb = [0; 10];
+        cdb[0] = 0x2a;
+        cdb[2..6].copy_from_slice(&(lba as u32).to_be_bytes());
+        cdb[7..9].copy_from_slice(&blocks.to_be_bytes());
+        self.qualification_mutation(&cdb, bytes)
+    }
+
+    #[cfg(feature = "usb_write_test")]
+    pub fn qualification_sync_cache10(&mut self) -> (crate::contract::Submission, Result<(), Error>) {
+        self.qualification_mutation(&[0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0], &mut [])
+    }
+
+    #[cfg(feature = "usb_write_test")]
+    fn qualification_mutation(
+        &mut self,
+        cdb: &[u8],
+        bytes: &mut [u8],
+    ) -> (crate::contract::Submission, Result<(), Error>) {
+        let (submission, result) = self.bot.submit(cdb, false, bytes);
+        let result = if result == Err(Error::Failed) {
+            let mut sense = [0; 18];
+            match self.bot.command(&[3, 0, 0, 0, 18, 0], true, &mut sense) {
+                Ok(()) => Err(Sense::parse(&sense).map_or(Error::Failed, Error::Sense)),
+                Err(_) => Err(Error::Failed),
+            }
+        } else {
+            result
+        };
+        (submission, result)
+    }
+
     /// The caller can read at most one controller bounce buffer per command.
     pub fn read(&mut self, lba: u64, bytes: &mut [u8]) -> Result<(), Error> {
         let size = self.block_size as usize;
@@ -462,6 +529,71 @@ impl<T: Transport> Disk<T> {
         }
         Ok(())
     }
+    /// WRITE(10) of one block or SYNCHRONIZE CACHE(10), with the outcome
+    /// classified by `contract::mutation_outcome`. Never retried here.
+    pub fn mutate(
+        &mut self,
+        operation: crate::contract::Operation,
+        lba: u64,
+        bytes: &[u8; BLOCK_SIZE],
+    ) -> (crate::contract::Completion, crate::contract::Durability) {
+        use crate::contract::{mutation_outcome, MutationEnd, Operation, Rejection, Submission};
+        let mut cdb = [0; 10];
+        let mut data = *bytes;
+        let data: &mut [u8] = match operation {
+            Operation::Write if lba >= self.blocks || lba > u64::from(u32::MAX) => {
+                return (
+                    crate::contract::Completion::Rejected(Rejection::Bounds),
+                    crate::contract::Durability::NotApplicable,
+                )
+            }
+            Operation::Write => {
+                cdb[0] = 0x2a;
+                cdb[2..6].copy_from_slice(&(lba as u32).to_be_bytes());
+                cdb[8] = 1;
+                &mut data
+            }
+            Operation::Flush => {
+                cdb[0] = 0x35;
+                &mut []
+            }
+            Operation::Read => return mutation_outcome(operation, Submission::NotSubmitted, MutationEnd::Unestablished),
+        };
+        if !self.online || self.scsi(&[0; 6], false, &mut []).is_err() {
+            self.online = false;
+            return mutation_outcome(operation, Submission::NotSubmitted, MutationEnd::Unestablished);
+        }
+        let (submission, result) = self.bot.submit(&cdb, false, data);
+        let end = match result {
+            Ok(()) => MutationEnd::Completed,
+            Err(Error::Failed) => {
+                let mut sense = [0; 18];
+                match self.bot.command(&[3, 0, 0, 0, 18, 0], true, &mut sense)
+                    .and_then(|()| Sense::parse(&sense))
+                {
+                    Ok(Sense { key: 5, asc: 0x20, .. }) => MutationEnd::Unsupported,
+                    _ => MutationEnd::DeviceFailed,
+                }
+            }
+            Err(_) => MutationEnd::Unestablished,
+        };
+        if end != MutationEnd::Completed {
+            self.online = false;
+        }
+        mutation_outcome(operation, submission, end)
+    }
+}
+
+fn legacy(outcome: (crate::contract::Completion, crate::contract::Durability)) -> Result<(), BlockError> {
+    use crate::contract::Completion::*;
+    match outcome.0 {
+        Completed if outcome.1 != crate::contract::Durability::Uncertain => Ok(()),
+        Rejected(_) => Err(BlockError::OutOfRange),
+        Unsupported => Err(BlockError::Unsupported),
+        Unavailable => Err(BlockError::Unavailable),
+        Failed => Err(BlockError::Failed),
+        _ => Err(BlockError::Uncertain),
+    }
 }
 impl<T: Transport> BlockDevice for Disk<T> {
     fn geometry(&self) -> Result<crate::contract::Geometry, BlockError> {
@@ -498,18 +630,16 @@ impl<T: Transport> BlockDevice for Disk<T> {
         Ok(())
     }
     fn write_block(&mut self, lba: u64, bytes: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
-        self.io(0x2a, lba, &mut bytes.clone())
+        if lba >= self.blocks {
+            return Err(BlockError::OutOfRange);
+        }
+        legacy(self.mutate(crate::contract::Operation::Write, lba, bytes))
     }
     fn flush(&mut self) -> Result<(), BlockError> {
-        self.ready()?;
-        if self
-            .scsi(&[0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0], false, &mut [])
-            .is_err()
-        {
-            self.online = false;
-            return Err(BlockError::Uncertain);
+        if !self.online {
+            return Err(BlockError::Unavailable);
         }
-        Ok(())
+        legacy(self.mutate(crate::contract::Operation::Flush, 0, &[0; BLOCK_SIZE]))
     }
     fn block_count(&self) -> u64 {
         self.blocks
@@ -540,6 +670,10 @@ mod tests {
         reset_failure: bool,
         short_cbw: bool,
         csw_stall: bool,
+        fail_after_cbw: Option<Error>,
+        writes: usize,
+        #[cfg(feature = "usb_write_test")]
+        write_anomaly: u8,
     }
     impl Fake {
         fn new(replies: Vec<Reply>) -> Self {
@@ -556,6 +690,10 @@ mod tests {
                 reset_failure: false,
                 short_cbw: false,
                 csw_stall: false,
+                fail_after_cbw: None,
+                writes: 0,
+                #[cfg(feature = "usb_write_test")]
+                write_anomaly: 0,
             }
         }
     }
@@ -575,10 +713,25 @@ mod tests {
                     self.input = bytes[12] != 0;
                     let reply = self.replies.pop_front().expect("unexpected command");
                     assert_eq!(reply.opcode, bytes[15]);
+                    self.writes += usize::from(matches!(bytes[15], 0x2a | 0x35));
                     self.current = Some(reply);
                     self.phase = if self.length == 0 { 2 } else { 1 };
                     Ok(if self.short_cbw { 30 } else { 31 })
                 }
+                1 | 2 if self.fail_after_cbw.is_some()
+                    && self.current.as_ref().is_some_and(|r| matches!(r.opcode, 0x2a | 0x35)) =>
+                {
+                    let error = self.fail_after_cbw.take().unwrap();
+                    if error == Error::Stall {
+                        // A halted data phase still proceeds to the CSW, which
+                        // this fixture then never delivers.
+                        self.phase = 3;
+                    } else {
+                        self.phase = 0;
+                    }
+                    Err(error)
+                }
+                3 => Err(Error::Timeout),
                 1 => {
                     assert_eq!(input, self.input);
                     assert_eq!(bytes.len(), self.length);
@@ -588,6 +741,10 @@ mod tests {
                         bytes[..data.len()].copy_from_slice(data);
                         Ok(data.len())
                     } else {
+                        #[cfg(feature = "usb_write_test")]
+                        if self.write_anomaly == 1 {
+                            return Ok(bytes.len() - 1);
+                        }
                         Ok(bytes.len())
                     }
                 }
@@ -604,6 +761,17 @@ mod tests {
                     bytes[8..12].copy_from_slice(&reply.residue.to_le_bytes());
                     bytes[12] = reply.status;
                     self.phase = 0;
+                    #[cfg(feature = "usb_write_test")]
+                    if reply.opcode == 0x2a {
+                        match self.write_anomaly {
+                            2 => return Ok(12),
+                            3 => bytes[4] ^= 1,
+                            4 => bytes[12] = 2,
+                            5 => bytes[8] = 1,
+                            6 => bytes[0] ^= 1,
+                            _ => {}
+                        }
+                    }
                     Ok(13)
                 }
                 _ => unreachable!(),
@@ -859,6 +1027,111 @@ mod tests {
                 ascq: 0
             })
         );
+    }
+    use crate::contract::{Completion, Durability, Operation};
+    #[cfg(feature = "usb_write_test")]
+    #[test]
+    fn qualification_write10_requires_exact_data_and_trustworthy_csw() {
+        use crate::contract::Submission::PossiblySubmitted;
+        for (anomaly, expected) in [
+            (0, Ok(())),
+            (1, Err(Error::Short)),
+            (2, Err(Error::Status)),
+            (3, Err(Error::Status)),
+            (4, Err(Error::Status)),
+            (5, Err(Error::Short)),
+            (6, Err(Error::Status)),
+        ] {
+            let mut transport = Fake::new(vec![reply(0x2a, &[], 0)]);
+            transport.write_anomaly = anomaly;
+            let mut disk = ReadOnlyDisk { bot: Bot::new(transport), blocks: 8, block_size: 512 };
+            assert_eq!(disk.qualification_write10(2, &mut [0xa5; 512]), (PossiblySubmitted, expected));
+            assert_eq!(disk.bot.transport.writes, 1);
+        }
+    }
+
+    fn ready_disk(extra: Vec<Reply>) -> Disk<Fake> {
+        let mut replies = startup();
+        replies.extend(extra);
+        Disk::initialize(Fake::new(replies)).unwrap()
+    }
+    #[test]
+    fn w10a_rejected_before_submission_is_not_an_executed_write() {
+        let mut disk = ready_disk(vec![]);
+        assert_eq!(
+            disk.mutate(Operation::Write, 32, &[1; 512]).0,
+            Completion::Rejected(crate::contract::Rejection::Bounds)
+        );
+        assert_eq!(disk.write_block(32, &[1; 512]), Err(BlockError::OutOfRange));
+        assert_eq!(disk.bot.next_tag, 4);
+        assert!(disk.bot.transport.replies.is_empty());
+    }
+    #[test]
+    fn w10a_not_ready_before_submission_is_unavailable_not_uncertain() {
+        let mut disk = ready_disk(vec![reply(0, &[], 1), reply(3, &sense(2, 0x3a), 0)]);
+        assert_eq!(
+            disk.mutate(Operation::Write, 0, &[1; 512]),
+            (Completion::Unavailable, Durability::NotApplicable)
+        );
+        assert!(disk.bot.transport.replies.is_empty());
+        assert_eq!(disk.write_block(0, &[1; 512]), Err(BlockError::Unavailable));
+    }
+    #[test]
+    fn w10a_transport_failure_after_submission_is_uncertain_and_never_retried() {
+        for failure in [Error::Timeout, Error::Transport, Error::Offline, Error::Stall] {
+            let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x2a, &[], 0)]);
+            disk.bot.transport.fail_after_cbw = Some(failure);
+            assert_eq!(
+                disk.mutate(Operation::Write, 1, &[1; 512]),
+                (Completion::Uncertain, Durability::Uncertain),
+                "{failure:?}"
+            );
+            assert_eq!(disk.bot.transport.writes, 1);
+            assert_eq!(disk.write_block(1, &[1; 512]), Err(BlockError::Unavailable));
+            assert_eq!(disk.bot.transport.writes, 1);
+        }
+    }
+    #[test]
+    fn w10a_success_establishes_completion_not_durability() {
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x2a, &[], 0)]);
+        assert_eq!(
+            disk.mutate(Operation::Write, 1, &[1; 512]),
+            (Completion::Completed, Durability::NotEstablished)
+        );
+    }
+    #[test]
+    fn w10a_device_failure_and_flush_failure_never_report_persistence() {
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x2a, &[], 1), reply(3, &sense(3, 0x0c), 0)]);
+        assert_eq!(
+            disk.mutate(Operation::Write, 1, &[1; 512]),
+            (Completion::Failed, Durability::NotEstablished)
+        );
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x35, &[], 1), reply(3, &sense(5, 0x20), 0)]);
+        assert_eq!(
+            disk.mutate(Operation::Flush, 0, &[0; 512]),
+            (Completion::Unsupported, Durability::NotEstablished)
+        );
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x35, &[], 1), reply(3, &sense(4, 0x44), 0)]);
+        assert_eq!(disk.flush(), Err(BlockError::Failed));
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x35, &[], 0)]);
+        disk.bot.transport.fail_after_cbw = Some(Error::Timeout);
+        assert_eq!(
+            disk.mutate(Operation::Flush, 0, &[0; 512]),
+            (Completion::Uncertain, Durability::Uncertain)
+        );
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x35, &[], 0)]);
+        assert_eq!(
+            disk.mutate(Operation::Flush, 0, &[0; 512]).1,
+            Durability::NotEstablished
+        );
+    }
+    #[test]
+    fn w10a_read_only_paths_unchanged() {
+        let mut disk = ready_disk(vec![reply(0, &[], 0), reply(0x28, &[7; 512], 0)]);
+        let mut bytes = [0; 512];
+        disk.read_block(3, &mut bytes).unwrap();
+        assert_eq!(bytes, [7; 512]);
+        assert_eq!(disk.bot.transport.writes, 0);
     }
     fn descriptors() -> Vec<u8> {
         vec![

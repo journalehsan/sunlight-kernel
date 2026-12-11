@@ -166,7 +166,9 @@ impl XhciMouse {
             "[USB-MSC-R3] capacity generation={generation} blocks={blocks} block_size={size}"
         ));
         if RUNTIME {
-            let wp = if option_env!("SUNLIGHT_USB_PROVISION") == Some("1") {
+            let wp = if option_env!("SUNLIGHT_USB_PROVISION") == Some("1")
+                || sunlight_ipc::block_grant::VFS_READ_PROFILE
+            {
                 disk.write_protected().ok()
             } else { None };
             self.device.storage_state = Some(disk.into_state());
@@ -246,10 +248,172 @@ fn transport_error(error: Error) -> MscError {
     }
 }
 
+/// Opt-in qualification of live-ring wraparound. Never compiled into
+/// ordinary builds and reachable through no IPC: it records one genuine
+/// 1024-byte IN completion, and when the same live ring later submits a new
+/// 1024-byte IN TD at that TRB address it feeds recorded or pointer-only
+/// events to the production correlation path before any real event.
+#[cfg(feature = "usb_wrap_test")]
+#[derive(Default)]
+pub(super) struct WrapProbe {
+    sample: Option<(Trb, u64, u64, bool)>,
+    injected: bool,
+    stall_done: bool,
+    watch: Option<(u64, u64)>,
+}
+
+#[cfg(feature = "usb_wrap_test")]
+const WRAP_CLASS: Option<&str> = option_env!("SUNLIGHT_USB_WRAP_CLASS");
+
+/// Opt-in genuine short-packet qualification. Never compiled into ordinary
+/// builds and reachable through no IPC. It only enlarges the bulk-IN TD
+/// beyond the BOT phase length (CSW: 13 -> 512; a 1024-byte data phase:
+/// 1024 -> 1536, still inside this device's bounce area), so the emulated
+/// device terminates the transfer with a real short USB packet. The CBW,
+/// CDB, BOT length checks and caller buffers are unchanged.
+#[cfg(feature = "usb_short_test")]
+#[derive(Default)]
+pub(super) struct ShortProbe {
+    /// Indexed by (ring reused, data phase rather than CSW).
+    logged: [u32; 4],
+    count: [u64; 4],
+}
+
+#[cfg(feature = "usb_short_test")]
+fn short_arm(_controller: &mut XhciMouse, input: bool, bytes: &[u8]) -> usize {
+    match (input, bytes.len()) {
+        (true, 13) => 512,
+        (true, 1024) => 1536,
+        (_, length) => length,
+    }
+}
+
+#[cfg(feature = "usb_short_test")]
+#[allow(clippy::too_many_arguments)]
+fn short_report(
+    controller: &mut XhciMouse,
+    input: bool,
+    td_len: usize,
+    phase_len: usize,
+    endpoint: u8,
+    pointer: u64,
+    tag: u64,
+    cycle: bool,
+    offset: usize,
+    event: Trb,
+) {
+    if input && event_data_length(event.status) > phase_len {
+        storage_log(format_args!(
+            "[USB-10A] overlength phase={phase_len} requested={td_len} actual={} cc={} event={:#x}/{:#x}/{:#x} tag={tag:#x} trb={pointer:#x}",
+            event_data_length(event.status), event.completion_code(), event.parameter, event.status, event.control
+        ));
+    }
+    if !input || event.completion_code() != COMPLETION_SHORT_PACKET {
+        return;
+    }
+    let reused = controller.device.bulk_in.reused;
+    let class = usize::from(reused) * 2 + usize::from(td_len != 512);
+    let probe = &mut controller.short;
+    probe.count[class] += 1;
+    let count = probe.count[class];
+    if probe.logged[class] >= 4 && count % 50 != 0 {
+        return;
+    }
+    probe.logged[class] += 1;
+    let context =
+        controller.device.base + DEVICE_CONTEXT_OFF + usize::from(endpoint) * controller.context_size;
+    let (state, dequeue) = unsafe {
+        (
+            read_volatile(controller.dma.add(context).cast::<u32>()) & 7,
+            read_volatile(controller.dma.add(context + 8).cast::<u64>()),
+        )
+    };
+    storage_log(format_args!(
+        "[USB-10A] short n={count} requested={td_len} actual={} cc={} ed={} event={:#x}/{:#x}/{:#x} tag={tag:#x} slot={} ep={endpoint} trb={pointer:#x} cycle={} ring_reused={reused} ep_state={state} dequeue={dequeue:#x} dma={:#x}",
+        event_data_length(event.status), event.completion_code(),
+        u8::from(event.control & sunlight_usb_mouse::xhci_event::EVENT_DATA_FLAG != 0),
+        event.parameter, event.status, event.control, event.control >> 24, u8::from(cycle),
+        controller.dma_phys + offset as u64
+    ));
+}
+
+#[cfg(feature = "usb_wrap_test")]
+fn wrap_injections(
+    controller: &mut XhciMouse,
+    input: bool,
+    length: usize,
+    pointer: u64,
+    tag: u64,
+    cycle: bool,
+    dma: u64,
+) -> [Option<Trb>; 4] {
+    let mut queue = [None; 4];
+    let Some((old, old_tag, old_trb, old_cycle)) = controller.wrap.sample else {
+        return queue;
+    };
+    if controller.wrap.injected || !input || length != 1024 || pointer != old_trb || tag == old_tag {
+        return queue;
+    }
+    controller.wrap.injected = true;
+    controller.wrap.watch = Some((pointer, tag));
+    storage_log(format_args!(
+        "[USB-09F] reuse trb={pointer:#x} old_tag={old_tag:#x} new_tag={tag:#x} old_cycle={} new_cycle={} slot={} ep={} dma={dma:#x} ring_reused={}",
+        u8::from(old_cycle), u8::from(cycle), old.control >> 24, (old.control >> 16) & 0x1f,
+        controller.device.bulk_in.reused
+    ));
+    let pointer_only = |code: u32| Trb {
+        parameter: pointer,
+        status: (code << 24) | 1024,
+        control: (old.control & !sunlight_usb_mouse::xhci_event::EVENT_DATA_FLAG) & !1,
+    };
+    let class = match WRAP_CLASS {
+        Some("success") => Some(1),
+        Some("short") => Some(13),
+        Some("error") => Some(4),
+        Some("buffer") => Some(2),
+        _ => None,
+    };
+    if let Some(code) = class {
+        queue[0] = Some(pointer_only(code));
+    } else {
+        queue[0] = Some(old);
+        queue[1] = Some(Trb { status: (13 << 24) | 512, ..old });
+        queue[2] = Some(pointer_only(26));
+        queue[3] = Some(pointer_only(27));
+    }
+    queue
+}
+
 impl usb_msc::Transport for StorageTransport<'_> {
     fn bulk(&mut self, input: bool, bytes: &mut [u8]) -> Result<usize, MscError> {
+        #[cfg(feature = "usb_short_test")]
+        let td_len = short_arm(self.controller, input, bytes);
+        #[cfg(not(feature = "usb_short_test"))]
+        let td_len = bytes.len();
+        #[cfg(feature = "usb_wrap_test")]
+        if !input
+            && bytes.len() == 31
+            && WRAP_CLASS.is_none()
+            && self.controller.wrap.injected
+            && !self.controller.wrap.stall_done
+            && self.controller.device.bulk_in.reused
+        {
+            // In CBW state the QEMU device STALLs a bulk IN: a genuine
+            // pointer-only error at a reused address of the live ring.
+            self.controller.wrap.stall_done = true;
+            let mut status = [0u8; 13];
+            let result = self.bulk(true, &mut status);
+            storage_log(format_args!("[USB-09F] genuine-stall result={result:?}"));
+            if result == Err(MscError::Stall) {
+                let recovery = self.clear_halt(true);
+                storage_log(format_args!("[USB-09F] stall-recovery result={recovery:?}"));
+                recovery?;
+            } else {
+                return Err(MscError::Transport);
+            }
+        }
         let interface = self.present()?;
-        if bytes.is_empty() || bytes.len() > PAGE_SIZE {
+        if bytes.is_empty() || bytes.len() > PAGE_SIZE || td_len < bytes.len() || td_len > PAGE_SIZE {
             return Err(MscError::Unsupported);
         }
         let controller = &mut self.controller;
@@ -271,7 +435,7 @@ impl usb_msc::Transport for StorageTransport<'_> {
             &[
                 Trb {
                     parameter: controller.dma_phys + offset as u64,
-                    status: bytes.len() as u32,
+                    status: td_len as u32,
                     control: (TRB_TYPE_NORMAL << 10) | (1 << 4),
                 },
                 XhciMouse::event_data(tag),
@@ -281,7 +445,21 @@ impl usb_msc::Transport for StorageTransport<'_> {
             return Err(MscError::Transport);
         };
         let reused = ring.reused;
+        let addresses = [pointer, pointer + 16];
         let endpoint = endpoint_id(address);
+        let cycle = controller.trb_cycle(pointer);
+        #[cfg(feature = "usb_wrap_test")]
+        let mut queue = wrap_injections(
+            controller,
+            input,
+            bytes.len(),
+            pointer,
+            tag,
+            cycle,
+            controller.dma_phys + offset as u64,
+        );
+        #[cfg(feature = "usb_wrap_test")]
+        let mut queued = 0;
         controller.ring_doorbell(controller.device.slot_id, endpoint);
         if input && bytes.len() >= 512 {
             trace!(
@@ -335,43 +513,65 @@ impl usb_msc::Transport for StorageTransport<'_> {
             } else { None };
             #[cfg(not(feature = "usb_retirement_test"))]
             let injected: Option<Trb> = None;
+            #[cfg(feature = "usb_wrap_test")]
+            let injected = injected.or_else(|| {
+                let next = queue.get_mut(queued).and_then(Option::take);
+                queued += usize::from(next.is_some());
+                next
+            });
+            #[cfg(feature = "usb_wrap_test")]
+            let synthetic = injected.is_some();
             let event = injected.or_else(|| controller.pop_event());
             if let Some(event) = event {
-                if tagged_transfer_matches(
-                    event.control,
-                    event.parameter,
-                    controller.device.slot_id,
+                let td = Outstanding {
+                    slot: controller.device.slot_id,
                     endpoint,
                     tag,
-                ) {
-                    break match event.completion_code() {
-                        COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => event,
-                        COMPLETION_STALL => return Err(MscError::Stall),
-                        _ => return Err(MscError::Transport),
-                    };
-                }
-                if is_stopped_completion(event.control, event.status) {
-                    continue;
-                }
-                if pointer_transfer_matches(
-                    event.control,
-                    event.parameter,
-                    controller.device.slot_id,
-                    endpoint,
-                    &[pointer],
-                ) && is_error_completion(event.status)
+                    addresses: &addresses,
+                    addresses_reused: reused,
+                };
+                let disposition = controller.correlate(event, &td, cycle);
+                #[cfg(feature = "usb_wrap_test")]
+                if synthetic {
+                    storage_log(format_args!(
+                        "[USB-09F] injected n={queued} trb={pointer:#x} tag={tag:#x} event={:#x}/{:#x}/{:#x} disposition={disposition:?}",
+                        event.parameter, event.status, event.control
+                    ));
+                } else if controller.wrap.watch == Some((pointer, tag))
+                    && disposition != Disposition::Ignore
                 {
-                    if reused {
+                    storage_log(format_args!(
+                        "[USB-09F] genuine trb={pointer:#x} tag={tag:#x} event={:#x}/{:#x}/{:#x} disposition={disposition:?}",
+                        event.parameter, event.status, event.control
+                    ));
+                }
+                #[cfg(feature = "usb_wrap_test")]
+                if !synthetic
+                    && input
+                    && bytes.len() == 1024
+                    && controller.wrap.sample.is_none()
+                    && matches!(disposition, Disposition::Complete { length: 1024, .. })
+                {
+                    controller.wrap.sample = Some((event, tag, pointer, cycle));
+                    storage_log(format_args!(
+                        "[USB-09F] record trb={pointer:#x} tag={tag:#x} cycle={} slot={} ep={endpoint} dma={:#x} event={:#x}/{:#x}/{:#x}",
+                        u8::from(cycle), controller.device.slot_id, controller.dma_phys + offset as u64,
+                        event.parameter, event.status, event.control
+                    ));
+                }
+                match disposition {
+                    Disposition::Complete { .. } => break event,
+                    Disposition::Failed { code: COMPLETION_STALL } => return Err(MscError::Stall),
+                    Disposition::Failed { .. } => return Err(MscError::Transport),
+                    Disposition::Fence | Disposition::Unconfirmed { .. } => {
                         storage_log(format_args!(
-                            "[USB-R3] ambiguous bulk completion after ring reuse; controller fenced"
+                            "[USB-R3] ambiguous bulk completion after ring reuse; controller fenced ep={endpoint} trb={pointer:#x} tag={tag:#x} event={:#x}/{:#x}/{:#x}",
+                            event.parameter, event.status, event.control
                         ));
                         controller.faulted = true;
                         return Err(MscError::Transport);
                     }
-                    return match event.completion_code() {
-                        COMPLETION_STALL => Err(MscError::Stall),
-                        _ => Err(MscError::Transport),
-                    };
+                    Disposition::Ignore => {}
                 }
                 if [&controller.other, &controller.third].iter().any(|device| {
                     device.completion.is_some_and(|completion| {
@@ -446,11 +646,9 @@ impl usb_msc::Transport for StorageTransport<'_> {
                 }
             }
         };
-        let actual = if event.control & sunlight_usb_mouse::xhci_event::EVENT_DATA_FLAG != 0 {
-            event_data_length(event.status)
-        } else {
-            transfer_length(bytes.len(), event.status).ok_or(MscError::Transport)?
-        };
+        let actual = event_data_length(event.status);
+        #[cfg(feature = "usb_short_test")]
+        short_report(self.controller, input, td_len, bytes.len(), endpoint, pointer, tag, cycle, offset, event);
         if actual > bytes.len() {
             return Err(MscError::Transport);
         }
@@ -585,4 +783,47 @@ pub(crate) fn storage_read(
         return result;
     }
     Err(MscError::Offline)
+}
+
+#[cfg(feature = "usb_write_test")]
+pub(crate) fn storage_mutate(
+    device: StorageDevice,
+    operation: sunlight_block::contract::Operation,
+    lba: u64,
+    bytes: &mut [u8],
+    router: &mut crate::HidRouter,
+    wait: &mut dyn FnMut(),
+) -> (sunlight_block::contract::Submission, Result<(), MscError>, bool) {
+    use sunlight_block::contract::Submission::NotSubmitted;
+    if option_env!("SUNLIGHT_USB_PROVISION") != Some("1")
+        || device.write_protected != Some(false)
+        || storage_device(usize::from(device.port)) != Some(device)
+    {
+        return (NotSubmitted, Err(MscError::Offline), true);
+    }
+    let controller = unsafe { &mut *addr_of_mut!(DRIVER).cast::<XhciMouse>() };
+    for _ in 0..3 {
+        if controller.device.generation != device.generation {
+            controller.rotate_devices();
+            continue;
+        }
+        let Some(state) = controller.device.storage_state.take() else {
+            break;
+        };
+        let mut disk = state.attach(StorageTransport {
+            controller,
+            generation: device.generation,
+            wait: Some(wait),
+            router: Some(router),
+        });
+        let (submission, result) = match operation {
+            sunlight_block::contract::Operation::Write => disk.qualification_write10(lba, bytes),
+            sunlight_block::contract::Operation::Flush => disk.qualification_sync_cache10(),
+            sunlight_block::contract::Operation::Read => unreachable!(),
+        };
+        controller.device.storage_state = Some(disk.into_state());
+        let settled = !controller.faulted && storage_device(usize::from(device.port)) == Some(device);
+        return (submission, result, settled);
+    }
+    (NotSubmitted, Err(MscError::Offline), true)
 }

@@ -15,9 +15,14 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RUNTIME");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_READ");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_PROVISION");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_ACTIVE_TEST");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RETIREMENT_TEST");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_WRAP_TEST");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_WRAP_CLASS");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_SHORT_TEST");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_WRITE_TEST");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_DIAG_LBA");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_DIAG_BLOCKS");
     println!("cargo:rerun-if-changed=../sunlight-block/src/usb_msc.rs");
@@ -1654,9 +1659,23 @@ fn build_package(
                 if env::var("SUNLIGHT_USB_RETIREMENT_TEST").as_deref() == Ok("1") {
                     cmd.args(["--features", "usb_retirement_test"]);
                 }
+                if env::var("SUNLIGHT_USB_WRAP_TEST").as_deref() == Ok("1") {
+                    cmd.args(["--features", "usb_wrap_test"]);
+                }
+                if env::var("SUNLIGHT_USB_SHORT_TEST").as_deref() == Ok("1") {
+                    cmd.args(["--features", "usb_short_test"]);
+                }
             }
             _ => {}
         }
+    }
+
+    if matches!(bin.package, "sunlight-usb-mouse" | "sunlightctl")
+        && env::var("SUNLIGHT_USB_WRITE_TEST").as_deref() == Ok("1")
+        && env::var("SUNLIGHT_USB_RUNTIME").as_deref() == Ok("1")
+        && env::var("SUNLIGHT_USB_PROVISION").as_deref() == Ok("1")
+    {
+        cmd.args(["--features", "usb_write_test"]);
     }
 
     if bin.package == "sunlight-vfs-server" && env::var_os("SUNLIGHT_COMPATBENCH_ELF").is_some() {

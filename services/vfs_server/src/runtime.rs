@@ -1168,7 +1168,13 @@ pub(crate) fn errno_for(error: &Error) -> u64 {
         Error::Filesystem(FsError::InvalidPath) => 22,
         Error::Filesystem(FsError::TooManyOpenFiles) => 24,
         Error::Filesystem(FsError::NoSpace) => 28,
-        Error::Filesystem(FsError::ReadOnlyFilesystem) => 30,
+        Error::Filesystem(FsError::ReadOnlyFilesystem) => {
+            #[cfg(target_os = "none")]
+            if sunlight_ipc::block_grant::VFS_READ_PROFILE {
+                sunlight_ipc::debug_log("[USB-FAT] VFS rejected filesystem mutation errno=30");
+            }
+            30
+        }
         Error::Filesystem(FsError::Unsupported) => 95,
         _ => 5,
     }

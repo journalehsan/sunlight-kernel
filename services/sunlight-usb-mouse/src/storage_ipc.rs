@@ -1,5 +1,7 @@
 use crate::usb_mouse::{self, StorageDevice};
+use sunlight_block::contract::{Operation, Submission};
 use sunlight_block::usb_msc::Error;
+use sunlight_usb_mouse::request_outcome::Outcome;
 use sunlight_ipc::usb_storage::*;
 use sunlight_ipc::{block_grant as auth, CapabilityToken};
 use sunlight_ipc::{
@@ -14,6 +16,7 @@ pub(crate) static ACTION_EDGE: core::sync::atomic::AtomicBool =
 
 #[derive(Clone, Copy)]
 struct Grant {
+    vfs_read: bool,
     id: u64,
     device: StorageDevice,
     issuer: auth::Peer,
@@ -26,6 +29,8 @@ fn authority_call(endpoint: CapabilityToken, op: u64, generation: u64, device: S
     let (generation, key) = if matches!(op, auth::ISSUE_WRITE | auth::ISSUE_FLUSH) {
         (u64::from(u32::try_from(device.blocks).ok()?) << 32 | u64::from(device.block_size),
          u64::from(device.usb_id) << 8 | u64::from(device.port))
+    } else if op == auth::ISSUE_VFS_READ {
+        (device.blocks, u64::from(device.port))
     } else { (generation, u64::from(device.port)) };
     let (connection, controller) = if matches!(op, auth::ISSUE_WRITE | auth::ISSUE_FLUSH) {
         (u64::from(u32::try_from(device.controller_generation).ok()?) << 32 |
@@ -45,6 +50,31 @@ struct Request {
     sense: u64,
     elapsed: u64,
     expires: u64,
+    #[cfg(feature = "usb_write_test")]
+    write: Option<(Outcome, Submission)>,
+}
+
+impl Request {
+    fn is_write(&self) -> bool {
+        #[cfg(feature = "usb_write_test")]
+        { self.write.is_some() }
+        #[cfg(not(feature = "usb_write_test"))]
+        { false }
+    }
+
+    fn dma_pending(&self) -> bool {
+        #[cfg(feature = "usb_write_test")]
+        { self.write.is_some_and(|(state, _)| !state.dma_settled()) }
+        #[cfg(not(feature = "usb_write_test"))]
+        { false }
+    }
+
+    fn submitted(&self) -> u64 {
+        #[cfg(feature = "usb_write_test")]
+        { u64::from(self.write.is_some_and(|(_, submitted)| submitted == Submission::PossiblySubmitted)) }
+        #[cfg(not(feature = "usb_write_test"))]
+        { 0 }
+    }
 }
 
 struct Slot {
@@ -52,9 +82,12 @@ struct Slot {
     grant: Grant,
     request: Option<Request>,
     data: [u8; MAX_BYTES],
+    #[cfg(feature = "usb_write_test")]
+    staged: usize,
 }
 
 pub struct Server {
+    published: Option<(u64, u64)>,
     endpoint: EndpointId,
     slots: [Option<Slot>; CLIENTS],
     next_id: u64,
@@ -75,6 +108,7 @@ impl Server {
         }
         crate::debug_log("[USB-BLK] runtime endpoint ready\n");
         Some(Self {
+            published: None,
             endpoint,
             slots: [const { None }; CLIENTS],
             next_id: 1,
@@ -86,6 +120,23 @@ impl Server {
     }
 
     pub fn idle_wait(&mut self) {
+        if auth::VFS_READ_PROFILE {
+            let device = usb_mouse::storage_device(3).filter(|dev| dev.block_size == 512
+                && dev.write_protected == Some(true));
+            if let Some((generation, id)) = self.published {
+                if device.is_none_or(|dev| dev.generation != generation)
+                    && inventory_change(generation, 0) == Some(id)
+                {
+                    self.published = None;
+                    usb_mouse::storage_evidence(format_args!("[USB-INVENTORY] removed source={id} connection={generation}"));
+                }
+            } else if let Some(dev) = device {
+                if let Some(id) = inventory_change(dev.generation, dev.blocks) {
+                    self.published = Some((dev.generation, id));
+                    usb_mouse::storage_evidence(format_args!("[USB-INVENTORY] source={id} connection={} blocks={}", dev.generation, dev.blocks));
+                }
+            }
+        }
         if !self.measured_idle {
             let now = monotonic_millis();
             match self.idle_sample {
@@ -132,6 +183,9 @@ impl Server {
                 continue;
             }
             if let Some(slot) = entry {
+                if slot.request.as_ref().is_some_and(Request::dma_pending) {
+                    continue;
+                }
                 if !slot.owner.is_live() {
                     *entry = None;
                 } else if slot
@@ -150,9 +204,11 @@ impl Server {
             return IpcMsg::with_label(DENIED);
         };
         let expected = match msg.label {
-            LIST | REQUEST_WRITE | REQUEST_FLUSH | INFO | STATUS | CANCEL | RELEASE | CAPABILITIES | FLUSH | REVOKE_GRANT => 1,
+            LIST | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ | INFO | STATUS | CANCEL | RELEASE | CAPABILITIES | FLUSH | REVOKE_GRANT => 1,
             CHUNK => 2,
             READ | WRITE => 3,
+            #[cfg(feature = "usb_write_test")]
+            WRITE_PAYLOAD => 4,
             _ => return IpcMsg::with_label(INVALID),
         };
         if msg.word_count != expected || msg.cap_count != 0 {
@@ -166,7 +222,7 @@ impl Server {
             .slots
             .iter()
             .position(|slot| slot.as_ref().is_some_and(|s| s.owner == owner));
-        if matches!(msg.label, LIST | REQUEST_WRITE | REQUEST_FLUSH) {
+        if matches!(msg.label, LIST | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ) {
             if self.active.is_some() {
                 return IpcMsg::with_label(BUSY);
             }
@@ -176,6 +232,12 @@ impl Server {
             else {
                 return IpcMsg::with_label(OFFLINE);
             };
+            if msg.label == REQUEST_VFS_READ && (!auth::VFS_READ_PROFILE
+                || device.port != 3 || device.block_size != 512
+                || device.write_protected != Some(true))
+            {
+                return IpcMsg::with_label(DENIED);
+            }
             let Some(index) = found.or_else(|| self.slots.iter().position(Option::is_none)) else {
                 return IpcMsg::with_label(BUSY);
             };
@@ -190,8 +252,9 @@ impl Server {
                     Some((ep, auth::issuer(ep)?))
                 }) else { return IpcMsg::with_label(DENIED); };
             self.authority = Some((endpoint, issuer));
-            let op = match msg.label { REQUEST_WRITE => auth::ISSUE_WRITE, REQUEST_FLUSH => auth::ISSUE_FLUSH, _ => auth::ISSUE };
-            if op != auth::ISSUE {
+            let op = match msg.label { REQUEST_WRITE => auth::ISSUE_WRITE, REQUEST_FLUSH => auth::ISSUE_FLUSH,
+                REQUEST_VFS_READ => auth::ISSUE_VFS_READ, _ => auth::ISSUE };
+            if matches!(op, auth::ISSUE_WRITE | auth::ISSUE_FLUSH) {
                 match device.write_protected {
                     Some(false) => {},
                     Some(true) => return IpcMsg::with_label(READ_ONLY),
@@ -209,12 +272,14 @@ impl Server {
             let Some(id) = self.id() else {
                 return IpcMsg::with_label(BUSY);
             };
-            let grant = Grant { id, device, issuer, endpoint, generation, scope: auth::Scope { rights, first: blocks >> 32, blocks: blocks & 0xffff_ffff, max_bytes } };
+            let grant = Grant { vfs_read: msg.label == REQUEST_VFS_READ, id, device, issuer, endpoint, generation, scope: auth::Scope { rights, first: blocks >> 32, blocks: blocks & 0xffff_ffff, max_bytes } };
             self.slots[index] = Some(Slot {
                 owner,
                 grant,
                 request: None,
                 data: [0; MAX_BYTES],
+                #[cfg(feature = "usb_write_test")]
+                staged: 0,
             });
             return geometry(grant);
         }
@@ -222,13 +287,45 @@ impl Server {
             return IpcMsg::with_label(STALE);
         };
         let slot = self.slots[index].as_mut().unwrap();
+        #[cfg(feature = "usb_write_test")]
+        if msg.label == WRITE_PAYLOAD {
+            if first != slot.grant.id || slot.grant.scope.rights & auth::WRITE == 0 {
+                return IpcMsg::with_label(DENIED);
+            }
+            if self.active.is_some() || slot.request.is_some() {
+                return IpcMsg::with_label(BUSY);
+            }
+            if second == 0 {
+                slot.staged = 0;
+            }
+            if second != slot.staged as u64 || slot.staged >= MAX_BYTES
+                || second + WRITE_PAYLOAD_BYTES as u64 > slot.grant.scope.max_bytes
+            {
+                slot.staged = 0;
+                return IpcMsg::with_label(INVALID);
+            }
+            slot.data[slot.staged..slot.staged + 8].copy_from_slice(&third.to_le_bytes());
+            slot.data[slot.staged + 8..slot.staged + WRITE_PAYLOAD_BYTES]
+                .copy_from_slice(&msg.words[3].to_le_bytes());
+            slot.staged += WRITE_PAYLOAD_BYTES;
+            return IpcMsg::with_label(OK);
+        }
         if matches!(msg.label, INFO | READ | CAPABILITIES | WRITE | FLUSH | REVOKE_GRANT) {
             let grant = slot.grant;
             if first != grant.id {
                 return IpcMsg::with_label(STALE);
             }
             if self.active.is_some() { return IpcMsg::with_label(BUSY); }
-            if usb_mouse::storage_device(usize::from(grant.device.port)) != Some(grant.device) {
+            if msg.label == REVOKE_GRANT && slot.request.as_ref().is_some_and(|request| {
+                request.dma_pending() || (request.is_write() && request.outcome == PENDING)
+            }) {
+                return IpcMsg::with_label(BUSY);
+            }
+            let retire_vfs = msg.label == REVOKE_GRANT && grant.vfs_read;
+            if retire_vfs && slot.request.is_some() {
+                return IpcMsg::with_label(BUSY);
+            }
+            if !retire_vfs && usb_mouse::storage_device(usize::from(grant.device.port)) != Some(grant.device) {
                 return IpcMsg::with_label(OFFLINE);
             }
             let op = if msg.label == REVOKE_GRANT { auth::REVOKE } else { auth::CHECK };
@@ -240,13 +337,21 @@ impl Server {
             if matches!(msg.label, INFO | CAPABILITIES) && !grant.scope.permits(auth::INFORMATION, 0, 0, 0) {
                 return IpcMsg::with_label(DENIED);
             }
-            if matches!(msg.label, CAPABILITIES | WRITE | FLUSH) {
+            let writable = cfg!(feature = "usb_write_test")
+                && option_env!("SUNLIGHT_USB_PROVISION") == Some("1");
+            let flushable = writable && grant.scope.rights & auth::FLUSH != 0
+                && grant.scope.first == 0 && grant.scope.blocks == grant.device.blocks;
+            if msg.label == CAPABILITIES || (msg.label == FLUSH && !flushable)
+                || (msg.label == WRITE && !writable)
+            {
                 if self.active.is_some() {
                     return IpcMsg::with_label(BUSY);
                 }
                 return match msg.label {
                     CAPABILITIES => IpcMsg::with_label(OK)
-                        .word(0, if grant.scope.rights & auth::READ != 0 { CAN_READ } else { 0 })
+                        .word(0, (if grant.scope.rights & auth::READ != 0 { CAN_READ } else { 0 })
+                            | if writable && grant.scope.rights & auth::WRITE != 0 { CAN_WRITE } else { 0 }
+                            | if flushable { CAN_FLUSH } else { 0 })
                         .word(1, grant.device.controller_generation)
                         .word(2, grant.device.generation)
                         .word(3, MAX_BYTES as u64),
@@ -270,19 +375,31 @@ impl Server {
             if slot.request.is_some() {
                 return IpcMsg::with_label(BUSY);
             }
-            if grant.scope.rights & auth::READ == 0 { return IpcMsg::with_label(DENIED); }
-            if !grant.scope.permits(auth::READ, second, third, u64::from(grant.device.block_size)) {
+            let writing = msg.label == WRITE;
+            let flushing = msg.label == FLUSH;
+            #[cfg(feature = "usb_write_test")]
+            let staged = if writing { core::mem::take(&mut slot.staged) } else { 0 };
+            let right = if writing { auth::WRITE } else if flushing { auth::FLUSH } else { auth::READ };
+            if grant.scope.rights & right == 0 { return IpcMsg::with_label(DENIED); }
+            let size = if flushing { 0 } else { u64::from(grant.device.block_size) };
+            if !grant.scope.permits(right, second, third, size) {
                 return IpcMsg::with_label(INVALID);
             }
-            let Some(len) = third
-                .checked_mul(u64::from(grant.device.block_size))
-                .filter(|&n| n != 0 && n <= MAX_BYTES as u64)
+            let Some(len) = third.checked_mul(size)
+                .filter(|&n| (flushing || n != 0) && n <= MAX_BYTES as u64)
             else {
                 return IpcMsg::with_label(INVALID);
             };
             if second
                 .checked_add(third)
                 .is_none_or(|end| end > grant.device.blocks)
+            {
+                return IpcMsg::with_label(INVALID);
+            }
+            #[cfg(feature = "usb_write_test")]
+            if writing && (staged as u64 != len || grant.device.write_protected != Some(false)
+                || !matches!(grant.device.block_size, 512 | 4096)
+                || second + third - 1 > u64::from(u32::MAX))
             {
                 return IpcMsg::with_label(INVALID);
             }
@@ -297,6 +414,11 @@ impl Server {
                 sense: 0,
                 elapsed: 0,
                 expires: monotonic_millis().saturating_add(RESULT_MS),
+                #[cfg(feature = "usb_write_test")]
+                write: (writing || flushing).then(|| (
+                    Outcome::new(if flushing { Operation::Flush } else { Operation::Write }),
+                    Submission::NotSubmitted,
+                )),
             });
             usb_mouse::storage_evidence(format_args!(
                 "[USB-BLK] accepted request={} client={:?} controller={} connection={} grant={} lba={} bytes={}",
@@ -328,21 +450,29 @@ impl Server {
                     },
                 )
                 .word(1, request.elapsed)
-                .word(2, request.sense),
+                .word(2, request.sense)
+                .word(3, request.submitted()),
             CANCEL if request.outcome == PENDING => {
                 usb_mouse::storage_evidence(format_args!(
                     "[USB-BLK] cancel receipt request={} active={}", request.id, self.active == Some(index)
                 ));
+                #[cfg(feature = "usb_write_test")]
+                if let Some((state, _)) = &mut request.write {
+                    state.cancel();
+                    request.outcome = state.label();
+                    return IpcMsg::with_label(OK);
+                }
                 request.outcome = CANCELLED;
                 IpcMsg::with_label(OK)
             }
             CANCEL if request.outcome == CANCELLED => IpcMsg::with_label(OK),
             CANCEL => IpcMsg::with_label(STALE),
-            RELEASE if request.outcome != PENDING && self.active != Some(index) => {
+            RELEASE if request.outcome != PENDING && self.active != Some(index) && !request.dma_pending() => {
                 slot.request = None;
                 IpcMsg::with_label(OK)
             }
             RELEASE => IpcMsg::with_label(BUSY),
+            CHUNK if request.is_write() => IpcMsg::with_label(INVALID),
             CHUNK if request.outcome == OK => {
                 if second % CHUNK_BYTES as u64 != 0 || second >= request.len as u64 {
                     return IpcMsg::with_label(INVALID);
@@ -368,7 +498,7 @@ impl Server {
             .filter_map(|(index, slot)| {
                 let request = slot.as_ref()?.request.as_ref()?;
                 if option_env!("SUNLIGHT_USB_ACTIVE_TEST") == Some("1")
-                    && request.lba == 7 && request.len == 512
+                    && !request.is_write() && request.lba == 7 && request.len == 512
                 {
                     return None;
                 }
@@ -386,6 +516,11 @@ impl Server {
         }
         let device = slot.grant.device;
         let request = slot.request.as_ref().unwrap();
+        #[cfg(feature = "usb_write_test")]
+        if request.is_write() {
+            self.run_write(index, router);
+            return;
+        }
         let (lba, len) = (request.lba, request.len);
         let mut bytes = [0; MAX_BYTES];
         let start = monotonic_millis();
@@ -416,22 +551,56 @@ impl Server {
             ));
             return;
         }
-        (request.outcome, request.sense) = match result {
-            Ok(()) => {
-                slot.data[..len].copy_from_slice(&bytes[..len]);
-                (OK, 0)
-            }
-            Err(Error::Offline) => (OFFLINE, 0),
-            Err(Error::Timeout) => (TIMEOUT, 0),
-            Err(Error::Sense(sense)) => (
-                SCSI,
-                u64::from(u32::from_be_bytes([0, sense.key, sense.asc, sense.ascq])),
-            ),
-            Err(Error::Failed) => (SCSI, 0),
-            Err(_) => (TRANSPORT, 0),
+        let mut state = Outcome::new(Operation::Read);
+        state.dispatch();
+        request.outcome = state.finish(Submission::PossiblySubmitted, result);
+        request.sense = match result {
+            Err(Error::Sense(sense)) => u64::from(u32::from_be_bytes([0, sense.key, sense.asc, sense.ascq])),
+            _ => 0,
         };
+        if state.publishes_data() {
+            slot.data[..len].copy_from_slice(&bytes[..len]);
+        }
         usb_mouse::storage_evidence(format_args!(
             "[USB-BLK] terminal request={} outcome={}", request.id, request.outcome
+        ));
+    }
+
+    #[cfg(feature = "usb_write_test")]
+    fn run_write(&mut self, index: usize, router: &mut crate::HidRouter) {
+        let slot = self.slots[index].as_mut().unwrap();
+        let grant = slot.grant;
+        let request = slot.request.as_mut().unwrap();
+        let (lba, len, id) = (request.lba, request.len, request.id);
+        let operation = request.write.as_ref().unwrap().0.operation;
+        let mut bytes = [0; MAX_BYTES];
+        bytes[..len].copy_from_slice(&slot.data[..len]);
+        request.write.as_mut().unwrap().0.dispatch();
+        self.active = Some(index);
+        let start = monotonic_millis();
+        let (submission, result, settled) = if auth::issuer(grant.endpoint) == Some(grant.issuer) {
+            usb_mouse::storage_mutate(grant.device, operation, lba, &mut bytes[..len], router, &mut || self.receive(2))
+        } else {
+            (Submission::NotSubmitted, Err(Error::Offline), true)
+        };
+        self.active = None;
+        let request = self.slots[index].as_mut().unwrap().request.as_mut().unwrap();
+        let (state, submitted) = request.write.as_mut().unwrap();
+        *submitted = submission;
+        request.outcome = state.finish(submission, result);
+        if settled {
+            state.settle_dma();
+        }
+        request.sense = match result {
+            Err(Error::Sense(sense)) => u64::from(u32::from_be_bytes([0, sense.key, sense.asc, sense.ascq])),
+            _ => 0,
+        };
+        request.elapsed = monotonic_millis().saturating_sub(start);
+        request.expires = monotonic_millis().saturating_add(RESULT_MS);
+        let command = if operation == Operation::Flush { "SYNC10" } else { "WRITE10" };
+        usb_mouse::storage_evidence(format_args!(
+            "[USB-BLK] {command} request={id} grant={} connection={} controller={} lba={lba} bytes={len} submission={submission:?} result={result:?} outcome={} dma_settled={settled}",
+            grant.id, grant.device.generation, grant.device.controller_generation, request.outcome
         ));
     }
 }

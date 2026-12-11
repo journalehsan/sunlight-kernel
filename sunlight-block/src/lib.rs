@@ -33,6 +33,8 @@ pub enum BlockError {
 }
 
 pub trait BlockDevice {
+    fn is_read_only(&self) -> bool { false }
+    fn available(&self) -> bool { true }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError>;
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK_SIZE]) -> Result<(), BlockError>;
     /// Query qualified geometry. Unmigrated wrappers refuse admission.
@@ -49,6 +51,8 @@ pub trait BlockDevice {
 }
 
 impl<D: BlockDevice + ?Sized> BlockDevice for &mut D {
+    fn is_read_only(&self) -> bool { (**self).is_read_only() }
+    fn available(&self) -> bool { (**self).available() }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         (**self).read_block(lba, buf)
     }

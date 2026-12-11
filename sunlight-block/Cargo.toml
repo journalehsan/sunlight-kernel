@@ -692,3 +692,6 @@ version = "0.2.10151-alpha.2"
 edition = "2021"
 
 [lib]
+
+[features]
+usb_write_test = []

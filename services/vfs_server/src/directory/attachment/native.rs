@@ -41,6 +41,7 @@ impl Drop for Lease {
 }
 
 pub struct Device {
+    usb: Option<crate::usb_volume::Volume>,
     lease: Arc<Lease>,
     fail_read: bool,
     start: u64,
@@ -60,7 +61,16 @@ impl Device {
 }
 
 impl BlockDevice for Device {
+    fn is_read_only(&self) -> bool { self.usb.is_some() }
+
+    fn available(&self) -> bool {
+        self.usb.as_ref().is_none_or(|volume| call(0x10f, 0, 0, self.lease.0) == volume.connection)
+    }
     fn read_block(&mut self, lba: u64, bytes: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
+        if let Some(volume) = &self.usb {
+            if !self.available() { return Err(BlockError::Io); }
+            return volume.read(lba, bytes).map_err(|_| BlockError::Io);
+        }
         if self.fail_read {
             return Err(BlockError::Io);
         }
@@ -68,10 +78,12 @@ impl BlockDevice for Device {
     }
 
     fn write_block(&mut self, lba: u64, bytes: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
+        if self.is_read_only() { return Err(BlockError::Unsupported); }
         self.sector(0x102, bytes.as_ptr() as u64, lba)
     }
 
     fn flush(&mut self) -> Result<(), BlockError> {
+        if self.is_read_only() { return Err(BlockError::Unsupported); }
         self.lease.control(0x103).map_err(|_| BlockError::Io)
     }
 
@@ -125,11 +137,25 @@ fn stage_reserved(reservation: Reservation<Device>, lease: Arc<Lease>) -> Result
     } else {
         (START, BLOCKS)
     };
-    let mut fat = Fat32::mount(Device { lease: lease.clone(), fail_read, start, blocks })
+    let usb = if sunlight_ipc::block_grant::VFS_READ_PROFILE {
+        match call(0x10f, 0, 0, lease.0) {
+            0 => None,
+            u64::MAX => return Err(Error::Stale),
+            connection => {
+                let volume = crate::usb_volume::Volume::acquire().map_err(|_| Error::Stale)?;
+                if volume.connection != connection || volume.controller != 1 || start != 0 || volume.blocks != blocks {
+                    return Err(Error::Stale);
+                }
+                Some(volume)
+            }
+        }
+    } else { None };
+    let sample_limit = if usb.is_some() { 0 } else { 1024 };
+    let mut fat = Fat32::mount(Device { usb, lease: lease.clone(), fail_read, start, blocks })
         .ok_or(FsError::Io)?
         .with_clock(realtime_ns);
     fat.validate_root_chain().map_err(|_| FsError::Io)?;
-    fat.sample_capacity(1024).map_err(|_| FsError::Io)?;
+    fat.sample_capacity(sample_limit).map_err(|_| FsError::Io)?;
     let mut backend = FatFs::new_attachment(fat);
     if backend.stat("/")?.file_type != FileType::Directory {
         return Err(FsError::NotDir.into());
@@ -633,6 +659,13 @@ impl RetainedStorage {
             }
         }.map_err(|error| storage_errno(error.into()))?;
         let lease = work.device().lease.clone();
+        if let Some(volume) = &work.device().usb {
+            if volume.revoke().is_err() {
+                owner.lock().retry_device_withdrawal(work).map_err(|error| storage_errno(error.into()))?;
+                return Err(16);
+            }
+            log_shutdown_progress("revoked USB grant", lease.0);
+        }
         let withdrawal = (|| {
             work.synchronize()?;
             if shutdown {
@@ -666,6 +699,20 @@ impl RetainedStorage {
         }) {
             let (_, _, _, ready) = retained.swap_remove(index);
             abort_ready(ready, log).expect("cancelled preparation settlement");
+        }
+    }
+
+    pub fn reap_disconnected(namespace: &DirectoryNamespace<Device>, epoch: u64, log: fn(&str)) {
+        let Ok(owner) = namespace.attachment_owner() else { return };
+        let candidate = owner.lock().disconnected_attachment(|dev| call(0x110, 0, 0, dev.lease.0) == 1);
+        if let Some((local, handles, active)) = candidate {
+            let Some(token) = sunlight_ipc::storage::service_mount_id(epoch, local) else { return };
+            if active {
+                log(&alloc::format!("[USB-VFS] disconnect mount={token} local={local} handles={handles}"));
+            }
+            if (active || handles == 0) && Self::unmount(namespace, epoch, token, false).is_ok() {
+                log(&alloc::format!("[USB-VFS] withdrawn mount={token} local={local} handles=0"));
+            }
         }
     }
 

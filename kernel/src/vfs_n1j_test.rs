@@ -49,6 +49,7 @@ struct StorageReservation {
 type UsbDisk = sunlight_block::usb_msc::Disk<crate::usb_xhci::Controller>;
 
 struct Qualification {
+    direct_connection: Option<u64>,
     #[cfg(feature = "vfs_c2j3a_candidate")]
     protected_target: Option<&'static str>,
     #[cfg(feature = "vfs_c2j2b_candidate")]
@@ -126,9 +127,10 @@ pub(crate) fn shutdown_inventory(boundary: &str, require_settled: bool) -> bool 
         let (pending, mappings, retained) = if let Some(disk) = test.probe.device.as_ref() {
             (disk.outstanding().is_some(), disk.mapping_users(), (QUEUE_PAGES + 1) * 4096)
         } else {
-            (false, None, crate::usb_xhci::DMA_PAGES * 4096)
+            (false, None, if test.direct_connection.is_some() { 0 } else { crate::usb_xhci::DMA_PAGES * 4096 })
         };
-        let idle = test.transport_idle() && !pending
+        let retired_direct = test.direct_connection.is_some() && test.done;
+        let idle = (retired_direct || test.transport_idle()) && !pending
             && (mappings == Some(0) || test.is_usb());
         crate::serial_println!(
             "[VFS-SHUTDOWN] {boundary} parent={} status={:?} committed={committed:?} active_lease={} pending_blocks={} transport_pending={pending} mapping_users={mappings:?} flush_pending={} retained_data={} unresolved={obligations} retained_dma={retained} reclaimed_dma=0",
@@ -352,6 +354,7 @@ fn install_inner(
     #[cfg(not(feature = "vfs_c2i1_candidate"))]
     assert!(slots.is_empty());
     slots.push(Qualification {
+        direct_connection: None,
         #[cfg(feature = "vfs_c2j3a_candidate")]
         protected_target: _protected_target,
         #[cfg(feature = "vfs_c2j2b_candidate")]
@@ -387,6 +390,7 @@ pub(crate) fn install_usb(disk: UsbDisk, dma: PhysAddr, source: u64, #[cfg(featu
     let authority = DeviceLease::new();
     let media = authority.register_media(Geometry { blocks: physical.blocks, block_bytes: 512 }).unwrap();
     TEST.lock().push(Qualification {
+        direct_connection: None,
         #[cfg(feature = "vfs_c2j3a_candidate")]
         protected_target: None,
         #[cfg(feature = "vfs_c2j2b_candidate")]
@@ -413,6 +417,10 @@ impl Qualification {
 
     #[cfg(feature = "vfs_c1e2_test")]
     fn transport_idle(&self) -> bool {
+        #[cfg(feature = "vfs_c2j2b_candidate")]
+        if self.direct_connection.is_some() {
+            return crate::storage::direct_connection(self.physical.id) == self.direct_connection;
+        }
         #[cfg(feature = "vfs_c2i1_candidate")]
         if self.is_usb() {
             return self.usb.as_ref().is_some_and(|disk| disk.transport().media_present()) && !self.done;
@@ -475,6 +483,25 @@ pub(crate) fn acquire_storage(
     };
     let mut slot = TEST.lock();
     #[cfg(feature = "vfs_c2j2b_candidate")]
+    if let Some(connection) = crate::storage::direct_connection(source) {
+        if !slot.iter().any(|entry| entry.physical.id == source) {
+            let authority = DeviceLease::new();
+            let media = authority.register_media(Geometry { blocks: physical.blocks, block_bytes: 512 })?;
+            let mut entry = Qualification {
+                direct_connection: Some(connection),
+                #[cfg(feature = "vfs_c2j3a_candidate")]
+                protected_target: None,
+                automatic: false,
+                reserved: false, usb: None,
+                probe: Probe { device: None, authority, previous: None, data: 0, barriers: 0 },
+                media, physical, source: extent, binding: None,
+                queue: PhysAddr::zero(), bounce: PhysAddr::zero(), done: false,
+            };
+            bind_parent(&mut entry, registration);
+            slot.push(entry);
+        }
+    }
+    #[cfg(feature = "vfs_c2j2b_candidate")]
     let test = slot.iter_mut().find(|test| !test.done && test.physical == physical).ok_or(Error::Stale)?;
     #[cfg(feature = "vfs_c2j3a_candidate")]
     if test.protected_target != protected_path
@@ -511,7 +538,7 @@ pub(crate) fn acquire_storage(
         &test.media,
         &binding.session,
         Extent { offset: 0, length: test.physical.blocks.checked_mul(512).ok_or(Error::Unauthorized)? },
-        READ_WRITE,
+        if test.direct_connection.is_some() { Rights { read: true, write: false, flush: false } } else { READ_WRITE },
     )?;
     #[cfg(feature = "vfs_c2j2b_candidate")]
     {
@@ -773,7 +800,7 @@ pub(crate) fn native_block(
         return Err(Error::NoMedia);
     }
     #[cfg(feature = "vfs_c2i1_candidate")]
-    if test.is_usb() && matches!(op, 0x101..=0x103 | 0x106) {
+    if test.direct_connection.is_none() && test.is_usb() && matches!(op, 0x101..=0x103 | 0x106) {
         let parent = test.physical.id;
         return usb_block(slot, parent, op, lba, bytes);
     }
@@ -828,6 +855,21 @@ pub(crate) fn native_block(
         .active
         .as_ref()
         .ok_or(Error::Stale)?;
+    if let Some(connection) = test.direct_connection {
+        match op {
+            0x110 if binding.settled.is_none() => return Ok(u64::from(
+                crate::storage::direct_connection(test.physical.id) != Some(connection))),
+            0x101..=0x105 => return Err(Error::Unauthorized),
+            0x106 => {
+                binding.settled = Some(probe.authority.settle_read_only(lease)?);
+                return Ok(0);
+            }
+            0x10f if binding.settled.is_none()
+                && crate::storage::direct_connection(test.physical.id) == Some(connection) => return Ok(connection),
+            0x10f => return Err(Error::NoMedia),
+            _ => {}
+        }
+    } else if op == 0x10f { return Ok(0); }
     #[cfg(feature = "vfs_c2i1_candidate")]
     if matches!(op, 0x101..=0x103 | 0x10d | 0x10e) {
         if binding.settled.is_some()
@@ -929,6 +971,10 @@ pub(crate) fn native_block(
             binding.active = None;
             #[cfg(feature = "vfs_c2i1_candidate")]
             { binding.wire_generation = None; binding.committed_generation = None; }
+            if test.direct_connection.is_some_and(|generation|
+                crate::storage::direct_connection(test.physical.id) != Some(generation)) {
+                test.done = true;
+            }
             #[cfg(feature = "vfs_c1e1_test")]
             if binding.storage.as_ref().is_some_and(|entry| {
                 entry.cancelled || {

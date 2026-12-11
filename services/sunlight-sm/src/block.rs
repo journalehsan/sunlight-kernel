@@ -8,6 +8,7 @@ struct Entry {
     generation: u64,
     epoch: u64,
     scope: Scope,
+    role: u64,
 }
 
 pub struct Table {
@@ -24,7 +25,7 @@ impl Table {
     }
 
     pub fn dispatch(&mut self, msg: &IpcMsg) -> Option<IpcMsg> {
-        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | CHECK | REVOKE) {
+        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ | CHECK | REVOKE) {
             return None;
         }
         Some(
@@ -57,18 +58,34 @@ impl Table {
     ) -> Option<IpcMsg> {
         let provider = provider?;
         let (recipient, role) = recipient?;
-        if !matches!(role, 1 | 2) {
+        if !matches!(role, 1 | 2 | VFS_ROLE) {
             return None;
         }
         let [mut generation, mut key, mut connection, mut controller, ..] = msg.words;
         let mut scope = Scope::DIAGNOSTIC;
         let mut epoch = 0;
+        if msg.label == ISSUE_VFS_READ {
+            if role != VFS_ROLE || key != 3 || controller == 0
+                || generation == 0 || generation > u32::MAX as u64
+            {
+                return None;
+            }
+            scope = Scope {
+                rights: INFORMATION | READ,
+                first: 0,
+                blocks: generation,
+                max_bytes: 512,
+            };
+            generation = 0;
+        } else if role == VFS_ROLE && !matches!(msg.label, CHECK | REVOKE) {
+            return None;
+        }
         if matches!(msg.label, ISSUE_WRITE | ISSUE_FLUSH) {
             let [version, assertions, authorization, bdf, port, usb, blocks, size, first, count, max, owner, initial, reconnect, serial] = record?;
             if serial == 0 || controller != serial { return None; }
             controller = connection >> 32;
             connection &= 0xffff_ffff;
-            if role != 1 || version != 1 || assertions != 0x3f || authorization == 0 ||
+            if role != 1 || version != 1 || !matches!(assertions, 0x3f | 0x7f) || authorization == 0 ||
                 bdf != 0x20 || port != 3 || port != key & 0xff || usb != key >> 8 ||
                 owner != 1 || controller != owner || initial == 0 || reconnect <= initial ||
                 ![initial,reconnect].contains(&connection) || blocks != generation >> 32 ||
@@ -80,8 +97,11 @@ impl Table {
             epoch = authorization;
             key = port;
             generation = 0;
+            let whole_device = msg.label == ISSUE_FLUSH && assertions == 0x7f;
             scope = Scope { rights: INFORMATION | if msg.label == ISSUE_WRITE { WRITE } else { FLUSH },
-                first, blocks: count, max_bytes: max };
+                first: if whole_device { 0 } else { first },
+                blocks: if whole_device { blocks } else if msg.label == ISSUE_FLUSH { 0 } else { count },
+                max_bytes: max };
         }
         let device = Device {
             key,
@@ -91,8 +111,9 @@ impl Table {
         if connection == 0 {
             return None;
         }
-        let same = |entry: &Entry| entry.recipient == recipient && entry.provider == provider;
-        let grant = if matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH) {
+        let same = |entry: &Entry| entry.recipient == recipient && entry.provider == provider
+            && entry.role == role;
+        let grant = if matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ) {
             if generation != 0 {
                 return None;
             }
@@ -115,7 +136,7 @@ impl Table {
                     recipient,
                     device,
                     generation: self.next,
-                    scope, epoch,
+                    scope, epoch, role,
                 };
                 self.next = self.next.checked_add(1)?;
                 self.entries[index] = Some(entry);
@@ -192,7 +213,7 @@ mod tests {
             let grant = decide(&mut table,request,Some(record),Some(P),admin).unwrap();
             let right = if op == ISSUE_WRITE { WRITE } else { FLUSH };
             assert_eq!(grant.words[1],INFORMATION|right);
-            assert_eq!(grant.words[2],(2 << 32)|4);
+            assert_eq!(grant.words[2], (2 << 32) | if op == ISSUE_WRITE { 4 } else { 0 });
             let mut check = msg(CHECK,grant.words[0]);
             check.words[2]=3;
             assert!(decide(&mut table,check,Some(record),Some(P),admin).is_some());
@@ -230,6 +251,38 @@ mod tests {
         assert!(run(msg(CHECK, id), Some(P), admin).is_some());
         assert!(run(msg(REVOKE, id), Some(P), admin).is_some());
         assert!(run(msg(CHECK, id), Some(P), admin).is_none());
+    }
+
+    #[test]
+    fn vfs_read_grant_requires_attested_role_and_exact_attachment() {
+        let mut table = Table::new();
+        let issue = msg(ISSUE_VFS_READ, 131072);
+        let vfs = Some((R, VFS_ROLE));
+        let mut run = |request, recipient| table.decide(&request, Some(P), recipient, |_| true);
+        assert!(run(issue, Some((R, 1))).is_none());
+        assert!(run(msg(ISSUE, 0), vfs).is_none());
+        assert!(run(msg(ISSUE_WRITE, 0), vfs).is_none());
+        assert!(run(msg(ISSUE_FLUSH, 0), vfs).is_none());
+        let reply = run(issue, vfs).unwrap();
+        let id = reply.words[0];
+        assert_eq!(&reply.words[1..4], &[INFORMATION | READ, 131072, 512]);
+        for index in 1..4 {
+            let mut wrong = msg(CHECK, id);
+            wrong.words[index] += 1;
+            assert!(run(wrong, vfs).is_none());
+        }
+        assert!(run(msg(CHECK, id), Some((R, 1))).is_none());
+        assert!(run(msg(CHECK, id), Some((Peer(35, 82, 89), VFS_ROLE))).is_none());
+        assert!(run(msg(REVOKE, id), vfs).is_some());
+        assert!(run(msg(CHECK, id), vfs).is_none());
+        let mut replacement = issue;
+        replacement.words[2] += 1;
+        let fresh_id = run(replacement, vfs).unwrap().words[0];
+        assert_ne!(fresh_id, id);
+        assert!(run(msg(REVOKE, id), vfs).is_none());
+        let mut fresh_check = msg(CHECK, fresh_id);
+        fresh_check.words[2] = replacement.words[2];
+        assert!(run(fresh_check, vfs).is_some());
     }
 
     #[test]

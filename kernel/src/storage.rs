@@ -5,6 +5,31 @@ use sunlight_block::registry::{DeviceInfo, DeviceRegistry, FAT32, WRITE};
 use sunlight_fs::FsError;
 pub static DEVICES: spin::Mutex<DeviceRegistry> = spin::Mutex::new(DeviceRegistry::new());
 
+static PORT3: spin::Mutex<(u64, Option<u64>)> = spin::Mutex::new((0, None));
+
+pub(crate) fn direct_connection(id: u64) -> Option<u64> {
+    let port = PORT3.lock();
+    (port.1 == Some(id)).then_some(port.0)
+}
+
+pub(crate) fn direct_usb_inventory(connection: u64, blocks: u64) -> Option<u64> {
+    use sunlight_block::registry::{USB, READ};
+    if connection == 0 || blocks > u32::MAX as u64 { return None; }
+    let mut port = PORT3.lock();
+    let mut devices = DEVICES.lock();
+    if blocks == 0 {
+        if connection != port.0 { return None; }
+        let id = port.1?;
+        if !devices.remove_disk(id) { return None; }
+        port.1 = None;
+        return Some(id);
+    }
+    if connection <= port.0 || port.1.is_some() { return None; }
+    let id = devices.register_disk(blocks, USB | READ)?;
+    *port = (connection, Some(id));
+    Some(id)
+}
+
 pub(crate) fn register_virtio_disk(blk: &sunlight_virtio::VirtioBlk) -> Option<u64> {
     use sunlight_block::registry::{FLUSH, READ};
 
@@ -159,6 +184,9 @@ pub(crate) fn service_mount_extent(source: u64) -> Result<(DeviceInfo, DeviceInf
         }
     }
     let required = FAT32 | READ | WRITE | FLUSH;
+    if extent == parent && direct_connection(source).is_some() {
+        return Ok((parent, extent));
+    }
     if extent.operations & required != required {
         return Err(FsError::Unsupported);
     }

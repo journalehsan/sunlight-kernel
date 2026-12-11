@@ -58,6 +58,8 @@ fn status(label: u64) -> &'static str {
         FENCED => "Fenced",
         READ_ONLY => "ReadOnly",
         UNSUPPORTED => "Unsupported",
+        TRANSPORT_DISABLED => "TransportDisabled",
+        INDETERMINATE => "Indeterminate (write may have reached the medium; not retried)",
         _ => "Invalid reply",
     }
 }
@@ -96,18 +98,116 @@ fn number(value: &str) -> Result<u64, &'static str> {
         .map_err(|_| "expected unsigned decimal integer")
 }
 
+#[cfg(feature = "usb_write_test")]
+fn write_fixture(
+    endpoint: CapabilityToken,
+    port: &str,
+    grant: &str,
+    start: &str,
+    count: &str,
+    payload: &str,
+) -> Result<(), &'static str> {
+    let (port, lba, blocks) = (number(port)?, number(start)?, number(count)?);
+    let supplied = if grant == "request-scoped" {
+        checked(call(endpoint, IpcMsg::with_label(REQUEST_WRITE).word(0, port))?)?.words[0]
+    } else {
+        number(grant)?
+    };
+    let info = checked(call(endpoint, IpcMsg::with_label(INFO).word(0, supplied))?)?;
+    let caps = checked(call(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, supplied))?)?;
+    if info.words[1] & 255 != port || caps.words[0] & CAN_WRITE == 0 {
+        return Err("grant does not select a writable device");
+    }
+    let len = blocks.checked_mul(info.words[3])
+        .filter(|&len| len != 0 && len <= MAX_BYTES as u64)
+        .ok_or("invalid write size")? as usize;
+    let mut bytes = [0; MAX_BYTES];
+    if let Some(value) = payload.strip_prefix("fill:") {
+        if value.len() != 2 { return Err("expected fill:HH"); }
+        bytes[..len].fill(u8::from_str_radix(value, 16).map_err(|_| "invalid fill byte")?);
+    } else {
+        if payload.len() != len * 2 || !payload.is_ascii() {
+            return Err("payload must contain exactly one hex pair per byte");
+        }
+        for (index, byte) in bytes[..len].iter_mut().enumerate() {
+            *byte = u8::from_str_radix(&payload[index * 2..index * 2 + 2], 16)
+                .map_err(|_| "invalid payload byte")?;
+        }
+    }
+    geometry(info);
+    report(format_args!("write controller={} connection={} lba={lba} blocks={blocks} requested={len}",
+        caps.words[1], caps.words[2]));
+    for (index, chunk) in bytes[..len].chunks_exact(WRITE_PAYLOAD_BYTES).enumerate() {
+        checked(call(endpoint, IpcMsg::with_label(WRITE_PAYLOAD)
+            .word(0, supplied).word(1, (index * WRITE_PAYLOAD_BYTES) as u64)
+            .word(2, u64::from_le_bytes(chunk[..8].try_into().unwrap()))
+            .word(3, u64::from_le_bytes(chunk[8..].try_into().unwrap())))?)?;
+    }
+    let accepted = call(endpoint, IpcMsg::with_label(WRITE).word(0, supplied)
+        .word(1, lba).word(2, blocks)).map_err(|_| "write admission unknown; not retried")?;
+    let id = checked(accepted)?.words[0];
+    let terminal = retry(endpoint, IpcMsg::with_label(STATUS).word(0, id))
+        .map_err(|_| "write status unavailable; not retried")?;
+    report(format_args!("write request={id} completed={} sense={:#08x} possibly_submitted={} outcome={} ({})",
+        terminal.words[0], terminal.words[2], terminal.words[3], terminal.label, status(terminal.label)));
+    if terminal.label == OK && terminal.words[0] == len as u64 {
+        checked(call(endpoint, IpcMsg::with_label(RELEASE).word(0, id))?)?;
+        if call(endpoint, IpcMsg::with_label(FLUSH).word(0, supplied))?.label != DENIED {
+            return Err("WRITE grant admitted FLUSH");
+        }
+        Ok(())
+    } else {
+        Err("WRITE did not establish successful completion; not retried")
+    }
+}
+
 fn run_command(args: &[&str]) -> Result<(), &'static str> {
     let endpoint = nameserver_lookup(ENDPOINT)
         .filter(|&token| endpoint_is_owner(token))
         .ok_or("authenticated USB storage endpoint unavailable")?;
+    #[cfg(feature = "usb_write_test")]
+    if let ["write", port, grant, lba, count, payload] = args {
+        return write_fixture(endpoint, port, grant, lba, count, payload);
+    }
+    #[cfg(feature = "usb_write_test")]
+    if let ["flush", port] = args {
+        let grant = checked(call(endpoint, IpcMsg::with_label(REQUEST_FLUSH)
+            .word(0, number(port)?))?)?.words[0];
+        if call(endpoint, IpcMsg::with_label(WRITE).word(0, grant)
+            .word(1, 2).word(2, 1))?.label != DENIED {
+            return Err("FLUSH grant admitted WRITE");
+        }
+        if checked(call(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, grant))?)?
+            .words[0] & CAN_FLUSH != 0
+            && call(endpoint, IpcMsg::with_label(FLUSH).word(0, grant)
+                .word(1, 2).word(2, 1))?.label != INVALID {
+            return Err("device FLUSH accepted a range");
+        }
+        let id = checked(call(endpoint, IpcMsg::with_label(FLUSH).word(0, grant))
+            .map_err(|_| "flush admission unknown; not retried")?)?.words[0];
+        let terminal = retry(endpoint, IpcMsg::with_label(STATUS).word(0, id))
+            .map_err(|_| "flush status unavailable; not retried")?;
+        report(format_args!("flush request={id} grant={grant} sense={:#08x} possibly_submitted={} outcome={} ({})",
+            terminal.words[2], terminal.words[3], terminal.label, status(terminal.label)));
+        checked(terminal)?;
+        checked(call(endpoint, IpcMsg::with_label(RELEASE).word(0, id))?)?;
+        return Ok(());
+    }
     if option_env!("SUNLIGHT_USB_RUNTIME") == Some("1") {
         match args {
             ["future", test] => {
                 let issue = |label| retry(endpoint, IpcMsg::with_label(label).word(0,3));
+                let write_without_payload = if cfg!(feature = "usb_write_test")
+                    && option_env!("SUNLIGHT_USB_PROVISION") == Some("1")
+                {
+                    INVALID
+                } else {
+                    TRANSPORT_DISABLED
+                };
                 if *test == "restart" {
                     let old = checked(issue(REQUEST_WRITE)?)?.words[0];
                     let write = |id| call(endpoint,IpcMsg::with_label(WRITE).word(0,id).word(1,2).word(2,1));
-                    if write(old)?.label != TRANSPORT_DISABLED { return Err("missing authorized boundary"); }
+                    if write(old)?.label != write_without_payload { return Err("missing authorized boundary"); }
                     let cap = nameserver_lookup("sunlightd").ok_or("supervisor unavailable")?;
                     super::cmd_stop(cap,"sunlight-sm");
                     if write(old)?.label != DENIED ||
@@ -122,7 +222,7 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
                         pause();
                     };
                     if write(old)?.label != STALE { return Err("issuer restart resurrected grant"); }
-                    if fresh == old || write(fresh)?.label != TRANSPORT_DISABLED { return Err("fresh grant failed"); }
+                    if fresh == old || write(fresh)?.label != write_without_payload { return Err("fresh grant failed"); }
                     report(format_args!("future restart PASS old={old} fresh={fresh}"));
                     return Ok(());
                 }
@@ -132,16 +232,26 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
                         if issue(label)?.label != expected { return Err("medium exclusion failed"); }
                     }
                 } else if *test == "allow" || *test == "detach" {
+                    let read = checked(issue(LIST)?)?.words[0];
+                    if call(endpoint, IpcMsg::with_label(WRITE).word(0, read).word(1, 2).word(2, 1))?.label != DENIED {
+                        return Err("read grant admitted write");
+                    }
                     for (issue_op, op, other) in [(REQUEST_FLUSH,FLUSH,WRITE),(REQUEST_WRITE,WRITE,FLUSH)] {
                         let grant = checked(issue(issue_op)?)?.words[0];
                         let request = |label, lba| {
                             let msg = IpcMsg::with_label(label).word(0,grant);
                             if label == WRITE { msg.word(1,lba).word(2,1) } else { msg }
                         };
-                        if call(endpoint,request(op,2))?.label != TRANSPORT_DISABLED ||
+                        let unavailable = if op == WRITE { write_without_payload } else { TRANSPORT_DISABLED };
+                        if call(endpoint,request(op,2))?.label != unavailable ||
                             call(endpoint,request(other,2))?.label != DENIED { return Err("rights boundary failed"); }
                         if op == WRITE {
                             if call(endpoint,request(op,1))?.label != INVALID { return Err("write range accepted"); }
+                            if call(endpoint, request(op, 8192))?.label != INVALID
+                                || call(endpoint, request(op, 2).word(2, 9))?.label != INVALID
+                            {
+                                return Err("write bounds accepted");
+                            }
                             use core::fmt::Write;
                             let mut id = heapless::String::<24>::new();
                             write!(&mut id, "{grant}").map_err(|_| "grant format")?;
@@ -151,7 +261,7 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
                             if *test == "detach" {
                                 report(format_args!("holding write grant={grant} for detach"));
                                 let deadline = monotonic_millis()+20000;
-                                while call(endpoint,request(op,2))?.label == TRANSPORT_DISABLED {
+                                while call(endpoint,request(op,2))?.label == unavailable {
                                     if monotonic_millis()>deadline { return Err("detach timeout"); }
                                     pause();
                                 }

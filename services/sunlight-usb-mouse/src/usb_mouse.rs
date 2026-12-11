@@ -15,8 +15,8 @@ use sunlight_usb_mouse::hid::{
     decode_mouse_report, find_boot_keyboard, find_boot_mouse, EndpointInfo, BOOT_MOUSE_LAYOUT,
 };
 use sunlight_usb_mouse::xhci_event::{
-    event_data_length, is_error_completion, is_stopped_completion, pointer_transfer_matches,
-    tagged_transfer_matches, transfer_length, TransferTags,
+    classify, event_data_length, halt_confirms, is_error_completion, pointer_transfer_matches,
+    tagged_transfer_matches, transfer_length, Disposition, Outstanding, TransferTags,
 };
 
 const PAGE_SIZE: usize = 4096;
@@ -204,6 +204,8 @@ macro_rules! trace {
 
 mod storage;
 pub(crate) use storage::{runtime_supported, storage_device, storage_read, StorageDevice};
+#[cfg(feature = "usb_write_test")]
+pub(crate) use storage::storage_mutate;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
@@ -329,6 +331,10 @@ struct XhciMouse {
     replacement_rings: sunlight_usb_mouse::xhci_event::ReplacementRings,
     #[cfg(feature = "usb_retirement_test")]
     retired_sample: Option<(Trb, u64, u64)>,
+    #[cfg(feature = "usb_wrap_test")]
+    wrap: storage::WrapProbe,
+    #[cfg(feature = "usb_short_test")]
+    short: storage::ShortProbe,
     command_ring: ProducerRing,
     event_dequeue: usize,
     event_cycle: bool,
@@ -460,6 +466,10 @@ impl XhciMouse {
             replacement_rings: Default::default(),
             #[cfg(feature = "usb_retirement_test")]
             retired_sample: None,
+            #[cfg(feature = "usb_wrap_test")]
+            wrap: storage::WrapProbe::default(),
+            #[cfg(feature = "usb_short_test")]
+            short: storage::ShortProbe::default(),
             command_ring: ProducerRing::new(COMMAND_RING_OFF, COMMAND_TRB_COUNT),
             event_dequeue: 0,
             event_cycle: true,
@@ -1354,50 +1364,86 @@ impl XhciMouse {
         addresses: &[u64],
         reused: bool,
     ) -> Result<Trb, Error> {
+        let cycle = self.trb_cycle(addresses[0]);
         let deadline = sunlight_ipc::monotonic_millis().saturating_add(1000);
         while sunlight_ipc::monotonic_millis() < deadline {
             if let Some(event) = self.pop_event() {
-                if tagged_transfer_matches(
-                    event.control,
-                    event.parameter,
-                    self.device.slot_id,
+                let td = Outstanding {
+                    slot: self.device.slot_id,
                     endpoint,
                     tag,
-                ) {
-                    return match event.completion_code() {
-                        COMPLETION_SUCCESS | COMPLETION_SHORT_PACKET => Ok(event),
-                        COMPLETION_STALL => Err(Error::TransferStall),
-                        _ => Err(Error::TransferFailed),
-                    };
-                }
-                if is_stopped_completion(event.control, event.status) {
-                    continue;
-                }
-                if pointer_transfer_matches(
-                    event.control,
-                    event.parameter,
-                    self.device.slot_id,
-                    endpoint,
                     addresses,
-                ) && is_error_completion(event.status)
-                {
-                    if reused {
+                    addresses_reused: reused,
+                };
+                match self.correlate(event, &td, cycle) {
+                    Disposition::Complete { .. } => return Ok(event),
+                    Disposition::Failed { code: COMPLETION_STALL } => return Err(Error::TransferStall),
+                    Disposition::Failed { .. } => return Err(Error::TransferFailed),
+                    Disposition::Fence | Disposition::Unconfirmed { .. } => {
                         storage_log(format_args!(
-                            "[USB-R3] ambiguous pointer completion after ring reuse; controller fenced"
+                            "[USB-R3] ambiguous pointer completion after ring reuse; controller fenced ep={endpoint} tag={tag:#x}"
                         ));
                         self.faulted = true;
                         return Err(Error::TransferFailed);
                     }
-                    return match event.completion_code() {
-                        COMPLETION_STALL => Err(Error::TransferStall),
-                        _ => Err(Error::TransferFailed),
-                    };
+                    Disposition::Ignore => {}
                 }
             }
             syscall::yield_now();
         }
         self.faulted = true;
         Err(Error::ControllerTimeout)
+    }
+
+    /// Producer cycle with which the TRB at `address` was published.
+    fn trb_cycle(&self, address: u64) -> bool {
+        let offset = (address - self.dma_phys) as usize;
+        let control = unsafe {
+            read_volatile(addr_of!((*self.dma.add(offset).cast::<Trb>()).control))
+        };
+        control & 1 != 0
+    }
+
+    /// Correlate a Transfer Event with the outstanding TD. A pointer-only
+    /// error at a reused address is attributed only when the output endpoint
+    /// context, written by the controller when it halted the endpoint,
+    /// confirms the halt on this TD's TRBs in this pass.
+    fn correlate(&self, event: Trb, td: &Outstanding<'_>, cycle: bool) -> Disposition {
+        let disposition = classify(event.control, event.parameter, event.status, td);
+        let Disposition::Unconfirmed { code } = disposition else {
+            return disposition;
+        };
+        let context =
+            self.device.base + DEVICE_CONTEXT_OFF + usize::from(td.endpoint) * self.context_size;
+        // QEMU 11.1.4 writes the Transfer Event before the Halted context
+        // (xhci_xfer_report, then xhci_stall_ep); allow a bounded interval.
+        let deadline = sunlight_ipc::monotonic_millis().saturating_add(50);
+        let (state, dequeue, confirmed) = loop {
+            compiler_fence(Ordering::Acquire);
+            let (state, dequeue) = unsafe {
+                (
+                    read_volatile(self.dma.add(context).cast::<u32>()),
+                    read_volatile(self.dma.add(context + 8).cast::<u64>()),
+                )
+            };
+            let confirmed = halt_confirms(state, dequeue, td, cycle);
+            if confirmed || sunlight_ipc::monotonic_millis() >= deadline {
+                break (state, dequeue, confirmed);
+            }
+            syscall::yield_now();
+        };
+        #[cfg(feature = "usb_wrap_test")]
+        storage_log(format_args!(
+            "[USB-09F] pointer-error ep={} event_ptr={:#x} cc={code} state={} dequeue={dequeue:#x} cycle={} confirmed={confirmed}",
+            td.endpoint, event.parameter, state & 7, u8::from(cycle)
+        ));
+        #[cfg(not(feature = "usb_wrap_test"))]
+        let _ = (state, dequeue);
+        if confirmed {
+            Disposition::Failed { code }
+        } else {
+            Disposition::Fence
+        }
     }
 
     fn next_tag(&mut self) -> Result<u64, Error> {

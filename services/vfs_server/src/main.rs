@@ -2,6 +2,7 @@
 #![no_main]
 
 extern crate alloc;
+use sunlight_vfs_server::usb_volume;
 use alloc::vec::Vec;
 
 // The libc allocator reclaims dropped policy pins, leases and temporary paths.
@@ -278,12 +279,26 @@ pub extern "C" fn _start() -> ! {
     }
 
     // IPC server loop
+    let mut next_usb_probe = 0;
+    let mut checked_usb = false;
     #[cfg(not(feature = "vfs-c1e2-test"))]
     let mut msg = ipc_recv(ep);
     loop {
         drain_retention(&mut state);
         drain_stats(&mut state);
         drain_files(&mut state);
+        if sunlight_ipc::block_grant::VFS_READ_PROFILE && !checked_usb
+            && sunlight_ipc::monotonic_millis() >= next_usb_probe
+        {
+            next_usb_probe = sunlight_ipc::monotonic_millis().saturating_add(1000);
+            if let Ok(volume) = usb_volume::Volume::acquire() {
+                let mut sector = [0; 512];
+                let result = volume.read(0, &mut sector);
+                debug_log(&alloc::format!("[USB-VFS] controller={} connection={} blocks={} sector0={result:?} signature={:02x?}",
+                    volume.controller, volume.connection, volume.blocks, &sector[510..]));
+                checked_usb = volume.revoke().is_ok() && result.is_ok();
+            }
+        }
         #[cfg(feature = "vfs-c2j1a-native-test")]
         if state.vfs.lock().stat("/tmp/c2j1a-retire").is_ok() {
             let handles = state.vfs.lock().open_handle_count();
@@ -777,6 +792,11 @@ fn drain_files(state: &mut State) {
     let mut control = CopiedControl;
     #[cfg(feature = "vfs-c1e2-test")]
     state.storage.reap_cancelled(debug_log);
+    #[cfg(feature = "vfs-c1e2-test")]
+    if sunlight_ipc::block_grant::VFS_READ_PROFILE {
+        RetainedStorage::reap_disconnected(
+            &state.namespace, registration.epoch, debug_log);
+    }
     for _ in 0..64 {
         let Ok(Some(frame)) = control.file_next(registration.epoch) else {
             break;

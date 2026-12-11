@@ -492,6 +492,19 @@ impl DeviceLease {
         self.begin(lease, Destination::Release)
     }
 
+    pub fn settle_read_only(&self, lease: &Lease) -> Result<Transition, Error> {
+        let mut state = self.state.lock();
+        state.check_lease(lease)?;
+        let grant = lease.grant.as_ref().ok_or(Error::Unauthorized)?;
+        if grant.rights.write || grant.rights.flush || !state.transport.pending.is_empty() {
+            return Err(Error::Unauthorized);
+        }
+        let transition = state.begin(lease, Destination::Release)?;
+        let Phase::Quiescing(change) = &state.phase else { unreachable!() };
+        state.phase = Phase::Synchronized(change.clone());
+        Ok(transition)
+    }
+
     fn begin(&self, lease: &Lease, destination: Destination) -> Result<Transition, Error> {
         let mut state = self.state.lock();
         state.begin(lease, destination)

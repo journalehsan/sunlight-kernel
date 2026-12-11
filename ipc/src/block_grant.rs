@@ -6,6 +6,10 @@ pub const REVOKE: u64 = 0xb102;
 pub const GRANTED: u64 = 0xb103;
 pub const ISSUE_WRITE: u64 = 0xb104;
 pub const ISSUE_FLUSH: u64 = 0xb105;
+pub const ISSUE_VFS_READ: u64 = 0xb106;
+pub const VFS_ROLE: u64 = 3;
+
+pub const VFS_READ_PROFILE: bool = matches!(option_env!("SUNLIGHT_USB_VFS_READ"), Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1');
 
 pub fn boot_record() -> Option<[u64; 15]> {
     let mut record = [0; 15];

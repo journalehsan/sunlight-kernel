@@ -390,6 +390,7 @@ impl<D: BlockDevice> FatFs<D> {
     }
 
     fn handle_slot(&self, handle: FileHandle) -> Result<FatOpen, FsError> {
+        if !self.fat.device().available() { return Err(FsError::BadHandle); }
         let (idx, generation) = split_local_handle(handle)?;
         self.handles
             .get(idx)
@@ -400,7 +401,7 @@ impl<D: BlockDevice> FatFs<D> {
     }
 
     fn ensure_healthy(&self) -> Result<(), FsError> {
-        if self.poisoned {
+        if self.poisoned || !self.fat.device().available() {
             Err(FsError::Io)
         } else {
             Ok(())
@@ -498,6 +499,7 @@ impl<D: BlockDevice> FatFs<D> {
     }
 
     fn check_private_writable(&mut self, path: &[u8]) -> Result<(), FsError> {
+        if self.fat.device().is_read_only() { return Err(FsError::ReadOnlyFilesystem); }
         if self.private_owner.is_some()
             && self.fat.stat_path(path).is_some_and(|stat| stat.read_only)
         {
@@ -613,6 +615,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
     }
 
     fn write(&mut self, handle: FileHandle, offset: usize, buf: &[u8]) -> Result<usize, FsError> {
+        if self.fat.device().is_read_only() { return Err(FsError::ReadOnlyFilesystem); }
         let open = self.authenticated_open(handle)?;
         if self.private_owner.is_some() && open.read_only {
             return Err(FsError::ReadOnlyFilesystem);
@@ -636,6 +639,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
     }
 
     fn truncate(&mut self, handle: FileHandle) -> Result<(), FsError> {
+        if self.fat.device().is_read_only() { return Err(FsError::ReadOnlyFilesystem); }
         let open = self.authenticated_open(handle)?;
         if self.private_owner.is_some() && open.read_only {
             return Err(FsError::ReadOnlyFilesystem);
@@ -672,6 +676,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
 
     fn sync_file(&mut self, handle: FileHandle) -> Result<(), FsError> {
         self.handle_slot(handle)?;
+        if self.fat.device().is_read_only() { return Ok(()); }
         self.fat.sync().map_err(|error| match error {
             sunlight_block::BlockError::Unsupported => FsError::Unsupported,
             _ => FsError::Io,
@@ -680,6 +685,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
 
     fn sync_dir(&mut self, path: &str) -> Result<(), FsError> {
         self.ensure_healthy()?;
+        if self.fat.device().is_read_only() && path == "/" { return Ok(()); }
         let stat = self
             .fat
             .stat_path(path.as_bytes())
@@ -774,6 +780,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
     }
 
     fn chmod(&mut self, path: &str, mode: u16) -> Result<(), FsError> {
+        if self.fat.device().is_read_only() { return Err(FsError::ReadOnlyFilesystem); }
         if self.private_owner.is_some() && self.stat(path)?.mode == mode {
             return Ok(());
         }
@@ -781,6 +788,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
     }
 
     fn chown(&mut self, _path: &str, _uid: u32, _gid: u32) -> Result<(), FsError> {
+        if self.fat.device().is_read_only() { return Err(FsError::ReadOnlyFilesystem); }
         Err(FsError::Unsupported)
     }
 
@@ -2398,6 +2406,57 @@ mod tests {
         let utils = builder.add_dir(builder.root(), "UTILS");
         builder.add_file(utils, "LS.ELF", b"\x7fELF fake binary");
         builder.build()
+    }
+
+    #[test]
+    fn disconnected_attachment_retains_handles_and_retries_only_its_incarnation() {
+        use core::cell::Cell;
+        struct ReadOnly<'a>(MemDisk<'a>, &'a Cell<bool>);
+        impl BlockDevice for ReadOnly<'_> {
+            fn is_read_only(&self) -> bool { true }
+            fn available(&self) -> bool { self.1.get() }
+            fn read_block(&mut self, block: u64, data: &mut [u8; 512]) -> Result<(), sunlight_block::BlockError> {
+                assert!(self.available());
+                self.0.read_block(block, data)
+            }
+            fn write_block(&mut self, _: u64, _: &[u8; 512]) -> Result<(), sunlight_block::BlockError> { panic!() }
+            fn flush(&mut self) -> Result<(), sunlight_block::BlockError> { panic!() }
+            fn block_count(&self) -> u64 { self.0.block_count() }
+        }
+        let mut first = boot_image();
+        let mut second = boot_image();
+        let present = Cell::new(true);
+        let make = |disk| FatFs::new_attachment(Fat32::mount(ReadOnly(MemDisk::new(disk), &present)).unwrap());
+        let mut fs = Vfs::new();
+        fs.mount_ramfs("/", RamFs::new(ROOT_ENTRIES)).unwrap();
+        let target = "/mnt/disk";
+        let old = fs.publish_prepared_device(target, make(&mut first)).unwrap();
+        let handle = fs.open("/mnt/disk/HELLO.TXT").unwrap();
+        present.set(false);
+        assert_eq!(fs.disconnected_attachment(|dev| !dev.available()), Some((old, 1, true)));
+        for _ in 0..2 {
+            assert!(matches!(fs.prepare_device_withdrawal(old), Err(FsError::Busy)));
+            assert_eq!(fs.disconnected_attachment(|dev| !dev.available()), Some((old, 1, false)));
+        }
+        assert!(fs.read(handle, 0, &mut [0; 1]).is_err());
+        fs.close(handle).unwrap();
+        let pending = fs.prepare_device_withdrawal(old).unwrap();
+        assert_eq!(fs.finish_device_withdrawal(&pending), Err(FsError::Busy));
+        fs.retry_device_withdrawal(pending).unwrap();
+        let mut settled = fs.prepare_device_withdrawal(old).unwrap();
+        settled.synchronize().unwrap();
+        fs.finish_device_withdrawal(&settled).unwrap();
+        present.set(true);
+        let fresh = fs.publish_prepared_device(target, make(&mut second)).unwrap();
+        assert_ne!(fresh, old);
+        assert_eq!(fs.finish_device_withdrawal(&settled), Err(FsError::NotFound));
+        assert!(fs.read(handle, 0, &mut [0; 1]).is_err());
+        present.set(false);
+        assert_eq!(fs.disconnected_attachment(|dev| !dev.available()), Some((fresh, 0, true)));
+        let mut removal = fs.prepare_shutdown_withdrawal(fresh).unwrap();
+        removal.synchronize().unwrap();
+        fs.finish_device_withdrawal(&removal).unwrap();
+        assert!(fs.next_shutdown_attachment().is_none());
     }
 
     #[test]

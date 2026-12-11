@@ -7,6 +7,15 @@ pub const CHUNK_BYTES: usize = 32;
 
 #[doc(hidden)]
 pub const OWNER_CPU_SAMPLE: u64 = u64::MAX - 1;
+pub const OWNER_INVENTORY: u64 = u64::MAX - 2;
+
+pub fn inventory_change(connection: u64, blocks: u64) -> Option<u64> {
+    let (id, _) = unsafe {
+        raw_syscall(SunlightSyscall::UsbStorageClient, OWNER_INVENTORY, connection,
+            blocks, 0, 0, 0, 0)
+    };
+    (id != 0 && id != u64::MAX).then_some(id)
+}
 
 /// CPU time charged to the current authenticated controller owner.
 pub fn owner_cpu_sample() -> Option<u64> {
@@ -58,6 +67,13 @@ pub const SCSI: u64 = 10; // word 2 holds packed sense or zero
 pub const FENCED: u64 = 11;
 pub const READ_ONLY: u64 = 12;
 pub const UNSUPPORTED: u64 = 13;
+/// A WRITE or FLUSH that may have reached the device without an established
+/// device status. Never success, never retried, never proof the medium is
+/// unchanged. Terminal and immutable like every other outcome.
+pub const INDETERMINATE: u64 = 17;
+pub const WRITE_PAYLOAD: u64 = 18;
+pub const REQUEST_VFS_READ: u64 = 19;
+pub const WRITE_PAYLOAD_BYTES: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Client {
