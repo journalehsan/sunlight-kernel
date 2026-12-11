@@ -26,13 +26,14 @@ struct Grant {
 }
 
 fn authority_call(endpoint: CapabilityToken, op: u64, generation: u64, device: StorageDevice) -> Option<IpcMsg> {
-    let (generation, key) = if matches!(op, auth::ISSUE_WRITE | auth::ISSUE_FLUSH) {
+    let scoped = matches!(op, auth::ISSUE_WRITE | auth::ISSUE_FLUSH | auth::ISSUE_ATTACHMENT_WRITE | auth::ISSUE_ATTACHMENT_FLUSH);
+    let (generation, key) = if scoped {
         (u64::from(u32::try_from(device.blocks).ok()?) << 32 | u64::from(device.block_size),
          u64::from(device.usb_id) << 8 | u64::from(device.port))
     } else if op == auth::ISSUE_VFS_READ {
         (device.blocks, u64::from(device.port))
     } else { (generation, u64::from(device.port)) };
-    let (connection, controller) = if matches!(op, auth::ISSUE_WRITE | auth::ISSUE_FLUSH) {
+    let (connection, controller) = if scoped {
         (u64::from(u32::try_from(device.controller_generation).ok()?) << 32 |
             u64::from(u32::try_from(device.generation).ok()?), device.serial_number?)
     } else { (device.generation, device.controller_generation) };
@@ -78,6 +79,7 @@ impl Request {
 }
 
 struct Slot {
+    exclusive: Option<u64>,
     owner: Client,
     grant: Grant,
     request: Option<Request>,
@@ -87,6 +89,7 @@ struct Slot {
 }
 
 pub struct Server {
+    mutation_closed: bool,
     published: Option<(u64, u64)>,
     endpoint: EndpointId,
     slots: [Option<Slot>; CLIENTS],
@@ -98,6 +101,14 @@ pub struct Server {
 }
 
 impl Server {
+    fn compatible(&self, op: u64, owner: Client, device: StorageDevice) -> Result<(), u64> {
+        use sunlight_usb_mouse::lease::{admit, Attachment};
+        admit(op, self.active.is_some(), self.mutation_closed,
+            self.slots.iter().flatten().filter(|s| s.grant.device == device).map(|s| Attachment {
+                own: s.owner == owner, exclusive: s.exclusive.is_some(),
+                filesystem: s.grant.vfs_read, outstanding: s.request.is_some(),
+            }))
+    }
     pub fn register() -> Option<Self> {
         if !usb_mouse::runtime_supported() {
             return None;
@@ -108,6 +119,7 @@ impl Server {
         }
         crate::debug_log("[USB-BLK] runtime endpoint ready\n");
         Some(Self {
+            mutation_closed: false,
             published: None,
             endpoint,
             slots: [const { None }; CLIENTS],
@@ -186,6 +198,11 @@ impl Server {
                 if slot.request.as_ref().is_some_and(Request::dma_pending) {
                     continue;
                 }
+                if slot.exclusive.is_some() && slot.request.is_none()
+                    && usb_mouse::storage_device(usize::from(slot.grant.device.port)) != Some(slot.grant.device)
+                {
+                    slot.exclusive = None;
+                }
                 if !slot.owner.is_live() {
                     *entry = None;
                 } else if slot
@@ -204,9 +221,10 @@ impl Server {
             return IpcMsg::with_label(DENIED);
         };
         let expected = match msg.label {
-            LIST | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ | INFO | STATUS | CANCEL | RELEASE | CAPABILITIES | FLUSH | REVOKE_GRANT => 1,
-            CHUNK => 2,
+            ACQUIRE_EXCLUSIVE | RELEASE_EXCLUSIVE | LIST | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ | INFO | STATUS | CANCEL | RELEASE | CAPABILITIES | FLUSH | REVOKE_GRANT => 1,
+            CHUNK | BIND_VFS_ATTACHMENT => 2,
             READ | WRITE => 3,
+            CHECK_ATTACHMENT_SCOPE => 4,
             #[cfg(feature = "usb_write_test")]
             WRITE_PAYLOAD => 4,
             _ => return IpcMsg::with_label(INVALID),
@@ -242,9 +260,15 @@ impl Server {
                 return IpcMsg::with_label(BUSY);
             };
             if let Some(slot) = &self.slots[index] {
+                if slot.exclusive.is_some() {
+                    return IpcMsg::with_label(BUSY);
+                }
                 if slot.request.is_some() && (slot.grant.device != device || msg.label != LIST) {
                     return IpcMsg::with_label(BUSY);
                 }
+            }
+            if let Err(status) = self.compatible(msg.label, owner, device) {
+                return IpcMsg::with_label(status);
             }
             let Some((endpoint, issuer)) = self.authority.filter(|(ep, peer)| auth::issuer(*ep) == Some(*peer))
                 .or_else(|| {
@@ -274,6 +298,7 @@ impl Server {
             };
             let grant = Grant { vfs_read: msg.label == REQUEST_VFS_READ, id, device, issuer, endpoint, generation, scope: auth::Scope { rights, first: blocks >> 32, blocks: blocks & 0xffff_ffff, max_bytes } };
             self.slots[index] = Some(Slot {
+                exclusive: None,
                 owner,
                 grant,
                 request: None,
@@ -286,6 +311,98 @@ impl Server {
         let Some(index) = found else {
             return IpcMsg::with_label(STALE);
         };
+        let current = self.slots[index].as_ref().unwrap();
+        let device = current.grant.device;
+        if msg.label == CHECK_ATTACHMENT_SCOPE {
+            let grant = current.grant;
+            if !grant.vfs_read || current.exclusive != Some(second) || first == grant.generation
+                || !matches!(third, auth::WRITE | auth::FLUSH) || self.mutation_closed
+                || usb_mouse::storage_device(usize::from(device.port)) != Some(device)
+                || auth::issuer(grant.endpoint) != Some(grant.issuer) {
+                return IpcMsg::with_label(DENIED);
+            }
+            let Some(reply) = authority_call(grant.endpoint, auth::CHECK, first, device) else {
+                return IpcMsg::with_label(DENIED);
+            };
+            let [id, rights, range, max_bytes, ..] = reply.words;
+            let scope = auth::Scope { rights, first: range >> 32, blocks: range & 0xffff_ffff, max_bytes };
+            let (count, bytes) = if third == auth::WRITE { (1, u64::from(device.block_size)) } else { (0, 0) };
+            if id != first || rights != auth::INFORMATION | third
+                || !scope.permits(third, msg.words[3], count, bytes)
+                || (third == auth::FLUSH && (scope.first != 0 || scope.blocks != device.blocks)) {
+                return IpcMsg::with_label(DENIED);
+            }
+            usb_mouse::storage_evidence(format_args!("[USB-ATTACH] committed preflight lease={second} generation={id} right={third}"));
+            return IpcMsg::with_label(OK);
+        }
+        if msg.label == BIND_VFS_ATTACHMENT {
+            let grant = current.grant;
+            if !grant.vfs_read || first != grant.id || second == 0 || current.exclusive.is_some()
+                || usb_mouse::storage_device(usize::from(device.port)) != Some(device)
+                || auth::issuer(grant.endpoint) != Some(grant.issuer) {
+                return IpcMsg::with_label(DENIED);
+            }
+            if self.active.is_some() || self.slots.iter().flatten().any(|slot| slot.grant.device == device
+                && (slot.request.is_some() || slot.exclusive.is_some() || (slot.owner != owner && slot.grant.vfs_read))) {
+                return IpcMsg::with_label(BUSY);
+            }
+            let query = IpcMsg::with_label(auth::BIND_VFS_ATTACHMENT).word(0, grant.generation)
+                .word(1, second).word(2, device.generation).word(3, device.controller_generation);
+            if !sunlight_ipc::ipc_call_timeout(grant.endpoint, query, 1000).is_ok_and(|reply|
+                reply.label == auth::GRANTED && reply.word_count == 0 && reply.cap_count == 0) {
+                return IpcMsg::with_label(DENIED);
+            }
+            self.slots[index].as_mut().unwrap().exclusive = Some(second);
+            usb_mouse::storage_evidence(format_args!("[USB-ATTACH] reserved lease={second} grant={first} client={:?} connection={}", owner.process_identity(), device.generation));
+            if option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1") {
+                let mut ids = [0; 2];
+                for (index, (op, right)) in [(auth::ISSUE_ATTACHMENT_WRITE, auth::WRITE),
+                    (auth::ISSUE_ATTACHMENT_FLUSH, auth::FLUSH)].into_iter().enumerate() {
+                    let Some(reply) = authority_call(grant.endpoint, op, 0, device) else { return IpcMsg::with_label(DENIED); };
+                    let [id, rights, range, max, ..] = reply.words;
+                    if id == 0 || id == grant.generation || ids.contains(&id) || rights != auth::INFORMATION | right
+                        || max < u64::from(device.block_size) || max > MAX_BYTES as u64
+                        || (right == auth::FLUSH && range != device.blocks) {
+                        return IpcMsg::with_label(DENIED);
+                    }
+                    ids[index] = id;
+                    usb_mouse::storage_evidence(format_args!("[USB-ATTACH] preflight lease={second} right={right} generation={id} first={} blocks={} max={max}", range >> 32, range & 0xffff_ffff));
+                }
+                return IpcMsg::with_label(OK).word(0, ids[0]).word(1, ids[1]);
+            }
+            return IpcMsg::with_label(OK);
+        }
+        if let Err(status) = self.compatible(msg.label, owner, device) {
+            return IpcMsg::with_label(status);
+        }
+        if msg.label == RELEASE_EXCLUSIVE {
+            if current.grant.vfs_read { return IpcMsg::with_label(DENIED); }
+            if current.exclusive != Some(first) {
+                return IpcMsg::with_label(STALE);
+            }
+            if self.active.is_some() || current.request.is_some() {
+                return IpcMsg::with_label(BUSY);
+            }
+            self.slots[index] = None;
+            return IpcMsg::with_label(OK);
+        }
+        if msg.label == ACQUIRE_EXCLUSIVE {
+            let grant = current.grant;
+            if grant.id != first || grant.scope.rights & auth::WRITE == 0
+                || device.write_protected != Some(false)
+                || usb_mouse::storage_device(usize::from(device.port)) != Some(device)
+                || auth::issuer(grant.endpoint) != Some(grant.issuer)
+                || authority_call(grant.endpoint, auth::CHECK, grant.generation, device).is_none()
+            {
+                return IpcMsg::with_label(DENIED);
+            }
+            let Some(id) = self.id() else { return IpcMsg::with_label(BUSY); };
+            self.slots[index].as_mut().unwrap().exclusive = Some(id);
+            return IpcMsg::with_label(OK).word(0, id);
+        }
+        if msg.label == REVOKE_GRANT && current.exclusive.is_some() && !current.grant.vfs_read {
+            return IpcMsg::with_label(BUSY);
+        }
         let slot = self.slots[index].as_mut().unwrap();
         #[cfg(feature = "usb_write_test")]
         if msg.label == WRITE_PAYLOAD {
@@ -333,7 +450,10 @@ impl Server {
                 authority_call(grant.endpoint, op, grant.generation, grant.device).is_none() {
                 return IpcMsg::with_label(DENIED);
             }
-            if msg.label == REVOKE_GRANT { return IpcMsg::with_label(OK); }
+            if msg.label == REVOKE_GRANT {
+                if retire_vfs { self.slots[index] = None; }
+                return IpcMsg::with_label(OK);
+            }
             if matches!(msg.label, INFO | CAPABILITIES) && !grant.scope.permits(auth::INFORMATION, 0, 0, 0) {
                 return IpcMsg::with_label(DENIED);
             }
@@ -510,8 +630,12 @@ impl Server {
             return;
         };
         let slot = self.slots[index].as_ref().unwrap();
-        if !slot.owner.is_live() || slot.request.as_ref().unwrap().expires <= monotonic_millis() {
+        if !slot.owner.is_live() {
             self.slots[index] = None;
+            return;
+        }
+        if slot.request.as_ref().unwrap().expires <= monotonic_millis() {
+            self.slots[index].as_mut().unwrap().request = None;
             return;
         }
         let device = slot.grant.device;
@@ -584,6 +708,11 @@ impl Server {
             (Submission::NotSubmitted, Err(Error::Offline), true)
         };
         self.active = None;
+        if self.slots[index].as_ref().unwrap().exclusive.is_some()
+            && submission == Submission::PossiblySubmitted && result.is_err()
+        {
+            self.mutation_closed = true;
+        }
         let request = self.slots[index].as_mut().unwrap().request.as_mut().unwrap();
         let (state, submitted) = request.write.as_mut().unwrap();
         *submitted = submission;

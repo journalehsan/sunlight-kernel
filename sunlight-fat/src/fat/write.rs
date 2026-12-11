@@ -353,7 +353,7 @@ impl<D: BlockDevice> Fat32<D> {
         first_cluster: u32,
         size: u32,
         modified: [u8; 4],
-    ) -> Result<DirEntry, FatError> {
+    ) -> Result<(), FatError> {
         let (parent_path, leaf) = Self::split_parent(path)?;
         let parent = self.stat_path(parent_path).ok_or(FatError::NotFound)?;
         if !parent.is_dir {
@@ -387,13 +387,27 @@ impl<D: BlockDevice> Fat32<D> {
         short_entry[22..26].copy_from_slice(&modified);
         short_entry[26..28].copy_from_slice(&(first_cluster as u16).to_le_bytes());
         short_entry[28..32].copy_from_slice(&size.to_le_bytes());
-        self.write_slot(slots[lfn_count], &short_entry)?;
-        self.resolve_entry(path)
+        self.write_slot(slots[lfn_count], &short_entry)
     }
 
     pub fn create_file_path(&mut self, path: &[u8]) -> Result<FatStat, FatError> {
+        self.mutate(|fs| fs.create_file(path))
+    }
+
+    fn mutate<T>(&mut self, operation: impl FnOnce(&mut Self) -> Result<T, FatError>) -> Result<T, FatError> {
+        self.dev.admit().map_err(|_| FatError::Io)?;
+        self.dev.modified = false;
+        let result = operation(self);
+        if result.is_err() && self.dev.modified {
+            self.dev.failure.get_or_insert(sunlight_block::BlockError::Uncertain);
+        }
+        result
+    }
+
+    fn create_file(&mut self, path: &[u8]) -> Result<FatStat, FatError> {
         let modified = timestamp::encode((self.clock)());
-        let entry = self.create_link(path, 0, 0, 0, modified.unwrap_or_default())?;
+        self.create_link(path, 0, 0, 0, modified.unwrap_or_default())?;
+        let entry = self.resolve_entry(path)?;
         self.touch_parent(path, modified)?;
         Ok(FatStat {
             first_cluster: entry.cluster,
@@ -405,6 +419,10 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     pub fn mkdir_path(&mut self, path: &[u8]) -> Result<(), FatError> {
+        self.mutate(|fs| fs.mkdir(path))
+    }
+
+    fn mkdir(&mut self, path: &[u8]) -> Result<(), FatError> {
         let (parent_path, _) = Self::split_parent(path)?;
         let parent = self.stat_path(parent_path).ok_or(FatError::NotFound)?;
         if !parent.is_dir {
@@ -426,12 +444,19 @@ impl<D: BlockDevice> Fat32<D> {
         let initialized = self.dev.write_block(self.cluster_lba(cluster), &sector)
             .map_err(|_| FatError::Io);
         let modified = timestamp::encode((self.clock)());
+        self.dev.modified = false;
         match initialized.and_then(|()| {
             self.create_link(path, ATTR_DIRECTORY, cluster, 0, modified.unwrap_or_default())
         }) {
             Ok(_) => self.touch_parent(path, modified),
             Err(error) => {
-                let _ = self.free_chain(cluster);
+                if !self.media_uncertain() && !self.dev.modified {
+                    if let Err(rollback) = self.free_chain(cluster) {
+                        self.dev.failure.get_or_insert(sunlight_block::BlockError::Uncertain);
+                        return Err(rollback);
+                    }
+                    self.dev.modified = false;
+                }
                 Err(error)
             }
         }
@@ -504,6 +529,10 @@ impl<D: BlockDevice> Fat32<D> {
         offset: usize,
         data: &[u8],
     ) -> Result<usize, FatError> {
+        self.mutate(|fs| fs.write_data(path, offset, data))
+    }
+
+    fn write_data(&mut self, path: &[u8], offset: usize, data: &[u8]) -> Result<usize, FatError> {
         let entry = self.resolve_entry(path)?;
         if entry.attr & ATTR_DIRECTORY != 0 {
             return Err(FatError::IsDirectory);
@@ -542,6 +571,10 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     pub fn truncate_path(&mut self, path: &[u8]) -> Result<(), FatError> {
+        self.mutate(|fs| fs.truncate(path))
+    }
+
+    fn truncate(&mut self, path: &[u8]) -> Result<(), FatError> {
         let entry = self.resolve_entry(path)?;
         if entry.attr & ATTR_DIRECTORY != 0 {
             return Err(FatError::IsDirectory);
@@ -570,6 +603,10 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     pub fn unlink_path(&mut self, path: &[u8]) -> Result<(), FatError> {
+        self.mutate(|fs| fs.unlink(path))
+    }
+
+    fn unlink(&mut self, path: &[u8]) -> Result<(), FatError> {
         let entry = self.resolve_entry(path)?;
         if entry.attr & ATTR_DIRECTORY != 0 {
             return Err(FatError::IsDirectory);
@@ -602,6 +639,10 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     pub fn rename_path(&mut self, old: &[u8], new: &[u8]) -> Result<(), FatError> {
+        self.mutate(|fs| fs.rename(old, new))
+    }
+
+    fn rename(&mut self, old: &[u8], new: &[u8]) -> Result<(), FatError> {
         let source = self.resolve_entry(old)?;
         let destination = match self.resolve_entry(new) {
             Ok(entry) => Some(entry),

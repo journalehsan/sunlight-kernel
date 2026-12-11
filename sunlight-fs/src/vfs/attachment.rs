@@ -211,6 +211,7 @@ impl<D: BlockDevice> Vfs<D> {
         if private_owner.is_some() && (protected || source == 0 || !target.starts_with("/mnt/")) {
             return Err(FsError::PermissionDenied);
         }
+        self.check_fat_admission()?;
         let slot = self.install_mount(target, source, protected, || {
             let mut backend = take_backend();
             backend.user_storage = protected && target == "/state";
@@ -292,6 +293,9 @@ impl<D: BlockDevice> Vfs<D> {
         let mount = self.mounts[index].as_mut().unwrap();
         if mount.open_handles != 0 {
             return Err(FsError::Busy);
+        }
+        if matches!(&mount.fs, FsNode::Fat(fs) if fs.fat.media_uncertain() && !fs.fat.device().is_read_only()) {
+            return Err(FsError::Io);
         }
         if !matches!(mount.device_attachment, Some(DeviceState::Closing)) {
             return Err(FsError::Busy);

@@ -17,7 +17,7 @@ def digest(path):
 
 
 def run(iso, fixture, out, removal=False, case=None, replacement=None,
-        cpus=1, ovmf=None, ovmf_vars=None, cycles=1):
+        cpus=1, ovmf=None, ovmf_vars=None, cycles=1, preflight=False):
     out.mkdir(parents=True, exist_ok=False)
     serial = out / "serial.log"
     trace = out / "commands.trace"
@@ -37,6 +37,17 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
                "-trace", f"enable=scsi_disk_new_request,file={trace}"]
     if replacement:
         command += ["-blockdev", f"driver=file,node-name=second,filename={replacement},read-only=on"]
+    identity = {}
+    if preflight:
+        import secrets
+        import struct
+        serial_number = secrets.randbelow(2**64 - 1) + 1
+        identity = {"serial": f"{serial_number:016x}"}
+        record = [1, 127, secrets.randbelow(2**63 - 1) + 1, 0x20, 3, 0x146f4,
+                  fixture.stat().st_size // 512, 512, 2, 4, 1024, 1, 3, 4, serial_number]
+        provision = out / "host-record"
+        provision.write_bytes(struct.pack("<15Q", *record))
+        command += ["-fw_cfg", f"name=opt/sunlight/block-fixture,file={provision}"]
     gate = None
     if case == "flight":
         from usb_read_gate import ReadGate
@@ -71,7 +82,7 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
             wait("reserved PCI 00:04.0")
             wait("[USB-DIRECT] claim PCI 00:04.0")
             wait("[USB-BLK] runtime endpoint ready")
-            qmp.call("device_add", dict(driver="usb-storage", id="disk", bus="usb.0", port="3", drive="fixture"))
+            qmp.call("device_add", dict(driver="usb-storage", id="disk", bus="usb.0", port="3", drive="fixture", **identity))
             wait("[USB-INVENTORY] source=")
             wait("sector0=Ok(())")
             wait("[TTY]  Login screen ready")
@@ -123,7 +134,7 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
                     wait("[USB-FAT] invalidated attachment rejected")
                 if removal or case == "replace":
                     qmp.call("device_add", dict(driver="usb-storage", id="replacement", bus="usb.0", port="3",
-                                                drive="second" if replacement else "fixture"))
+                                                drive="second" if replacement else "fixture", **identity))
                     wait("[USB-FAT] old descriptor rejected replacement=")
                 if case == "replace":
                     wait("[USB-FAT] verified replacement mount=")
@@ -216,6 +227,7 @@ if __name__ == "__main__":
     for arg in ("iso", "fixture", "out"):
         parser.add_argument(arg, type=Path)
     parser.add_argument("--removal", action="store_true")
+    parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--case", choices=("closed", "held", "replace", "flight"))
     parser.add_argument("--replacement", type=Path)
     parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)

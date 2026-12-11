@@ -48,6 +48,9 @@ impl Binding {
 }
 
 impl BlockDevice for AttachmentDevice {
+    fn write_rejected(&self, error: BlockError) -> bool {
+        matches!(error, BlockError::OutOfRange | BlockError::Unavailable)
+    }
     fn read_block(&mut self, lba: u64, bytes: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         let binding = &self.0;
         let operation = binding
@@ -76,7 +79,7 @@ impl BlockDevice for AttachmentDevice {
                 binding.sector(lba)?,
                 *bytes,
             )
-            .map_err(|_| BlockError::Io)?;
+            .map_err(|_| BlockError::Unavailable)?;
         match binding.authority.complete(&operation, Outcome::Success) {
             Ok(Completion::Written) => Ok(()),
             _ => {

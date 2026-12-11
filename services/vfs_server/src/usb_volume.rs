@@ -4,6 +4,8 @@ use sunlight_ipc::{ipc_call_timeout, monotonic_millis, nameserver_lookup_timeout
 pub struct Volume {
     endpoint: CapabilityToken,
     grant: u64,
+    revoked: core::sync::atomic::AtomicBool,
+    scopes: Option<[u64; 2]>,
     pub blocks: u64,
     pub controller: u64,
     pub connection: u64,
@@ -31,11 +33,37 @@ impl Volume {
         if caps.word_count != 4 || rights != CAN_READ || controller == 0 || connection == 0 {
             return Err(DENIED);
         }
-        Ok(Self { endpoint, grant, blocks, controller, connection })
+        Ok(Self { endpoint, grant, blocks, controller, connection, revoked: false.into(), scopes: None })
+    }
+
+    pub fn bind(&mut self, lease: u64) -> Result<(), u64> {
+        let reply = send(self.endpoint, IpcMsg::with_label(BIND_VFS_ATTACHMENT)
+            .word(0, self.grant).word(1, lease))?;
+        if option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1") {
+            if reply.word_count != 2 || reply.words[0] == 0 || reply.words[1] == 0
+                || reply.words[0] == reply.words[1] { return Err(INVALID); }
+            self.scopes = Some([reply.words[0], reply.words[1]]);
+        }
+        Ok(())
+    }
+
+    pub fn check_committed(&mut self, lease: u64) -> Result<(), u64> {
+        if let Some([write, flush]) = self.scopes {
+            use sunlight_ipc::block_grant as auth;
+            for (id, right, lba) in [(write, auth::WRITE, 2), (flush, auth::FLUSH, 0)] {
+                send(self.endpoint, IpcMsg::with_label(CHECK_ATTACHMENT_SCOPE)
+                    .word(0, id).word(1, lease).word(2, right).word(3, lba))?;
+            }
+            self.scopes = None;
+        }
+        Ok(())
     }
 
     pub fn revoke(&self) -> Result<(), u64> {
-        send(self.endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, self.grant)).map(|_| ())
+        if self.revoked.load(core::sync::atomic::Ordering::Relaxed) { return Ok(()); }
+        send(self.endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, self.grant))?;
+        self.revoked.store(true, core::sync::atomic::Ordering::Relaxed);
+        Ok(())
     }
 
     pub fn read(&self, lba: u64, output: &mut [u8; 512]) -> Result<(), u64> {
@@ -69,5 +97,13 @@ impl Volume {
         result?;
         released?;
         Ok(())
+    }
+}
+
+impl Drop for Volume {
+    fn drop(&mut self) {
+        if !*self.revoked.get_mut() {
+            let _ = self.revoke();
+        }
     }
 }

@@ -55,8 +55,10 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
     work.mkdir(parents=True, exist_ok=not (active or future))
     overlap = write in {"write-overlap", "flush-overlap"}
     flush_timeout = write in {"flush-uncertain", "flush-overlap"}
-    gated_mutation = write in {"uncertain", "write-overlap"} or flush_timeout
-    flush = write in {"flush", "flush-matrix"} or flush_timeout
+    media_error = write == "media-error"
+    gated_mutation = write in {"uncertain", "write-overlap"} or flush_timeout or media_error
+    reconnect = write == "reconnect"
+    flush = write in {"flush", "flush-matrix", "reconnect"} or flush_timeout
     multi = write in {"matrix", "flush-matrix"}
     media = work / "fixture.img"
     if reboot_image:
@@ -93,6 +95,8 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
         import struct
         record = [1, 127 if flush else 63, secrets.randbelow(2**63-1)+1, 0x20, 3, 0x000146f4,
                   8192, 512, 2, 4, 1024, 1, 3, 8, secrets.randbelow(2**64-1)+1]
+        if reconnect:
+            record[-2] = 6
         provision = work / "host-record"
         provision.write_bytes(struct.pack("<15Q", *record))
         command += ["-fw_cfg", f"name=opt/sunlight/block-fixture,file={provision}"]
@@ -121,12 +125,12 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
             from usb_read_gate import ReadGate
             write_socket = tempfile.TemporaryDirectory(prefix="usb10b-")
             gated_media = media
-            if overlap:
+            if overlap or media_error:
                 gated_media = work / "gated.img"
                 gated_media.write_bytes(media.read_bytes())
             write_gate = ReadGate(gated_media, Path(write_socket.name) / "nbd", work / "write-gate.jsonl",
                                   write_payload=None if flush_timeout else bytes([0xa5]) * 512,
-                                  hold_flush=flush_timeout, succeed=overlap)
+                                  hold_flush=flush_timeout, succeed=overlap, modify_then_fail=media_error)
             command += ["-blockdev", "driver=nbd,node-name=fixture-gate,export=,"
                          f"server.type=unix,server.path={write_gate.path}"]
         (work/"provision.json").write_text(json.dumps(dict(record=record, fixtures=hashes,
@@ -382,7 +386,16 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
 
                     if reboot_image:
                         client(f"verify 3 1 5 {fnv(media.read_bytes()[512:3072])}", "status=OK")
-                    if write:
+                    if reconnect:
+                        mark = len(records())
+                        qmp.type("sunlightctl usb reconnect\n")
+                        wait("reconnect ready controller=", mark)
+                        qmp.call("device_del", {"id": "disk"})
+                        wait("[USB-MSC-R3] removed", mark)
+                        qmp.call("device_add", dict(disk, drive="other"))
+                        wait("reconnect PASS connection=", mark)
+                        wait("[TTY]  exit: sunlightctl usb reconnect -> 0", mark)
+                    elif write:
                         original = media.read_bytes()
                         start, end = 1024, 1536
                         expected = original[:start] + bytes([0xa5]) * 512 + original[end:]
@@ -398,6 +411,12 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                             if not write_gate.held.wait(8):
                                 raise RuntimeError("mutation backend suspension not witnessed")
                             (work / "mutation-suspended").touch()
+                            if media_error:
+                                write_gate.release.set()
+                                wait("completed=0 sense=0x0b0006 possibly_submitted=1 outcome=10 (SCSI)", mark, timeout=15)
+                                wait("outcome=10 dma_settled=true", mark)
+                                qmp.key_edge("ret", False)
+                                return
                             if overlap:
                                 qmp.key_edge("ret", False)
                                 def mouse(event, marker):
@@ -683,7 +702,7 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
             if closed != hashes:
                 raise RuntimeError("fixture hash changed")
             for name in ("fixture","other"):
-                if write and name == "fixture":
+                if write and (name == "fixture" or reconnect):
                     continue
                 extents = json.loads(subprocess.check_output(["qemu-img","map","--output=json",
                                       str(work/(name+".qcow2"))]))
@@ -701,8 +720,8 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
             if not commands or any(not item or item[1] not in allowed for item in commands):
                 raise RuntimeError("unexpected SCSI trace")
             if write:
-                raw = gated_media if overlap else work / "resolved.img"
-                if not overlap:
+                raw = gated_media if overlap or media_error else work / "resolved.img"
+                if not (overlap or media_error):
                     subprocess.run(["qemu-img", "convert", "-O", "raw", str(work / "fixture.qcow2"), str(raw)], check=True)
                 actual = raw.read_bytes()
                 baseline = media.read_bytes()
@@ -711,6 +730,13 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                 if multi:
                     expected = expected[:1536] + bytes([0x5a]) * 1024 + expected[2560:]
                     cdbs.append("2a 00 00 00 00 03 00 00 02 00")
+                if reconnect:
+                    cdbs *= 2
+                    replacement = work / "replacement-resolved.img"
+                    subprocess.run(["qemu-img", "convert", "-O", "raw", str(work / "other.qcow2"), str(replacement)], check=True)
+                    other = (work / "other.img").read_bytes()
+                    if replacement.read_bytes() != other[:1024] + bytes([0x5a]) * 512 + other[1536:]:
+                        raise RuntimeError("unexpected replacement image")
                 writes = [item[0].strip() for item in commands if item[1] == "2a"]
                 (work / "write-verification.json").write_text(json.dumps(dict(
                     writes=writes, offset=1024, length=0 if flush_timeout else 1536 if multi else 512, base_sha256=digest(media),
@@ -724,7 +750,8 @@ def run(iso, work, cpus, firmware, stress, fault_timeout, audit=False, runtime=F
                     raise RuntimeError("unexpected WRITE(10) trace or resolved media contents")
                 if flush:
                     mutations = [item[0].split("data=")[1].strip() for item in commands if item[1] in {"2a", "35"}]
-                    if mutations != cdbs + ["35 00 00 00 00 00 00 00 00 00"]:
+                    barrier = ["35 00 00 00 00 00 00 00 00 00"]
+                    if mutations != ((cdbs[:1] + barrier) * 2 if reconnect else cdbs + barrier):
                         raise RuntimeError(f"unexpected mutation ordering: {mutations}")
         if active:
             gate.close()
@@ -1042,6 +1069,8 @@ def main():
     parser.add_argument("--write-matrix", dest="write", action="store_const", const="matrix")
     parser.add_argument("--flush", dest="write", action="store_const", const="flush")
     parser.add_argument("--flush-matrix", dest="write", action="store_const", const="flush-matrix")
+    parser.add_argument("--media-error", dest="write", action="store_const", const="media-error")
+    parser.add_argument("--reconnect", dest="write", action="store_const", const="reconnect")
     parser.add_argument("--flush-uncertain", dest="write", action="store_const", const="flush-uncertain")
     parser.add_argument("--write-overlap", dest="write", action="store_const", const="write-overlap")
     parser.add_argument("--flush-overlap", dest="write", action="store_const", const="flush-overlap")
@@ -1066,7 +1095,7 @@ def main():
     args = parser.parse_args()
     if args.future and not (args.authority and args.runtime and args.takeover):
         parser.error("--future requires --authority --runtime --takeover")
-    if args.write and (not args.future or (args.write not in {"matrix", "flush-matrix"}
+    if args.write and (not args.future or (args.write not in {"matrix", "flush-matrix", "reconnect"}
                                          and (args.cpus != [1] or args.firmware is not None))):
         parser.error("write qualification requires --future; focus and uncertainty require stock SeaBIOS with --cpus 1")
     if min(args.repeats, args.guests) < 1 or ((args.repeats, args.guests) != (1, 1) and not args.active):

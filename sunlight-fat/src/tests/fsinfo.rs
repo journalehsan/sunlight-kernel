@@ -44,6 +44,9 @@ struct Disk {
     bytes: Vec<u8>,
     durable: Vec<u8>,
     fault: Option<Event>,
+    applied: usize,
+    error: BlockError,
+    rollback_fault: bool,
     events: Vec<Event>,
 }
 
@@ -54,26 +57,39 @@ impl Disk {
             durable: bytes.clone(),
             bytes,
             fault: None,
+            applied: 0,
+            error: BlockError::Io,
+            rollback_fault: false,
             events: Vec::new(),
         }
     }
 
     fn event(&mut self, event: Event) -> Result<(), BlockError> {
+        std::println!("{event:?} fault={:?} applied_on_fault={} error={:?}", self.fault, self.applied, self.error);
         self.events.push(event);
         if self.fault == Some(event) {
             self.fault = None;
-            return Err(BlockError::Io);
+            return Err(self.error);
         }
         Ok(())
     }
 }
 
 impl BlockDevice for Disk {
+    fn write_rejected(&self, error: BlockError) -> bool { self.applied == 0 && error == BlockError::Io }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         MemDisk::new(&mut self.bytes).read_block(lba, buf)
     }
 
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
+        if self.rollback_fault && lba == FAT && buf[12..16] == [0; 4] {
+            self.fault = Some(Event::Write(lba));
+            self.error = BlockError::Uncertain;
+        }
+        if self.fault == Some(Event::Write(lba)) && self.applied != 0 {
+            let start = lba as usize * BLOCK_SIZE;
+            self.bytes[start..start + self.applied].copy_from_slice(&buf[..self.applied]);
+        }
         self.event(Event::Write(lba))?;
         if (FAT..ROOT).contains(&lba) {
             assert_unknown(&self.durable);
@@ -97,6 +113,113 @@ fn assert_unknown(image: &[u8]) {
         let start = lba as usize * BLOCK_SIZE + 488;
         assert_eq!(image[start..start + 8], [0xff; 8]);
     }
+}
+
+#[test]
+fn uncertain_directory_publication_retains_child() {
+    for (applied, error) in [(BLOCK_SIZE, BlockError::Failed), (12, BlockError::Failed), (28, BlockError::Uncertain)] {
+        let mut disk = Disk::new(false);
+        let mut reference = Disk::new(false);
+        Fat32::mount(&mut reference).unwrap().mkdir_path(b"/DIR").unwrap();
+        let suffix = ROOT as usize * BLOCK_SIZE + applied..(ROOT as usize + 1) * BLOCK_SIZE;
+        reference.bytes[suffix.clone()].copy_from_slice(&disk.bytes[suffix]);
+        disk.applied = applied;
+        disk.error = error;
+        disk.fault = Some(Event::Write(ROOT));
+        let mut fs = Fat32::mount(&mut disk).unwrap();
+        assert_eq!(fs.mkdir_path(b"/DIR"), Err(FatError::Io));
+        assert_eq!(fs.sync(), Err(error));
+        assert!(fs.mkdir_path(b"/REUSE").is_err());
+        assert!(fs.stat_path(b"/DIR").is_none());
+        assert_eq!(disk.bytes, reference.bytes);
+        assert_eq!(disk.bytes[ROOT as usize * BLOCK_SIZE + 26], if applied >= 27 { 3 } else { 0 });
+        assert_eq!(disk.events.last(), Some(&Event::Write(ROOT)), "{:?}", disk.events);
+        for fat in FAT..ROOT {
+            assert_ne!(disk.bytes[fat as usize * BLOCK_SIZE + 12], 0);
+        }
+    }
+}
+
+#[test]
+fn allocation_and_rollback_failures_stop_at_first_uncertain_copy() {
+    for rollback in [false, true] {
+        let mut disk = Disk::new(false);
+        disk.rollback_fault = rollback;
+        disk.fault = Some(Event::Write(if rollback { ROOT } else { FAT }));
+        if !rollback { disk.error = BlockError::Uncertain; }
+        let mut fs = Fat32::mount(&mut disk).unwrap();
+        assert!(fs.mkdir_path(b"/DIR").is_err());
+        assert_eq!(fs.sync(), Err(BlockError::Uncertain));
+        assert!(fs.mkdir_path(b"/SECOND").is_err());
+        assert_eq!(disk.events.last(), Some(&Event::Write(FAT)));
+        assert_eq!(disk.events.len(), if rollback { 9 } else { 4 });
+    }
+}
+
+#[test]
+fn uncertain_extension_truncation_and_deletion_preserve_chains() {
+    for operation in 0..3 {
+        let mut disk = Disk::new(false);
+        {
+            let mut fs = Fat32::mount(&mut disk).unwrap();
+            fs.create_file_path(b"/DATA").unwrap();
+            fs.write_path(b"/DATA", 0, &[1; BLOCK_SIZE]).unwrap();
+            fs.sync().unwrap();
+        }
+        disk.events.clear();
+        disk.fault = Some(Event::Write(ROOT));
+        disk.applied = BLOCK_SIZE;
+        disk.error = BlockError::Uncertain;
+        let mut fs = Fat32::mount(&mut disk).unwrap();
+        let result = match operation {
+            0 => fs.write_path(b"/DATA", BLOCK_SIZE, b"x").map(|_| ()),
+            1 => fs.truncate_path(b"/DATA"),
+            _ => fs.unlink_path(b"/DATA"),
+        };
+        assert!(result.is_err());
+        assert_eq!(fs.sync(), Err(BlockError::Uncertain));
+        assert_eq!(disk.events.last(), Some(&Event::Write(ROOT)));
+        for fat in FAT..ROOT { assert_ne!(disk.bytes[fat as usize * BLOCK_SIZE + 12], 0); }
+    }
+}
+
+#[test]
+fn queued_writer_observes_original_mount_failure() {
+    use std::sync::{Arc, Mutex, Barrier};
+    let mut disk = Disk::new(false);
+    disk.applied = BLOCK_SIZE;
+    disk.fault = Some(Event::Write(ROOT));
+    let fs = Arc::new(Mutex::new(Fat32::mount(disk).unwrap()));
+    let mut first = fs.lock().unwrap();
+    let queued = fs.clone();
+    let ready = Arc::new(Barrier::new(2));
+    let handoff = ready.clone();
+    let writer = std::thread::spawn(move || {
+        handoff.wait();
+        queued.lock().unwrap().mkdir_path(b"/SECOND")
+    });
+    ready.wait();
+    assert!(first.mkdir_path(b"/DIR").is_err());
+    let before = first.device().events.clone();
+    drop(first);
+    assert!(writer.join().unwrap().is_err());
+    assert_eq!(fs.lock().unwrap().device().events, before);
+}
+
+#[test]
+fn dirty_cache_failure_blocks_eviction_and_sync() {
+    let mut disk = Disk::new(false);
+    disk.applied = BLOCK_SIZE;
+    disk.fault = Some(Event::Write(ROOT));
+    let mut fs = Fat32::mount(sunlight_block::CachedBlockDevice::<_, 1>::new(disk)).unwrap();
+    fs.create_file_path(b"/DATA").unwrap();
+    assert!(fs.sync().is_err());
+    let before = fs.device().inner().events.clone();
+    assert!(fs.mkdir_path(b"/SECOND").is_err());
+    assert!(fs.stat_path(b"/DATA").is_none());
+    assert!(fs.sync().is_err());
+    assert_eq!(fs.device().inner().events, before);
+    assert_eq!(before, [Event::Write(ROOT)]);
 }
 
 #[test]

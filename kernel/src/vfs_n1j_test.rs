@@ -72,6 +72,24 @@ struct Qualification {
 
 static TEST: Mutex<Vec<Qualification>> = Mutex::new(Vec::new());
 
+#[cfg(feature = "vfs_c2i1_candidate")]
+pub(crate) fn direct_attachment_live(identity: (u64, u64, u64), generation: u64, connection: u64, committed: bool) -> bool {
+    TEST.lock().iter().any(|test| {
+        !test.done && test.direct_connection == Some(connection)
+            && test.binding.as_ref().is_some_and(|binding| {
+                let owner = binding.registration.owner;
+                (owner.pid, owner.incarnation, owner.address_space_generation) == identity
+                    && binding.retirement.is_none() && binding.settled.is_none()
+                    && matches_generation(binding, generation)
+                    && if committed { binding.committed_generation == Some(generation) } else {
+                        binding.storage.as_ref().is_some_and(|entry| !entry.cancelled
+                            && entry.source == test.source.id && entry.generation == generation)
+                    }
+                    && crate::storage::direct_connection(test.physical.id) == Some(connection)
+            })
+    })
+}
+
 #[cfg(feature = "vfs_c2j3a_candidate")]
 static SHUTDOWN_STARTED: core::sync::atomic::AtomicBool =
     core::sync::atomic::AtomicBool::new(false);
@@ -857,6 +875,8 @@ pub(crate) fn native_block(
         .ok_or(Error::Stale)?;
     if let Some(connection) = test.direct_connection {
         match op {
+            #[cfg(feature = "vfs_c2i1_candidate")]
+            0x111 => return Ok(u64::from(binding.committed_generation == Some(generation))),
             0x110 if binding.settled.is_none() => return Ok(u64::from(
                 crate::storage::direct_connection(test.physical.id) != Some(connection))),
             0x101..=0x105 => return Err(Error::Unauthorized),

@@ -1,4 +1,4 @@
-use sunlight_block::{BlockDevice, BLOCK_SIZE};
+use sunlight_block::{BlockDevice, BlockError, BLOCK_SIZE};
 
 mod write;
 mod timestamp;
@@ -21,7 +21,7 @@ pub const MAX_NAME_83: usize = 12;
 ///
 /// No heap allocation; designed for no_std kernel and server use.
 pub struct Fat32<D: BlockDevice> {
-    pub(super) dev: D,
+    dev: MountIo<D>,
     pub(super) spc: u8,        // sectors per cluster
     pub(super) fat_start: u32, // first FAT sector (LBA)
     pub(super) fat_size: u32,
@@ -37,7 +37,37 @@ pub struct Fat32<D: BlockDevice> {
 
 impl<D: BlockDevice> Fat32<D> {
     pub fn device(&self) -> &D {
-        &self.dev
+        &self.dev.inner
+    }
+    pub fn media_uncertain(&self) -> bool { self.dev.failure.is_some() }
+}
+
+struct MountIo<D> {
+    inner: D,
+    failure: Option<BlockError>,
+    modified: bool,
+}
+
+impl<D: BlockDevice> MountIo<D> {
+    fn admit(&self) -> Result<(), BlockError> {
+        self.failure.map_or(Ok(()), Err)
+    }
+
+    fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
+        self.admit()?;
+        self.inner.read_block(lba, buf).inspect_err(|error| self.failure = Some(*error))
+    }
+
+    fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
+        self.admit()?;
+        self.inner.write_block(lba, buf).inspect(|_| self.modified = true).inspect_err(|error| {
+            if !self.inner.write_rejected(*error) { self.failure = Some(*error); }
+        })
+    }
+
+    fn flush(&mut self) -> Result<(), BlockError> {
+        self.admit()?;
+        self.inner.flush().inspect_err(|error| self.failure = Some(*error))
     }
 }
 
@@ -132,7 +162,7 @@ impl<D: BlockDevice> Fat32<D> {
             .map(|sector| backup + sector)
             .filter(|&sector| sector < reserved);
         Some(Fat32 {
-            dev,
+            dev: MountIo { inner: dev, failure: None, modified: false },
             spc,
             fat_start: reserved,
             fat_size: fat32_size,
@@ -186,6 +216,7 @@ impl<D: BlockDevice> Fat32<D> {
     /// Allocation units are FAT data clusters, excluding reserved sectors
     /// and the FAT itself. There is no reserved pool for privileged users.
     pub fn capacity(&self) -> Option<(u32, u32, u32)> {
+        self.dev.admit().ok()?;
         self.free_clusters
             .map(|free| (self.cluster_bytes() as u32, self.cluster_count, free))
     }
@@ -368,6 +399,7 @@ impl<D: BlockDevice> Fat32<D> {
     /// Resolve a path (bytes, '/'-separated, any depth) to its entry.
     /// `b"/"` and `b""` resolve to the root directory.
     pub fn stat_path(&mut self, path: &[u8]) -> Option<FatStat> {
+        self.dev.admit().ok()?;
         let mut current = FatStat {
             first_cluster: self.rc,
             size: 0,
@@ -530,7 +562,10 @@ impl<D: BlockDevice> Fat32<D> {
 
     /// Preserve the device's barrier error for lifecycle operations.
     pub fn sync(&mut self) -> Result<(), sunlight_block::BlockError> {
-        self.dev.flush()
+        self.dev.admit()?;
+        self.dev.inner.flush().inspect_err(|error| {
+            if !self.dev.inner.barrier_only_failure() { self.dev.failure = Some(*error); }
+        })
     }
 }
 

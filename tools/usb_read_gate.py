@@ -10,7 +10,8 @@ import time
 
 class ReadGate:
     def __init__(self, media, path, journal, write_payload=None, hold_flush=False, succeed=False,
-                 read_range=(512, 1024)):
+                 read_range=(512, 1024), modify_then_fail=False):
+        self.modify_then_fail = modify_then_fail
         self.read_range = read_range
         self.media = media
         self.journal = journal
@@ -47,7 +48,7 @@ class ReadGate:
                     continue
             else:
                 return
-            with client, self.media.open("r+b" if self.succeed and self.write_payload else "rb") as disk, client.makefile("rb") as requests:
+            with client, self.media.open("r+b" if (self.succeed or self.modify_then_fail) and self.write_payload else "rb") as disk, client.makefile("rb") as requests:
                 client.sendall(struct.pack(">8sQQI124x", b"NBDMAGIC", 0x420281861253,
                                            os.fstat(disk.fileno()).st_size,
                                            5 if self.hold_flush else 3 if self.write_payload is None else 1))
@@ -85,8 +86,10 @@ class ReadGate:
                         self.held.set()
                         if not self.release.wait(10):
                             raise TimeoutError("independent write backend watchdog")
-                        if self.succeed and os.pwrite(disk.fileno(), self.write_payload, offset) != length:
+                        if (self.succeed or self.modify_then_fail) and os.pwrite(disk.fileno(), self.write_payload, offset) != length:
                             raise OSError("short fixture write")
+                        if self.modify_then_fail:
+                            self.note("modified-before-eio", cookie=cookie, offset=offset, length=length)
                         self.note("write-success-reply" if self.succeed else "write-failure-reply", cookie=cookie)
                         client.sendall(struct.pack(">IIQ", 0x67446698, 0 if self.succeed else 5, cookie))
                         continue

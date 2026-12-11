@@ -166,6 +166,116 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
         .filter(|&token| endpoint_is_owner(token))
         .ok_or("authenticated USB storage endpoint unavailable")?;
     #[cfg(feature = "usb_write_test")]
+    if let [mode @ ("reconnect" | "reconnect-flush" | "reconnect-watch" | "lease-contender")] = args {
+        use core::fmt::Write;
+        let issue = |label| checked(call(endpoint, IpcMsg::with_label(label).word(0, 3))?);
+        let identity = |grant| checked(call(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, grant))?);
+        let spawn = |arg: &[u8]| sunlight_libc::spawn(b"/bin/sunlightctl", &[b"sunlightctl", b"usb", arg], None)
+            .map_err(|_| "reconnect child launch failed");
+        let join = |pid| if sunlight_libc::waitpid(pid) == Ok(0) { Ok(()) } else { Err("reconnect child failed") };
+        let signal = |path: &[u8]| sunlight_libc::create(path).and_then(sunlight_libc::close).map_err(|_| "signal failed");
+        let await_signal = |path: &[u8]| {
+            let deadline = monotonic_millis() + 45000;
+            while sunlight_libc::stat(path).is_err() {
+                if monotonic_millis() >= deadline { return Err("reconnect signal timeout"); }
+                pause();
+            }
+            Ok(())
+        };
+        let changed = b"/tmp/usb-replacement";
+        let stale_flush = b"/tmp/usb-old-flush";
+        let written = b"/tmp/usb-new-write";
+        let lease_call = |op, id| call(endpoint, IpcMsg::with_label(op).word(0, id));
+        if *mode == "lease-contender" {
+            let grant = issue(REQUEST_WRITE)?.words[0];
+            signal(b"/tmp/lease-granted")?;
+            await_signal(b"/tmp/lease-active")?;
+            if lease_call(ACQUIRE_EXCLUSIVE, grant)?.label != BUSY
+                || call(endpoint, IpcMsg::with_label(WRITE).word(0, grant).word(1, 2).word(2, 1))?.label != DENIED
+            {
+                return Err("exclusive lease admitted competing writer");
+            }
+            let barrier = issue(REQUEST_FLUSH)?.words[0];
+            if lease_call(FLUSH, barrier)?.label != DENIED {
+                return Err("exclusive lease admitted competing barrier");
+            }
+            report(format_args!("exclusive contender rejected write={grant} flush={barrier}"));
+            return Ok(());
+        }
+        if *mode == "reconnect-watch" {
+            let old = identity(issue(LIST)?.words[0])?.words;
+            report(format_args!("reconnect ready controller={} connection={}", old[1], old[2]));
+            let deadline = monotonic_millis() + 30000;
+            loop {
+                if let Ok(reply) = issue(LIST) {
+                    if let Ok(caps) = identity(reply.words[0]) {
+                        if caps.words[1] == old[1] && caps.words[2] != old[2] {
+                            report(format_args!("reconnect observed connection={}", caps.words[2]));
+                            return signal(changed);
+                        }
+                    }
+                }
+                if monotonic_millis() >= deadline { return Err("replacement timeout"); }
+                pause();
+            }
+        }
+        let writing = *mode == "reconnect";
+        let label = if writing { REQUEST_WRITE } else { REQUEST_FLUSH };
+        let op = if writing { WRITE } else { FLUSH };
+        let mutate = |grant, fill| {
+            if writing {
+                let mut token = heapless::String::<24>::new();
+                write!(&mut token, "{grant}").map_err(|_| "grant format")?;
+                return write_fixture(endpoint, "3", &token, "2", "1", fill);
+            }
+            let id = checked(call(endpoint, IpcMsg::with_label(FLUSH).word(0, grant))?)?.words[0];
+            checked(retry(endpoint, IpcMsg::with_label(STATUS).word(0, id))?)?;
+            checked(call(endpoint, IpcMsg::with_label(RELEASE).word(0, id))?)?;
+            Ok(())
+        };
+        let old = issue(label)?.words[0];
+        let before = identity(old)?.words;
+        let lease = if writing {
+            let contender = spawn(b"lease-contender")?;
+            await_signal(b"/tmp/lease-granted")?;
+            let lease = checked(lease_call(ACQUIRE_EXCLUSIVE, old)?)?.words[0];
+            signal(b"/tmp/lease-active")?;
+            join(contender)?;
+            Some(lease)
+        } else { None };
+        mutate(old, "fill:a5")?;
+        if let Some(lease) = lease {
+            checked(lease_call(RELEASE_EXCLUSIVE, lease)?)?;
+            if lease_call(RELEASE_EXCLUSIVE, lease)?.label != STALE {
+                return Err("duplicate lease release succeeded");
+            }
+        }
+        let old = if writing { issue(label)?.words[0] } else { old };
+        let child = spawn(if writing { b"reconnect-flush" } else { b"reconnect-watch" })?;
+        await_signal(changed)?;
+        let msg = IpcMsg::with_label(op).word(0, old);
+        let rejected = call(endpoint, if writing { msg.word(1, 2).word(2, 1) } else { msg })?;
+        report(format_args!("reconnect op={op} old={old} connection={} status={}", before[2], rejected.label));
+        if rejected.label != OFFLINE { return Err("old device grant did not return Offline"); }
+        if writing { await_signal(stale_flush)?; } else { signal(stale_flush)?; await_signal(written)?; }
+        let fresh = issue(label)?.words[0];
+        let after = identity(fresh)?.words;
+        if fresh == old || before[1] != after[1] || before[2] == after[2] { return Err("replacement identity mismatch"); }
+        let replacement = if writing { Some(checked(lease_call(ACQUIRE_EXCLUSIVE, fresh)?)?.words[0]) } else { None };
+        if let Some(old_lease) = lease {
+            if lease_call(RELEASE_EXCLUSIVE, old_lease)?.label != STALE {
+                return Err("replacement accepted stale release");
+            }
+        }
+        mutate(fresh, "fill:5a")?;
+        if let Some(lease) = replacement { checked(lease_call(RELEASE_EXCLUSIVE, lease)?)?; }
+        report(format_args!("reconnect op={op} fresh={fresh} connection={}", after[2]));
+        if writing { signal(written)?; }
+        join(child)?;
+        if writing { report(format_args!("reconnect PASS connection={}", after[2])); }
+        return Ok(());
+    }
+    #[cfg(feature = "usb_write_test")]
     if let ["write", port, grant, lba, count, payload] = args {
         return write_fixture(endpoint, port, grant, lba, count, payload);
     }

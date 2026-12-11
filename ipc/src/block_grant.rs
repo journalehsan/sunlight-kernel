@@ -7,6 +7,16 @@ pub const GRANTED: u64 = 0xb103;
 pub const ISSUE_WRITE: u64 = 0xb104;
 pub const ISSUE_FLUSH: u64 = 0xb105;
 pub const ISSUE_VFS_READ: u64 = 0xb106;
+pub const BIND_VFS_ATTACHMENT: u64 = 0xb107;
+pub const ISSUE_ATTACHMENT_WRITE: u64 = 0xb108;
+pub const ISSUE_ATTACHMENT_FLUSH: u64 = 0xb109;
+
+pub fn attachment_live(lease: u64, connection: u64, committed: bool) -> bool {
+    let (result, _) = unsafe {
+        raw_syscall(SunlightSyscall::BlockPeer, if committed { 6 } else { 5 }, lease, connection, 0, 0, 0, 0)
+    };
+    result == 1
+}
 pub const VFS_ROLE: u64 = 3;
 
 pub const VFS_READ_PROFILE: bool = matches!(option_env!("SUNLIGHT_USB_VFS_READ"), Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1');

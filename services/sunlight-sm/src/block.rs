@@ -2,6 +2,8 @@ use sunlight_ipc::{block_grant::*, IpcMsg};
 
 #[derive(Clone, Copy)]
 struct Entry {
+    lease: u64,
+    parent: u64,
     provider: Peer,
     recipient: Peer,
     device: Device,
@@ -25,7 +27,23 @@ impl Table {
     }
 
     pub fn dispatch(&mut self, msg: &IpcMsg) -> Option<IpcMsg> {
-        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ | CHECK | REVOKE) {
+        if msg.label == BIND_VFS_ATTACHMENT {
+            let [generation, lease, connection, controller, ..] = msg.words;
+            let valid = msg.word_count == 4 && msg.cap_count == 0 && lease != 0 && connection != 0
+                && recipient().is_some_and(|(client, role)| role == VFS_ROLE && provider().is_some_and(|usb|
+                    self.entries.iter().flatten().any(|entry| entry.recipient == client && entry.role == role
+                        && entry.provider == usb && entry.generation == generation
+                        && entry.device == (Device { key: 3, connection, controller })
+                        && entry.scope.rights == INFORMATION | READ)))
+                && attachment_live(lease, connection, false);
+            if valid {
+                let entry = self.entries.iter_mut().flatten().find(|e| e.generation == generation)?;
+                if entry.lease != 0 { return Some(IpcMsg::with_label(0xb1ff)); }
+                entry.lease = lease;
+            }
+            return Some(IpcMsg::with_label(if valid { GRANTED } else { 0xb1ff }));
+        }
+        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ | ISSUE_ATTACHMENT_WRITE | ISSUE_ATTACHMENT_FLUSH | CHECK | REVOKE) {
             return None;
         }
         Some(
@@ -38,7 +56,18 @@ impl Table {
         if msg.word_count != 4 || msg.cap_count != 0 {
             return None;
         }
-        self.decide_with_record(msg, provider(), recipient(), live, boot_record())
+        let provider = provider();
+        let recipient = recipient();
+        if matches!(msg.label, ISSUE_ATTACHMENT_WRITE | ISSUE_ATTACHMENT_FLUSH) {
+            let parent = self.entries.iter().flatten().find(|entry| entry.parent == 0 && entry.lease != 0
+                && Some(entry.provider) == provider && Some((entry.recipient, VFS_ROLE)) == recipient)?;
+            if !attachment_live(parent.lease, parent.device.connection, false) { return None; }
+        }
+        if msg.label == CHECK && self.entries.iter().flatten().any(|entry| entry.parent != 0
+            && entry.generation == msg.words[0] && !attachment_live(entry.lease, entry.device.connection, true)) {
+            return None;
+        }
+        self.decide_with_record(msg, provider, recipient, live, boot_record())
     }
 
     #[cfg(test)]
@@ -64,6 +93,10 @@ impl Table {
         let [mut generation, mut key, mut connection, mut controller, ..] = msg.words;
         let mut scope = Scope::DIAGNOSTIC;
         let mut epoch = 0;
+        let attachment = matches!(msg.label, ISSUE_ATTACHMENT_WRITE | ISSUE_ATTACHMENT_FLUSH);
+        let write = matches!(msg.label, ISSUE_WRITE | ISSUE_ATTACHMENT_WRITE);
+        let mut parent = 0;
+        let mut lease = 0;
         if msg.label == ISSUE_VFS_READ {
             if role != VFS_ROLE || key != 3 || controller == 0
                 || generation == 0 || generation > u32::MAX as u64
@@ -77,15 +110,15 @@ impl Table {
                 max_bytes: 512,
             };
             generation = 0;
-        } else if role == VFS_ROLE && !matches!(msg.label, CHECK | REVOKE) {
+        } else if role == VFS_ROLE && !attachment && !matches!(msg.label, CHECK | REVOKE) {
             return None;
         }
-        if matches!(msg.label, ISSUE_WRITE | ISSUE_FLUSH) {
+        if attachment || matches!(msg.label, ISSUE_WRITE | ISSUE_FLUSH) {
             let [version, assertions, authorization, bdf, port, usb, blocks, size, first, count, max, owner, initial, reconnect, serial] = record?;
             if serial == 0 || controller != serial { return None; }
             controller = connection >> 32;
             connection &= 0xffff_ffff;
-            if role != 1 || version != 1 || !matches!(assertions, 0x3f | 0x7f) || authorization == 0 ||
+            if role != (if attachment { VFS_ROLE } else { 1 }) || version != 1 || !matches!(assertions, 0x3f | 0x7f) || authorization == 0 ||
                 bdf != 0x20 || port != 3 || port != key & 0xff || usb != key >> 8 ||
                 owner != 1 || controller != owner || initial == 0 || reconnect <= initial ||
                 ![initial,reconnect].contains(&connection) || blocks != generation >> 32 ||
@@ -97,10 +130,19 @@ impl Table {
             epoch = authorization;
             key = port;
             generation = 0;
-            let whole_device = msg.label == ISSUE_FLUSH && assertions == 0x7f;
-            scope = Scope { rights: INFORMATION | if msg.label == ISSUE_WRITE { WRITE } else { FLUSH },
+            if attachment {
+                let binding = self.entries.iter().flatten().find(|entry| entry.parent == 0 && entry.lease != 0
+                    && entry.provider == provider && entry.recipient == recipient && entry.role == role
+                    && entry.device == (Device { key, connection, controller })
+                    && entry.scope.blocks == blocks && entry.scope.rights == INFORMATION | READ)?;
+                parent = binding.generation;
+                lease = binding.lease;
+                if !write && assertions != 0x7f { return None; }
+            }
+            let whole_device = !write && assertions == 0x7f;
+            scope = Scope { rights: INFORMATION | if write { WRITE } else { FLUSH },
                 first: if whole_device { 0 } else { first },
-                blocks: if whole_device { blocks } else if msg.label == ISSUE_FLUSH { 0 } else { count },
+                blocks: if whole_device { blocks } else if !write { 0 } else { count },
                 max_bytes: max };
         }
         let device = Device {
@@ -113,14 +155,15 @@ impl Table {
         }
         let same = |entry: &Entry| entry.recipient == recipient && entry.provider == provider
             && entry.role == role;
-        let grant = if matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ) {
+        let grant = if attachment || matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ) {
             if generation != 0 {
                 return None;
             }
             let index = self
                 .entries
                 .iter()
-                .position(|entry| entry.as_ref().is_some_and(same))
+                .position(|entry| entry.as_ref().is_some_and(|entry| same(entry) && entry.parent == parent
+                    && (!attachment || entry.scope.rights == scope.rights)))
                 .or_else(|| {
                     self.entries.iter().position(|entry| {
                         entry.is_none_or(|entry| !live(entry.recipient) || !live(entry.provider))
@@ -131,7 +174,9 @@ impl Table {
             {
                 entry
             } else {
+                if self.entries[index].is_some_and(|entry| same(&entry) && entry.lease != 0) { return None; }
                 let entry = Entry {
+                    parent, lease,
                     provider,
                     recipient,
                     device,
@@ -153,11 +198,14 @@ impl Table {
                 })
             })?;
             let entry = (*slot)?;
-            if entry.epoch != 0 && (role != 1 || record?[2] != entry.epoch) {
+            if entry.epoch != 0 && (role != (if entry.parent == 0 { 1 } else { VFS_ROLE }) || record?[2] != entry.epoch) {
                 return None;
             }
             if msg.label == REVOKE {
                 *slot = None;
+                for child in &mut self.entries {
+                    if child.is_some_and(|child| child.parent == entry.generation) { *child = None; }
+                }
             }
             entry
         };
@@ -184,6 +232,40 @@ mod tests {
             .word(2, 4)
             .word(3, 1)
     }
+    #[test]
+    fn attachment_scopes_require_same_bound_parent_and_retire_together() {
+        let mut table = Table::new();
+        let record = [1,127,99,32,3,83700,8192,512,2,4,1024,1,3,8,777];
+        let vfs = Some((R, VFS_ROLE));
+        let issue = |op| IpcMsg::with_label(op).word(0,(8192 << 32) | 512)
+            .word(1,(83700 << 8) | 3).word(2,(1 << 32) | 3).word(3,777);
+        let run = |table: &mut Table, request, client, record|
+            table.decide_with_record(&request, Some(P), client, |_| true, record);
+        let mut read = msg(ISSUE_VFS_READ,8192);
+        read.words[2] = 3;
+        let parent = run(&mut table, read, vfs, None).unwrap().words[0];
+        assert!(run(&mut table, issue(ISSUE_ATTACHMENT_WRITE), vfs, Some(record)).is_none());
+        table.entries[0].as_mut().unwrap().lease = 9;
+        for op in [ISSUE_ATTACHMENT_WRITE, ISSUE_ATTACHMENT_FLUSH] {
+            assert!(run(&mut table,issue(op),vfs,None).is_none());
+            assert!(run(&mut table,issue(op),Some((R,1)),Some(record)).is_none());
+            assert!(run(&mut table,issue(op),Some((Peer(35,82,89),VFS_ROLE)),Some(record)).is_none());
+            let mut stale = issue(op);
+            stale.words[2] += 5;
+            assert!(run(&mut table,stale,vfs,Some(record)).is_none());
+        }
+        let write = run(&mut table,issue(ISSUE_ATTACHMENT_WRITE),vfs,Some(record)).unwrap();
+        let flush = run(&mut table,issue(ISSUE_ATTACHMENT_FLUSH),vfs,Some(record)).unwrap();
+        assert_ne!(write.words[0],flush.words[0]);
+        assert_eq!(write.words[1..4], [INFORMATION|WRITE,(2 << 32)|4,1024]);
+        assert_eq!(flush.words[1..4], [INFORMATION|FLUSH,8192,1024]);
+        let mut release = msg(REVOKE,parent);
+        release.words[2] = 3;
+        assert!(run(&mut table,release,vfs,None).is_some());
+        assert!(table.entries.iter().all(Option::is_none));
+        assert!(run(&mut table,release,vfs,None).is_none());
+    }
+
     #[test]
     fn provisioning_binds_authority_attachment_geometry_and_scope() {
         let record = [1,63,99,32,3,83700,8192,512,2,4,1024,1,3,8,777];

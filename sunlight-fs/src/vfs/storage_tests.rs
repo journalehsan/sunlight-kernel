@@ -10,6 +10,7 @@ struct Disk {
     fail_sync: Rc<Cell<bool>>,
 }
 impl BlockDevice for Disk {
+    fn barrier_only_failure(&self) -> bool { true }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         let offset = usize::try_from(lba)
             .ok()
@@ -129,6 +130,22 @@ fn protected_fat_publication_preserves_access_and_rejects_withdrawal() {
 }
 
 #[test]
+fn uncertain_attachment_closes_handles_and_retains_mount_for_verification() {
+    let (mut vfs, disk) = fixture();
+    let backend = || FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());
+    let id = vfs.publish_retained_device("/mnt", 42, false, backend).unwrap();
+    let handle = vfs.open("/mnt/HELLO.TXT").unwrap();
+    disk.fail_sync.set(true);
+    assert_eq!(vfs.rename("/mnt/HELLO.TXT", "/mnt/MOVED.TXT"), Err(FsError::Io));
+    disk.fail_sync.set(false);
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Busy));
+    vfs.close(handle).unwrap();
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Io));
+    assert_eq!(vfs.publish_retained_device("/other", 43, false, backend), Err(FsError::Io));
+    assert_eq!(vfs.next_shutdown_attachment(), Some(id));
+}
+
+#[test]
 fn protected_shutdown_requires_close_and_successful_sync_before_withdrawal() {
     let (mut vfs, disk) = fixture();
     let backend = FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());
@@ -215,8 +232,11 @@ fn attached_fat_uncertain_rename_cannot_authorize_io() {
     assert_eq!(fs.read(handle, 0, &mut [0; 8]), Err(FsError::BadHandle));
     fs.close(handle).unwrap();
     assert!(fs.handles.iter().all(Option::is_none));
-    assert!(fs.fat.stat_path(b"/MOVED.TXT").is_some());
-    assert!(fs.fat.stat_path(b"/HELLO.TXT").is_some());
+    assert!(fs.fat.stat_path(b"/MOVED.TXT").is_none());
+    let mut image = disk.bytes.borrow().clone();
+    let mut inspection = Fat32::mount(sunlight_block::MemDisk::new(&mut image)).unwrap();
+    assert!(inspection.stat_path(b"/MOVED.TXT").is_some());
+    assert!(inspection.stat_path(b"/HELLO.TXT").is_some());
 }
 
 #[test]

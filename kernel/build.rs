@@ -16,6 +16,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RUNTIME");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_READ");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_PREFLIGHT");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_PROVISION");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_ACTIVE_TEST");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RETIREMENT_TEST");

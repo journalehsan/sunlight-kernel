@@ -390,7 +390,7 @@ impl<D: BlockDevice> FatFs<D> {
     }
 
     fn handle_slot(&self, handle: FileHandle) -> Result<FatOpen, FsError> {
-        if !self.fat.device().available() { return Err(FsError::BadHandle); }
+        if self.fat.media_uncertain() || !self.fat.device().available() { return Err(FsError::BadHandle); }
         let (idx, generation) = split_local_handle(handle)?;
         self.handles
             .get(idx)
@@ -401,7 +401,7 @@ impl<D: BlockDevice> FatFs<D> {
     }
 
     fn ensure_healthy(&self) -> Result<(), FsError> {
-        if self.poisoned || !self.fat.device().available() {
+        if self.poisoned || self.fat.media_uncertain() || !self.fat.device().available() {
             Err(FsError::Io)
         } else {
             Ok(())
@@ -1239,7 +1239,21 @@ impl<D: BlockDevice> Vfs<D> {
         source: u64,
         protected: bool,
     ) -> Result<(), FsError> {
+        if matches!(fs, FsNode::Fat(_)) { self.check_fat_admission()?; }
         self.install_mount(path, source, protected, || fs).map(|_| ())
+    }
+
+    fn check_fat_admission(&self) -> Result<(), FsError> {
+        for mount in self.mounts.iter().flatten() {
+            if matches!(&mount.fs, FsNode::Fat(fs) if fs.fat.media_uncertain() && !fs.fat.device().is_read_only()) {
+                return Err(FsError::Io);
+            }
+            #[cfg(any(not(target_os = "none"), feature = "attachment-transactions"))]
+            if matches!(mount.device_attachment, Some(attachment::DeviceState::Settling(_))) {
+                return Err(FsError::Busy);
+            }
+        }
+        Ok(())
     }
 
     fn install_mount(

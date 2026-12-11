@@ -61,14 +61,22 @@ impl Device {
 }
 
 impl BlockDevice for Device {
+    fn write_rejected(&self, error: BlockError) -> bool {
+        matches!(error, BlockError::OutOfRange | BlockError::Unsupported)
+    }
+
     fn is_read_only(&self) -> bool { self.usb.is_some() }
 
     fn available(&self) -> bool {
         self.usb.as_ref().is_none_or(|volume| call(0x10f, 0, 0, self.lease.0) == volume.connection)
     }
     fn read_block(&mut self, lba: u64, bytes: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
-        if let Some(volume) = &self.usb {
+        if self.usb.is_some() {
             if !self.available() { return Err(BlockError::Io); }
+            let volume = self.usb.as_mut().unwrap();
+            if option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1") && call(0x111, 0, 0, self.lease.0) == 1 {
+                volume.check_committed(self.lease.0).map_err(|_| BlockError::Io)?;
+            }
             return volume.read(lba, bytes).map_err(|_| BlockError::Io);
         }
         if self.fail_read {
@@ -142,10 +150,11 @@ fn stage_reserved(reservation: Reservation<Device>, lease: Arc<Lease>) -> Result
             0 => None,
             u64::MAX => return Err(Error::Stale),
             connection => {
-                let volume = crate::usb_volume::Volume::acquire().map_err(|_| Error::Stale)?;
+                let mut volume = crate::usb_volume::Volume::acquire().map_err(|_| Error::Stale)?;
                 if volume.connection != connection || volume.controller != 1 || start != 0 || volume.blocks != blocks {
                     return Err(Error::Stale);
                 }
+                volume.bind(lease.0).map_err(|_| Error::Stale)?;
                 Some(volume)
             }
         }

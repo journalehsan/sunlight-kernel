@@ -7424,12 +7424,12 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
     if (0x100..=0x105).contains(&frame.rdi)
         || (cfg!(feature = "vfs-n1o-test") && (0x106..=0x109).contains(&frame.rdi))
         || (cfg!(feature = "vfs_c1e2_test") && frame.rdi == 0x10b)
-        || (cfg!(feature = "vfs_c2i1_candidate") && matches!(frame.rdi, 0x10d..=0x110))
+        || (cfg!(feature = "vfs_c2i1_candidate") && matches!(frame.rdi, 0x10d..=0x111))
     {
         let op = frame.rdi;
         let lba = frame.rdx;
         if frame.r9 != 0 || frame.r10 != 0 || frame.r12 != 0
-            || (matches!(op, 0x100 | 0x103 | 0x104 | 0x106..=0x109 | 0x10b | 0x10d..=0x110)
+            || (matches!(op, 0x100 | 0x103 | 0x104 | 0x106..=0x109 | 0x10b | 0x10d..=0x111)
                 && (frame.rsi != 0 || lba != 0))
         {
             return u64::MAX;
@@ -15269,6 +15269,16 @@ fn sys_block_peer(frame: &mut SyscallFrame) -> u64 {
             if provider.service_identity != service_identity::USB_MOUSE ||
                 !DIRECT_USB_GRANT.lock().as_ref().is_some_and(|g| g.belongs_to(owner)) { return 0; }
             match frame.rdi {
+                #[cfg(feature = "vfs_c2i1_candidate")]
+                5 | 6 => {
+                    let Some(client) = caller(provider) else { return 0 };
+                    if block_client_role(client) != ::sunlight_ipc::block_grant::VFS_ROLE { return 0; }
+                    let identity = (client.pid as u64, client.foreground.incarnation,
+                        client.address_space.identity().generation);
+                    drop(scheduler);
+                    return u64::from(crate::vfs_n1j_test::direct_attachment_live(
+                        identity, frame.rsi, frame.rdx, frame.rdi == 6));
+                }
                 1 => (provider, 0),
                 2 => {
                     let Some(client) = caller(provider) else { return 0 };

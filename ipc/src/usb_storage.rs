@@ -73,6 +73,10 @@ pub const UNSUPPORTED: u64 = 13;
 pub const INDETERMINATE: u64 = 17;
 pub const WRITE_PAYLOAD: u64 = 18;
 pub const REQUEST_VFS_READ: u64 = 19;
+pub const ACQUIRE_EXCLUSIVE: u64 = 20;
+pub const RELEASE_EXCLUSIVE: u64 = 21;
+pub const BIND_VFS_ATTACHMENT: u64 = 22;
+pub const CHECK_ATTACHMENT_SCOPE: u64 = 23;
 pub const WRITE_PAYLOAD_BYTES: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
