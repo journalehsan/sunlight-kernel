@@ -18,10 +18,12 @@ def digest(path):
 
 def run(iso, fixture, out, removal=False, case=None, replacement=None,
         cpus=1, ovmf=None, ovmf_vars=None, cycles=1, preflight=False,
-        writable=False, contender=False, fat_mode=None):
+        writable=False, contender=False, fat_mode=None, fat_fault=None):
     if fat_mode and (cpus != 1 or ovmf or ovmf_vars or cycles != 1 or case or removal or replacement
                      or preflight != (fat_mode == "write") or writable != preflight or contender != preflight):
         raise ValueError("the FAT experiment requires stock SeaBIOS, one CPU and an isolated fixture")
+    if fat_fault and fat_mode != "write":
+        raise ValueError("FAT faults require the isolated writable profile")
     out.mkdir(parents=True, exist_ok=False)
     serial = out / "serial.log"
     trace = out / "commands.trace"
@@ -55,6 +57,18 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
         provision.write_bytes(struct.pack("<15Q", *record))
         command += ["-fw_cfg", f"name=opt/sunlight/block-fixture,file={provision}"]
     gate = None
+    if fat_fault:
+        from usb_read_gate import ReadGate
+        with fixture.open("rb") as disk:
+            boot = disk.read(512)
+        if (boot[11:13] != b"\0\x02" or boot[13] != 1
+                or int.from_bytes(boot[44:48], "little") != 2):
+            raise ValueError("expected a 512-byte, one-sector-cluster FAT32 fixture with root cluster 2")
+        root = int.from_bytes(boot[14:16], "little") + boot[16] * int.from_bytes(boot[36:40], "little")
+        gate = ReadGate(fixture, out.resolve() / "nbd", out / "events.jsonl",
+                        fat_fault=(root, b"HELLO   TXT", fat_fault))
+        command[command.index("-blockdev"):command.index("-trace")] = [
+            "-blockdev", f"driver=nbd,node-name=fixture,server.type=unix,server.path={gate.path}"]
     if case == "flight":
         from usb_read_gate import ReadGate
         gate = ReadGate(fixture, out.resolve() / "nbd", out / "events.jsonl", read_range=(2051 * 512, 512))
@@ -109,10 +123,40 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
             if contender:
                 # Detached independent native client; it holds raw grants until
                 # the legitimate attachment commits, then races them.
-                qmp.type("sunlightctl usb vfs-contender\n")
+                qmp.type("sunlightctl usb "
+                         f"{'vfs-contender-quarantine' if fat_fault else 'vfs-contender'}\n")
             mode = f"usb-{case}" if case and not gate else ("usb-remove" if removal else "usb-read")
             if fat_mode:
                 mode = "usb-write-fat" if fat_mode == "write" else "usb-readback"
+            if fat_fault:
+                gate.arm.set()
+                qmp.type(f"storagectl {mode}\n")
+                if not gate.held.wait(40):
+                    raise RuntimeError("no held FAT directory update")
+                if fat_fault == "indeterminate":
+                    wait("outcome=17 dma_settled=false", timeout=12)
+                    gate.note("client-indeterminate")
+                gate.release.set()
+                wait("[USB-FAT] provider quarantine latched")
+                wait("[USB-FAT] write /mnt/HELLO.TXT error=")
+                wait("[USB-FAT] post-fault read denied")
+                wait("[USB-FAT] post-fault mkdir denied")
+                wait("[USB-FAT] fresh grants denied")
+                wait("[USB-FAT] quarantine contender result=PASS")
+                wait("[USB-FAT] post-fault unmount denied")
+                wait("[USB-FAT] post-fault mount denied")
+                wait(f"[TTY]  exit: storagectl {mode} -> 1")
+                if fat_fault == "media-error":
+                    qmp.type("shutdown")
+                    qmp.key_edge("ret", True)
+                else:
+                    qmp.call("system_powerdown")
+                try:
+                    status = guest.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    status = None
+                (out / "shutdown.json").write_text(json.dumps(dict(status=status)))
+                return
             if gate:
                 qmp.type(f"storagectl {mode}")
                 gate.arm.set()
@@ -250,6 +294,7 @@ if __name__ == "__main__":
     for arg in ("iso", "fixture", "out"):
         parser.add_argument(arg, type=Path)
     parser.add_argument("--removal", action="store_true")
+    parser.add_argument("--fat-fault", choices=("media-error", "indeterminate"))
     parser.add_argument("--fat-mode", choices=("write", "readback"))
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--writable", action="store_true",

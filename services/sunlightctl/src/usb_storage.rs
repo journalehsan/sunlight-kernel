@@ -167,7 +167,8 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
         .ok_or("authenticated USB storage endpoint unavailable")?;
     #[cfg(feature = "usb_write_test")]
     if let [mode @ ("reconnect" | "reconnect-flush" | "reconnect-watch" | "lease-contender"
-        | "vfs-contender" | "vfs-contender-wait")] = args {
+        | "vfs-contender" | "vfs-contender-wait" | "vfs-contender-quarantine"
+        | "vfs-contender-quarantine-wait")] = args {
         use core::fmt::Write;
         let issue = |label| checked(call(endpoint, IpcMsg::with_label(label).word(0, 3))?);
         let identity = |grant| checked(call(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, grant))?);
@@ -193,6 +194,10 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
             spawn(b"vfs-contender-wait")?;
             return Ok(());
         }
+        if *mode == "vfs-contender-quarantine" {
+            spawn(b"vfs-contender-quarantine-wait")?;
+            return Ok(());
+        }
         if *mode == "vfs-contender-wait" {
             // Obtain independent raw grants before the VFS commits its
             // attachment-bound exclusive lease.
@@ -203,9 +208,9 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
             let rejected = lease_call(ACQUIRE_EXCLUSIVE, write)?.label == BUSY
                 && call(endpoint, IpcMsg::with_label(WRITE).word(0, write).word(1, 2).word(2, 1))?.label == DENIED
                 && call(endpoint, IpcMsg::with_label(FLUSH).word(0, flush))?.label == DENIED;
-            let result = |value: &[u8]| -> Result<(), &'static str> {
+            let result = |path: &[u8], value: &[u8]| -> Result<(), &'static str> {
                 let fd = sunlight_libc::open_with_flags_mode(
-                    b"/tmp/usb-contender-result",
+                    path,
                     sunlight_libc::O_WRONLY | sunlight_libc::O_CREAT | sunlight_libc::O_TRUNC,
                     0o644,
                 ).map_err(|_| "contender result open")?;
@@ -213,10 +218,47 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
                 sunlight_libc::close(fd).map_err(|_| "contender result close")?;
                 Ok(())
             };
-            result(if rejected { b"PASS" } else { b"FAIL" })?;
+            result(b"/tmp/usb-contender-result", if rejected { b"PASS" } else { b"FAIL" })?;
             report(format_args!("VFS contender rejected write={write} flush={flush}"));
             signal(b"/tmp/usb-contender-checked")?;
             if !rejected { return Err("VFS exclusive attachment admitted competing mutation"); }
+            return Ok(());
+        }
+        if *mode == "vfs-contender-quarantine-wait" {
+            let write = issue(REQUEST_WRITE)?.words[0];
+            let flush = issue(REQUEST_FLUSH)?.words[0];
+            signal(b"/tmp/usb-contender-ready")?;
+            await_signal(b"/tmp/usb-vfs-bound")?;
+            let rejected = lease_call(ACQUIRE_EXCLUSIVE, write)?.label == BUSY
+                && call(endpoint, IpcMsg::with_label(WRITE).word(0, write).word(1, 2).word(2, 1))?.label == DENIED
+                && call(endpoint, IpcMsg::with_label(FLUSH).word(0, flush))?.label == DENIED;
+            let result = |path: &[u8], value: &[u8]| -> Result<(), &'static str> {
+                let fd = sunlight_libc::open_with_flags_mode(
+                    path,
+                    sunlight_libc::O_WRONLY | sunlight_libc::O_CREAT | sunlight_libc::O_TRUNC,
+                    0o644,
+                ).map_err(|_| "contender result open")?;
+                sunlight_libc::write(fd, value).map_err(|_| "contender result write")?;
+                sunlight_libc::close(fd).map_err(|_| "contender result close")?;
+                Ok(())
+            };
+            result(b"/tmp/usb-contender-result", if rejected { b"PASS" } else { b"FAIL" })?;
+            report(format_args!("VFS contender rejected write={write} flush={flush}"));
+            signal(b"/tmp/usb-contender-checked")?;
+            if !rejected { return Err("VFS exclusive attachment admitted competing mutation"); }
+            await_signal(b"/tmp/usb-quarantine-check")?;
+            let lease = lease_call(ACQUIRE_EXCLUSIVE, write)?.label;
+            let write_result = call(endpoint, IpcMsg::with_label(WRITE)
+                .word(0, write).word(1, 2).word(2, 1))?.label;
+            let flush_result = call(endpoint, IpcMsg::with_label(FLUSH).word(0, flush))?.label;
+            let rejected = lease == DENIED && write_result == DENIED && flush_result == DENIED;
+            result(b"/tmp/usb-quarantine-result", if rejected { b"PASS" } else { b"FAIL" })?;
+            report(format_args!(
+                "quarantine contender lease={lease} write={write_result} flush={flush_result} result={}",
+                if rejected { "PASS" } else { "FAIL" }
+            ));
+            signal(b"/tmp/usb-quarantine-checked")?;
+            if !rejected { return Err("quarantine admitted writable reacquisition"); }
             return Ok(());
         }
         if *mode == "lease-contender" {
@@ -367,6 +409,20 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
                     if write(old)?.label != STALE { return Err("issuer restart resurrected grant"); }
                     if fresh == old || write(fresh)?.label != write_without_payload { return Err("fresh grant failed"); }
                     report(format_args!("future restart PASS old={old} fresh={fresh}"));
+                    return Ok(());
+                }
+                if *test == "quarantine" {
+                    let mut statuses = [0u64; 2];
+                    for (index, label) in [REQUEST_WRITE, REQUEST_FLUSH].into_iter().enumerate() {
+                        statuses[index] = issue(label)?.label;
+                        if !matches!(statuses[index], DENIED | OFFLINE) {
+                            return Err("quarantined medium admitted a fresh grant");
+                        }
+                    }
+                    report(format_args!(
+                        "quarantine fresh grants write={} flush={}",
+                        statuses[0], statuses[1]
+                    ));
                     return Ok(());
                 }
                 if *test == "denied" || *test == "protected" {

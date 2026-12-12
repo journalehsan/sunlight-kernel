@@ -240,6 +240,59 @@ fn usb_new_files(write: bool) -> Result<(), i64> {
     Ok(())
 }
 
+fn usb_fault_containment(id: u64, source: u64) -> Result<(), i64> {
+    use sunlight_libc as fs;
+    let await_file = |path: &[u8]| {
+        let deadline = sunlight_ipc::monotonic_millis() + 30000;
+        loop {
+            if let Ok(fd) = fs::open(path) {
+                return fs::close(fd).map_err(|_| -5);
+            }
+            if sunlight_ipc::monotonic_millis() >= deadline { return Err(-5); }
+            sunlight_ipc::process_yield();
+        }
+    };
+    match fs::open(b"/mnt/README.TXT") {
+        Ok(fd) => {
+            let _ = fs::close(fd);
+            return Err(-5);
+        }
+        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault read denied error={error:?}")),
+    }
+    match fs::mkdir(b"/mnt/AFTER", 0o755) {
+        Ok(()) => return Err(-5),
+        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault mkdir denied error={error:?}")),
+    }
+    let child = sunlight_libc::spawn(
+        b"/bin/sunlightctl",
+        &[b"sunlightctl", b"usb", b"future", b"quarantine"],
+        None,
+    ).map_err(|_| -5)?;
+    if sunlight_libc::waitpid(child) != Ok(0) { return Err(-5); }
+    diagnostic(format_args!("[USB-FAT] fresh grants denied"));
+    let fd = fs::create(b"/tmp/usb-quarantine-check").map_err(|_| -5)?;
+    fs::close(fd).map_err(|_| -5)?;
+    await_file(b"/tmp/usb-quarantine-checked")?;
+    let fd = fs::open(b"/tmp/usb-quarantine-result").map_err(|_| -5)?;
+    let mut data = [0u8; 16];
+    let count = fs::read(fd, &mut data).map_err(|_| -5)?;
+    fs::close(fd).map_err(|_| -5)?;
+    diagnostic(format_args!(
+        "[USB-FAT] quarantine contender result={}",
+        core::str::from_utf8(&data[..count]).unwrap_or("?")
+    ));
+    if &data[..count] != b"PASS" { return Err(-5); }
+    match control(api::UNMOUNT, id, 0) {
+        Ok(_) => return Err(-5),
+        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault unmount denied error={error}")),
+    }
+    match mount(source, b"/mnt") {
+        Ok(()) => return Err(-5),
+        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault mount denied error={error}")),
+    }
+    Ok(())
+}
+
 fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
     use sunlight_libc as fs;
     let preflight = option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1");
@@ -379,8 +432,16 @@ fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
             ));
             if &data[..count] != b"PASS" { return Err(-5); }
         }
-        if matches!(mode, b"usb-write-fat" | b"usb-readback") {
-            usb_new_files(mode == b"usb-write-fat")?;
+        if mode == b"usb-write-fat" {
+            if let Err(error) = usb_new_files(true) {
+                if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1") {
+                    usb_fault_containment(id, source)?;
+                }
+                return Err(error);
+            }
+            verify_seeds()?;
+        } else if mode == b"usb-readback" {
+            usb_new_files(false)?;
             verify_seeds()?;
         }
         control(api::UNMOUNT, id, 0)?;
