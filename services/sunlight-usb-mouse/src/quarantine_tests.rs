@@ -74,6 +74,8 @@ struct Backend {
     rejected: Rc<Cell<bool>>,
     quarantined: Rc<Cell<bool>>,
     notifications: Rc<Cell<usize>>,
+    quarantine_delivered: Rc<Cell<bool>>,
+    quarantine_acknowledged: Rc<Cell<bool>>,
 }
 
 impl Backend {
@@ -86,6 +88,8 @@ impl Backend {
             rejected: Rc::new(Cell::new(false)),
             quarantined: Rc::new(Cell::new(false)),
             notifications: Rc::new(Cell::new(0)),
+            quarantine_delivered: Rc::new(Cell::new(true)),
+            quarantine_acknowledged: Rc::new(Cell::new(true)),
         }
     }
 
@@ -134,7 +138,15 @@ impl BlockDevice for Backend {
 
     fn mutation_uncertain(&mut self) {
         self.notifications.set(self.notifications.get() + 1);
-        self.quarantined.set(true);
+        if self.quarantine_delivered.get() {
+            self.quarantined.set(true);
+        }
+        // Model the native caller's timeout handling. A missing reply does
+        // not update the provider latch or change local FAT containment.
+        if !self.quarantine_acknowledged.get() {
+            std::println!("quarantine IPC timed out (delivered={})",
+                self.quarantine_delivered.get());
+        }
     }
 
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
@@ -295,6 +307,61 @@ fn competing_raw_writer_and_flush_are_rejected_while_quarantined() {
     assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Io));
     assert_eq!(admit_one(REQUEST_WRITE, backend.quarantined.get(), independent),
         Err(sunlight_ipc::usb_storage::DENIED));
+}
+
+#[test]
+fn quarantine_timeout_admission_after_provider_slot_retirement() {
+    use sunlight_ipc::usb_storage::DENIED;
+
+    for delivered in [true, false] {
+        let mut fence = crate::lease::Fence::default();
+        fence.reserve(1, 2).unwrap();
+        let (mut vfs, backend, id) = attach();
+        let handle = vfs.open("/mnt/HELLO.TXT").unwrap();
+        backend.quarantine_delivered.set(delivered);
+        backend.quarantine_acknowledged.set(false);
+        backend.arm(8, 60, BlockError::Uncertain);
+
+        assert_eq!(vfs.mkdir("/mnt/NEW", 0, 0, 0o755), Err(FsError::Io));
+        assert_eq!(backend.notifications.get(), 1);
+        assert_eq!(vfs.quarantined_attachment(), Some(id));
+        let events = backend.events();
+        assert_eq!(events.last(), Some(&Event::Write(ROOT)));
+        assert_eq!(events.len(), 8);
+        assert_eq!(vfs.read(handle, 0, &mut [0; 8]), Err(FsError::BadHandle));
+        assert_eq!(vfs.create_file_exclusive("/mnt/NEW.TXT", 0, 0, 0o644), Err(FsError::Io));
+        vfs.close(handle).unwrap();
+        assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Io));
+        assert_eq!(backend.events(), events);
+
+        let mounted = attachment(false, true, true, false);
+        let quarantined = backend.quarantined.get();
+        assert!(admit_one(REVOKE_GRANT, quarantined, mounted).is_ok());
+        // Model storage_ipc's successful retirement of the VFS slot.
+        let expected = if delivered { Err(DENIED) } else { Ok(()) };
+        for operation in [REQUEST_WRITE, REQUEST_FLUSH, ACQUIRE_EXCLUSIVE] {
+            let admission = admit(operation, false, false, quarantined, core::iter::empty());
+            assert_eq!(admission, expected);
+        }
+        let competing_writer = attachment(true, true, false, false);
+        for operation in [WRITE, FLUSH] {
+            assert_eq!(admit_one(operation, quarantined, competing_writer), expected);
+        }
+        std::println!("post-retirement mutation admission (delivered={delivered}): {expected:?}");
+        assert!(fence.retire(1, 2));
+        let mut dispatches = 0;
+        for caller in [None, Some((1, 2)), Some((3, 2)), Some((4, 5))] {
+            for operation in [REQUEST_WRITE, REQUEST_FLUSH, ACQUIRE_EXCLUSIVE, WRITE, FLUSH] {
+                let result = fence.admit(operation, caller, false, false, quarantined,
+                    caller.map(|_| competing_writer).into_iter())
+                    .inspect(|_| dispatches += 1);
+                std::println!("delivered={delivered} caller={caller:?} op={operation} admission={result:?}");
+                assert_eq!(result, Err(DENIED));
+            }
+        }
+        assert_eq!(dispatches, 0);
+        assert_eq!(fence.reserve(3, 4), Err(DENIED));
+    }
 }
 
 #[test]

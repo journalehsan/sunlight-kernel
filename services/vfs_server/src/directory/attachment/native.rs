@@ -77,7 +77,7 @@ impl BlockDevice for Device {
         }
     }
 
-    fn is_read_only(&self) -> bool { self.usb.is_some() }
+    fn is_read_only(&self) -> bool { self.usb.as_ref().is_some_and(|volume| !volume.writable()) }
 
     fn available(&self) -> bool {
         self.usb.as_ref().is_none_or(|volume| call(0x10f, 0, 0, self.lease.0) == volume.connection)
@@ -99,11 +99,19 @@ impl BlockDevice for Device {
 
     fn write_block(&mut self, lba: u64, bytes: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         if self.is_read_only() { return Err(BlockError::Unsupported); }
+        if let Some(volume) = &mut self.usb {
+            volume.check_committed(self.lease.0).map_err(|_| BlockError::Io)?;
+            return volume.write(lba, bytes).map_err(|_| BlockError::Uncertain);
+        }
         self.sector(0x102, bytes.as_ptr() as u64, lba)
     }
 
     fn flush(&mut self) -> Result<(), BlockError> {
         if self.is_read_only() { return Err(BlockError::Unsupported); }
+        if let Some(volume) = &mut self.usb {
+            volume.check_committed(self.lease.0).map_err(|_| BlockError::Io)?;
+            return volume.flush().map_err(|_| BlockError::Uncertain);
+        }
         self.lease.control(0x103).map_err(|_| BlockError::Io)
     }
 
@@ -680,7 +688,7 @@ impl RetainedStorage {
             }
         }.map_err(|error| storage_errno(error.into()))?;
         let lease = work.device().lease.clone();
-        if let Some(volume) = &work.device().usb {
+        if let Some(volume) = work.device().usb.as_ref().filter(|volume| !volume.writable()) {
             if volume.revoke().is_err() {
                 owner.lock().retry_device_withdrawal(work).map_err(|error| storage_errno(error.into()))?;
                 return Err(16);
@@ -689,6 +697,12 @@ impl RetainedStorage {
         }
         let withdrawal = (|| {
             work.synchronize()?;
+            if let Some(volume) = work.device().usb.as_ref().filter(|volume| volume.writable()) {
+                log_shutdown_progress("synchronized writable USB FAT", lease.0);
+                volume.seal(lease.0).map_err(|_| FsError::Io)?;
+                volume.revoke().map_err(|_| FsError::Io)?;
+                log_shutdown_progress("revoked USB grant", lease.0);
+            }
             if shutdown {
                 log_shutdown_progress("synchronized", lease.0);
             }
@@ -697,6 +711,16 @@ impl RetainedStorage {
             lease.control(0x106)?;
             owner.lock().finish_device_withdrawal(&work)?;
             let released = lease.control(0x107);
+            if released.is_ok() {
+                if let Some(volume) = &work.device().usb {
+                    if volume.complete_withdrawal(lease.0).is_err() {
+                        log_shutdown_progress("USB withdrawal unconfirmed", lease.0);
+                        if volume.writable() { return Err(FsError::Io.into()); }
+                    } else if volume.writable() {
+                        log_shutdown_progress("confirmed writable USB withdrawal", lease.0);
+                    }
+                }
+            }
             #[cfg(feature = "vfs-c2j1a-native-test")]
             if released.is_ok() {
                 assert_eq!(call(0x10d, 0, 0, lease.0), u64::MAX);

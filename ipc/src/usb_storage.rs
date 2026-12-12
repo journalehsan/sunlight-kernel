@@ -81,6 +81,17 @@ pub const CHECK_ATTACHMENT_SCOPE: u64 = 23;
 /// reported an uncertain filesystem mutation. Reads and withdrawal remain
 /// available; the latch is not cleared by lease release or reacquisition.
 pub const QUARANTINE_ATTACHMENT: u64 = 24;
+pub const COMPLETE_READONLY_PREFLIGHT: u64 = 25;
+pub const PREFLIGHT_WITHDRAWAL_STATUS: u64 = 26;
+pub const SEAL_WRITABLE_ATTACHMENT: u64 = 27;
+pub const COMPLETE_WRITABLE_ATTACHMENT: u64 = 28;
+pub const WRITABLE_WITHDRAWAL_STATUS: u64 = 29;
+pub const CLEAR_WRITABLE_ATTACHMENT: u64 = 30;
+pub const WRITABLE_CLEARANCE_STATUS: u64 = 31;
+pub const WRITABLE_FAT_PROFILE: bool = matches!(
+    option_env!("SUNLIGHT_USB_VFS_WRITABLE_FAT"),
+    Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1'
+);
 pub const WRITE_PAYLOAD_BYTES: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

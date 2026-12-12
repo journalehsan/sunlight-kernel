@@ -140,6 +140,14 @@ impl Table {
                 if !write && assertions != 0x7f { return None; }
             }
             let whole_device = !write && assertions == 0x7f;
+            // Keep the independent raw contender on its diagnostic range.
+            let (first, count) = if write && !attachment
+                && sunlight_ipc::usb_storage::WRITABLE_FAT_PROFILE && first == 0 && count == blocks
+            {
+                (2, 4.min(blocks.checked_sub(2)?))
+            } else {
+                (first, count)
+            };
             scope = Scope { rights: INFORMATION | if write { WRITE } else { FLUSH },
                 first: if whole_device { 0 } else { first },
                 blocks: if whole_device { blocks } else if !write { 0 } else { count },

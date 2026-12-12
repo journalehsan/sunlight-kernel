@@ -18,7 +18,10 @@ def digest(path):
 
 def run(iso, fixture, out, removal=False, case=None, replacement=None,
         cpus=1, ovmf=None, ovmf_vars=None, cycles=1, preflight=False,
-        writable=False, contender=False):
+        writable=False, contender=False, fat_mode=None):
+    if fat_mode and (cpus != 1 or ovmf or ovmf_vars or cycles != 1 or case or removal or replacement
+                     or preflight != (fat_mode == "write") or writable != preflight or contender != preflight):
+        raise ValueError("the FAT experiment requires stock SeaBIOS, one CPU and an isolated fixture")
     out.mkdir(parents=True, exist_ok=False)
     serial = out / "serial.log"
     trace = out / "commands.trace"
@@ -44,8 +47,10 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
         import struct
         serial_number = secrets.randbelow(2**64 - 1) + 1
         identity = {"serial": f"{serial_number:016x}"}
+        blocks = fixture.stat().st_size // 512
+        first, count = (0, blocks) if fat_mode == "write" else (2, 4)
         record = [1, 127, secrets.randbelow(2**63 - 1) + 1, 0x20, 3, 0x146f4,
-                  fixture.stat().st_size // 512, 512, 2, 4, 1024, 1, 3, 4, serial_number]
+                  blocks, 512, first, count, 1024, 1, 3, 4, serial_number]
         provision = out / "host-record"
         provision.write_bytes(struct.pack("<15Q", *record))
         command += ["-fw_cfg", f"name=opt/sunlight/block-fixture,file={provision}"]
@@ -106,6 +111,8 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
                 # the legitimate attachment commits, then races them.
                 qmp.type("sunlightctl usb vfs-contender\n")
             mode = f"usb-{case}" if case and not gate else ("usb-remove" if removal else "usb-read")
+            if fat_mode:
+                mode = "usb-write-fat" if fat_mode == "write" else "usb-readback"
             if gate:
                 qmp.type(f"storagectl {mode}")
                 gate.arm.set()
@@ -150,6 +157,11 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
             elif not gate:
                 wait("[USB-FAT] unmounted")
             wait(f"[TTY]  exit: storagectl {mode} -> {1 if gate else 0}")
+            if fat_mode == "write":
+                wait("[VFS-SHUTDOWN] confirmed writable USB withdrawal")
+            if fat_mode:
+                for name in ("HELLO.TXT", "STRIDE.BIN"):
+                    wait(f"[USB-FAT] reopened and verified /mnt/{name}")
             qmp.type("shutdown")
             try:
                 qmp.key_edge("ret", True)
@@ -175,9 +187,13 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
             (out / "hashes.json").write_text(json.dumps(dict(
                 before=before, after=after, iso=digest(iso),
                 replacement_before=replacement_before, replacement_after=replacement_after)))
-            assert before == after
+            if fat_mode != "write":
+                assert before == after
             if replacement:
                 assert replacement_before == replacement_after
+    if fat_mode == "write":
+        assert before != after
+        return
     for line in trace.read_text().splitlines():
         if "scsi_disk_new_request" not in line:
             continue
@@ -234,6 +250,7 @@ if __name__ == "__main__":
     for arg in ("iso", "fixture", "out"):
         parser.add_argument(arg, type=Path)
     parser.add_argument("--removal", action="store_true")
+    parser.add_argument("--fat-mode", choices=("write", "readback"))
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--writable", action="store_true",
                         help="attach the disposable fixture without host write protection")
