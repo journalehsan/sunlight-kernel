@@ -235,6 +235,23 @@ impl<D: BlockDevice> Vfs<D> {
             .ok_or(FsError::NotFound)
     }
 
+    /// Attachment whose writable FAT backend has entered containment. The
+    /// mount remains installed for verification; its lease cannot be released
+    /// or reacquired through the ordinary withdrawal path.
+    pub fn quarantined_attachment(&self) -> Option<u64> {
+        self.mounts.iter().flatten().find_map(|mount| {
+            let FsNode::Fat(backend) = &mount.fs else { return None };
+            (backend.fat.media_uncertain() && !backend.fat.device().is_read_only())
+                .then(|| u64::from(mount.tag) + 1)
+        })
+    }
+
+    /// True while any retained writable FAT mount is uncertain. New FAT
+    /// publication in this namespace is refused under this state.
+    pub fn fat_quarantine_active(&self) -> bool {
+        self.quarantined_attachment().is_some()
+    }
+
     pub fn prepare_device_withdrawal(&mut self, id: u64) -> Result<DeviceWithdrawal<D>, FsError> {
         self.prepare_device_retirement(id, false)
     }

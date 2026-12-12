@@ -11,6 +11,7 @@ use sunlight_ipc::{
 
 const CLIENTS: usize = 4;
 const RESULT_MS: u64 = 10_000;
+const PREFLIGHT: bool = matches!(option_env!("SUNLIGHT_USB_VFS_PREFLIGHT"), Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1');
 pub(crate) static ACTION_EDGE: core::sync::atomic::AtomicBool =
     core::sync::atomic::AtomicBool::new(false);
 
@@ -90,6 +91,7 @@ struct Slot {
 
 pub struct Server {
     mutation_closed: bool,
+    quarantined: bool,
     published: Option<(u64, u64)>,
     endpoint: EndpointId,
     slots: [Option<Slot>; CLIENTS],
@@ -104,6 +106,7 @@ impl Server {
     fn compatible(&self, op: u64, owner: Client, device: StorageDevice) -> Result<(), u64> {
         use sunlight_usb_mouse::lease::{admit, Attachment};
         admit(op, self.active.is_some(), self.mutation_closed,
+            self.quarantined,
             self.slots.iter().flatten().filter(|s| s.grant.device == device).map(|s| Attachment {
                 own: s.owner == owner, exclusive: s.exclusive.is_some(),
                 filesystem: s.grant.vfs_read, outstanding: s.request.is_some(),
@@ -120,6 +123,7 @@ impl Server {
         crate::debug_log("[USB-BLK] runtime endpoint ready\n");
         Some(Self {
             mutation_closed: false,
+            quarantined: false,
             published: None,
             endpoint,
             slots: [const { None }; CLIENTS],
@@ -134,7 +138,8 @@ impl Server {
     pub fn idle_wait(&mut self) {
         if auth::VFS_READ_PROFILE {
             let device = usb_mouse::storage_device(3).filter(|dev| dev.block_size == 512
-                && dev.write_protected == Some(true));
+                && (dev.write_protected == Some(true)
+                    || (PREFLIGHT && dev.write_protected == Some(false))));
             if let Some((generation, id)) = self.published {
                 if device.is_none_or(|dev| dev.generation != generation)
                     && inventory_change(generation, 0) == Some(id)
@@ -222,7 +227,7 @@ impl Server {
         };
         let expected = match msg.label {
             ACQUIRE_EXCLUSIVE | RELEASE_EXCLUSIVE | LIST | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ | INFO | STATUS | CANCEL | RELEASE | CAPABILITIES | FLUSH | REVOKE_GRANT => 1,
-            CHUNK | BIND_VFS_ATTACHMENT => 2,
+            CHUNK | BIND_VFS_ATTACHMENT | QUARANTINE_ATTACHMENT => 2,
             READ | WRITE => 3,
             CHECK_ATTACHMENT_SCOPE => 4,
             #[cfg(feature = "usb_write_test")]
@@ -250,9 +255,16 @@ impl Server {
             else {
                 return IpcMsg::with_label(OFFLINE);
             };
+            // The read-only VFS profile normally requires a write-protected
+            // medium. The preflight qualification profile may instead attach a
+            // writable disposable fixture; the registered VFS still mounts it
+            // read-only and any independent writable grant is checked against
+            // the committed attachment lease.
+            let vfs_readable = device.write_protected == Some(true)
+                || (option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1")
+                    && device.write_protected == Some(false));
             if msg.label == REQUEST_VFS_READ && (!auth::VFS_READ_PROFILE
-                || device.port != 3 || device.block_size != 512
-                || device.write_protected != Some(true))
+                || device.port != 3 || device.block_size != 512 || !vfs_readable)
             {
                 return IpcMsg::with_label(DENIED);
             }
@@ -317,6 +329,7 @@ impl Server {
             let grant = current.grant;
             if !grant.vfs_read || current.exclusive != Some(second) || first == grant.generation
                 || !matches!(third, auth::WRITE | auth::FLUSH) || self.mutation_closed
+                || self.quarantined
                 || usb_mouse::storage_device(usize::from(device.port)) != Some(device)
                 || auth::issuer(grant.endpoint) != Some(grant.issuer) {
                 return IpcMsg::with_label(DENIED);
@@ -338,6 +351,7 @@ impl Server {
         if msg.label == BIND_VFS_ATTACHMENT {
             let grant = current.grant;
             if !grant.vfs_read || first != grant.id || second == 0 || current.exclusive.is_some()
+                || self.quarantined
                 || usb_mouse::storage_device(usize::from(device.port)) != Some(device)
                 || auth::issuer(grant.endpoint) != Some(grant.issuer) {
                 return IpcMsg::with_label(DENIED);
@@ -370,6 +384,21 @@ impl Server {
                 }
                 return IpcMsg::with_label(OK).word(0, ids[0]).word(1, ids[1]);
             }
+            return IpcMsg::with_label(OK);
+        }
+        if msg.label == QUARANTINE_ATTACHMENT {
+            let grant = current.grant;
+            if !grant.vfs_read || first != grant.id || second == 0
+                || current.exclusive != Some(second)
+                || auth::issuer(grant.endpoint) != Some(grant.issuer)
+            {
+                return IpcMsg::with_label(DENIED);
+            }
+            self.quarantined = true;
+            usb_mouse::storage_evidence(format_args!(
+                "[USB-ATTACH] quarantined lease={second} grant={first} client={:?} connection={}",
+                owner.process_identity(), device.generation
+            ));
             return IpcMsg::with_label(OK);
         }
         if let Err(status) = self.compatible(msg.label, owner, device) {

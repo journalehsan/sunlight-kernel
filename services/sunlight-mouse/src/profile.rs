@@ -54,7 +54,7 @@ impl PointerProfile {
             },
             // QEMU/KVM PS/2: emulated PS/2 feels sluggish — boost base + fast gain.
             PointerProfile::QemuPs2 => PointerTuning {
-                invert_y: false,
+                invert_y: true,
                 base_sensitivity_fp: FP_ONE * 3 / 2, // 1.5×
                 precise_max_magnitude: 2,
                 low_speed_scale_fp: FP_ONE, // 1.0× — keep slow zone unscaled
@@ -130,8 +130,7 @@ impl PointerProfile {
 
 #[allow(dead_code)]
 pub struct PointerTuning {
-    /// Real PS/2 devices report positive Y upward. QEMU's relative PS/2
-    /// backend already reports screen-oriented positive Y downward.
+    /// Convert positive-up PS/2 packet Y to positive-down screen Y.
     pub invert_y: bool,
     /// Base sensitivity (Q16.16; FP_ONE = 1.0).
     pub base_sensitivity_fp: i32,

@@ -77,6 +77,10 @@ pub const ACQUIRE_EXCLUSIVE: u64 = 20;
 pub const RELEASE_EXCLUSIVE: u64 = 21;
 pub const BIND_VFS_ATTACHMENT: u64 = 22;
 pub const CHECK_ATTACHMENT_SCOPE: u64 = 23;
+/// Close writable admission for the provider after the bound VFS attachment
+/// reported an uncertain filesystem mutation. Reads and withdrawal remain
+/// available; the latch is not cleared by lease release or reacquisition.
+pub const QUARANTINE_ATTACHMENT: u64 = 24;
 pub const WRITE_PAYLOAD_BYTES: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

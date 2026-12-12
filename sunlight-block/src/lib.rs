@@ -42,6 +42,12 @@ pub trait BlockDevice {
     fn write_rejected(&self, _error: BlockError) -> bool { false }
     /// A standalone sync may retry a barrier only if no sector write failed.
     fn barrier_only_failure(&self) -> bool { false }
+    /// Called by the filesystem I/O gate after the first ambiguous mutation
+    /// failure is latched and before the failing call returns. Providers use
+    /// it to close device-level admission (for example, quarantine a USB
+    /// attachment) so no other caller can submit a mutation through the
+    /// uncertain medium. Definite pre-submission rejections do not call it.
+    fn mutation_uncertain(&mut self) {}
     /// Query qualified geometry. Unmigrated wrappers refuse admission.
     fn geometry(&self) -> Result<contract::Geometry, BlockError> {
         Err(BlockError::Unsupported)
@@ -58,6 +64,7 @@ pub trait BlockDevice {
 impl<D: BlockDevice + ?Sized> BlockDevice for &mut D {
     fn barrier_only_failure(&self) -> bool { (**self).barrier_only_failure() }
     fn write_rejected(&self, error: BlockError) -> bool { (**self).write_rejected(error) }
+    fn mutation_uncertain(&mut self) { (**self).mutation_uncertain() }
     fn is_read_only(&self) -> bool { (**self).is_read_only() }
     fn available(&self) -> bool { (**self).available() }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
@@ -171,6 +178,7 @@ impl<D: BlockDevice, const N: usize> BlockDevice for CachedBlockDevice<D, N> {
     fn barrier_only_failure(&self) -> bool {
         self.slots.iter().all(|slot| !slot.dirty) && self.inner.barrier_only_failure()
     }
+    fn mutation_uncertain(&mut self) { self.inner.mutation_uncertain() }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         if lba >= self.inner.block_count() {
             return Err(BlockError::OutOfRange);

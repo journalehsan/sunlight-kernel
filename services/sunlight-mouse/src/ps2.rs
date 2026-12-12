@@ -30,8 +30,9 @@ mod tests {
     }
 
     #[test]
-    fn screen_oriented_qemu_profile_does_not_double_invert_y() {
-        assert_eq!(decode_relative_axes(0x08, 0, 1, false).1, 1);
-        assert_eq!(decode_relative_axes(0x28, 0, 0xff, false).1, -1);
+    fn qemu_ps2_packets_use_positive_up_y() {
+        let invert_y = super::super::profile::PointerProfile::QemuPs2.tuning().invert_y;
+        assert_eq!(decode_relative_axes(0x18, 0xfc, 6, invert_y), (-4, -6));
+        assert_eq!(decode_relative_axes(0x28, 4, 0xfa, invert_y), (4, 6));
     }
 }

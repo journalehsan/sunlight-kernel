@@ -17,7 +17,8 @@ def digest(path):
 
 
 def run(iso, fixture, out, removal=False, case=None, replacement=None,
-        cpus=1, ovmf=None, ovmf_vars=None, cycles=1, preflight=False):
+        cpus=1, ovmf=None, ovmf_vars=None, cycles=1, preflight=False,
+        writable=False, contender=False):
     out.mkdir(parents=True, exist_ok=False)
     serial = out / "serial.log"
     trace = out / "commands.trace"
@@ -32,11 +33,11 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
                "-device", "qemu-xhci,id=usb,addr=04.0,p2=3,p3=0",
                "-device", "usb-mouse,id=pointer,bus=usb.0,port=1",
                "-device", "usb-kbd,id=keyboard,bus=usb.0,port=2",
-               "-blockdev", f"driver=file,node-name=rawfile,filename={fixture},read-only=on",
-               "-blockdev", "driver=raw,node-name=fixture,file=rawfile,read-only=on",
+               "-blockdev", f"driver=file,node-name=rawfile,filename={fixture}" + ("" if writable else ",read-only=on"),
+               "-blockdev", "driver=raw,node-name=fixture,file=rawfile" + ("" if writable else ",read-only=on"),
                "-trace", f"enable=scsi_disk_new_request,file={trace}"]
     if replacement:
-        command += ["-blockdev", f"driver=file,node-name=second,filename={replacement},read-only=on"]
+        command += ["-blockdev", f"driver=file,node-name=second,filename={replacement}" + ("" if writable else ",read-only=on")]
     identity = {}
     if preflight:
         import secrets
@@ -100,6 +101,10 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
             if "[TTY-IPC] shell cap lookup succeeded" not in ready:
                 qmp.key("shift")
             wait("[TTY-IPC] shell cap lookup succeeded")
+            if contender:
+                # Detached independent native client; it holds raw grants until
+                # the legitimate attachment commits, then races them.
+                qmp.type("sunlightctl usb vfs-contender\n")
             mode = f"usb-{case}" if case and not gate else ("usb-remove" if removal else "usb-read")
             if gate:
                 qmp.type(f"storagectl {mode}")
@@ -112,6 +117,8 @@ def run(iso, fixture, out, removal=False, case=None, replacement=None,
                 wait("[USB-VFS] withdrawn mount=")
             elif cycles == 1:
                 qmp.type(f"storagectl {mode}\n")
+                if contender:
+                    wait("[USB-CONTENDER] result=PASS")
             else:
                 with (out / "cycles.jsonl").open("w", buffering=1) as ledger:
                     for cycle in range(1, cycles + 1):
@@ -228,6 +235,10 @@ if __name__ == "__main__":
         parser.add_argument(arg, type=Path)
     parser.add_argument("--removal", action="store_true")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--writable", action="store_true",
+                        help="attach the disposable fixture without host write protection")
+    parser.add_argument("--contender", action="store_true",
+                        help="run the detached independent native writer after login")
     parser.add_argument("--case", choices=("closed", "held", "replace", "flight"))
     parser.add_argument("--replacement", type=Path)
     parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)

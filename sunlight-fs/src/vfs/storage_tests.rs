@@ -8,9 +8,11 @@ use sunlight_fat::testimg::FatImageBuilder;
 struct Disk {
     bytes: Rc<RefCell<Vec<u8>>>,
     fail_sync: Rc<Cell<bool>>,
+    quarantine: Rc<Cell<bool>>,
 }
 impl BlockDevice for Disk {
     fn barrier_only_failure(&self) -> bool { true }
+    fn mutation_uncertain(&mut self) { self.quarantine.set(true); }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         let offset = usize::try_from(lba)
             .ok()
@@ -58,6 +60,7 @@ fn fixture_with_root(root: &'static [crate::RamEntry]) -> (Vfs<Cache>, Disk) {
     let disk = Disk {
         bytes: Rc::new(RefCell::new(image.build())),
         fail_sync: Rc::new(Cell::new(false)),
+        quarantine: Rc::new(Cell::new(false)),
     };
     let mut vfs = Vfs::new();
     vfs.mount_ramfs("/", RamFs::new(root)).unwrap();
@@ -237,6 +240,35 @@ fn attached_fat_uncertain_rename_cannot_authorize_io() {
     let mut inspection = Fat32::mount(sunlight_block::MemDisk::new(&mut image)).unwrap();
     assert!(inspection.stat_path(b"/MOVED.TXT").is_some());
     assert!(inspection.stat_path(b"/HELLO.TXT").is_some());
+}
+
+#[test]
+fn uncertain_attachment_latches_quarantine_and_blocks_readmission() {
+    let (mut vfs, disk) = fixture();
+    let backend = || FatFs::new_attachment(Fat32::mount(Cache::new(disk.clone())).unwrap());
+    let id = vfs.publish_retained_device("/mnt", 42, false, backend).unwrap();
+    let handle = vfs.open("/mnt/HELLO.TXT").unwrap();
+    assert_eq!(vfs.quarantined_attachment(), None);
+    assert!(!vfs.fat_quarantine_active());
+    disk.fail_sync.set(true);
+    assert_eq!(vfs.rename("/mnt/HELLO.TXT", "/mnt/MOVED.TXT"), Err(FsError::Io));
+    assert!(disk.quarantine.get(), "provider hook not invoked");
+    assert_eq!(vfs.quarantined_attachment(), Some(id));
+    assert!(vfs.fat_quarantine_active());
+    // Reads and writes through the retained mount follow the containment
+    // contract instead of reaching the backend again.
+    assert_eq!(vfs.read(handle, 0, &mut [0; 8]), Err(FsError::BadHandle));
+    assert_eq!(vfs.create_file_exclusive("/mnt/NEW.TXT", 0, 0, 0o644), Err(FsError::Io));
+    // Safe description closure still succeeds; withdrawal and lease release
+    // cannot move the uncertain writable attachment into a clean settlement.
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Busy));
+    vfs.close(handle).unwrap();
+    assert_eq!(vfs.prepare_device_withdrawal(id).err(), Some(FsError::Io));
+    // A fresh attachment, including a replacement source, cannot bypass the
+    // live namespace quarantine.
+    assert_eq!(vfs.publish_retained_device("/other", 43, false, backend), Err(FsError::Io));
+    assert_eq!(vfs.publish_retained_device("/mnt", 44, false, backend), Err(FsError::Io));
+    assert_eq!(vfs.next_shutdown_attachment(), Some(id));
 }
 
 #[test]

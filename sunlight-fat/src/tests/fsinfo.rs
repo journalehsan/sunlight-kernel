@@ -48,6 +48,7 @@ struct Disk {
     error: BlockError,
     rollback_fault: bool,
     events: Vec<Event>,
+    notifications: usize,
 }
 
 impl Disk {
@@ -61,6 +62,7 @@ impl Disk {
             error: BlockError::Io,
             rollback_fault: false,
             events: Vec::new(),
+            notifications: 0,
         }
     }
 
@@ -77,6 +79,7 @@ impl Disk {
 
 impl BlockDevice for Disk {
     fn write_rejected(&self, error: BlockError) -> bool { self.applied == 0 && error == BlockError::Io }
+    fn mutation_uncertain(&mut self) { self.notifications += 1; }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         MemDisk::new(&mut self.bytes).read_block(lba, buf)
     }
@@ -341,4 +344,67 @@ fn deallocation_as_first_mutation_invalidates_a_populated_summary() {
         fs.sync().unwrap();
         assert_unknown(&disk.durable);
     }
+}
+
+#[test]
+fn uncertain_mutation_notifies_provider_exactly_once_before_return() {
+    let mut disk = Disk::new(false);
+    disk.applied = 28;
+    disk.fault = Some(Event::Write(ROOT));
+    disk.error = BlockError::Uncertain;
+    let mut fs = Fat32::mount(&mut disk).unwrap();
+    assert_eq!(fs.mkdir_path(b"/DIR"), Err(FatError::Io));
+    assert_eq!(fs.device().notifications, 1);
+    let events = fs.device().events.clone();
+    // The local gate already fences every later operation; no duplicate
+    // provider notification and no backend event may follow.
+    assert!(fs.mkdir_path(b"/SECOND").is_err());
+    assert!(fs.stat_path(b"/DIR").is_none());
+    assert!(fs.sync().is_err());
+    assert_eq!(fs.device().notifications, 1);
+    assert_eq!(fs.device().events, events);
+    assert_eq!(events.last(), Some(&Event::Write(ROOT)));
+}
+
+#[test]
+fn definite_pre_submission_rejection_does_not_notify_provider() {
+    let mut disk = Disk::new(false);
+    disk.applied = 0;
+    // The first FSInfo write is rejected before any medium change.
+    disk.fault = Some(Event::Write(1));
+    disk.error = BlockError::Io;
+    let mut fs = Fat32::mount(&mut disk).unwrap();
+    assert_eq!(fs.mkdir_path(b"/DIR"), Err(FatError::Io));
+    assert_eq!(fs.device().notifications, 0);
+    assert_eq!(fs.device().events.last(), Some(&Event::Write(1)));
+}
+
+#[test]
+fn barrier_failure_notifies_provider_once_and_blocks_replay() {
+    let mut disk = Disk::new(false);
+    {
+        let mut fs = Fat32::mount(&mut disk).unwrap();
+        fs.create_file_path(b"/DATA").unwrap();
+        fs.sync().unwrap();
+    }
+    disk.events.clear();
+    disk.fault = Some(Event::Flush);
+    let mut fs = Fat32::mount(&mut disk).unwrap();
+    assert!(fs.sync().is_err());
+    assert_eq!(fs.device().notifications, 1);
+    let events = fs.device().events.clone();
+    assert!(fs.sync().is_err());
+    assert_eq!(fs.device().notifications, 1);
+    assert_eq!(fs.device().events, events);
+    assert_eq!(events, [Event::Flush]);
+}
+
+#[test]
+fn ordinary_mutation_never_notifies_provider() {
+    let mut disk = Disk::new(false);
+    let mut fs = Fat32::mount(&mut disk).unwrap();
+    fs.mkdir_path(b"/DIR").unwrap();
+    fs.create_file_path(b"/DIR/DATA").unwrap();
+    fs.sync().unwrap();
+    assert_eq!(fs.device().notifications, 0);
 }

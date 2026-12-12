@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-usb-mouse"
-version = "0.2.10151-alpha.2"
+version = "0.3.10384-alpha.3"
+
 
 
 
@@ -311,6 +312,10 @@ usb_write_test = ["sunlight-block/usb_write_test"]
 [dependencies]
 sunlight-block = { path = "../../sunlight-block" }
 sunlight-ipc = { path = "../../ipc" }
+
+[dev-dependencies]
+sunlight-fat = { path = "../../sunlight-fat", features = ["testutil"] }
+sunlight-fs = { path = "../../sunlight-fs" }
 
 [[bin]]
 name = "sunlight-usb-mouse"

@@ -59,6 +59,14 @@ impl Volume {
         Ok(())
     }
 
+    /// Close writable admission at the provider after the bound FAT backend
+    /// entered containment. Synchronous: the provider latches the quarantine
+    /// before this call returns, so no later mutation can pass admission.
+    pub fn quarantine(&mut self, lease: u64) -> Result<(), u64> {
+        send(self.endpoint, IpcMsg::with_label(QUARANTINE_ATTACHMENT)
+            .word(0, self.grant).word(1, lease)).map(|_| ())
+    }
+
     pub fn revoke(&self) -> Result<(), u64> {
         if self.revoked.load(core::sync::atomic::Ordering::Relaxed) { return Ok(()); }
         send(self.endpoint, IpcMsg::with_label(REVOKE_GRANT).word(0, self.grant))?;

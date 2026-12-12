@@ -166,7 +166,8 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
         .filter(|&token| endpoint_is_owner(token))
         .ok_or("authenticated USB storage endpoint unavailable")?;
     #[cfg(feature = "usb_write_test")]
-    if let [mode @ ("reconnect" | "reconnect-flush" | "reconnect-watch" | "lease-contender")] = args {
+    if let [mode @ ("reconnect" | "reconnect-flush" | "reconnect-watch" | "lease-contender"
+        | "vfs-contender" | "vfs-contender-wait")] = args {
         use core::fmt::Write;
         let issue = |label| checked(call(endpoint, IpcMsg::with_label(label).word(0, 3))?);
         let identity = |grant| checked(call(endpoint, IpcMsg::with_label(CAPABILITIES).word(0, grant))?);
@@ -186,6 +187,38 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
         let stale_flush = b"/tmp/usb-old-flush";
         let written = b"/tmp/usb-new-write";
         let lease_call = |op, id| call(endpoint, IpcMsg::with_label(op).word(0, id));
+        if *mode == "vfs-contender" {
+            // Detach the contender so the shell can start the legitimate
+            // attachment while the grants remain in flight.
+            spawn(b"vfs-contender-wait")?;
+            return Ok(());
+        }
+        if *mode == "vfs-contender-wait" {
+            // Obtain independent raw grants before the VFS commits its
+            // attachment-bound exclusive lease.
+            let write = issue(REQUEST_WRITE)?.words[0];
+            let flush = issue(REQUEST_FLUSH)?.words[0];
+            signal(b"/tmp/usb-contender-ready")?;
+            await_signal(b"/tmp/usb-vfs-bound")?;
+            let rejected = lease_call(ACQUIRE_EXCLUSIVE, write)?.label == BUSY
+                && call(endpoint, IpcMsg::with_label(WRITE).word(0, write).word(1, 2).word(2, 1))?.label == DENIED
+                && call(endpoint, IpcMsg::with_label(FLUSH).word(0, flush))?.label == DENIED;
+            let result = |value: &[u8]| -> Result<(), &'static str> {
+                let fd = sunlight_libc::open_with_flags_mode(
+                    b"/tmp/usb-contender-result",
+                    sunlight_libc::O_WRONLY | sunlight_libc::O_CREAT | sunlight_libc::O_TRUNC,
+                    0o644,
+                ).map_err(|_| "contender result open")?;
+                sunlight_libc::write(fd, value).map_err(|_| "contender result write")?;
+                sunlight_libc::close(fd).map_err(|_| "contender result close")?;
+                Ok(())
+            };
+            result(if rejected { b"PASS" } else { b"FAIL" })?;
+            report(format_args!("VFS contender rejected write={write} flush={flush}"));
+            signal(b"/tmp/usb-contender-checked")?;
+            if !rejected { return Err("VFS exclusive attachment admitted competing mutation"); }
+            return Ok(());
+        }
         if *mode == "lease-contender" {
             let grant = issue(REQUEST_WRITE)?.words[0];
             signal(b"/tmp/lease-granted")?;

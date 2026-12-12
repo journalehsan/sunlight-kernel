@@ -53,21 +53,50 @@ impl<D: BlockDevice> MountIo<D> {
         self.failure.map_or(Ok(()), Err)
     }
 
+    /// Latch the first ambiguous outcome. A mutation-related latch notifies the
+    /// provider before the failing call returns; read-only latches stay local
+    /// because no medium mutation was submitted.
+    fn latch(&mut self, error: BlockError, notify: bool) {
+        if self.failure.is_none() {
+            self.failure = Some(error);
+            if notify {
+                self.inner.mutation_uncertain();
+            }
+        }
+    }
+
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         self.admit()?;
-        self.inner.read_block(lba, buf).inspect_err(|error| self.failure = Some(*error))
+        // A cache miss can evict a dirty slot, so a read failure is retained
+        // locally; it does not itself prove a medium mutation was submitted.
+        self.inner.read_block(lba, buf).inspect_err(|error| self.latch(*error, false))
     }
 
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         self.admit()?;
-        self.inner.write_block(lba, buf).inspect(|_| self.modified = true).inspect_err(|error| {
-            if !self.inner.write_rejected(*error) { self.failure = Some(*error); }
-        })
+        match self.inner.write_block(lba, buf) {
+            Ok(()) => {
+                self.modified = true;
+                Ok(())
+            }
+            Err(error) => {
+                if !self.inner.write_rejected(error) {
+                    self.latch(error, true);
+                }
+                Err(error)
+            }
+        }
     }
 
     fn flush(&mut self) -> Result<(), BlockError> {
         self.admit()?;
-        self.inner.flush().inspect_err(|error| self.failure = Some(*error))
+        match self.inner.flush() {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.latch(error, true);
+                Err(error)
+            }
+        }
     }
 }
 
@@ -563,9 +592,15 @@ impl<D: BlockDevice> Fat32<D> {
     /// Preserve the device's barrier error for lifecycle operations.
     pub fn sync(&mut self) -> Result<(), sunlight_block::BlockError> {
         self.dev.admit()?;
-        self.dev.inner.flush().inspect_err(|error| {
-            if !self.dev.inner.barrier_only_failure() { self.dev.failure = Some(*error); }
-        })
+        match self.dev.inner.flush() {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                if !self.dev.inner.barrier_only_failure() {
+                    self.dev.latch(error, true);
+                }
+                Err(error)
+            }
+        }
     }
 }
 

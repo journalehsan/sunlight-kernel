@@ -201,6 +201,22 @@ fn apply_fstab() -> Result<(), i64> {
 
 fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
     use sunlight_libc as fs;
+    let preflight = option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1");
+    let contender = preflight
+        && matches!(option_env!("SUNLIGHT_USB_VFS_CONTENDER"), Some("1"));
+    let await_signal = |path: &[u8]| {
+        let deadline = sunlight_ipc::monotonic_millis() + 30000;
+        while fs::open(path).is_err() {
+            if sunlight_ipc::monotonic_millis() >= deadline { return Err(-5); }
+            sunlight_ipc::process_yield();
+        }
+        Ok(())
+    };
+    if contender {
+        // Hold the commit until an independent client has obtained its raw
+        // grants, so the contender races a live attachment rather than a gap.
+        await_signal(b"/tmp/usb-contender-ready")?;
+    }
     let mut row = [0; api::INVENTORY_RECORD_SIZE];
     let mut source = None;
     for index in 0..api::MAX_DEVICES {
@@ -212,6 +228,11 @@ fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
     let source = source.ok_or(-2)?;
     diagnostic(format_args!("[USB-FAT] mounting source={source}"));
     mount(source, b"/mnt")?;
+    if preflight {
+        // The attachment is now committed; release the independent contender.
+        let fd = fs::create(b"/tmp/usb-vfs-bound").map_err(|_| -5)?;
+        fs::close(fd).map_err(|_| -5)?;
+    }
     let mut mounts = [0; api::MOUNT_RECORD_SIZE];
     let mut id = None;
     for index in 0.. {
@@ -296,6 +317,18 @@ fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
     } else {
         let error = fs::mkdir(b"/mnt/NEW", 0o755).expect_err("read-only mount admitted mutation");
         diagnostic(format_args!("[USB-FAT] mutation rejected {error:?}"));
+        if contender {
+            // Keep the mount live until the contender finished its attempts.
+            await_signal(b"/tmp/usb-contender-checked")?;
+            let fd = fs::open(b"/tmp/usb-contender-result").map_err(|_| -5)?;
+            let mut data = [0u8; 16];
+            let count = fs::read(fd, &mut data).map_err(|_| -5)?;
+            fs::close(fd).map_err(|_| -5)?;
+            diagnostic(format_args!(
+                "[USB-CONTENDER] result={}",
+                core::str::from_utf8(&data[..count]).unwrap_or("?")
+            ));
+        }
         control(api::UNMOUNT, id, 0)?;
         if fs::open(b"/mnt/README.TXT").is_ok() { return Err(-5); }
         diagnostic(format_args!("[USB-FAT] unmounted mount={id}"));

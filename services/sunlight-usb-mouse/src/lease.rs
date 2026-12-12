@@ -1,5 +1,8 @@
-use sunlight_ipc::usb_storage::{ACQUIRE_EXCLUSIVE, BUSY, DENIED, FLUSH, REQUEST_VFS_READ, WRITE};
+use sunlight_ipc::usb_storage::{
+    ACQUIRE_EXCLUSIVE, BUSY, DENIED, FLUSH, REQUEST_FLUSH, REQUEST_VFS_READ, REQUEST_WRITE, WRITE,
+};
 
+#[derive(Clone, Copy)]
 pub struct Attachment {
     pub own: bool,
     pub exclusive: bool,
@@ -11,8 +14,17 @@ pub fn admit(
     operation: u64,
     active: bool,
     closed: bool,
+    quarantined: bool,
     attachments: impl Iterator<Item = Attachment>,
 ) -> Result<(), u64> {
+    if quarantined
+        && matches!(
+            operation,
+            WRITE | FLUSH | ACQUIRE_EXCLUSIVE | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ
+        )
+    {
+        return Err(DENIED);
+    }
     if closed && matches!(operation, WRITE | FLUSH | ACQUIRE_EXCLUSIVE) {
         return Err(DENIED);
     }
@@ -44,6 +56,7 @@ mod tests {
                 op,
                 active,
                 closed,
+                false,
                 core::iter::once(Attachment {
                     own,
                     exclusive,
@@ -105,5 +118,40 @@ mod tests {
             check(REQUEST_VFS_READ, false, false, false, false, true, false),
             Ok(())
         );
+    }
+
+    #[test]
+    fn quarantine_blocks_writable_admission_but_not_reads_or_withdrawal() {
+        let check = |op| {
+            admit(
+                op,
+                false,
+                false,
+                true,
+                core::iter::once(Attachment {
+                    own: true,
+                    exclusive: true,
+                    filesystem: true,
+                    outstanding: false,
+                }),
+            )
+        };
+        for op in [WRITE, FLUSH, ACQUIRE_EXCLUSIVE, REQUEST_WRITE, REQUEST_FLUSH, REQUEST_VFS_READ] {
+            assert_eq!(check(op), Err(DENIED), "operation {op}");
+        }
+        for op in [
+            sunlight_ipc::usb_storage::READ,
+            sunlight_ipc::usb_storage::LIST,
+            sunlight_ipc::usb_storage::INFO,
+            sunlight_ipc::usb_storage::CAPABILITIES,
+            sunlight_ipc::usb_storage::STATUS,
+            sunlight_ipc::usb_storage::CHUNK,
+            sunlight_ipc::usb_storage::CANCEL,
+            sunlight_ipc::usb_storage::RELEASE,
+            sunlight_ipc::usb_storage::RELEASE_EXCLUSIVE,
+            sunlight_ipc::usb_storage::REVOKE_GRANT,
+        ] {
+            assert_eq!(check(op), Ok(()), "operation {op}");
+        }
     }
 }

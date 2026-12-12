@@ -65,6 +65,18 @@ impl BlockDevice for Device {
         matches!(error, BlockError::OutOfRange | BlockError::Unsupported)
     }
 
+    fn mutation_uncertain(&mut self) {
+        let Some(volume) = self.usb.as_mut() else { return };
+        match volume.quarantine(self.lease.0) {
+            Ok(()) => sunlight_ipc::debug_log(
+                "[USB-FAT] provider quarantine latched for uncertain mutation",
+            ),
+            Err(error) => sunlight_ipc::debug_log(&alloc::format!(
+                "[USB-FAT] provider quarantine failed status={error}"
+            )),
+        }
+    }
+
     fn is_read_only(&self) -> bool { self.usb.is_some() }
 
     fn available(&self) -> bool {

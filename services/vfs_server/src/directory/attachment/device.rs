@@ -51,6 +51,7 @@ impl BlockDevice for AttachmentDevice {
     fn write_rejected(&self, error: BlockError) -> bool {
         matches!(error, BlockError::OutOfRange | BlockError::Unavailable)
     }
+    fn mutation_uncertain(&mut self) { self.0.fence(); }
     fn read_block(&mut self, lba: u64, bytes: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
         let binding = &self.0;
         let operation = binding

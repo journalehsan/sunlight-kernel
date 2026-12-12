@@ -399,7 +399,7 @@ impl<D: BlockDevice> Fat32<D> {
         self.dev.modified = false;
         let result = operation(self);
         if result.is_err() && self.dev.modified {
-            self.dev.failure.get_or_insert(sunlight_block::BlockError::Uncertain);
+            self.dev.latch(sunlight_block::BlockError::Uncertain, true);
         }
         result
     }
@@ -452,7 +452,7 @@ impl<D: BlockDevice> Fat32<D> {
             Err(error) => {
                 if !self.media_uncertain() && !self.dev.modified {
                     if let Err(rollback) = self.free_chain(cluster) {
-                        self.dev.failure.get_or_insert(sunlight_block::BlockError::Uncertain);
+                        self.dev.latch(sunlight_block::BlockError::Uncertain, true);
                         return Err(rollback);
                     }
                     self.dev.modified = false;
