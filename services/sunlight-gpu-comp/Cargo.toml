@@ -1,0 +1,22 @@
+[package]
+name = "sunlight-gpu-comp"
+version = "0.3.10566-alpha.3"
+
+edition = "2021"
+
+[dependencies]
+sunlight-ipc = { path = "../../ipc" }
+
+[[bin]]
+name = "sunlight-gpu-comp"
+path = "src/main.rs"
+test = false
+
+[features]
+gpu-comp-test = []
+
+[[bin]]
+name = "comp-peer"
+path = "src/peer.rs"
+required-features = ["gpu-comp-test"]
+test = false

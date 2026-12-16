@@ -929,6 +929,24 @@ WantedBy=sunlight.target
         }
     }
 
+    let gpu_comp = r#"[Unit]
+Description=Sunlight GPU surface service
+
+[Service]
+Type=simple
+ExecStart=/sbin/sunlight-gpu-comp
+Restart=always
+RestartSec=3
+User=root
+Capability=logging
+
+[Install]
+WantedBy=sunlight.target
+"#;
+    if let Ok(unit) = parse_service_unit(gpu_comp.as_bytes()) {
+        let _ = services.add(unit);
+    }
+
     // sunlight-thumbd.service — disabled: thumbnail pre-warming panics on
     // malformed simg data and leaves the process in a zombie-Ready loop.
     let thumbd_service = r#"[Unit]
@@ -1019,6 +1037,9 @@ enum ProcessObservation {
     /// Process is gone; exit status unavailable (not our waitable child).
     Gone,
 }
+
+#[cfg(feature = "gpu-comp-test")]
+mod gpu_gate;
 
 fn observe_managed_process(pid: u32) -> ProcessObservation {
     match libc::try_waitpid(pid as u64) {
@@ -1528,6 +1549,7 @@ fn dep_unit_to_ready_name(dep: &str) -> &str {
         "rand_service" => "rand",
         "net_server" => "net",
         "vfs_server" => "vfs",
+        "sunlight-gpu-comp" => sunlight_ipc::gpu_comp::ENDPOINT,
         "sunlight-thumbd" => "thumbd",
         "sunlight-docserv" => "docserv",
         "wiseowl-memorydb" => "wiseowl.memorydb.v1",
@@ -2377,10 +2399,14 @@ fn _start() -> ! {
     // Incoming calls wake immediately; a 50 ms deadline drives dependency
     // startup and exit supervision without a permanently runnable poll loop.
     let mut demand = DemandManager::new();
+    #[cfg(feature = "gpu-comp-test")]
+    let mut gate = gpu_gate::Gate::default();
     let mut reply = IpcMsg::empty();
     loop {
         demand.tick(&mut services, spawn_cap);
         poll_service_exits(&mut services, spawn_cap);
+        #[cfg(feature = "gpu-comp-test")]
+        gate.poll(&services, spawn_cap);
         autostart_services(&mut services, &mut startup, spawn_cap);
         #[cfg(feature = "identity-phase-c-test")]
         identity_phase_c_gate.poll(&mut services, spawn_cap);

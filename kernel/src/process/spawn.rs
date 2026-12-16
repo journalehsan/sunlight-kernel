@@ -109,6 +109,7 @@ pub fn is_trusted_clipboard_service_path(path: &str) -> bool {
 /// load/exec time from the exact embedded executable path.
 pub fn trusted_service_identity_for_path(path: &str) -> u64 {
     match path {
+        "/sbin/sunlight-gpu-comp" => sunlight_ipc::service_identity::GPU_COMP,
         "/sbin/sunlight-kbd" | "/usr/sbin/sunlight-kbd" => sunlight_ipc::service_identity::KEYBOARD,
         "/sbin/sunlight-mouse" | "/usr/sbin/sunlight-mouse" => sunlight_ipc::service_identity::AUX_MOUSE,
         "/sbin/sunlight-usb-mouse" | "/usr/sbin/sunlight-usb-mouse" => sunlight_ipc::service_identity::USB_MOUSE,
@@ -2090,6 +2091,9 @@ pub fn embedded_bytes_for_path(path: &str) -> Result<&'static [u8], SpawnError> 
         }
         "/sbin/timed" | "/usr/sbin/timed" => Ok(crate::TIMED_ELF_BYTES),
         "/bin/tzutils" | "/usr/bin/tzutils" => Ok(crate::TZUTILS_ELF_BYTES),
+        #[cfg(feature = "gpu-comp-test")]
+        "/sbin/comp-peer" => Ok(include_bytes!("../../../target/x86_64-unknown-none/release/comp-peer")),
+        "/sbin/sunlight-gpu-comp" => Ok(crate::GPU_COMP_ELF_BYTES),
         "/sbin/rand_service" | "/usr/sbin/rand_service" => Ok(crate::RAND_SERVICE_ELF_BYTES),
         "/sbin/niced" | "/usr/sbin/niced" => Ok(crate::SUNLIGHT_NICED_ELF_BYTES),
         "/bin/nicectl" | "/usr/bin/nicectl" => Ok(crate::NICECTL_ELF_BYTES),

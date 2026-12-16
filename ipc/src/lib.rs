@@ -284,6 +284,7 @@ pub enum SunlightSyscall {
 /// `sunlight-kv` daemon derives matching keys from ACL identity strings, so the
 /// two sides agree without ever trusting a user-supplied service name.
 pub mod service_identity {
+    pub const GPU_COMP: u64 = super::name_to_u64(super::gpu_comp::ENDPOINT);
     pub const BLOCK_PROBE: u64 = super::name_to_u64("block-read-probe");
     /// Kernel-provenance identity of the embedded hardware keyboard driver.
     pub const KEYBOARD: u64 = super::name_to_u64("keyboard");
@@ -6788,6 +6789,7 @@ pub fn map_svga_framebuffer() -> Option<(*mut u8, FramebufferInfo)> {
 }
 
 pub mod gpu_3d;
+pub mod gpu_comp;
 
 /// Query the VirtIO GPU dimensions.
 /// Returns Some((width, height)) if a VirtIO GPU is present and initialized.

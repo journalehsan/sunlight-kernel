@@ -106,6 +106,7 @@ members = [
     "services/sunlight-control-panel",
     "services/sunlight-thumbd",
     "services/sunlight-clipd",
+    "services/sunlight-gpu-comp",
     "sun-img",
     "sun-imgc",
     "sunlight-wallpaper",

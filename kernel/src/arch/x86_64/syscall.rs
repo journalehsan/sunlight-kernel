@@ -3315,7 +3315,18 @@ fn sys_tty_stdout_pull(frame: &mut SyscallFrame) -> u64 {
 fn sys_process_is_alive(frame: &mut SyscallFrame) -> u64 {
     let pid = frame.rdi as usize;
     let sched = crate::sched::SCHEDULER.lock();
-    if frame.rsi != 0 && !sched.current_process().trusted_pty_service {
+    let server = sched.current_process();
+    let compositor = server.service_identity == ::sunlight_ipc::service_identity::GPU_COMP;
+    let display_only = frame.rdx == ::sunlight_ipc::gpu_comp::CALLER + 1;
+    if compositor && (display_only || frame.rdx == ::sunlight_ipc::gpu_comp::CALLER) {
+        return sched.processes.iter().find(|peer| {
+            peer.pid == pid && peer.process_lifetime_live() && (!display_only || peer.trusted_display_service)
+                && crate::ipc::reply_target_matches_pending_request(
+                    pid, peer.foreground.incarnation, peer.pending_call, server.ipc_reply_target,
+                )
+        }).map_or(0, |peer| peer.foreground.incarnation);
+    }
+    if frame.rsi != 0 && !server.trusted_pty_service && !compositor {
         return 0;
     }
     let alive = sched.processes.iter().any(|p| {
@@ -16324,6 +16335,12 @@ fn gpu_indexed_frame(frame: &mut SyscallFrame) -> u64 {
 fn sys_gpu_get_info(frame: &mut SyscallFrame) -> u64 {
     if frame.rdi != 0 {
         use ::sunlight_ipc::gpu_3d;
+        if frame.rdi == gpu_3d::cube::FRAME
+            && crate::sched::SCHEDULER.lock().current_process().service_identity
+                == ::sunlight_ipc::service_identity::GPU_COMP
+        {
+            return gpu_indexed_frame(frame);
+        }
         if !current_process_is_display_server() {
             return 0;
         }

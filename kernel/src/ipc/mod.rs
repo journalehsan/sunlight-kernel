@@ -1477,6 +1477,14 @@ fn mediate_nameserver_register(
     }
     // A matching executable/process name is not filesystem service provenance.
     // Boot assigns this role and successful exec withdraws it.
+    if msg.words[0] == sunlight_ipc::service_identity::GPU_COMP
+        && !sched.processes.iter().any(|process| {
+            process.pid == caller_pid && !process.is_exiting()
+                && process.service_identity == sunlight_ipc::service_identity::GPU_COMP
+        })
+    {
+        return Err(IpcError::InvalidCapability);
+    }
     if msg.words[0] == name_hash("vfs") && !trusted_vfs_service {
         UNAUTHORIZED_REGISTER_COUNT.fetch_add(1, Ordering::Relaxed);
         return Err(IpcError::InvalidCapability);
@@ -1575,6 +1583,17 @@ fn mediate_nameserver_lookup(
             Err(IpcError::InvalidCapability)
         };
     }
+    if msg.words[0] == sunlight_ipc::service_identity::GPU_COMP {
+        #[cfg(feature = "gpu-comp-test")]
+        if process.name_str() == "comp-peer" {
+            return Ok(());
+        }
+        return if process.trusted_display_service || sched.active_manager(process) {
+            Ok(())
+        } else {
+            Err(IpcError::InvalidCapability)
+        };
+    }
     if msg.words[0] == name_hash(sunlight_ipc::usb_storage::ENDPOINT)
         && crate::usb_storage::DIRECT_REQUESTED
     {
@@ -1621,6 +1640,7 @@ fn registration_identity_matches(process_name: &str, registered_name: u64) -> bo
         name if name == name_hash("tz") => "timezone_service",
         name if name == name_hash("uac") => "uac_service",
         name if name == name_hash("sm") => "sunlight-sm",
+        name if name == name_hash(sunlight_ipc::gpu_comp::ENDPOINT) => "sunlight-gpu-comp",
         name if name == name_hash("rand") => "rand_service",
         name if name == name_hash("clipd") => "sunlight-clipd",
         name if name == name_hash("wiseowl-memoryd") => "wiseowl-memoryd",

@@ -463,6 +463,8 @@ static SUNLIGHT_VORTEX_SHELL_ELF_BYTES: &[u8] =
 // Control Panel: System Preferences GUI (Mouse + Monitor settings — Day 22/23).
 static SUNLIGHT_CONTROL_PANEL_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-sunlightos/release/control-panel");
+static GPU_COMP_ELF_BYTES: &[u8] =
+    embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-gpu-comp");
 // Thumbnail daemon: decodes .simg sources and caches 128/256px thumbnails.
 static SUNLIGHT_THUMBD_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-thumbd");

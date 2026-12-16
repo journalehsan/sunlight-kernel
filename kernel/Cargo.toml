@@ -1,6 +1,7 @@
 [package]
 name = "sunlight-kernel"
-version = "0.3.10521-alpha.3"
+version = "0.3.10566-alpha.3"
+
 
 
 
@@ -726,6 +727,7 @@ sunlight-sensors = { path = "../sunlight-sensors" }
 lz4_flex = { version = "0.11", default-features = false }
 
 [features]
+gpu-comp-test = []
 demand_main_stack = []
 main_stack_census = ["boot_resources"]
 main_stack_test = ["demand_main_stack", "mm2a_test_injection"]

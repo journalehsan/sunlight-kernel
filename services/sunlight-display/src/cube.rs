@@ -1,6 +1,6 @@
 //! Built-in demonstration. Uses normal window composition and close handling.
 use super::*;
-use sunlight_ipc::gpu_3d::cube::{draw, BYTES, SIDE};
+use sunlight_ipc::gpu_3d::cube::{BYTES, SIDE};
 
 fn transform(ms: u64) -> [u32; 16] {
     // One turn in 6.4 seconds. The existing quarter-wave table has 256 steps.
@@ -34,7 +34,75 @@ fn transform(ms: u64) -> [u32; 16] {
     .map(f32::to_bits)
 }
 
+use sunlight_ipc::gpu_comp as gc;
+use sunlight_ipc::CapabilityToken;
+struct Stream {
+    endpoint: CapabilityToken,
+    epoch: u64,
+    handle: u64,
+    mapping: Option<(CapabilityToken, *mut u8)>,
+}
+impl Stream {
+    fn call(&self, op: u64, arg: u64, label: u64) -> Option<u64> {
+        let reply = sunlight_ipc::ipc_call_timeout(
+            self.endpoint,
+            gc::request(op, self.epoch, self.handle, arg),
+            500,
+        )
+        .ok()?;
+        (reply.label == label
+            && reply.word_count == 4
+            && reply.words[..3] == [gc::VERSION, self.epoch, self.handle])
+        .then_some(reply.words[3])
+    }
+    fn open() -> Option<Self> {
+        let endpoint = sunlight_ipc::nameserver_lookup_timeout(gc::ENDPOINT, 500)?;
+        let call = |op, epoch, arg| {
+            sunlight_ipc::ipc_call_timeout(endpoint, gc::request(op, epoch, 0, arg), 500)
+                .ok()
+                .filter(|reply| reply.label == gc::REPLY && reply.words[0] == gc::VERSION)
+        };
+        let epoch = call(gc::HELLO, 0, 0)?.words[1];
+        let created = call(gc::CREATE, epoch, gc::size(SIDE, SIDE))?;
+        if created.words[1] != epoch || created.words[2] == 0 {
+            return None;
+        }
+        let mut stream = Self {
+            endpoint,
+            epoch,
+            handle: created.words[2],
+            mapping: None,
+        };
+        stream.call(gc::QUERY, 0, gc::REPLY)?;
+        let token = CapabilityToken(stream.call(gc::BIND_CUBE, gc::XRGB8888, gc::REPLY)?);
+        let (ptr, len) = sunlight_ipc::shm_map_sized(token).ok()?;
+        stream.mapping = Some((token, ptr));
+        (len == BYTES).then_some(stream)
+    }
+    fn frame(&self, seq: u64, matrix: [u32; 16], out: &mut [u32]) -> bool {
+        let Some((_, ptr)) = self.mapping else {
+            return false;
+        };
+        unsafe { ptr.cast::<[u32; 16]>().write(matrix) };
+        if self.call(gc::RENDER, seq, gc::REPLY) != Some(gc::State::Submitted as u64)
+            || self.call(gc::ACQUIRE, seq, gc::FRAME_READY) != Some(seq)
+        {
+            return false;
+        }
+        unsafe { core::ptr::copy_nonoverlapping(ptr.cast(), out.as_mut_ptr(), out.len()) };
+        true
+    }
+}
+impl Drop for Stream {
+    fn drop(&mut self) {
+        let _ = self.call(gc::DESTROY, 0, gc::REPLY);
+        if let Some((token, _)) = self.mapping.take() {
+            let _ = sunlight_ipc::shm_free(token);
+        }
+    }
+}
 pub(super) struct Demo {
+    stream: Stream,
     id: u64,
     start: u64,
     next: u64,
@@ -51,6 +119,10 @@ impl Demo {
             demo.report();
             return;
         }
+        let Some(stream) = Stream::open() else {
+            debug_log("[GPU-COMP] bind failed");
+            return;
+        };
         let Ok((buf, cap)) = sunlight_ipc::shm_create(BYTES, 0) else {
             return;
         };
@@ -87,6 +159,7 @@ impl Demo {
         mark_dirty_full(state);
         debug_log(&alloc::format!("[CUBE] open id={id}\n"));
         *slot = Some(Self {
+            stream,
             id,
             start: monotonic_millis(),
             next: 0,
@@ -126,10 +199,12 @@ impl Demo {
             let ok = win.surface_len_bytes == BYTES
                 && win.surface_width_pixels == SIDE
                 && win.surface_height_rows == SIDE
-                && draw(&transform(now - demo.start), unsafe {
-                    core::slice::from_raw_parts_mut(win.buffer, BYTES / 4)
-                })
-                .is_ok();
+                && win.owner_pid == sunlight_ipc::getpid()
+                && demo
+                    .stream
+                    .frame(demo.rendered + 1, transform(now - demo.start), unsafe {
+                        core::slice::from_raw_parts_mut(win.buffer, BYTES / 4)
+                    });
             if !ok {
                 debug_log("[CUBE] frame failed\n");
                 close_window(state, demo.id, None);

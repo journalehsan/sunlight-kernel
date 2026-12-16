@@ -1472,6 +1472,12 @@ fn main() {
             args: &["--release"],
         },
         EmbeddedBinary {
+            package: "sunlight-gpu-comp",
+            output: "sunlight-gpu-comp",
+            rustflags: service_rustflags,
+            args: &["--release", "--bin", "sunlight-gpu-comp"],
+        },
+        EmbeddedBinary {
             package: "sunlight-thumbd",
             output: "sunlight-thumbd",
             rustflags: service_rustflags,
@@ -1485,6 +1491,14 @@ fn main() {
         },
     ];
 
+    if env::var_os("CARGO_FEATURE_GPU_COMP_TEST").is_some() {
+        build_package(workspace_root, &scratch_target_dir, &release_dir, EmbeddedBinary {
+            package: "sunlight-gpu-comp",
+            output: "comp-peer",
+            rustflags: service_rustflags,
+            args: &["--release", "--features", "gpu-comp-test", "--bin", "comp-peer"],
+        });
+    }
     for bin in binaries {
         if bin.package == "sunlight-vfs-server" {
             if !["VFS_C2E_CANDIDATE", "VFS_D1B_TEST", "BOOT_RESOURCES", "VFS_N1J_TEST"]
@@ -1533,7 +1547,7 @@ fn main() {
         let path = release_dir.join(bin.output);
         if matches!(
             bin.output,
-            "sunlight-sm" | "block-probe" | "sunlightd" | "sunlight-display" | "mezzo" | "sunlight-sessiond" | "wayland"
+            "sunlight-gpu-comp" | "sunlight-sm" | "block-probe" | "sunlightd" | "sunlight-display" | "mezzo" | "sunlight-sessiond" | "wayland"
                 | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlightctl" | "sunlight-tty-server" | "deviced"
         ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
@@ -1653,6 +1667,9 @@ fn build_package(
         .arg("--package")
         .arg(bin.package)
         .args(bin.args);
+    if bin.output == "sunlightd" && env::var_os("CARGO_FEATURE_GPU_COMP_TEST").is_some() {
+        cmd.args(["--features", "gpu-comp-test"]);
+    }
 
     if env::var("SUNLIGHT_INPUT_DIAGNOSTICS").as_deref() == Ok("1") {
         match bin.package {

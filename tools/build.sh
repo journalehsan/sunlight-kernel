@@ -113,6 +113,7 @@ bash tools/build_rappid_rabbit.sh
 RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-api-lab --release
 bash tools/build_svg_apps.sh -p sunlight-dialogd
 bash tools/build_svg_apps.sh -p sunlight-control-panel
+RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-gpu-comp --release
 RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-thumbd --release
 RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-clipd --release
 RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-clipman --release
