@@ -72,6 +72,8 @@ pub struct VirtioGpuPciInfo {
     pub isr_off: u32,
     /// Length of the ISR capability window.
     pub isr_len: u32,
+    /// Physical device-config window covering num_capsets, if present.
+    pub gpu_config: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,6 +218,7 @@ pub unsafe fn find_virtio_gpu() -> Option<VirtioGpuPciInfo> {
             let mut notify_off = 0u32;
             let mut notify_len = 0u32;
             let mut notify_off_multiplier = 4u32;
+            let mut gpu_config = None;
             let mut isr_phys: Option<u64> = None;
             let mut isr_off = 0u32;
             let mut isr_len = 0u32;
@@ -257,9 +260,9 @@ pub unsafe fn find_virtio_gpu() -> Option<VirtioGpuPciInfo> {
                                 isr_len = cap_len;
                             }
                         }
-                        VIRTIO_PCI_CAP_DEVICE_CFG => {
-                            // Device-specific config (display resolution info). Not needed
-                            // separately — we read it via GET_DISPLAY_INFO command.
+                        VIRTIO_PCI_CAP_DEVICE_CFG if cap_len >= 16 => {
+                            gpu_config =
+                                bar_phys.and_then(|base| base.checked_add(bar_offset as u64));
                         }
                         _ => {}
                     }
@@ -280,6 +283,7 @@ pub unsafe fn find_virtio_gpu() -> Option<VirtioGpuPciInfo> {
                     notify_off,
                     notify_len,
                     notify_off_multiplier,
+                    gpu_config,
                     isr_phys: ip,
                     isr_off,
                     isr_len,

@@ -1440,6 +1440,9 @@ pub extern "C" fn _start() -> ! {
                 info.isr_phys + info.isr_off as u64,
                 info.isr_len.max(1) as u64,
             );
+            if let Some(base) = info.gpu_config {
+                map_kernel_mmio_range(&mut vmm, &mut PMM.lock(), hhdm + base, base, 16);
+            }
             // Allocate: 2 pages control queue, 2 pages cursor queue,
             //           1 page cmd buf, 4 pages scatter-gather, 4 pages cursor backing.
             let mut pmm = PMM.lock();

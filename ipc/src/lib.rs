@@ -6787,6 +6787,8 @@ pub fn map_svga_framebuffer() -> Option<(*mut u8, FramebufferInfo)> {
     map_framebuffer_backend(3)
 }
 
+pub mod gpu_3d;
+
 /// Query the VirtIO GPU dimensions.
 /// Returns Some((width, height)) if a VirtIO GPU is present and initialized.
 pub fn gpu_get_info() -> Option<(u32, u32)> {

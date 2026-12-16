@@ -9,7 +9,7 @@ const STATUS_DRIVER: u8 = 2;
 const STATUS_DRIVER_OK: u8 = 4;
 const STATUS_FEATURES_OK: u8 = 8;
 
-// VirtIO GPU feature bit we mask off (we don't want 3D)
+// Optional legacy VirGL command set.
 const VIRTIO_GPU_F_VIRGL: u32 = 1 << 0;
 
 // ---------------------------------------------------------------------------
@@ -266,7 +266,13 @@ struct Virtq {
 // VirtIO GPU device driver
 // ---------------------------------------------------------------------------
 
+mod probe;
+
 pub struct VirtioGpu {
+    pub virgl: bool,
+    pub capsets: u32,
+    probe_pending: bool,
+    pub probe_timeout: bool,
     /// HHDM-mapped pointer to the VirtIO common config MMIO region.
     common_cfg: *mut u8,
     /// HHDM-mapped base of the queue notification MMIO region.
@@ -364,7 +370,7 @@ impl VirtioGpu {
         );
         fence(Ordering::SeqCst);
 
-        // 3. Feature negotiation — page 0 only; disable VIRGL (3D).
+        // 3. Modern PCI, split queues, legacy VirGL context only.
         wr32(common_cfg, COMMON_CFG_DEVICE_FEATURE_SEL, 0);
         fence(Ordering::SeqCst);
         let dev_feats = rd32(common_cfg, COMMON_CFG_DEVICE_FEATURE);
@@ -372,9 +378,17 @@ impl VirtioGpu {
         wr32(
             common_cfg,
             COMMON_CFG_DRIVER_FEATURE,
-            dev_feats & !VIRTIO_GPU_F_VIRGL,
+            dev_feats & VIRTIO_GPU_F_VIRGL,
         );
         fence(Ordering::SeqCst);
+
+        let virgl = dev_feats & VIRTIO_GPU_F_VIRGL != 0;
+        wr32(common_cfg, COMMON_CFG_DEVICE_FEATURE_SEL, 1);
+        if rd32(common_cfg, COMMON_CFG_DEVICE_FEATURE) & 1 == 0 {
+            return None;
+        }
+        wr32(common_cfg, COMMON_CFG_DRIVER_FEATURE_SEL, 1);
+        wr32(common_cfg, COMMON_CFG_DRIVER_FEATURE, 1); // VERSION_1
 
         // 4. FEATURES_OK
         wr8(
@@ -403,7 +417,14 @@ impl VirtioGpu {
         (cmd_virt as *mut u8).write_bytes(0, 4096);
         (cursor_virt as *mut u8).write_bytes(0, 4 * 4096);
 
+        let capsets = info
+            .gpu_config
+            .map_or(0, |base| rd32((hhdm + base) as *mut u8, 12));
         Some(VirtioGpu {
+            virgl,
+            capsets,
+            probe_pending: false,
+            probe_timeout: false,
             common_cfg,
             notify_base,
             notify_multiplier: info.notify_off_multiplier,

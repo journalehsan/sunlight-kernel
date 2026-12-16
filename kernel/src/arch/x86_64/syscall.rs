@@ -16273,10 +16273,101 @@ fn current_gpu_surface() -> Option<u32> {
     }
 }
 
+// Display supplies only transform constants. DMA never targets user memory.
+fn gpu_indexed_frame(frame: &mut SyscallFrame) -> u64 {
+    use ::sunlight_ipc::gpu_3d::cube;
+    const PAGES: usize = cube::BYTES / 4096;
+    let mut matrix = [0u32; 16];
+    let bytes = unsafe { core::slice::from_raw_parts_mut(matrix.as_mut_ptr().cast(), 64) };
+    if copy_from_user(frame.rsi, bytes).is_err() {
+        return gpu_err(frame, GPU_ERR_BAD_ARGS, 0);
+    }
+    let mut packet = [0; 512];
+    let len = cube::encode(&mut packet, &matrix);
+    let Some(base) = crate::PMM.lock().alloc_frames(PAGES) else {
+        return gpu_err(frame, GPU_ERR_NO_DEVICE, 0);
+    };
+    let address = crate::HHDM_REQ.response().expect("hhdm").offset + base.as_u64();
+    unsafe { (address as *mut u8).write_bytes(0, cube::BYTES) };
+    let mut dev = crate::GPU_DEVICE.lock();
+    let mut result = Err(GPU_ERR_NO_DEVICE as u32);
+    let mut settled = true;
+    if let Some(gpu) = dev.as_mut().filter(|gpu| gpu.virgl && gpu.frame_settled()) {
+        result = unsafe { gpu.indexed_frame(&packet[..len], cube::SIDE, base.as_u64()) };
+        settled = gpu.frame_settled();
+        if gpu.probe_timeout {
+            *dev = None;
+        }
+    }
+    drop(dev);
+    if result.is_ok() {
+        let pixels = unsafe { core::slice::from_raw_parts(address as *const u8, cube::BYTES) };
+        if copy_to_user(frame.rdx, pixels).is_err() {
+            result = Err(GPU_ERR_BAD_ARGS as u32);
+        }
+    }
+    // Never return possibly live DMA pages to the allocator.
+    if settled {
+        let mut pmm = crate::PMM.lock();
+        for i in 0..PAGES {
+            pmm.free_frame(base + (i * 4096) as u64);
+        }
+    }
+    match result {
+        Ok(()) => 1,
+        Err(code) => gpu_err(frame, code as u64, 0),
+    }
+}
 /// Syscall 119: GpuGetInfo
-/// Returns 1 in rax if GPU present, 0 otherwise.
-/// frame.r8 = width | (height << 32)
+/// Selector zero returns dimensions in r8 (width | height << 32).
+/// Trusted Display selectors return up to three words or an error in r8.
 fn sys_gpu_get_info(frame: &mut SyscallFrame) -> u64 {
+    if frame.rdi != 0 {
+        use ::sunlight_ipc::gpu_3d;
+        if !current_process_is_display_server() {
+            return 0;
+        }
+        if frame.rdi == gpu_3d::cube::FRAME {
+            return gpu_indexed_frame(frame);
+        }
+        let mut dev = crate::GPU_DEVICE.lock();
+        let Some(gpu) = dev.as_mut() else {
+            return 0;
+        };
+        let Ok(index) = u32::try_from(frame.rsi) else {
+            return 0;
+        };
+        // The lock protects both queues and their shared DMA scratch page.
+        let result = unsafe {
+            match frame.rdi {
+                gpu_3d::FEATURES => Ok([gpu.virgl as u32, gpu.capsets, 0]),
+                gpu_3d::CAPSET => gpu.capset_info(index),
+                gpu_3d::PROBE => gpu.probe_context(index, &gpu_3d::CLEAR),
+                gpu_3d::TRIANGLE => {
+                    let (packet, len) = gpu_3d::triangle();
+                    gpu.probe_context(index, &packet[..len])
+                }
+                _ => return 0,
+            }
+        };
+        if gpu.probe_timeout {
+            // A late DMA completion could corrupt a subsequent 2D request.
+            // Retire this device without recycling its boot-allocated frames.
+            *dev = None;
+        }
+        return match result {
+            Ok([a, b, c]) => {
+                frame.r8 = a as u64;
+                frame.r9 = b as u64;
+                frame.r10 = c as u64;
+                1
+            }
+            Err(code) => {
+                frame.r8 = code as u64;
+                0
+            }
+        };
+    }
     if current_gpu_surface().is_none() {
         return 0;
     }

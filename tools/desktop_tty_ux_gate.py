@@ -25,7 +25,8 @@ VISIBLE = {
 
 class Guest:
     def __init__(self, iso, out, vga="virtio", accel=None, serial_control=False, offline=False,
-                 qmp=True, ram=4096, optical_firmware=None):
+                 qmp=True, ram=4096, optical_firmware=None, gpu_trace=False, rendernode=None,
+                 q35_dvd=False, vnc_capture=False):
         self.out = out.resolve()
         self.out.mkdir(parents=True, exist_ok=True)
         self.serial = self.out / "serial.log"
@@ -48,7 +49,17 @@ class Guest:
                 cmd += ["-bios", str(optical_firmware)]
         if qmp:
             cmd += ["-qmp", f"unix:{self.socket_path},server=on,wait=off"]
-        cmd += (["-device", "virtio-vga,xres=1280,yres=800"] if vga == "virtio" else ["-vga", vga])
+        if q35_dvd:
+            cmd += ["-machine", "q35", "-boot", "order=d"]
+        if rendernode:
+            cmd[cmd.index("-display") + 1] = f"egl-headless,rendernode={rendernode}"
+            cmd += ["-device", "virtio-vga-gl,xres=1280,yres=800"]
+        else:
+            cmd += (["-device", "virtio-vga,xres=1280,yres=800"] if vga == "virtio" else ["-vga", vga])
+        if vnc_capture:
+            cmd += ["-vnc", f"unix:{self.out / 'vnc.sock'}"]
+        if gpu_trace:
+            cmd += ["-trace", f"enable=virtio_gpu*,file={self.out / 'gpu.trace'}"]
         if offline:
             cmd += ["-nic", "none"]
         if self.control_path:
@@ -147,9 +158,16 @@ class Guest:
         ppm = self.out / "pointer.ppm"
         self.request("screendump", {"filename": str(ppm)})
         screen = Image.open(ppm).convert("RGB")
+        return self.locate_pointer(screen)
+
+    @staticmethod
+    def locate_pointer(screen):
+        from PIL import Image
         raw = screen.tobytes()
         # Native text fields switch the sprite and its hotspot on hover.
-        for name, hot_x, hot_y in [("pointer", 3, 2), ("text", 16, 15)]:
+        for name, hot_x, hot_y in [("pointer", 3, 2), ("text", 16, 15),
+                                   ("resize-h", 16, 16), ("resize-v", 16, 16),
+                                   ("resize-nesw", 16, 16), ("resize-nwse", 16, 16)]:
             sprite = Image.open(ROOT / f"assets/cursors/{name}.tga").convert("RGBA")
             samples = [(x, y, sprite.getpixel((x, y))[:3])
                        for y in range(32) for x in range(32)

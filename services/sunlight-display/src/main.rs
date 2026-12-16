@@ -234,6 +234,7 @@ const KEY_TAB: u8 = 0x0F;
 const KEY_CTRL: u8 = 0x1D;
 const KEY_ALT: u8 = 0x38;
 const KEY_R: u8 = 0x13;
+const KEY_G: u8 = 0x22;
 const KEY_V: u8 = 0x2F;
 const KEY_W: u8 = 0x11;
 const KEY_K: u8 = 0x25;
@@ -854,6 +855,82 @@ struct LaunchTraceRecord {
     trace: LaunchTrace,
 }
 
+// Initialize a packed, compositor-owned surface. Install its mapping and owner before insertion.
+fn basic_window(
+    id: u64,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    window_type: WindowType,
+    state: WindowState,
+    z_index_type: ZIndexType,
+) -> Window {
+    Window {
+        id,
+        shm_cap: CapabilityToken::INVALID,
+        buffer: core::ptr::null_mut(),
+        width: w,
+        height: h,
+        surface_width_pixels: w,
+        surface_height_rows: h,
+        surface_stride_bytes: w as usize * surface::BYTES_PER_PIXEL as usize,
+        surface_len_bytes: w as usize * h as usize * surface::BYTES_PER_PIXEL as usize,
+        surface_generation: 1,
+        desktop_overlays: [None; MAX_DESKTOP_OVERLAYS],
+        desktop_overlay_keep_focus: false,
+        preview: None,
+        x,
+        y,
+        snap_restore: None,
+        saved_x: x,
+        saved_y: y,
+        saved_w: w,
+        saved_h: h,
+        parent_focus_window_id: 0,
+        owner_pid: 1,
+        creator: None,
+        config: WindowConfig {
+            title: [0; 64],
+            window_type,
+            state,
+            decoration: WindowDecoration::Normal,
+            border: BorderStyle::Full,
+            z_index_type,
+            z_index_value: 50,
+            show_type: ShowType::Floating,
+            group_type: GroupType::None,
+            surface_material: SurfaceMaterial::OpaqueXrgb,
+            pid: 1,
+            ppid: 0,
+            group_ids: [0; 4],
+            group_id_count: 0,
+        },
+        client_cursor: CursorShape::Pointer,
+        pending_keys: KeyEventQueue::new(),
+        pending_pointer_buttons: PointerButtonEventQueue::new(),
+        pending_pointer_wheels: PointerWheelEventQueue::new(),
+        last_mouse_x: 0,
+        last_mouse_y: 0,
+        last_buttons: 0,
+        focus_press_pending: false,
+        client_managed_close: false,
+        close_requested: false,
+        rolled_up: false,
+        saved_unrolled_h: h,
+        workspace_id: 1,
+        hidden: false,
+        overlay_decorations_visible: false,
+        overlay_last_motion_ms: 0,
+        overlay_pointer_inside: false,
+        size_hints: Default::default(),
+        input_region: None,
+        staged_input: None,
+        has_presented_frame: true,
+        first_present_logged: false,
+    }
+}
+
 impl Window {
     fn decoration(&self) -> WindowDecoration {
         self.config.decoration
@@ -1419,6 +1496,8 @@ struct DebugCounters {
     sw_cursor_redraw_count: u64,
     desktop_redraw_count: u64,
     dirty_rect_count: u64,
+    /// Completed VirtIO flushes across both damage paths.
+    gpu_flushes: u64,
     /// GPU full-screen flushes (VirtIO present_back_buffer).
     full_present_count: u64,
     /// GPU partial-rect flushes (VirtIO present_rect).
@@ -1457,6 +1536,7 @@ impl DebugCounters {
             sw_cursor_redraw_count: 0,
             desktop_redraw_count: 0,
             dirty_rect_count: 0,
+            gpu_flushes: 0,
             full_present_count: 0,
             present_rect_count: 0,
             framebuffer_copy_count: 0,
@@ -3215,7 +3295,9 @@ fn close_window(state: &mut CompositorState, win_id: u64, requester_pid: Option<
         None
     };
 
-    let _ = sunlight_ipc::shm_free(win.shm_cap);
+    if sunlight_ipc::shm_free(win.shm_cap).is_err() {
+        debug_log(&alloc::format!("[DISPLAY] window {win_id} SHM release failed\n"));
+    }
 
     let now = monotonic_millis();
     let action = state.app_tracker.unregister_window(win_id, now);
@@ -3907,7 +3989,7 @@ fn present_back_buffer(state: &mut CompositorState) {
         }
         backend::DisplayBackend::VirtioGpu { width, height } => {
             state.debug_counters.full_present_count += 1;
-            sunlight_ipc::gpu_flush(0, 0, *width, *height);
+            state.debug_counters.gpu_flushes += u64::from(sunlight_ipc::gpu_flush(0, 0, *width, *height));
         }
     }
 }
@@ -3971,7 +4053,7 @@ fn present_rect(state: &mut CompositorState, r: Rect) {
             let w = (x1 - x0) as u32;
             let h = (y1 - y0) as u32;
             state.debug_counters.present_rect_count += 1;
-            sunlight_ipc::gpu_flush(x, y, w, h);
+            state.debug_counters.gpu_flushes += u64::from(sunlight_ipc::gpu_flush(x, y, w, h));
         }
     }
 }
@@ -5615,6 +5697,53 @@ fn ensure_limine_framebuffer_mapped(state: &mut CompositorState) -> bool {
     true
 }
 
+mod cube;
+
+fn discover_virgl() -> bool {
+    use sunlight_ipc::gpu_3d;
+    let Ok((virgl, count)) = gpu_3d::features() else {
+        debug_log("[GPU3D] discovery unavailable\n");
+        return false;
+    };
+    debug_log(&alloc::format!("[GPU3D] virgl={virgl} capsets={count}\n"));
+    if !virgl || count > 64 {
+        return false;
+    }
+    let mut legacy = None;
+    for index in 0..count {
+        match gpu_3d::capset(index) {
+            Ok([id, version, size]) => {
+                debug_log(&alloc::format!(
+                    "[GPU3D] index={index} id={id} version={version} bytes={size}\n"
+                ));
+                if id == 1 && version >= 1 {
+                    legacy = Some(index);
+                }
+            }
+            Err(code) => {
+                debug_log(&alloc::format!("[GPU3D] index={index} error={code:#x}\n"));
+                return false;
+            }
+        }
+    }
+    if let Some(index) = legacy {
+        for draw in [false, true] {
+            match gpu_3d::probe(index, draw) {
+                Ok([hash, corner, inside]) => {
+                    debug_log(&alloc::format!(
+                        "[GPU3D] draw={draw} hash={hash:08x} corner={corner:08x} inside={inside:08x} released\n"
+                    ));
+                }
+                Err(code) => {
+                    debug_log(&alloc::format!("[GPU3D] probe failed {code:#x}\n"));
+                    return false;
+                }
+            }
+        }
+    }
+    legacy.is_some()
+}
+
 /// Log a kernel GPU proxy failure with its reason and step-specific detail
 /// word (VirtIO response code, failing page index, or sg entry count).
 fn log_gpu_proxy_error(step: &str, e: sunlight_ipc::gpu_proxy::GpuProxyError) {
@@ -6382,80 +6511,7 @@ mod tests {
         assert_eq!((window.surface_width_pixels, window.surface_height_rows), (400, 300));
     }
 
-    fn test_window(
-        id: u64,
-        x: u32,
-        y: u32,
-        w: u32,
-        h: u32,
-        window_type: WindowType,
-        state: WindowState,
-        z_index_type: ZIndexType,
-    ) -> Window {
-        Window {
-            id,
-            shm_cap: CapabilityToken::INVALID,
-            buffer: core::ptr::null_mut(),
-            width: w,
-            height: h,
-            surface_width_pixels: w,
-            surface_height_rows: h,
-            surface_stride_bytes: w as usize * surface::BYTES_PER_PIXEL as usize,
-            surface_len_bytes: w as usize * h as usize * surface::BYTES_PER_PIXEL as usize,
-            surface_generation: 1,
-            desktop_overlays: [None; MAX_DESKTOP_OVERLAYS],
-            desktop_overlay_keep_focus: false,
-            preview: None,
-            x,
-            y,
-            snap_restore: None,
-            saved_x: x,
-            saved_y: y,
-            saved_w: w,
-            saved_h: h,
-            parent_focus_window_id: 0,
-            owner_pid: 1,
-            creator: None,
-            config: WindowConfig {
-                title: [0; 64],
-                window_type,
-                state,
-                decoration: WindowDecoration::Normal,
-                border: BorderStyle::Full,
-                z_index_type,
-                z_index_value: 50,
-                show_type: ShowType::Floating,
-                group_type: GroupType::None,
-                surface_material: SurfaceMaterial::OpaqueXrgb,
-                pid: 1,
-                ppid: 0,
-                group_ids: [0; 4],
-                group_id_count: 0,
-            },
-            client_cursor: CursorShape::Pointer,
-            pending_keys: KeyEventQueue::new(),
-            pending_pointer_buttons: PointerButtonEventQueue::new(),
-            pending_pointer_wheels: PointerWheelEventQueue::new(),
-            last_mouse_x: 0,
-            last_mouse_y: 0,
-            last_buttons: 0,
-            focus_press_pending: false,
-            client_managed_close: false,
-            close_requested: false,
-            rolled_up: false,
-            saved_unrolled_h: h,
-            workspace_id: 1,
-            hidden: false,
-            overlay_decorations_visible: false,
-            overlay_last_motion_ms: 0,
-            overlay_pointer_inside: false,
-            size_hints: Default::default(),
-            input_region: None,
-            staged_input: None,
-            has_presented_frame: true,
-            first_present_logged: false,
-        }
-    }
+    use super::basic_window as test_window;
 
     #[test]
     fn launch_trace_history_stays_bounded_across_failed_launches() {
@@ -8749,9 +8805,11 @@ pub extern "C" fn _start() -> ! {
     // recreate the GPU resource, re-attach backing, set scanout, mark the whole
     // screen dirty and redraw. Until that path exists we pin the initial size.
     let mut diag_reason: &'static str = "no-virtio-gpu";
+    let mut cube_ready = false;
     let virtio_scanout: Option<(u32, u32)> = match sunlight_ipc::gpu_get_info() {
         Some((gw, gh)) => match validate_size(gw, gh) {
             Some((gw, gh)) => {
+                cube_ready = discover_virgl();
                 debug_log("[DISPLAY] VirtIO GPU reported ");
                 debug_dim(gw, gh);
                 debug_log("\n");
@@ -9055,6 +9113,7 @@ pub extern "C" fn _start() -> ! {
     apply_stored_vmware_mode(&mut state);
     debug_log("[DISPLAY] metrics published generation=1\n");
 
+    let mut demo = None;
     let mut next_win_id: u64 = 1;
     let mut next_maintenance_ms: u64 = 0;
     let mut epochs = InteractiveEpoch::default();
@@ -9117,13 +9176,18 @@ pub extern "C" fn _start() -> ! {
             }
             next_maintenance_ms = monotonic_millis().saturating_add(100);
         }
-        let msg = if let Some(timeout_ms) = compositor_poll_timeout_ms(&state) {
+        let animation = cube::Demo::poll(&mut demo, &mut state);
+        let ordinary = compositor_poll_timeout_ms(&state);
+        let timeout = ordinary.into_iter().chain(animation).min();
+        let msg = if let Some(timeout_ms) = timeout {
             if let Some(msg) = ipc_recv_timeout(my_ep, timeout_ms) {
                 msg
             } else {
                 // A notification/overlay deadline can precede the periodic
                 // maintenance check. Process it now rather than polling at 0ms.
-                next_maintenance_ms = 0;
+                if timeout == ordinary {
+                    next_maintenance_ms = 0;
+                }
                 continue;
             }
         } else {
@@ -10236,6 +10300,14 @@ pub extern "C" fn _start() -> ! {
                 } else if state.lock_generation != 0 {
                     if let Some(index) = focused_window_idx(&state) {
                         state.windows[index].pending_keys.push(packed);
+                    }
+                    consumed = true;
+                } else if cube_ready && state.session_active && ctrl_down && alt_down
+                    && keycode == KEY_G && state.window_switch.is_none()
+                    && (demo.is_some() || focused_window_idx(&state).is_none())
+                {
+                    if pressed && !was_down {
+                        cube::Demo::toggle(&mut demo, &mut state, &mut next_win_id);
                     }
                     consumed = true;
                 } else if (state.window_switch.is_some() || state.keyboard.switcher_owned[slot])
