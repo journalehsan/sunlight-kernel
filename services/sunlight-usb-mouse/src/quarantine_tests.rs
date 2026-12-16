@@ -365,6 +365,56 @@ fn quarantine_timeout_admission_after_provider_slot_retirement() {
 }
 
 #[test]
+fn shutdown_unclean_retirement_keeps_fence_across_lost_messages() {
+    use sunlight_ipc::usb_storage::DENIED;
+
+    let (mut vfs, backend, id) = attach();
+    let mut fence = crate::lease::Fence::default();
+    let key = (11, 7);
+    let owner = (3, 50, 25);
+    fence.reserve(key.0, key.1).unwrap();
+    let handle = vfs.open("/mnt/HELLO.TXT").unwrap();
+    backend.arm(8, 60, BlockError::Uncertain);
+    assert_eq!(vfs.mkdir("/mnt/NEW", 0, 0, 0o755), Err(FsError::Io));
+    let events = backend.events();
+    assert_eq!(vfs.prepare_shutdown_with_unclean_withdrawal(id).err(), Some(FsError::Busy));
+    vfs.close(handle).unwrap();
+    let work = vfs.prepare_shutdown_with_unclean_withdrawal(id).unwrap();
+    assert!(work.is_unclean());
+    assert_eq!(vfs.finish_device_withdrawal(&work), Err(FsError::Busy));
+
+    // No provider commit happened. A status query cannot make one.
+    assert!(!fence.unclean_receipt(key, owner, owner));
+    assert_eq!(fence.check(REQUEST_WRITE, None), Err(DENIED));
+    vfs.retry_device_withdrawal(work).unwrap();
+    assert_eq!(vfs.next_shutdown_attachment(), Some(id));
+    let work = vfs.prepare_shutdown_with_unclean_withdrawal(id).unwrap();
+
+    // Commit, lose the reply, then query the exact original identity.
+    assert_eq!(fence.retire_unclean((key.0, key.1 + 1)), Err(DENIED));
+    fence.retire_unclean(key).unwrap();
+    assert!(fence.unclean_receipt(key, owner, owner));
+    assert_eq!(fence.retire_unclean(key), Err(DENIED));
+    assert!(fence.unclean_receipt(key, owner, owner));
+    assert!(!fence.unclean_receipt(key, owner, (3, 51, 25)));
+    assert!(!fence.unclean_receipt((key.0 + 1, key.1), owner, owner));
+    vfs.finish_unclean_device_withdrawal(&work).unwrap();
+    assert_eq!(vfs.finish_unclean_device_withdrawal(&work), Err(FsError::NotFound));
+    drop(work);
+    assert_eq!(vfs.next_shutdown_attachment(), None);
+    assert_eq!(backend.events(), events);
+
+    // Check admission with no live slot and without the separate quarantine latch.
+    for op in [WRITE, FLUSH, REQUEST_WRITE, REQUEST_FLUSH, REQUEST_VFS_READ, ACQUIRE_EXCLUSIVE] {
+        assert_eq!(fence.admit(op, Some((12, 8)), false, false, false, core::iter::empty()), Err(DENIED));
+    }
+    assert_eq!(fence.withdraw(key, owner, Some(owner), true, false), Err(DENIED));
+    assert_eq!(fence.withdraw_writable(key, owner, Some(owner), true, false), Err(DENIED));
+    assert_eq!(fence.clear_writable(key, owner, Some(owner), true, false), Err(DENIED));
+    assert_eq!(fence.reserve(12, 8), Err(DENIED));
+}
+
+#[test]
 fn stale_authority_cannot_transfer_to_replacement_attachment() {
     let (mut vfs, backend, id) = attach();
     let handle = vfs.open("/mnt/HELLO.TXT").unwrap();

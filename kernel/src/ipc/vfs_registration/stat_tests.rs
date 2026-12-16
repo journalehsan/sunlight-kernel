@@ -41,6 +41,7 @@ fn setup() -> (Runtime, Scheduler, AdmissionIdentity) {
             vfs_root_rebased: false,
             vfs_downloads_cwd: false,
             shared_owner: None,
+                owns_address_space: false,
             vfs_stat_routed: false,
             vfs_file_routed: false,
             cwd: alloc::string::String::from("/"),

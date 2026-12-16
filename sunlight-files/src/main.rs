@@ -4,6 +4,7 @@
 extern crate alloc;
 
 pub mod preview;
+mod removable;
 mod thumbnails;
 
 use alloc::{format, string::String, vec::Vec};
@@ -277,7 +278,7 @@ const HOME_GRID_ROWS: usize = (HOME_FOLDER_COUNT + HOME_COLS - 1) / HOME_COLS;
 // Sidebar: 11 entries — trimmed to the most-used destinations.
 // 0:Home  1:Desktop  2:Documents  3:Downloads  4:Pictures  5:Music  6:Videos
 // 7:Root  8:Volumes  9:Network   10:Trash
-const SIDEBAR_COUNT: usize = 11;
+const SIDEBAR_COUNT: usize = 14;
 
 /// Sidebar group definition: header label + the indices in the flat sidebar list.
 struct SidebarGroup {
@@ -286,6 +287,10 @@ struct SidebarGroup {
 }
 
 const SIDEBAR_GROUPS: &[SidebarGroup] = &[
+    SidebarGroup {
+        label: "Removable devices",
+        indices: &[11, 12, 13],
+    },
     SidebarGroup {
         label: "Places",
         indices: &[0, 1, 2, 3, 4, 5, 6],
@@ -327,9 +332,10 @@ enum ViewMode {
 // Right-click context menu + Properties dialog model
 // ---------------------------------------------------------------------------
 
-/// What a context menu was opened against: a list row or the empty background.
+/// Target captured when the menu opened.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ContextTarget {
+    Usb(u64),
     Row(usize),
     Background,
 }
@@ -337,6 +343,7 @@ enum ContextTarget {
 /// File and directory actions shared with the desktop clipboard.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ContextMenuItem {
+    Format,
     Open,
     Copy,
     Cut,
@@ -1370,6 +1377,7 @@ impl State {
             7 => "Root",
             8 => "Volumes",
             9 => "Network",
+            11..=13 => "USB",
             _ => "Trash",
         }
     }
@@ -1450,6 +1458,8 @@ enum ScrollFocus {
 }
 
 struct FilesApp {
+    localized_fonts: core::cell::OnceCell<core::cell::RefCell<sun_font::advanced::FontCache<'static>>>,
+    media: removable::Media,
     grid_view: bool,
     label_cache: RefCell<Vec<CachedLabel>>,
     filename_tooltip: Option<FilenameTooltip>,
@@ -1529,6 +1539,8 @@ impl FilesApp {
         let mut main_scroll = ScrollState::new();
         main_scroll.focused = true;
         Self {
+            media: removable::Media::default(),
+            localized_fonts: core::cell::OnceCell::new(),
             thumbnails: thumbnails::Thumbnails::new(),
             grid_view: true,
             label_cache: RefCell::new(Vec::new()),
@@ -2057,6 +2069,7 @@ impl FilesApp {
     }
 
     fn copy_selected_file_list(&mut self, cut: bool) -> bool {
+        if cut && self.on_volume() { return true; }
         let result = self.selected_paths().and_then(|paths| {
             clipboard::set_files(b"sunlight-files", &paths, cut).map_err(|error| error.message())
         });
@@ -2232,6 +2245,7 @@ impl FilesApp {
     }
 
     fn create_item(&mut self, folder: bool) -> bool {
+        if self.on_volume() { return true; }
         if self.state.view_mode != ViewMode::Directory {
             return false;
         }
@@ -2249,6 +2263,7 @@ impl FilesApp {
     }
 
     fn paste_from_clipboard(&mut self) -> bool {
+        if self.on_volume() { return true; }
         self.state.clear_error();
         if self.state.view_mode != ViewMode::Directory {
             self.set_status_error("Open a destination folder first");
@@ -2265,6 +2280,10 @@ impl FilesApp {
                 return true;
             }
         };
+        if item.cut && item.paths.iter().any(|path| path == "/mnt" || path.starts_with("/mnt/")) {
+            self.set_status_error(removable::tr("Move unavailable", "انتقال در دسترس نیست"));
+            return true;
+        }
         let result =
             libc::file_ops::transfer(&item.paths, self.state.current_path.as_str(), item.cut);
         let completed = match &result {
@@ -2460,6 +2479,7 @@ impl FilesApp {
 
     fn context_menu_items(target: ContextTarget) -> &'static [ContextMenuItem] {
         match target {
+            ContextTarget::Usb(_) => &[ContextMenuItem::Format],
             ContextTarget::Row(_) => &[
                 ContextMenuItem::Open,
                 ContextMenuItem::Copy,
@@ -2481,6 +2501,7 @@ impl FilesApp {
 
     fn context_menu_item_label(item: ContextMenuItem) -> &'static str {
         match item {
+            ContextMenuItem::Format => removable::tr("Format…", "قالب‌بندی…"),
             ContextMenuItem::Open => "Open",
             ContextMenuItem::Copy => "Copy",
             ContextMenuItem::Cut => "Cut",
@@ -2513,7 +2534,16 @@ impl FilesApp {
 
     /// Handle a right-click anywhere in the window.
     fn handle_right_click(&mut self, x: i32, y: i32) -> bool {
-        // The context menu only applies to the directory listing.
+        let sidebar = self.body_layout().0;
+        if sidebar.contains(sunlight_ui::Point::new(x, y)) {
+            self.context_menu = None;
+            if Self::hit_test_sidebar(sidebar, x, y, self.sidebar_scroll.offset_y) == Some(11) {
+                if let Some(source) = self.media.source() {
+                    return self.open_context_menu(x, y, ContextTarget::Usb(source));
+                }
+            }
+            return true;
+        }
         if self.state.view_mode == ViewMode::Directory {
             let (_, main) = self.body_layout();
             if let Some(idx) = self.hit_test_row(
@@ -2594,7 +2624,14 @@ impl FilesApp {
             None => return false,
         };
         self.context_menu = None;
+        if self.disabled(item) { return true; }
         match item {
+            ContextMenuItem::Format => {
+                if let ContextTarget::Usb(source) = target {
+                    self.media.format_open = self.media.source() == Some(source);
+                }
+                true
+            }
             ContextMenuItem::Open => {
                 if let ContextTarget::Row(idx) = target {
                     if idx < self.state.entry_count {
@@ -2656,6 +2693,7 @@ impl FilesApp {
                 };
                 Self::properties_for_path(path, Some(entry.file_type), name_bytes)
             }
+            ContextTarget::Usb(_) => PropertiesState::missing(self.state.current_path),
             ContextTarget::Background => {
                 let path = self.state.current_path;
                 let basename = path.as_str().rsplit('/').next().unwrap_or("/");
@@ -2973,14 +3011,21 @@ impl FilesApp {
             let header_rect = Rect::new(inner.x, y, inner.w, SIDEBAR_HEADER_H);
             // Only draw if header is at least partially visible
             if header_rect.bottom() > clip_top && header_rect.y < clip_bottom {
-                sf_vcenter(
-                    canvas,
-                    group.label,
-                    header_rect.x + 6,
-                    header_rect.y,
-                    header_rect.h,
-                    &TextStyle::new(FontRole::UiSmall, theme.text_dim),
-                );
+                let heading = if group.indices[0] == 11 {
+                    removable::tr("Removable devices", "دستگاه‌های جداشدنی")
+                } else {
+                    group.label
+                };
+                if !self.draw_persian(canvas, heading, header_rect, theme.text_dim) {
+                    sf_vcenter(
+                        canvas,
+                        heading,
+                        header_rect.x + 6,
+                        header_rect.y,
+                        header_rect.h,
+                        &TextStyle::new(FontRole::UiSmall, theme.text_dim),
+                    );
+                }
             }
             y += SIDEBAR_HEADER_H as i32 + SIDEBAR_SECTION_GAP as i32;
 
@@ -3020,19 +3065,30 @@ impl FilesApp {
                     SidebarState::Normal
                 };
                 let tga = sidebar_tga(idx);
-                let label = State::sidebar_label(idx);
+                let usb_label;
+                let label = if idx >= 11 {
+                    usb_label = self.media.label(idx);
+                    &usb_label
+                } else {
+                    State::sidebar_label(idx)
+                };
 
+                let localized = idx >= 11 && removable::has_persian(label);
+                let title = if localized { "" } else { label };
                 if let Some(ref icon) = tga {
-                    SidebarItem::new(item_rect, label)
+                    SidebarItem::new(item_rect, title)
                         .with_icon(icon)
                         .with_state(state)
                         .with_font(&FONT_UI_REG)
                         .draw(canvas, theme);
                 } else {
-                    SidebarItem::new(item_rect, label)
+                    SidebarItem::new(item_rect, title)
                         .with_state(state)
                         .with_font(&FONT_UI_REG)
                         .draw(canvas, theme);
+                }
+                if localized {
+                    self.draw_persian(canvas, label, item_rect, theme.text);
                 }
             }
 
@@ -4099,6 +4155,10 @@ impl FilesApp {
 
     fn draw_status(&self, canvas: &mut Canvas, theme: &Theme, status: Rect) {
         canvas.fill_rounded_rect_with_border(status, RADIUS, theme.panel_alt, theme.border, 1);
+        if self.on_volume() && self.state.error_len == 0 && self.status_msg_len == 0 {
+            self.draw_permission(canvas, theme, status, removable::tr);
+            return;
+        }
 
         let mut count_buf = [0u8; 24];
         let count_len = write_count(
@@ -4130,6 +4190,9 @@ impl FilesApp {
             theme.text_dim
         };
         if !summary.is_empty() {
+            if self.draw_persian(canvas, summary, status, summary_color) {
+                return;
+            }
             // Separator dot
             let dot_x =
                 status.x + 24 + sun_font::measure_text(count_text, FontRole::UiSmall).w as i32;
@@ -4180,11 +4243,12 @@ impl FilesApp {
         let items = Self::context_menu_items(menu.target);
         for (i, &item) in items.iter().enumerate() {
             let ir = menu.item_rect(i);
-            let hovered = menu.hovered == Some(i);
+            let disabled = self.disabled(item);
+            let hovered = !disabled && menu.hovered == Some(i);
             if hovered {
                 canvas.fill_rect(ir, theme.accent);
             }
-            let color = if hovered { theme.bg } else { theme.text };
+            let color = if disabled { theme.text_dim } else if hovered { theme.bg } else { theme.text };
             sf_vcenter(
                 canvas,
                 Self::context_menu_item_label(item),
@@ -4364,6 +4428,10 @@ impl App for FilesApp {
         self.draw_scrollbars(canvas, theme, sidebar, main);
         self.draw_filename_tooltip(canvas, theme);
 
+        if self.media.format_open {
+            self.draw_format(canvas, theme, removable::tr);
+            return;
+        }
         // Overlays draw last so they sit above all other content.
         if let Some(menu) = self.context_menu {
             self.draw_context_menu(canvas, theme, menu);
@@ -4391,7 +4459,7 @@ impl App for FilesApp {
 
         if matches!(event, Event::Tick) {
             self.schedule_grid();
-            return thumbnail_changed;
+            return self.poll_media(false) || thumbnail_changed;
         }
         if let Event::KeyPress { ctrl, shift, .. } = event {
             self.ctrl_down = ctrl;
@@ -4415,7 +4483,7 @@ impl App for FilesApp {
         const KEY_END: u8 = 0x4F;
 
         if let Event::FocusChanged { focused } = event {
-            let mut changed = false;
+            let mut changed = focused && self.poll_media(true);
             if self.window_focused != focused {
                 self.window_focused = focused;
                 changed = true;
@@ -4431,6 +4499,23 @@ impl App for FilesApp {
                 self.main_scroll.hovered = false;
             }
             return changed;
+        }
+
+        if self.media.format_open {
+            // StorageCtl has no format contract. Only dismissal has an action.
+            let cancel = match event {
+                Event::Click { x, y } => {
+                    self.format_cancel().contains(sunlight_ui::Point::new(x, y))
+                }
+                Event::KeyPress {
+                    keycode: KEY_ESC,
+                    pressed: true,
+                    ..
+                } => true,
+                _ => false,
+            };
+            self.media.format_open = !cancel;
+            return cancel;
         }
 
         // Properties dialog is modal-lite: while open it swallows every event
@@ -4555,7 +4640,9 @@ impl App for FilesApp {
                     debug_log(" label=\"");
                     debug_log(State::sidebar_label(idx));
                     debug_log("\"\n");
-                    return if idx == 0 {
+                    return if idx >= 11 {
+                        self.media_click(idx)
+                    } else if idx == 0 {
                         self.state.update(Message::ShowHome)
                     } else {
                         self.state.update(Message::SelectSidebar(idx))
@@ -5338,7 +5425,11 @@ fn application_main(_argc: u64, _argv: *const *const u8, envp: *const *const u8)
             app.state.navigate_to(path);
         }
     }
-    window.run(&mut app);
+    if env::getenv(b"SUNLIGHT_THEME") == Some("light") {
+        window.run_with(&mut app, &Theme::sunlight_light());
+    } else {
+        window.run(&mut app);
+    }
     ProcessExit::exit(0);
 }
 

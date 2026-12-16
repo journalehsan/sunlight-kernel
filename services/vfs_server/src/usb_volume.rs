@@ -113,6 +113,23 @@ impl Volume {
         Ok(())
     }
 
+    pub fn retire_unclean(&self, lease: u64) -> Result<bool, u64> {
+        if !self.writable || !self.scopes_checked || !endpoint_is_owner(self.endpoint) {
+            return Err(DENIED);
+        }
+        let request = |op| {
+            let reply = send(self.endpoint, IpcMsg::with_label(op).word(0, self.grant).word(1, lease))?;
+            if reply.word_count != 1 || reply.words[0] > 1 { return Err(INVALID); }
+            Ok(reply.words[0] == 1)
+        };
+        let dma_retained = match request(RETIRE_UNCLEAN_ATTACHMENT) {
+            Err(TRANSPORT) => request(UNCLEAN_WITHDRAWAL_STATUS)?,
+            result => result?,
+        };
+        self.revoked.store(true, core::sync::atomic::Ordering::Relaxed);
+        Ok(dma_retained)
+    }
+
     pub fn writable(&self) -> bool {
         self.writable
     }

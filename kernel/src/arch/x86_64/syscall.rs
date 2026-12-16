@@ -2369,7 +2369,30 @@ fn sys_session_auth_consume(frame: &mut SyscallFrame) -> u64 {
 fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
     let target_pid = frame.rdi as usize;
     let kind = frame.rsi;
-    let sched = crate::sched::SCHEDULER.lock();
+    let mut sched = crate::sched::SCHEDULER.lock();
+    if kind == ::sunlight_ipc::OBSERVE_RUNNING_DESKTOP
+        && cfg!(debug_assertions)
+        && option_env!("SUNLIGHT_APP_OBSERVE") == Some("1")
+        && sched.current_process().trusted_session_service
+    {
+        // Serialized with lookup. Never reuse a publication across service
+        // lifetimes, even when display missed the intervening withdrawal.
+        use core::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let sample = if frame.rdi != 0 && frame.rdx != 0 {
+            let reference = ::sunlight_ipc::account_session::SessionRef {
+                id: frame.rdi,
+                epoch: frame.rdx,
+            };
+            NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+                .ok()
+                .map(|sequence| (reference, sequence, sched.global_tick))
+        } else {
+            None
+        };
+        sched.current_process_mut().observed_desktop = sample;
+        return 1;
+    }
     let caller = sched.current_process();
     let keyboard_checks_usb = caller.service_identity == ::sunlight_ipc::service_identity::KEYBOARD
         && kind == ::sunlight_ipc::SESSION_CALLER_USB_MOUSE;
@@ -2392,6 +2415,35 @@ fn sys_validate_session_caller(frame: &mut SyscallFrame) -> u64 {
         return 0;
     };
     match kind {
+        ::sunlight_ipc::OBSERVE_WINDOW_CREATOR | ::sunlight_ipc::OBSERVE_LIVE_APPLICATION
+        | ::sunlight_ipc::OBSERVE_DESKTOP_LIFECYCLE
+            if cfg!(debug_assertions)
+                && option_env!("SUNLIGHT_APP_OBSERVE") == Some("1")
+                && caller.trusted_display_service =>
+        {
+            if kind == ::sunlight_ipc::OBSERVE_WINDOW_CREATOR
+                && !caller.ipc_reply_target.is_some_and(|reply| {
+                    reply.call.pid == target_pid && crate::ipc::reply_target_is_live(reply, &sched)
+                })
+            {
+                return 0;
+            }
+            let Some(instance) = target.observed_application() else {
+                return 0;
+            };
+            frame.r8 = instance.caller.incarnation;
+            frame.r9 = instance.caller.address_space_generation;
+            let context = sched.observe_running_membership(target, instance.caller);
+            frame.r10 = context.map_or(0, |(reference, _)| reference.id);
+            frame.r12 = context.map_or(0, |(reference, _)| reference.epoch);
+            if kind == ::sunlight_ipc::OBSERVE_DESKTOP_LIFECYCLE {
+                frame.rdi = context.map_or(0, |(_, sequence)| sequence);
+            }
+            match instance.app {
+                ::sunlight_ipc::application::Application::Files => 1,
+                ::sunlight_ipc::application::Application::Calculator => 2,
+            }
+        }
         ::sunlight_ipc::SESSION_CALLER_TTY_SERVICE => u64::from(target.trusted_tty_session_service),
         ::sunlight_ipc::SESSION_CALLER_SESSION_SERVICE => u64::from(target.trusted_session_service),
         ::sunlight_ipc::SESSION_CALLER_VORTEX_SHELL | ::sunlight_ipc::SESSION_CALLER_WAYLAND => u64::from(
@@ -3695,6 +3747,18 @@ fn debug_log(ptr: u64, len: u64) -> u64 {
             crate::capability::session_h3_trace::dump();
         }
         crate::serial_println!("{}", s);
+        if cfg!(debug_assertions)
+            && option_env!("SUNLIGHT_APP_OBSERVE") == Some("1")
+            && (s.starts_with("[DESKTOP-OBS] ") || s.starts_with("[SESSION-OBS] "))
+        {
+            let sched = crate::sched::SCHEDULER.lock();
+            let source = sched.current_process();
+            if source.trusted_display_service && s.starts_with("[DESKTOP-OBS] ") {
+                sched.trace_application_accounts("display");
+            } else if source.trusted_session_service && s.starts_with("[SESSION-OBS] ") {
+                sched.trace_application_accounts("sessiond");
+            }
+        }
     } else {
         crate::serial_println!("[SYSCALL] DebugLog: invalid UTF-8");
     }
@@ -6262,6 +6326,44 @@ fn has_storage_admin() -> bool {
 /// no caller identity or trust assertion is accepted in the request.
 fn sys_storage_ctl(frame: &mut SyscallFrame) -> u64 {
     use ::sunlight_ipc::storage as api;
+    if frame.rdi == api::ACCESS_STATUS {
+        #[cfg(not(feature = "vfs_c1e2_test"))]
+        return (-95i64) as u64;
+        #[cfg(feature = "vfs_c1e2_test")]
+        {
+            use ::sunlight_ipc::vfs_rpc::access;
+            if crate::sched::with_scheduler(|sched| {
+                sched.current_process().vfs_root_rebased
+                    || sched.current_shared_process().vfs_root_rebased
+            }) {
+                return (-95i64) as u64;
+            }
+            let length = frame.rsi as usize;
+            if !(access::HEADER + 1..=access::MAX).contains(&length) {
+                return (-22i64) as u64;
+            }
+            let mut bytes = alloc::vec![0; length];
+            if copy_from_user(frame.rdx, &mut bytes).is_err() {
+                return (-14i64) as u64;
+            }
+            let Some((id, selector, path)) = access::decode(&bytes) else {
+                return (-22i64) as u64;
+            };
+            let operation = crate::ipc::FileOperation::AccessStatus { id, selector, path };
+            return service_file(frame, operation, None, None, |frame, completion| {
+                if completion.errno != 0 {
+                    return (-(completion.errno as i64)) as u64;
+                }
+                if access::Status::parse(&completion.payload, id).is_none() {
+                    return (-5i64) as u64;
+                }
+                if copy_to_user(frame.rdx, &completion.payload).is_err() {
+                    return (-14i64) as u64;
+                }
+                access::SIZE as u64
+            });
+        }
+    }
     if !api::read_only(frame.rdi) && !has_storage_admin() {
         return (-1i64) as u64;
     }
@@ -7011,7 +7113,8 @@ fn service_file(
         let caps = crate::capability::CAP_BROKER.lock();
         let pid = sched.current_pid();
         let open_path = match &operation {
-            crate::ipc::FileOperation::Open { path, .. } => Some(*path),
+            // An install-only entry carries no path and never publishes.
+            crate::ipc::FileOperation::Open { path, .. } if !path.is_empty() => Some(*path),
             _ => None,
         };
         let result = crate::ipc::vfs_file_call(
@@ -7106,7 +7209,10 @@ fn service_fd_with_status(
         return None;
     }
     let (token, epoch) = crate::process::fd_table::service_description(entry.handle.service_index())?;
-    let caller = crate::ipc::vfs_process_identity(sched.current_process());
+    // The descriptor lives in this slot's table. A shared table names its
+    // owner here, never the issuing worker, so the service sees the exact
+    // caller that admitted the op. The opaque token still proves the object.
+    let caller = crate::ipc::shared_descriptor_caller(&sched)?;
     Some((token, (caller, epoch), entry.rights, table.status_flags(fd).unwrap_or(0)))
 }
 
@@ -7170,6 +7276,17 @@ fn service_open(frame: &mut SyscallFrame, path: &str, flags: u64, mode: u64, is_
 }
 
 fn service_open_at(
+    frame: &mut SyscallFrame,
+    path: &str,
+    flags: u64,
+    mode: u64,
+    is_linux: bool,
+    directory: Option<(u64, ServiceFdAuthority)>,
+) -> u64 {
+    service_open_publish(frame, path, flags, mode, is_linux, directory)
+}
+
+fn service_open_publish(
     frame: &mut SyscallFrame,
     path: &str,
     flags: u64,
@@ -7465,7 +7582,7 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
     // retention buffer below and keep the 4 KiB frame on the heap.
     {
         use ::sunlight_ipc::vfs_rpc::file_transport as file;
-        if frame.rdi == file::NEXT || frame.rdi == file::REPLY {
+        if matches!(frame.rdi, file::NEXT | file::REPLY | file::VALIDATE_OPEN) {
             let mut buffer = alloc::vec::Vec::new();
             if buffer.try_reserve_exact(file::FRAME_BYTES).is_err() {
                 return u64::MAX;
@@ -7475,7 +7592,7 @@ fn sys_vfs_retention(frame: &mut SyscallFrame) -> u64 {
                 Ok(bytes) => bytes,
                 Err(_) => return u64::MAX,
             };
-            if frame.rdi == file::REPLY {
+            if matches!(frame.rdi, file::REPLY | file::VALIDATE_OPEN) {
                 if let Err(error) = copy_from_user(frame.rsi, bytes) {
                     return error;
                 }
@@ -8447,17 +8564,17 @@ fn sys_linux_dup3(frame: &mut SyscallFrame) -> u64 {
     invalidate_replaced_fd(process, old_fd, new_fd);
     match process.fd_table.dup3(old_fd, new_fd, cloexec) {
         Ok(result) => {
-            let caller = crate::ipc::vfs_process_identity(sched.current_process());
+            let caller = crate::ipc::shared_descriptor_caller(&sched);
             drop(sched);
             if let Some(handle) = result.displaced {
                 close_file_handle(handle);
             }
-            if let Some((token, epoch)) = result.service_close {
+            if let (Some((token, epoch)), Some(caller)) = (result.service_close, caller) {
                 // The displaced descriptor is already gone; publish the close
                 // without parking so a re-executed dup3 cannot resend it.
                 let mut sched = crate::sched::SCHEDULER.lock();
                 let caps = crate::capability::CAP_BROKER.lock();
-                crate::ipc::close_vfs_file_owner(caller, token, epoch, &mut sched, &caps);
+                crate::ipc::close_vfs_service_descriptor(caller, token, epoch, &mut sched, &caps);
             }
             result.fd as u64
         }
@@ -11720,11 +11837,16 @@ fn sys_linux_writev(frame: &mut SyscallFrame) -> u64 {
     use ::sunlight_ipc::vfs_rpc::file_transport::IO_BYTES;
 
     let fd = frame.rdi as i32;
-    let caller = crate::sched::with_scheduler(|s| crate::ipc::vfs_process_identity(s.current_process()));
+    // A parked WRITE belongs to the table that holds the descriptor. Any
+    // legitimate participant of a shared table resumes that owner's original
+    // publication, including its token; a private table names its exact task.
+    let Some(caller) = crate::sched::with_scheduler(|s| crate::ipc::shared_descriptor_caller(s)) else {
+        return u64::MAX;
+    };
     let finish = |_frame: &mut SyscallFrame, reply: crate::ipc::FileCompletion| {
         if reply.errno == 0 { reply.result0 } else { linux_errno(reply.errno) }
     };
-    if let Some((token, epoch)) = crate::ipc::writev_replay(caller, fd) {
+    if let Some((token, epoch)) = crate::ipc::descriptor_continuation(caller, ::sunlight_ipc::vfs_rpc::file_transport::WRITE, Some(fd)) {
         return service_file(frame, FileOperation::Writev { fd, token, append: false, payload: &[] },
             Some((caller, epoch)), None, finish);
     }
@@ -11738,6 +11860,7 @@ fn sys_linux_writev(frame: &mut SyscallFrame) -> u64 {
         if !rights.contains(CapRights::new(CapRights::WRITE)) {
             return linux_errno(EBADF.into());
         }
+
         let count = frame.rdx as usize;
         let address = frame.rsi;
         if count != 0 && crate::memory::user::UserRange::for_elements(address, count, 16).is_err() {
@@ -12185,6 +12308,21 @@ fn sys_file_sync(frame: &mut SyscallFrame) -> u64 {
 }
 
 fn sync_service_file(frame: &mut SyscallFrame, linux: bool) -> u64 {
+    // A parked SYNC belongs to the table that holds the descriptor, exactly
+    // like the WRITE continuation above: a shared table names its owner, a
+    // private table names its exact task.
+    let Some(caller) = crate::sched::with_scheduler(|s| crate::ipc::shared_descriptor_caller(s)) else {
+        return u64::MAX;
+    };
+    if let Some((token, epoch)) = crate::ipc::descriptor_continuation(
+        caller, ::sunlight_ipc::vfs_rpc::file_transport::SYNC, None,
+    ) {
+        return service_file(frame, crate::ipc::FileOperation::Sync { token },
+            Some((caller, epoch)), None, move |_, completion| match completion.errno {
+                0 => 0,
+                errno => service_errno_raw(errno, linux),
+            });
+    }
     let fd = frame.rdi as i32;
     if let Some((token, authority, rights)) = service_fd(fd) {
         use crate::process::fd_table::CapRights;
@@ -12274,7 +12412,17 @@ fn sys_close(frame: &mut SyscallFrame) -> u64 {
             }
             _ => None,
         };
-        let caller = crate::ipc::vfs_process_identity(sched.current_process());
+        // Authenticate the closing task, never the table owner.
+        let Some(caller) = crate::ipc::shared_descriptor_caller(&sched) else {
+            return ERR_EBADF;
+        };
+        // If a WRITE or SYNC is still parked on this token, the service has
+        // not acknowledged it yet: the close must name the exact accepted
+        // owner so the operation and its teardown meet in one row. Otherwise
+        // the descriptor row was opened by a sibling in the same shared table,
+        // and the exact owner cannot be recovered from a reused fd number, so
+        // the service relates the authenticated issuer to the row instead.
+
         match sched.current_shared_process_mut().fd_table.take(fd) {
             Ok(entry) => {
                 if !entry.release_backend {
@@ -12307,7 +12455,7 @@ fn sys_close(frame: &mut SyscallFrame) -> u64 {
             crate::serial_println!("[RUNTIME-CENSUS] close token={} descriptions={} refs={}", token, rows, refs);
         }
         let caps = crate::capability::CAP_BROKER.lock();
-        crate::ipc::close_vfs_file_owner(caller, token, epoch, &mut sched, &caps);
+        crate::ipc::close_vfs_service_descriptor(caller, token, epoch, &mut sched, &caps);
         return 0;
     } else if handle.is_pipe() {
         close_file_handle(handle);
@@ -12638,13 +12786,23 @@ fn sys_write(frame: &mut SyscallFrame) -> u64 {
 }
 
 fn sys_write_with_nonblocking(frame: &mut SyscallFrame, dontwait: bool) -> u64 {
-    if crate::sched::SCHEDULER
-        .lock()
-        .current_process()
-        .foreground
-        .cancel
-        != 0
-    {
+    let (caller, cancelled, linux) = crate::sched::with_scheduler(|s| {
+        let process = s.current_process();
+        (crate::ipc::vfs_process_identity(process), process.foreground.cancel != 0, process.is_linux_compat())
+    });
+    // Do not re-read mutable userspace or turn a cancellation flag into a
+    // false failure of an already accepted write.
+    if let Some((token, epoch)) = crate::ipc::descriptor_continuation(
+        caller, ::sunlight_ipc::vfs_rpc::file_transport::WRITE, None,
+    ) {
+        return service_file(frame, crate::ipc::FileOperation::Write {
+            token, append: false, payload: &[],
+        }, Some((caller, epoch)), None, move |_, completion| match completion.errno {
+            0 => completion.result0,
+            errno => service_errno_raw(errno, linux),
+        });
+    }
+    if cancelled {
         return u64::MAX;
     }
     const EAGAIN: u64 = u64::MAX - 1;
@@ -13032,17 +13190,19 @@ fn sys_dup2(frame: &mut SyscallFrame) -> u64 {
     invalidate_replaced_fd(process, old_fd, new_fd);
     match process.fd_table.dup2(old_fd, new_fd) {
         Ok(result) => {
-            let caller = crate::ipc::vfs_process_identity(sched.current_process());
+            // The displaced descriptor belonged to this table, so name its
+            // owner exactly as OPEN and close do.
+            let caller = crate::ipc::shared_descriptor_caller(&sched);
             drop(sched);
             if let Some(handle) = result.displaced {
                 close_file_handle(handle);
             }
-            if let Some((token, epoch)) = result.service_close {
+            if let (Some((token, epoch)), Some(caller)) = (result.service_close, caller) {
                 // The displaced descriptor is already gone; publish the close
                 // without parking so a re-executed dup2 cannot resend it.
                 let mut sched = crate::sched::SCHEDULER.lock();
                 let caps = crate::capability::CAP_BROKER.lock();
-                crate::ipc::close_vfs_file_owner(caller, token, epoch, &mut sched, &caps);
+                crate::ipc::close_vfs_service_descriptor(caller, token, epoch, &mut sched, &caps);
             }
             result.fd as u64
         }
@@ -15327,6 +15487,38 @@ fn sys_usb_storage_client(frame: &mut SyscallFrame) -> u64 {
         || service.address_space.identity().generation != owner.address_space
     {
         return 0;
+    }
+    if frame.rdi == ::sunlight_ipc::usb_storage::OWNER_TERMINAL_FENCE {
+        let Some(reply) = service.ipc_reply_target else { return 0 };
+        if frame.rsi > 1 {
+            return 0;
+        }
+        let settlement_reply = {
+            let Some(peer) = scheduler.processes.iter().find(|p| {
+                p.pid == reply.call.pid && !p.is_exiting()
+                    && crate::ipc::vfs_registration::is_registered_service(p)
+                    && crate::ipc::reply_target_matches_pending_request(
+                        p.pid, p.foreground.incarnation, p.pending_call, Some(reply))
+            }) else { return 0; };
+            ::sunlight_ipc::usb_storage::SettlementOwner {
+                pid: peer.pid,
+                incarnation: peer.foreground.incarnation,
+                address_space: peer.address_space.identity().generation,
+            }
+        };
+        let settlement_owner = ::sunlight_ipc::usb_storage::SettlementOwner {
+            pid: owner.pid,
+            incarnation: owner.incarnation,
+            address_space: owner.address_space,
+        };
+        let cpu = crate::sched::current_cpu_id();
+        drop(scheduler);
+        return u64::from(crate::usb_storage::terminal_settlement(
+            settlement_owner,
+            settlement_reply,
+            frame.rsi != 0,
+            cpu,
+        ));
     }
     if frame.rdi == ::sunlight_ipc::usb_storage::OWNER_CPU_SAMPLE {
         return scheduler.current_process_index()

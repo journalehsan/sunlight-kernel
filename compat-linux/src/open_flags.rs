@@ -55,6 +55,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn existing_file_access_survives_append_without_creation() {
+        for mode in [abi::O_WRONLY, abi::O_RDWR] {
+            for append in [0, abi::O_APPEND] {
+                let parsed = parse(mode | append).unwrap();
+                assert_eq!(parsed.read, mode == abi::O_RDWR);
+                assert!(parsed.write && !parsed.create && !parsed.truncate);
+                assert_eq!(parsed.status as u64, mode | append);
+            }
+        }
+    }
+
+    #[test]
     fn open_accepts_largefile_readonly() {
         let parsed = parse(abi::O_RDONLY | abi::O_LARGEFILE).unwrap();
         assert!(parsed.read);

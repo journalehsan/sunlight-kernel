@@ -150,3 +150,21 @@ endpoint to the existing Ring 3 storage manager. The kernel authenticates
 the pending client-to-provider-to-manager call chain. The manager owns the
 bounded grant table; the provider enforces the resulting scope, retains
 completed requests, and continues to own controller and DMA state.
+
+[HW-USB-11B-2A-2](../drivers/hw-usb-11b-2a-2-qualification.md) keeps
+terminal xHCI halt, reset, ring validation and mutation outcome in the
+original Ring 3 owner. PCI configuration requires Ring 0. On the prepared
+single-core Q35/TCG profile, the authenticated owner can use
+`UsbStorageClient(OWNER_TERMINAL_FENCE)` during a live registered VFS
+call to clear bus mastering or verify the fence for 00:04.0. The operation
+cannot enable DMA, release memory or transfer authority. VFS still refuses
+shutdown on an unresolved provider DMA obligation.
+
+[HW-USB-11C-4E-4](../drivers/hw-usb-11c-4e-4-qualification.md) records
+embedded native application provenance in the existing process record.
+Only the loader sees the actual immutable ELF slice at VM commit and only
+the scheduler owns the live process coordinates. The internal
+`Process::observed_application` sample uses those coordinates under the
+scheduler lock. SunApp retains resolution and alias handling in user space.
+Shared labels are descriptive. No user-space authority, VFS interface,
+service role or filesystem policy changes.

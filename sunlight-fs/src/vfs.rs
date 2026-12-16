@@ -231,6 +231,7 @@ pub struct FatFs<D: BlockDevice> {
     handles: [Option<FatOpen>; FAT_MAX_HANDLES],
     generations: [u32; FAT_MAX_HANDLES],
     stable_objects: bool,
+    mutations_denied: bool,
     identities: BTreeMap<(u64, u16), u64>,
     next_identity: u64,
 }
@@ -251,9 +252,23 @@ impl<D: BlockDevice> FatFs<D> {
             handles: [None; FAT_MAX_HANDLES],
             generations: [0; FAT_MAX_HANDLES],
             stable_objects: false,
+            mutations_denied: false,
             identities: BTreeMap::new(),
             next_identity: 1,
         }
+    }
+
+    /// One-way VFS policy for this publication. Keep the actual device mode
+    /// intact for observation, required sync, quarantine and lease retirement.
+    pub fn deny_mutations(&mut self) {
+        self.mutations_denied = true;
+    }
+
+    fn check_mutation_policy(&self) -> Result<(), FsError> {
+        if self.mutations_denied {
+            return Err(FsError::PermissionDenied);
+        }
+        Ok(())
     }
 
     fn intern(&mut self, location: (u64, u16)) -> Result<u64, FsError> {
@@ -498,14 +513,14 @@ impl<D: BlockDevice> FatFs<D> {
         stat
     }
 
-    fn check_private_writable(&mut self, path: &[u8]) -> Result<(), FsError> {
+    fn check_path_writable(&mut self, path: &[u8]) -> Result<(), FsError> {
         if self.fat.device().is_read_only() { return Err(FsError::ReadOnlyFilesystem); }
         if self.private_owner.is_some()
             && self.fat.stat_path(path).is_some_and(|stat| stat.read_only)
         {
             return Err(FsError::ReadOnlyFilesystem);
         }
-        Ok(())
+        self.check_mutation_policy()
     }
 }
 
@@ -572,7 +587,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         match self.open(path) {
             Ok(handle) => Ok(handle),
             Err(FsError::NotFound) => {
-                self.check_private_writable(parent_path(path)?.as_bytes())?;
+                self.check_path_writable(parent_path(path)?.as_bytes())?;
                 let result = self.fat.create_file_path(path.as_bytes());
                 self.mutation(result)?;
                 self.open(path)
@@ -593,7 +608,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         if self.fat.stat_path(path.as_bytes()).is_some() {
             return Err(FsError::AlreadyExists);
         }
-        self.check_private_writable(parent_path(path)?.as_bytes())?;
+        self.check_path_writable(parent_path(path)?.as_bytes())?;
         let result = self.fat.create_file_path(path.as_bytes());
         self.mutation(result)?;
         self.open(path)
@@ -624,6 +639,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
             return Err(FsError::IsDir);
         }
         let path = &open.path[..open.path_len as usize];
+        self.check_mutation_policy()?;
         let result = self.fat.write_path(path, offset, buf);
         let written = self.mutation(result)?;
         let stat = self.fat.stat_path(path).ok_or(FsError::Io)?;
@@ -648,6 +664,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
             return Err(FsError::IsDir);
         }
         let path = &open.path[..open.path_len as usize];
+        self.check_mutation_policy()?;
         let result = self.fat.truncate_path(path);
         self.mutation(result)?;
         let (index, generation) = split_local_handle(handle)?;
@@ -774,7 +791,7 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         if self.fat.stat_path(path.as_bytes()).is_some() {
             return Err(FsError::AlreadyExists);
         }
-        self.check_private_writable(parent_path(path)?.as_bytes())?;
+        self.check_path_writable(parent_path(path)?.as_bytes())?;
         let result = self.fat.mkdir_path(path.as_bytes());
         self.mutation(result)
     }
@@ -795,8 +812,8 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
     fn unlink(&mut self, path: &str) -> Result<(), FsError> {
         self.ensure_healthy()?;
         path::validate_absolute(path)?;
-        self.check_private_writable(path.as_bytes())?;
-        self.check_private_writable(parent_path(path)?.as_bytes())?;
+        self.check_path_writable(path.as_bytes())?;
+        self.check_path_writable(parent_path(path)?.as_bytes())?;
         if self.stable_objects {
             let (_, location) = self.canonical_location(path, &mut [0; 128])?;
             if self.pinned(location) {
@@ -825,10 +842,10 @@ impl<D: BlockDevice> FileSystem for FatFs<D> {
         self.ensure_healthy()?;
         path::validate_absolute(old)?;
         path::validate_absolute(new)?;
-        self.check_private_writable(old.as_bytes())?;
-        self.check_private_writable(new.as_bytes())?;
-        self.check_private_writable(parent_path(old)?.as_bytes())?;
-        self.check_private_writable(parent_path(new)?.as_bytes())?;
+        self.check_path_writable(old.as_bytes())?;
+        self.check_path_writable(new.as_bytes())?;
+        self.check_path_writable(parent_path(old)?.as_bytes())?;
+        self.check_path_writable(parent_path(new)?.as_bytes())?;
         if self.stable_objects {
             return self.rename_stable(old, new);
         }

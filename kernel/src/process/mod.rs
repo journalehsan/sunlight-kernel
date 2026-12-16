@@ -1,3 +1,4 @@
+mod application_instance;
 pub mod address_space;
 pub mod elf_loader;
 pub mod env;
@@ -143,6 +144,7 @@ pub struct Process {
     pub foreground: foreground::Foreground,
     /// Kernel-validated Account membership; preserved by exec.
     pub(crate) account_membership: Option<sunlight_ipc::account_session::SessionRef>,
+    pub(crate) observed_desktop: Option<(sunlight_ipc::account_session::SessionRef, u64, u64)>,
     /// Explicit kernel-admitted system resource policy; never derived from UID.
     pub(crate) system_allocation: bool,
     pub ppid: usize, // parent pid
@@ -297,6 +299,7 @@ pub struct Process {
     /// brokers (e.g. sunlight-kv) so callers can be classified as
     /// `Caller::Service(key)` without trusting user-supplied names.
     pub service_identity: u64,
+    application_instance: Option<application_instance::ApplicationInstance>,
     /// This image may publish the executing stack's discovery snapshot only.
     pub(crate) trusted_network_discovery: bool,
     /// When set, this process may only resolve nameserver entries that map to
@@ -628,6 +631,7 @@ impl Process {
             native_shared_owner: None,
             shared_quota_owner: None,
             account_membership: None,
+            observed_desktop: None,
             system_allocation: false,
             capabilities: Vec::new(),
             kernel_stack: Some(kernel_stack),
@@ -697,6 +701,7 @@ impl Process {
             vfs_stat_routed: false,
             vfs_file_routed: false,
             service_identity: 0,
+            application_instance: None,
             trusted_network_discovery: false,
             service_lookup_restrictions: None,
             mmap_next: 0,
@@ -888,6 +893,7 @@ impl Process {
             native_shared_owner: None,
             shared_quota_owner: None,
             account_membership: None,
+            observed_desktop: None,
             system_allocation: false,
             capabilities,
             kernel_stack: Some(kernel_stack),
@@ -957,6 +963,7 @@ impl Process {
             vfs_stat_routed: false,
             vfs_file_routed: false,
             service_identity: 0,
+            application_instance: None,
             trusted_network_discovery: false,
             service_lookup_restrictions: None,
             mmap_next: 0,

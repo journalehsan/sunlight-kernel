@@ -298,10 +298,15 @@ pub extern "C" fn _start() -> ! {
                     status_reply(&session)
                 }
             }
-            MezzoMsg::LOCK_ACTIVATE => {
+            MezzoMsg::LOCK_ACTIVATE | MezzoMsg::LOCK_SHORTCUT => {
                 sunlight_ipc::debug_log("[MEZZO] LOCK_ACTIVATE\n");
                 match session.enter(monotonic_millis(), PRESENTER_TRANSITION_TIMEOUT_MS) {
                     Some(generation) => {
+                        // Display must return to its receive loop to serve LOCK_ENTER.
+                        let shortcut = message.label == MezzoMsg::LOCK_SHORTCUT;
+                        if shortcut {
+                            sunlight_ipc::ipc_reply(status_reply(&session));
+                        }
                         if let Some(authority) = display_enter(generation) {
                             display_authority = authority;
                             expected_presenter_pid = start_presenter(false).unwrap_or(0);
@@ -313,13 +318,18 @@ pub extern "C" fn _start() -> ! {
                             } else {
                                 sunlight_ipc::debug_log("[MEZZO] presenter start requested\n");
                             }
-                            status_reply(&session)
                         } else {
                             sunlight_ipc::debug_log(
                                 "[MEZZO] display LOCK_ENTER failed; remaining unlocked\n",
                             );
                             session.state = LockState::Unlocked;
+                        }
+                        if shortcut {
+                            IpcMsg::empty()
+                        } else if session.state == LockState::Unlocked {
                             error(MezzoMsg::ERR_START_FAILED)
+                        } else {
+                            status_reply(&session)
                         }
                     }
                     None if session.state == LockState::Unlocked => {

@@ -253,6 +253,82 @@ impl Scheduler {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn observe_current_membership(
+        &self,
+        caller: sunlight_ipc::vfs_rpc::lifecycle::Caller,
+    ) -> Option<sunlight_ipc::account_session::SessionRef> {
+        self.observe_membership(self.current_process(), caller)
+    }
+
+    pub(crate) fn observe_membership(
+        &self,
+        process: &Process,
+        caller: sunlight_ipc::vfs_rpc::lifecycle::Caller,
+    ) -> Option<sunlight_ipc::account_session::SessionRef> {
+        self.sample_membership(process, caller, false).map(|s| s.0)
+    }
+
+    pub(crate) fn observe_running_membership(
+        &self,
+        process: &Process,
+        caller: sunlight_ipc::vfs_rpc::lifecycle::Caller,
+    ) -> Option<(sunlight_ipc::account_session::SessionRef, u64)> {
+        self.sample_membership(process, caller, true)
+    }
+
+    fn sample_membership(
+        &self,
+        process: &Process,
+        caller: sunlight_ipc::vfs_rpc::lifecycle::Caller,
+        require_running: bool,
+    ) -> Option<(sunlight_ipc::account_session::SessionRef, u64)> {
+        let actual = RecipientIdentity::of(process);
+        if process.is_exiting()
+            || caller.pid != actual.pid as u64
+            || caller.incarnation != actual.incarnation
+            || caller.address_space_generation != actual.vm_generation
+        {
+            return None;
+        }
+        let reference = process.account_membership?;
+        let broker = CAP_BROKER.lock();
+        let (owner, issuer) = broker.account_session_participants(reference)?;
+        let publication = if require_running {
+            let (published, sequence, tick) = self.processes.iter()
+                .find(|participant| RecipientIdentity::of(participant) == owner)?
+                .observed_desktop?;
+            // Sessiond normally withdraws within 50 ms. Bound stale positives
+            // to 25 scheduler ticks even if it stops making progress.
+            if published != reference || sequence == 0 || self.global_tick.checked_sub(tick)? >= 25 {
+                return None;
+            }
+            sequence
+        } else {
+            0
+        };
+        (self.session_participant_live(owner, false)
+            && self.session_participant_live(issuer, true)
+            && broker.active_session_credentials(reference, self.global_tick)
+                == Some((process.uid, process.gid)))
+        .then_some((reference, publication))
+    }
+
+    #[cfg(not(test))]
+    pub(crate) fn trace_application_accounts(&self, event: &str) {
+        if cfg!(debug_assertions) && option_env!("SUNLIGHT_APP_OBSERVE") == Some("1") {
+            for process in &self.processes {
+                if let Some(instance) = process.observed_application() {
+                    let active = self.observe_membership(process, instance.caller);
+                    crate::serial_println!(
+                        "[APP-ACCOUNT] event={} app={} caller={:?} assigned={:?} active={:?} foreground_binding=unavailable",
+                        event, instance.app.id(), instance.caller, process.account_membership, active
+                    );
+                }
+            }
+        }
+    }
+
     pub(crate) fn register_account_session(
         &self,
         proof: CapabilityToken,

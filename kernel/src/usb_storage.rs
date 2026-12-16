@@ -6,6 +6,7 @@ use crate::{
 use core::sync::atomic::{AtomicU64, Ordering};
 use sunlight_block::{usb_msc::Disk, BlockDevice};
 use sunlight_ipc::input_diag::Source;
+use sunlight_ipc::usb_storage::{SettlementLatch, SettlementOwner};
 use sunlight_virtio::pci::{pci_read32, pci_write32};
 
 pub static DISK: spin::Mutex<Option<Disk<Controller>>> = spin::Mutex::new(None);
@@ -269,6 +270,7 @@ fn prepare_qemu_firmware(cap: u64, pci_command: u16) -> Result<(), InitialFailur
         ));
     }
     crate::serial_println!("[USB-FW] preparation settled HCH=1 CNR=0 BME=0 rings=clear irq=masked");
+    QEMU_PREPARED.store(true, Ordering::Release);
     crate::usb_boot_record::capture();
     Ok(())
 }
@@ -287,29 +289,7 @@ fn direct_initial_state(vmm: &mut VirtualMemoryManager, bar: u64) -> Result<(), 
             "firmware did not enable MMIO decoding",
         ));
     }
-    if command & (1 << 20) != 0 {
-        let mut next = (read_config(0x34) & 0xff) as u8;
-        for _ in 0..48 {
-            if next == 0 {
-                break;
-            }
-            if next < 0x40 || next & 3 != 0 {
-                return Err(InitialFailure::Denied("invalid PCI capability list"));
-            }
-            let capability = read_config(next);
-            if (capability as u8 == 5 && capability & (1 << 16) != 0)
-                || (capability as u8 == 0x11 && capability & (1 << 31) != 0)
-            {
-                return Err(InitialFailure::Denied(
-                    "firmware MSI or MSI-X remains enabled",
-                ));
-            }
-            next = (capability >> 8) as u8;
-        }
-        if next != 0 {
-            return Err(InitialFailure::Denied("unterminated PCI capability list"));
-        }
-    }
+    check_message_interrupts(command, read_config)?;
 
     // The registered QEMU identity has a 16 KiB BAR. This private alias
     // also covers the runtime interrupter registers.
@@ -773,4 +753,104 @@ fn install_service_disk(
         #[cfg(feature = "vfs_c2j2b_candidate")]
         automatic,
     );
+}
+
+static QEMU_PREPARED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// Exactly one shutdown-only terminal settlement per boot. The owner and the
+/// awaiting VFS reply target must match across both PCI fences.
+static TERMINAL_SETTLEMENT: spin::Mutex<SettlementLatch> =
+    spin::Mutex::new(SettlementLatch::new());
+
+fn check_message_interrupts(command: u32, read_config: impl Fn(u8) -> u32) -> Result<(), InitialFailure> {
+    if command & (1 << 20) != 0 {
+        let mut next = (read_config(0x34) & 0xff) as u8;
+        for _ in 0..48 {
+            if next == 0 {
+                break;
+            }
+            if next < 0x40 || next & 3 != 0 {
+                return Err(InitialFailure::Denied("invalid PCI capability list"));
+            }
+            let capability = read_config(next);
+            if (capability as u8 == 5 && capability & (1 << 16) != 0)
+                || (capability as u8 == 0x11 && capability & (1 << 31) != 0)
+            {
+                return Err(InitialFailure::Denied(
+                    "firmware MSI or MSI-X remains enabled",
+                ));
+            }
+            next = (capability >> 8) as u8;
+        }
+        if next != 0 {
+            return Err(InitialFailure::Denied("unterminated PCI capability list"));
+        }
+    }
+
+    Ok(())
+}
+
+/// One-way PCI fence for the polling owner. Reset and packet retirement
+/// remain the owner's responsibility. Readback alone cannot prove drainage.
+pub fn terminal_pci_fence(verify_only: bool) -> bool {
+    if !DIRECT_REQUESTED || !FIRMWARE_TAKEOVER || !QEMU_PREPARED.load(Ordering::Acquire) {
+        return false;
+    }
+    let (bus, slot, function) = DIRECT_BDF;
+    let read = |offset| unsafe { pci_read32(bus, slot, function, offset) };
+    let command = read(4);
+    if read(0) != 0x000d_1b36
+        || !crate::usb_direct_grant::matches_xhci_bar(
+            DIRECT_BAR.load(Ordering::Acquire),
+            read(0x10),
+            read(0x14),
+        )
+        || command as u16 & (PCI_MEM | PCI_INTX_DISABLE) != PCI_MEM | PCI_INTX_DISABLE
+        || check_message_interrupts(command, read).is_err()
+    {
+        return false;
+    }
+    if !verify_only {
+        unsafe { pci_write32(bus, slot, function, 4, u32::from(command as u16 & !PCI_MASTER)) };
+    }
+    let after = read(4) as u16;
+    crate::serial_println!("[USB-TERM] PCI 00:04.0 verify={verify_only} command={after:#x} MSI/MSIX=off");
+    after & (PCI_MASTER | PCI_MEM | PCI_INTX_DISABLE) == PCI_MEM | PCI_INTX_DISABLE
+}
+
+/// Shutdown-only terminal settlement entry point. Admits exactly one owner
+/// per boot, keeps the awaiting VFS reply target stable across both fences and
+/// serializes the shared PCI configuration mechanism. The controller MMIO and
+/// DMA remain single-owner and single-threaded, so no cross-core rendezvous is
+/// required. Returns false (shutdown refused) on any contract violation.
+pub fn terminal_settlement(
+    owner: SettlementOwner,
+    reply: SettlementOwner,
+    verify_only: bool,
+    cpu: usize,
+) -> bool {
+    if !DIRECT_REQUESTED || !FIRMWARE_TAKEOVER || !QEMU_PREPARED.load(Ordering::Acquire) {
+        return false;
+    }
+    let mut latch = TERMINAL_SETTLEMENT.lock();
+    let step = if verify_only {
+        latch.confirm(owner, reply)
+    } else {
+        latch.begin(owner, reply)
+    };
+    if let Err(error) = step {
+        crate::serial_println!(
+            "[USB-TERM] settlement refused error={error:?} phase={:?} verify={verify_only} cpu={cpu}",
+            latch.phase()
+        );
+        return false;
+    }
+    let ok = terminal_pci_fence(verify_only);
+    latch.note_fence();
+    crate::serial_println!(
+        "[USB-TERM] settlement phase={:?} verify={verify_only} cpu={cpu} ok={ok} fences={}",
+        latch.phase(),
+        latch.fences()
+    );
+    ok
 }

@@ -22,6 +22,9 @@ impl Control for Channel {
     fn reply(&mut self, _: u64, _: &[u8; wire::FRAME_BYTES]) -> bool {
         false
     }
+    fn validate_open(&mut self, _: u64, bytes: &[u8; api::FRAME_BYTES]) -> bool {
+        self.current.as_ref() == Some(bytes)
+    }
     fn file_next(&mut self, _: u64) -> Result<Option<[u8; api::FRAME_BYTES]>, ()> {
         Ok(self.current)
     }
@@ -96,8 +99,8 @@ struct Reply {
     payload: alloc::vec::Vec<u8>,
 }
 
-fn drive<const N: usize>(
-    runtime: &mut Runtime<2, N, 2>,
+fn drive<const N: usize, D: BlockDevice>(
+    runtime: &mut Runtime<2, N, 2, D>,
     channel: &mut Channel,
     request: api::Request<'_>,
 ) -> Reply {
@@ -885,4 +888,89 @@ fn protected_staging_publication_and_retirement_use_the_same_service_objects() {
     assert_eq!(shared.lock().open_handle_count(), 0);
     let bytes = reopen_request().encode().unwrap();
     assert!(!runtime.dispatch_file(&mut channel, registration, &bytes));
+}
+
+#[test]
+fn removable_policy_copied_errors_and_directory_tokens() {
+    let (namespace, mut mounted, _) = crate::directory::attachment::denied_fat_fixture();
+    let mut runtime = Runtime::<2, 4, 2, _>::new();
+    runtime.bind(registration()).unwrap();
+    runtime
+        .install(registration(), scope(), &namespace, "/", "/")
+        .unwrap();
+    let retained = runtime
+        .request(registration(), &retain(registration(), scope(), 1))
+        .unwrap();
+    assert!(matches!(retained, wire::Frame::Retained(_)));
+    let mut channel = Channel {
+        current: None,
+        replies: 0,
+    };
+    let mut send = |req: api::Request<'_>| drive(&mut runtime, &mut channel, req);
+    let path = b"/mnt/volume/KEEP.TXT";
+    let rw = api::ACCESS_READ | api::ACCESS_WRITE;
+    for (uid, expected) in [(0, 30), (1001, 13)] {
+        for (op, flags, name) in [
+            (api::OPEN, rw | api::OPEN_TRUNCATE, &path[..]),
+            (
+                api::OPEN,
+                rw | api::OPEN_CREATE | api::OPEN_EXCLUSIVE,
+                b"/mnt/volume/new",
+            ),
+            #[cfg(any(feature = "vfs-c1e2-test", feature = "vfs-c2e-candidate"))]
+            (api::MKDIR, 0o755, b"/mnt/volume/new"),
+            #[cfg(any(feature = "vfs-c1e2-test", feature = "vfs-c2e-candidate"))]
+            (api::UNLINK, 0, path),
+            #[cfg(any(feature = "vfs-c1e2-test", feature = "vfs-c2e-candidate"))]
+            (api::RENAME, 0, b"/mnt/volume/KEEP.TXT\0/mnt/volume/new"),
+        ] {
+            let req = api::Request {
+                uid,
+                gid: uid,
+                ..request(op, 0, flags, 0, name)
+            };
+            assert_eq!(send(req).errno, expected, "op {op} uid {uid}");
+        }
+    }
+    let root = |op, token, flags, name| api::Request {
+        uid: 0,
+        gid: 0,
+        ..request(op, token, flags, 0, name)
+    };
+    let opened = send(root(api::OPEN, 0, rw, path));
+    assert_eq!(opened.errno, 0);
+    let token = opened.result0;
+    for flag in [0, api::WRITE_APPEND] {
+        assert_eq!(send(io(api::WRITE, token, flag, 0, b"x")).errno, 13);
+    }
+    assert_eq!(send(io(api::TRUNCATE, token, 0, 0, b"")).errno, 13);
+    assert_eq!(send(io(api::READ, token, 0, 9, b"")).payload, b"untouched");
+    assert_eq!(send(io(api::CLOSE, token, 0, 0, b"")).errno, 0);
+    #[cfg(any(feature = "vfs-c1e2-test", feature = "vfs-c2e-candidate"))]
+    {
+        let dir = send(root(
+            api::OPEN,
+            0,
+            api::ACCESS_READ | api::OPEN_DIRECTORY,
+            b"/mnt/volume",
+        ));
+        if cfg!(all(feature = "vfs-c2e-candidate", feature = "vfs-c2i1-candidate")) {
+            assert_eq!(dir.errno, 0);
+            // The retained directory route is confined to Downloads. Runtime
+            // maps unsupported anchored mkdir to ENOSYS and rename to EXDEV.
+            assert_eq!(send(root(api::MKDIR, dir.result0, 0o755, b"new")).errno, 38);
+            assert_eq!(
+                send(root(api::RENAME, dir.result0, 0, b"KEEP.TXT\0new")).errno,
+                18
+            );
+            assert_eq!(send(io(api::CLOSE, dir.result0, 0, 0, b"")).errno, 0);
+        } else {
+            assert_eq!(dir.errno, 95);
+        }
+    }
+    assert!(matches!(
+        namespace.shared().lock().stat("/mnt/volume/new"),
+        Err(FsError::NotFound)
+    ));
+    namespace.withdraw_device_attachment(&mut mounted).unwrap();
 }

@@ -179,13 +179,19 @@ fn stage_reserved(reservation: Reservation<Device>, lease: Arc<Lease>) -> Result
             }
         }
     } else { None };
-    let sample_limit = if usb.is_some() { 0 } else { 1024 };
+    let removable = usb.is_some();
+    let sample_limit = if removable { 0 } else { 1024 };
     let mut fat = Fat32::mount(Device { usb, lease: lease.clone(), fail_read, start, blocks })
         .ok_or(FsError::Io)?
         .with_clock(realtime_ns);
     fat.validate_root_chain().map_err(|_| FsError::Io)?;
     fat.sample_capacity(sample_limit).map_err(|_| FsError::Io)?;
     let mut backend = FatFs::new_attachment(fat);
+    // A bound USB lease caps transport rights. It grants no filesystem
+    // mutation, including through existing write-capable descriptions.
+    if removable {
+        backend.deny_mutations();
+    }
     if backend.stat("/")?.file_type != FileType::Directory {
         return Err(FsError::NotDir.into());
     }
@@ -645,6 +651,7 @@ fn log_shutdown_progress(event: &str, lease: u64) {
 #[derive(Default)]
 pub struct RetainedStorage {
     retained: alloc::vec::Vec<(sunlight_ipc::vfs_rpc::lifecycle::Caller, u64, u64, Ready)>,
+    unsettled_shutdown_dma: ShutdownDma,
 }
 
 #[cfg(feature = "vfs-c1e2-test")]
@@ -676,18 +683,54 @@ impl RetainedStorage {
         epoch: u64,
         token: u64,
         shutdown: bool,
+        unsettled_shutdown_dma: Option<&mut ShutdownDma>,
     ) -> Result<(), u64> {
+
         let id = sunlight_ipc::storage::local_mount_id(epoch, token).ok_or(116u64)?;
         let owner = namespace.attachment_owner().map_err(storage_errno)?;
         let mut work = {
             let mut owner = owner.lock();
             if shutdown {
-                owner.prepare_shutdown_withdrawal(id)
+                owner.prepare_shutdown_with_unclean_withdrawal(id)
             } else {
                 owner.prepare_device_withdrawal(id)
             }
         }.map_err(|error| storage_errno(error.into()))?;
+        work.observe_disconnect(|dev| dev.usb.is_some() && call(0x110, 0, 0, dev.lease.0) == 1);
         let lease = work.device().lease.clone();
+        if work.is_unclean() && unsettled_shutdown_dma.is_none() {
+            owner.lock().retry_device_withdrawal(work).map_err(|error| storage_errno(error.into()))?;
+            return Err(5);
+        }
+        if let Some(shutdown_dma) = unsettled_shutdown_dma.filter(|_| work.is_unclean()) {
+            let retired = work.device().usb.as_ref().ok_or(sunlight_ipc::usb_storage::DENIED)
+                .and_then(|volume| volume.retire_unclean(lease.0));
+            match retired {
+                Ok(pending) => shutdown_dma.record(lease.0, pending),
+                Err(status) => {
+                    log_shutdown_progress(&alloc::format!("unclean withdrawal blocked provider_status={status}"), lease.0);
+                    owner.lock().retry_device_withdrawal(work).map_err(|error| storage_errno(error.into()))?;
+                    return Err(if matches!(status, sunlight_ipc::usb_storage::BUSY | sunlight_ipc::usb_storage::FENCED) { 16 } else { 5 });
+                }
+            }
+            if let Err(error) = lease.control(0x106) {
+                log_shutdown_progress("unclean withdrawal blocked acquiring release pin", lease.0);
+                owner.lock().retry_device_withdrawal(work).map_err(|error| storage_errno(error.into()))?;
+                return Err(storage_errno(error.into()));
+            }
+            owner.lock().finish_unclean_device_withdrawal(&work).map_err(|error| storage_errno(error.into()))?;
+            lease.control(0x107).map_err(|error| storage_errno(error.into()))?;
+            log_shutdown_progress("released after authenticated unclean withdrawal", lease.0);
+            // Give the independent qualification client time to exercise
+            // admission after retirement. This supplies no settlement proof.
+            if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1") {
+                let deadline = sunlight_ipc::monotonic_millis().saturating_add(250);
+                while sunlight_ipc::monotonic_millis() < deadline {
+                    sunlight_libc::yield_now();
+                }
+            }
+            return Ok(());
+        }
         if let Some(volume) = work.device().usb.as_ref().filter(|volume| !volume.writable()) {
             if volume.revoke().is_err() {
                 owner.lock().retry_device_withdrawal(work).map_err(|error| storage_errno(error.into()))?;
@@ -747,7 +790,7 @@ impl RetainedStorage {
         }
     }
 
-    pub fn reap_disconnected(namespace: &DirectoryNamespace<Device>, epoch: u64, log: fn(&str)) {
+    pub fn reap_disconnected(&mut self, namespace: &DirectoryNamespace<Device>, epoch: u64, log: fn(&str)) {
         let Ok(owner) = namespace.attachment_owner() else { return };
         let candidate = owner.lock().disconnected_attachment(|dev| call(0x110, 0, 0, dev.lease.0) == 1);
         if let Some((local, handles, active)) = candidate {
@@ -755,7 +798,7 @@ impl RetainedStorage {
             if active {
                 log(&alloc::format!("[USB-VFS] disconnect mount={token} local={local} handles={handles}"));
             }
-            if (active || handles == 0) && Self::unmount(namespace, epoch, token, false).is_ok() {
+            if (active || handles == 0) && Self::unmount(namespace, epoch, token, false, Some(&mut self.unsettled_shutdown_dma)).is_ok() {
                 log(&alloc::format!("[USB-VFS] withdrawn mount={token} local={local} handles=0"));
             }
         }
@@ -773,7 +816,7 @@ impl RetainedStorage {
         let request = api::Request::decode(bytes).ok()?;
         if request.registration != registration
             || !matches!(request.op, api::PREPARE_STORAGE | api::ABORT_STORAGE | api::PUBLISH_STORAGE
-                | api::INVENTORY_STORAGE | api::UNMOUNT_STORAGE | api::SETTLE_SHUTDOWN)
+                | api::ACCESS_STATUS | api::INVENTORY_STORAGE | api::UNMOUNT_STORAGE | api::SETTLE_SHUTDOWN)
         {
             return None;
         }
@@ -793,7 +836,32 @@ impl RetainedStorage {
             payload: &[],
         };
         let record;
+        let observation;
         match request.op {
+            api::ACCESS_STATUS => {
+                let result = (|| {
+                    let path = core::str::from_utf8(request.payload).map_err(|_| 22u64)?;
+                    let path = if request.arg0 == sunlight_ipc::vfs_rpc::access::PARENT {
+                        let (parent, leaf) = path.rsplit_once('/').ok_or(22u64)?;
+                        if matches!(leaf, "" | "." | "..") { return Err(22); }
+                        if parent.is_empty() { "/" } else { parent }
+                    } else { path };
+                    let view = namespace.caller_view("/", "/", Credential { uid: request.uid, gid: request.gid })
+                        .map_err(storage_errno)?;
+                    view.access_status(registration.epoch, path, |device| device.usb.is_some())
+                        .map_err(storage_errno)
+                })();
+                match result {
+                    Ok(status) => {
+                        observation = status.reply(request.token);
+                        reply.result0 = api::ACCESS_REPLY;
+                        reply.result1 = request.token;
+                        reply.payload = &observation;
+                        reply.length = observation.len();
+                    }
+                    Err(errno) => reply.errno = errno,
+                }
+            }
             api::INVENTORY_STORAGE => {
                 match Self::inventory(namespace, &request) {
                     Ok((_, Some(row))) => {
@@ -808,7 +876,7 @@ impl RetainedStorage {
                 log("[VFS-C1E5] ordinary mount inventory reached runtime owner");
             }
             api::UNMOUNT_STORAGE => {
-                if let Err(errno) = Self::unmount(namespace, registration.epoch, request.token, false) {
+                if let Err(errno) = Self::unmount(namespace, registration.epoch, request.token, false, None) {
                     reply.errno = errno;
                 }
             }
@@ -824,13 +892,16 @@ impl RetainedStorage {
                         };
                         let token = sunlight_ipc::storage::service_mount_id(registration.epoch, id)
                             .ok_or(75u64)?;
-                        Self::unmount(namespace, registration.epoch, token, true)?;
+                        Self::unmount(namespace, registration.epoch, token, true,
+                            Some(&mut self.unsettled_shutdown_dma))?;
                     }
-                    Ok(())
+                    self.unsettled_shutdown_dma.require_settled(|lease| {
+                        log_shutdown_progress("S5 blocked by unsettled controller DMA", lease);
+                    })
                 })();
                 if let Err(errno) = result {
                     reply.errno = errno;
-                    log_shutdown_progress("failed", errno);
+                    log(&alloc::format!("[VFS-SHUTDOWN] settlement refused errno={errno}"));
                 } else {
                     log("[VFS-SHUTDOWN] service settlement complete");
                     #[cfg(feature = "vfs-shutdown-delay-test")]
@@ -971,7 +1042,7 @@ impl RetainedStorage {
             let (_, _, _, ready) = retained.swap_remove(index);
             abort_ready(ready, log).expect("unacknowledged preparation settlement");
         } else if reply.op == api::PUBLISH_STORAGE && reply.errno == 0 {
-            if Self::unmount(namespace, registration.epoch, reply.result0, false).is_err() {
+            if Self::unmount(namespace, registration.epoch, reply.result0, false, None).is_err() {
                 log("[VFS-C1E10] compensation uncertain; retiring runtime owner");
                 sunlight_ipc::ProcessExit::exit(1);
             }

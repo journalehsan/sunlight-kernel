@@ -1,9 +1,8 @@
 //! xHCI USB HID boot mouse and keyboard transport.
 //!
-//! Hardware access is deliberately limited to the three SunlightX syscalls at
-//! the bottom of this file. All controller and USB protocol state lives here in
-//! ring 3. Each bound root device has its own slot, EP0 and interrupt-IN endpoint. It polls the xHCI event ring, matching Linux usbmouse's asynchronous
-//! URB/resubmit pattern without requiring a userspace interrupt delivery ABI.
+//! The Ring 3 owner uses scoped MMIO, DMA and a terminal PCI fence.
+//! Each HID device has its own slot, EP0 and interrupt-IN endpoint.
+//! The service polls a shared event ring and resubmits completed reports.
 
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
@@ -365,6 +364,51 @@ pub enum Poll {
     KeyboardDetached(u64),
     KeyboardReport(u64, sunlight_usb_mouse::keyboard::Keys),
     Idle,
+}
+
+#[cfg(feature = "usb_write_test")]
+pub(crate) fn terminal_shutdown(outcome: &mut sunlight_usb_mouse::request_outcome::Outcome) {
+    // Single service loop, after the authenticated unclean retirement. Stop
+    // polling permanently, even if halt or reset cannot be confirmed.
+    if !unsafe { DRIVER_READY } {
+        return;
+    }
+    let driver = unsafe { &mut *addr_of_mut!(DRIVER).cast::<XhciMouse>() };
+    if !driver.direct || !driver.faulted || driver.bar_size != 0x4000
+        || driver.runtime != driver.mmio.wrapping_add(0x1000)
+        || driver.operational != driver.mmio.wrapping_add(0x40)
+    {
+        return;
+    }
+    unsafe { DRIVER_READY = false };
+    let result = sunlight_usb_mouse::terminal::prepare(driver, outcome);
+    storage_log(format_args!(
+        "[USB-TERM] result={result:?} outcome={} dma_settled={} pinned_pages={DMA_PAGES} fenced=true",
+        outcome.label(), outcome.dma_settled()
+    ));
+}
+
+#[cfg(feature = "usb_write_test")]
+impl sunlight_usb_mouse::terminal::Controller for XhciMouse {
+    fn read(&self, offset: usize) -> u32 {
+        unsafe { read_volatile(self.mmio.add(offset).cast::<u32>()) }
+    }
+
+    fn command(&mut self, value: u32) {
+        self.write_op32(USBCMD, value);
+    }
+
+    fn wait(&self, offset: usize, mask: u32, set: bool) -> bool {
+        self.wait_op_bits_bounded(offset, mask, set, 128).is_ok()
+    }
+
+    fn fence(&mut self, verify_only: bool) -> bool {
+        storage_log(format_args!(
+            "[USB-TERM] verify={verify_only} USBCMD={:#x} USBSTS={:#x} IMAN={:#x}",
+            self.read_op32(USBCMD), self.read_op32(USBSTS), self.read(0x1020)
+        ));
+        sunlight_ipc::usb_storage::terminal_pci_fence(verify_only)
+    }
 }
 
 pub fn poll(accept_mouse: bool, accept_keyboard: bool) -> Poll {
@@ -1633,7 +1677,10 @@ impl XhciMouse {
     }
 
     fn wait_op_bits(&self, offset: usize, mask: u32, set: bool) -> Result<(), Error> {
-        let mut spins = SPIN_LIMIT;
+        self.wait_op_bits_bounded(offset, mask, set, SPIN_LIMIT)
+    }
+
+    fn wait_op_bits_bounded(&self, offset: usize, mask: u32, set: bool, mut spins: usize) -> Result<(), Error> {
         while spins != 0 {
             let value = self.read_op32(offset);
             if value == u32::MAX {

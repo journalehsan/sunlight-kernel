@@ -49,6 +49,8 @@ pub const PUBLISH_RUNTIME: u64 = 30;
 pub const RETIRE_RUNTIME: u64 = 31;
 pub const ACQUIRE_BACKING: u64 = 32;
 pub const RELEASE_BACKING: u64 = 33;
+pub const ACCESS_STATUS: u64 = 34;
+pub const ACCESS_REPLY: u64 = 35;
 pub const BACKING_CAPACITY: usize = 32;
 pub const BACKING_PAGES: usize = 64;
 
@@ -130,6 +132,8 @@ pub fn mount_mutation(op: u64) -> bool {
 /// Kernel pull/reply operations on the copied retention syscall.
 pub const NEXT: u64 = 10;
 pub const REPLY: u64 = 11;
+/// Check the exact outstanding OPEN without dispatching a second operation.
+pub const VALIDATE_OPEN: u64 = 14;
 pub const EMPTY: u64 = 1;
 
 /// Operations that name a service-owned description. `PREAD` sits outside the
@@ -138,7 +142,7 @@ pub const EMPTY: u64 = 1;
 fn is_file_op(op: u64) -> bool {
     (OPEN..=TRANSFER).contains(&op)
         || matches!(op, PREAD | SYNC | READ_DIRECTORY_FD | PUBLISH_PRIVATE | PUBLISH_RUNTIME | RETIRE_RUNTIME | PREPARE_STORAGE | ABORT_STORAGE | PUBLISH_STORAGE
-            | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN | ACQUIRE_BACKING | RELEASE_BACKING)
+            | ACCESS_STATUS | INVENTORY_STORAGE | UNMOUNT_STORAGE | SETTLE_SHUTDOWN | ACQUIRE_BACKING | RELEASE_BACKING)
         || retained_path(op)
 }
 
@@ -159,6 +163,7 @@ pub const OPEN_EXECUTABLE: u64 = 128;
 /// Kernel-attested HostKeyAdmin, carried exclusively on the copied channel.
 pub const OPEN_PRIVATE: u64 = 256;
 pub const OPEN_TRUSTED_KV: u64 = 512;
+pub const OPEN_SHARED_TABLE: u64 = 1024;
 
 pub const KV_STATE_LOGS: [&str; 2] =
     ["/state/sunlight-kv/kv.store", "/state/sunlight-kv/broker.store"];
@@ -306,6 +311,15 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
         return Err(ProtocolError::Encoding);
     }
     match request.op {
+        ACCESS_STATUS => {
+            if request.arg1 != super::access::VERSION
+                || !super::access::valid(request.token, request.arg0, request.payload)
+                || request.namespace_id != 0 || request.namespace_generation != 0
+                || request.receipt_id != 0 || request.receipt_generation != 0
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
         ACQUIRE_BACKING | RELEASE_BACKING => {
             if request.length != 0 || request.namespace_id != 0
                 || request.namespace_generation != 0 || request.receipt_id != 0
@@ -441,13 +455,13 @@ fn validate(request: &Request<'_>) -> Result<(), ProtocolError> {
             }
         }
         OPEN => {
-            if request.arg0 & !(OPEN_ACCESS | OPEN_CREATE | OPEN_EXCLUSIVE | OPEN_TRUNCATE | OPEN_STORAGE_ADMIN | OPEN_DIRECTORY | OPEN_EXECUTABLE | OPEN_PRIVATE | OPEN_TRUSTED_KV) != 0
+            if request.arg0 & !(OPEN_ACCESS | OPEN_CREATE | OPEN_EXCLUSIVE | OPEN_TRUNCATE | OPEN_STORAGE_ADMIN | OPEN_DIRECTORY | OPEN_EXECUTABLE | OPEN_PRIVATE | OPEN_TRUSTED_KV | OPEN_SHARED_TABLE) != 0
                 || (request.arg0 & OPEN_TRUSTED_KV != 0
                     && (request.uid != 0 || request.token != 0
                         || request.arg0 & !(OPEN_ACCESS | OPEN_CREATE | OPEN_TRUSTED_KV) != 0
                         || (request.arg0 & OPEN_CREATE != 0 && request.arg1 != 0o600)))
                 || (request.arg0 & OPEN_EXECUTABLE != 0 && (request.arg0 != ACCESS_READ | OPEN_EXECUTABLE || request.token != 0))
-                || (request.arg0 & OPEN_DIRECTORY != 0 && request.arg0 != ACCESS_READ | OPEN_DIRECTORY)
+                || (request.arg0 & OPEN_DIRECTORY != 0 && request.arg0 & !OPEN_SHARED_TABLE != ACCESS_READ | OPEN_DIRECTORY)
                 || (request.token != 0 && (request.payload.is_empty() || request.payload.starts_with(b"/")))
                 || request.arg0 & OPEN_ACCESS == 0
                 || (request.arg0 & OPEN_EXCLUSIVE != 0 && request.arg0 & OPEN_CREATE == 0)
@@ -741,6 +755,14 @@ fn validate_reply(reply: &Reply<'_>) -> Result<(), ProtocolError> {
                 return Err(ProtocolError::Encoding);
             }
         }
+        ACCESS_STATUS => {
+            if reply.result0 != ACCESS_REPLY || reply.result1 == 0
+                || super::access::Status::parse(reply.payload, reply.result1)
+                    .is_none_or(|status| status.epoch != reply.registration.epoch)
+            {
+                return Err(ProtocolError::Encoding);
+            }
+        }
         INVENTORY_STORAGE => {
             match (reply.result0, reply.length) {
                 (0, 0) if reply.result1 <= 8 => {}
@@ -837,15 +859,13 @@ pub fn encode_native_stat(
 /// registration; no user-selected length or reserved argument is accepted.
 pub fn copy_length(operation: u64, epoch: u64, length: u64, reserved: [u64; 3]) -> Option<usize> {
     let expected = match operation {
-        NEXT | REPLY if epoch != 0 => FRAME_BYTES,
+        NEXT | REPLY | VALIDATE_OPEN if epoch != 0 => FRAME_BYTES,
         _ => return None,
     };
     (length == expected as u64 && reserved == [0; 3]).then_some(expected)
 }
 
-/// Pull the oldest undelivered request for one registration. Repeating the
-/// call returns the same frame until its exact reply is accepted, allowing the
-/// service to revalidate before publication.
+/// Pull one request. Mutations are single-delivery, including OPEN.
 pub fn next(epoch: u64) -> Result<Option<[u8; FRAME_BYTES]>, ()> {
     let mut bytes = [0; FRAME_BYTES];
     let (status, _) = unsafe {
@@ -868,10 +888,18 @@ pub fn next(epoch: u64) -> Result<Option<[u8; FRAME_BYTES]>, ()> {
 }
 
 pub fn reply(epoch: u64, bytes: &[u8; FRAME_BYTES]) -> bool {
+    submit(REPLY, epoch, bytes)
+}
+
+pub fn validate_open(epoch: u64, bytes: &[u8; FRAME_BYTES]) -> bool {
+    submit(VALIDATE_OPEN, epoch, bytes)
+}
+
+fn submit(operation: u64, epoch: u64, bytes: &[u8; FRAME_BYTES]) -> bool {
     let (status, _) = unsafe {
         crate::raw_syscall(
             crate::SunlightSyscall::VfsRetention,
-            REPLY,
+            operation,
             bytes.as_ptr() as u64,
             bytes.len() as u64,
             epoch,
@@ -926,6 +954,29 @@ mod tests {
             gid: 0,
             payload: b"/etc",
         }
+    }
+
+    #[test]
+    fn access_pair_is_distinct_and_preserves_caller() {
+        assert!(ACCESS_STATUS > RELEASE_BACKING && ACCESS_REPLY > ACCESS_STATUS);
+        assert!(!is_file_op(ACCESS_REPLY));
+        let request = Request {
+            op: ACCESS_STATUS, token: 77, arg0: 1, arg1: 1,
+            namespace_id: 0, namespace_generation: 0, receipt_id: 0, receipt_generation: 0,
+            uid: 1001, gid: 1002, ..open_request()
+        };
+        assert_eq!(Request::decode(&request.encode().unwrap()), Ok(request));
+        assert!(Request { arg1: 2, ..request }.encode().is_err());
+        let payload = crate::vfs_rpc::access::Status::observation(
+            request.registration.epoch, 7, crate::vfs_rpc::access::State::ReadOnly,
+        ).reply(request.token);
+        let reply = Reply {
+            registration: request.registration, caller: request.caller, request_id: request.request_id,
+            op: ACCESS_STATUS, errno: 0, result0: ACCESS_REPLY, result1: request.token,
+            length: payload.len(), payload: &payload,
+        };
+        assert_eq!(Reply::decode(&reply.encode().unwrap()), Ok(reply));
+        assert!(Reply { result1: 78, ..reply }.encode().is_err());
     }
 
     #[test]

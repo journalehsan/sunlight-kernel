@@ -19,6 +19,9 @@ fn process(pid: usize) -> Process {
     Process {
         pid,
         uid: 0,
+        gid: 0,
+        account_membership: None,
+        observed_desktop: None,
         system_allocation: false,
         service_identity: 0,
         trusted_display_service: false,

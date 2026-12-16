@@ -712,8 +712,8 @@ mod inheritance;
 #[path = "vfs_registration/transport.rs"]
 mod transport;
 pub(crate) use file::{
-    file_call as vfs_file_call, wake_file_callers as vfs_wake_file_callers, writev_replay, FileCall,
-    FileCompletion, FileOperation,
+    file_call as vfs_file_call, wake_file_callers as vfs_wake_file_callers, descriptor_continuation,
+    open_install_in_flight, parked_operation, FileCall, FileCompletion, FileOperation,
 };
 #[cfg(all(not(test), any(feature = "vfs_c2j3a_candidate", all(debug_assertions, feature = "vfs_service_private_mmap"))))]
 pub(crate) use file::cancel_mapping_read;
@@ -799,6 +799,24 @@ pub(crate) fn process_identity(process: &crate::process::Process) -> Caller {
     }
 }
 
+/// Authenticate the task that issued a descriptor-keyed syscall. Descriptor
+/// admission is always the exact issuing task, never its table's owner: the
+/// kernel already resolved the number against that task's table (shared or
+/// private) before calling here, and the opaque token names the description.
+/// The VFS service decides which accepted owner may serve the requester; it
+/// never substitutes a process identity for the authenticated task. Reads only
+/// retained records; an exiting issuer learns nothing about any table.
+pub(crate) fn shared_descriptor_caller(sched: &Scheduler) -> Option<Caller> {
+    let idx = sched.current_process_index()?;
+    (!sched.processes[idx].is_exiting()).then(|| process_identity(&sched.processes[idx]))
+}
+
+/// Descriptor-table ownership tests: the exact issuer is named, never the
+/// table owner.
+#[cfg(test)]
+#[path = "vfs_registration/descriptor_owner_tests.rs"]
+mod descriptor_owner_tests;
+
 /// Call at termination commit or successful live exec, holding SCHEDULER.
 /// Revokes local admission and terminalizes matching pending requests, retaining
 /// their resources until explicit reap, and abandons matching pending retains.
@@ -873,6 +891,28 @@ pub(crate) fn close_file_owner(
     runtime
         .publish_file_close(registration, caller, token, sched.global_tick)
         .is_ok()
+}
+
+/// Publish the close for a descriptor whose final kernel reference was just
+/// dropped by `caller`, resolving the accepted owner only when a WRITE or SYNC
+/// of the same shared table is still parked on that token. Otherwise the
+/// authenticated issuer names the close and the service relates it to the row.
+pub(crate) fn close_service_descriptor(
+    caller: Caller,
+    token: u64,
+    epoch: u64,
+    sched: &mut Scheduler,
+    caps: &CapabilityBroker,
+) -> bool {
+    let owner = if sched
+        .current_process_index()
+        .is_some_and(|idx| !sched.processes[idx].owns_address_space)
+    {
+        RUNTIME.lock().parked_owner(caller, token).unwrap_or(caller)
+    } else {
+        caller
+    };
+    close_file_owner(owner, token, epoch, sched, caps)
 }
 
 /// Hold SCHEDULER across the cwd or credential commit and profile withdrawal.

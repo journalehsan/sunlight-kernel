@@ -39,6 +39,7 @@ fn setup() -> (Runtime, Scheduler, CapabilityBroker, AdmissionIdentity) {
                 vfs_root_rebased: false,
                 vfs_downloads_cwd: false,
                 shared_owner: None,
+                owns_address_space: false,
                 vfs_stat_routed: false,
                 vfs_file_routed: false,
                 cwd: alloc::string::String::from("/"),
@@ -55,6 +56,7 @@ fn setup() -> (Runtime, Scheduler, CapabilityBroker, AdmissionIdentity) {
             },
             Process {
                 pid: 10,
+                owns_address_space: true,
                 trusted_vfs_service: false,
                 trusted_auth_broker: false,
                 vfs_root_metadata: false,
@@ -2393,6 +2395,9 @@ impl sunlight_vfs_server::runtime::control::Control for CwdChannel<'_> {
     fn file_next(&mut self, _: u64) -> Result<Option<[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES]>, ()> {
         Ok(self.file)
     }
+    fn validate_open(&mut self, _: u64, bytes: &[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES]) -> bool {
+        self.file.as_ref() == Some(bytes)
+    }
     fn derive_source(&mut self, epoch: u64, bytes: &[u8; FRAME_BYTES]) -> Option<Receipt> {
         let r = authenticate(self.kernel, 3, epoch, self.sched, self.caps).ok()?;
         self.kernel.authorize_derivation(r, bytes, self.sched).ok()
@@ -3942,7 +3947,7 @@ fn generic_downloads_caller_retirement_drains_active_epoch() {
     let mut worker = sched.processes[1].clone();
     worker.pid = 11;
     worker.foreground.incarnation += 1;
-    worker.shared_owner = Some(1);
+    worker.shared_owner = Some(10);
 
     assert_eq!(
         transition_call_runtime(&mut kernel, 10, "/root/Downloads",
@@ -4102,7 +4107,7 @@ fn generic_downloads_caller_retirement_drains_active_epoch() {
     legacy_worker.pid = 12;
     legacy_worker.foreground.incarnation += 100;
     legacy_worker.uid = 1000;
-    legacy_worker.shared_owner = Some(1);
+    legacy_worker.shared_owner = Some(10);
     legacy_worker.vfs_root_metadata = false;
     legacy_worker.vfs_shared_cwd_join_allowed = true;
     legacy_worker.state = crate::sched::ProcessState::Running;

@@ -18,6 +18,7 @@ pub struct Fence {
     mutated: bool,
     flushed: bool,
     sealed: bool,
+    unclean: bool,
 }
 
 impl Fence {
@@ -40,6 +41,24 @@ impl Fence {
         }
         self.retired = true;
         true
+    }
+
+    pub fn check_unclean_retirement(&self, key: (u64, u64)) -> Result<(), u64> {
+        if self.reservation != Some(key) || self.sealed || self.retired {
+            return Err(DENIED);
+        }
+        Ok(())
+    }
+
+    pub fn retire_unclean(&mut self, key: (u64, u64)) -> Result<(), u64> {
+        self.check_unclean_retirement(key)?;
+        self.retired = true;
+        self.unclean = true;
+        Ok(())
+    }
+
+    pub fn unclean_receipt<T: Eq>(&self, key: (u64, u64), retired: T, caller: T) -> bool {
+        self.unclean && self.reservation == Some(key) && retired == caller
     }
 
     pub fn accepted_mutation(&mut self) {
@@ -94,7 +113,7 @@ impl Fence {
         status_only: bool,
         writable: bool,
     ) -> Result<bool, u64> {
-        if live_identity != Some(retired_identity) || self.sealed != writable {
+        if self.unclean || live_identity != Some(retired_identity) || self.sealed != writable {
             return Err(DENIED);
         }
         if self.receipt == Some(key) {
@@ -208,6 +227,27 @@ pub fn admit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disconnected_flushed_attachment_keeps_its_fence_across_replacement() {
+        let mut fence = Fence::default();
+        let key = (11, 7);
+        fence.reserve(11, 7).unwrap();
+        fence.accepted_mutation();
+        fence.settled_flush(key);
+        for stale in [(11, 8), (12, 7)] {
+            assert_eq!(fence.retire_unclean(stale), Err(DENIED));
+        }
+        fence.retire_unclean(key).unwrap();
+        assert_eq!(fence.retire_unclean(key), Err(DENIED));
+        assert!(fence.unclean_receipt(key, 3, 3));
+        assert!(!fence.unclean_receipt(key, 3, 4));
+        assert_eq!(fence.withdraw_writable(key, 3, Some(4), true, false), Err(DENIED));
+        assert_eq!(fence.reserve(12, 8), Err(DENIED));
+        for op in [WRITE, FLUSH, REQUEST_VFS_READ, REQUEST_WRITE, ACQUIRE_EXCLUSIVE] {
+            assert_eq!(fence.check(op, Some(key)), Err(DENIED));
+        }
+    }
 
     #[test]
     fn clean_reply_is_bound_to_exact_retired_reservation() {

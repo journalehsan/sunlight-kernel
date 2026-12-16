@@ -310,6 +310,9 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
         };
         let entry = self.file_entry_mut(authenticated)?;
         entry.files.capacity().map_err(Error::Filesystem)?;
+        let table_owner = (flags & api::OPEN_SHARED_TABLE != 0)
+            .then(|| entry.policy.worker_source(receipt.scope()))
+            .transpose()?;
         let anchor = if token == 0 {
             None
         } else {
@@ -334,6 +337,9 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
         let size = file.executable_size();
         let token = entry.files.insert(receipt.scope().caller, file, access)
             .map_err(Error::Filesystem)?;
+        if let Some(owner) = table_owner {
+            entry.files.bind_shared(receipt.scope().caller, token, owner);
+        }
         Ok((token, size))
     }
 
@@ -930,12 +936,7 @@ impl<const P: usize, const L: usize, const R: usize, Device: BlockDevice> Runtim
                 let result =
                     self.open_file_with_options(authenticated, receipt, path, credential, access,
                         Some((request.arg0, request.arg1 as u16, request.token)), || {
-                        control
-                            .file_next(authenticated.epoch)
-                            .ok()
-                            .flatten()
-                            .as_ref()
-                            == Some(bytes)
+                        control.validate_open(authenticated.epoch, bytes)
                     });
                 match result {
                     Ok((token, size)) => reply(0, token, size as u64, &[]),
@@ -1147,7 +1148,7 @@ pub mod control;
 /// generation but not PID/incarnation) or within one address space (threads and
 /// fork-like sharing keep the generation). It never moves to an unrelated
 /// process, and the exact old/new identities must differ.
-fn transfer_owner_relation(old: Caller, new: Caller) -> bool {
+pub(crate) fn transfer_owner_relation(old: Caller, new: Caller) -> bool {
     old != new
         && (old.pid == new.pid && old.incarnation == new.incarnation
             || old.address_space_generation == new.address_space_generation)

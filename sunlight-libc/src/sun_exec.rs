@@ -7,6 +7,7 @@
 //! TODO: scheduler bypass lanes.
 
 use sunlight_ipc::{
+    application::Application,
     debug_log,
     launch_trace::{self, LaunchSource, LaunchTrace},
     monotonic_millis,
@@ -156,8 +157,8 @@ static APPLICATION_REGISTRY: &[ApplicationRegistryEntry] = &[
         executable: b"/bin/voice-recorder",
     },
     ApplicationRegistryEntry {
-        canonical_id: "calculator",
-        display_name: "Calculator",
+        canonical_id: Application::Calculator.id(),
+        display_name: Application::Calculator.display_name(),
         aliases: aliases![("en", "calc"), ("fa", "ماشین حساب")],
         executable: b"/bin/calculator",
     },
@@ -196,8 +197,8 @@ static APPLICATION_REGISTRY: &[ApplicationRegistryEntry] = &[
         executable: b"/bin/control-panel",
     },
     ApplicationRegistryEntry {
-        canonical_id: "files",
-        display_name: "Files",
+        canonical_id: Application::Files.id(),
+        display_name: Application::Files.display_name(),
         aliases: aliases![
             ("en", "file-manager"),
             ("en", "sunlight-files"),
@@ -1454,6 +1455,20 @@ pub fn next_cli_trace(source: LaunchSource) -> LaunchTrace {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn embedded_application_labels_keep_normal_launch_routes() {
+        use super::Application;
+
+        for (app, alias, path) in [
+            (Application::Files, "file-manager", b"/bin/sunlight-files".as_slice()),
+            (Application::Calculator, "calc", b"/bin/calculator".as_slice()),
+        ] {
+            assert_eq!(map_app_id(app.id().as_bytes()), Some(path));
+            assert_eq!(map_app_id(alias.as_bytes()), Some(path));
+        }
+        assert_eq!(map_app_id(b"/tmp/sunlight-files"), None);
+    }
+
     #[test]
     fn helios_terminal_manifest_limits_payload_path_and_grants() {
         extern crate std;

@@ -7,6 +7,10 @@ mod candidate_queue;
 
 extern crate alloc;
 
+#[cfg(test)]
+#[path = "process/application_instance.rs"]
+mod application_instance;
+
 #[cfg(all(test, feature = "vfs_c2i1_candidate"))]
 mod persistent_boot_mount;
 

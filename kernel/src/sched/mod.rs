@@ -680,6 +680,7 @@ impl Scheduler {
             !self.pending_children.pids().any(|pid| pid == process.pid),
             "insertion collided with a private PID reservation"
         );
+        process.trace_application_image("publish");
         let created_count = PROCESS_CREATED.fetch_add(1, Ordering::Relaxed);
         let online = self.online_cores;
 
@@ -3056,6 +3057,7 @@ impl Scheduler {
             caps.endpoints_owned_by(pid)
         };
 
+        self.processes[idx].retire_application_image();
         // Idempotent backstop before slot/VM reuse, including deferred cleanup.
         crate::ipc::retire_vfs_process(crate::ipc::vfs_process_identity(&self.processes[idx]));
 

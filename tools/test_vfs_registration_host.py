@@ -101,6 +101,11 @@ fn downloads_namespaces() -> (sunlight_fs::Vfs, sunlight_vfs_server::directory::
     (legacy, sunlight_vfs_server::directory::DirectoryNamespace::mounted(service).unwrap())
 }
 pub mod timekeeping { pub const TICK_HZ: u64 = 100; }
+/// Mirror of the production native-group record fields this adapter needs.
+pub mod mm2b_state {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct AddressSpaceIdentity { pub pml4_phys: u64, pub generation: u64 }
+}
 pub mod capability {
     #[path = "DELIVERY_PATH"]
     pub mod delivery;
@@ -135,7 +140,12 @@ pub mod sched {
     impl Foreground { pub fn execution(&self) -> u64 { self.member } }
     #[derive(Clone)]
     pub struct AddressSpace { pub generation: u64 }
-    impl AddressSpace { pub fn identity(&self) -> &Self { self } }
+    impl AddressSpace {
+        /// Private tables compare only their generation, as the host adapter did.
+        pub fn identity(&self) -> crate::mm2b_state::AddressSpaceIdentity {
+            crate::mm2b_state::AddressSpaceIdentity { pml4_phys: 0, generation: self.generation }
+        }
+    }
     #[derive(Clone)]
     pub struct Process {
         pub pid: usize, pub trusted_vfs_service: bool, pub trusted_auth_broker: bool, pub exiting: bool,
@@ -144,22 +154,47 @@ pub mod sched {
         pub(crate) vfs_shared_cwd_join: Option<crate::ipc::vfs_registration::SharedCwdJoin>,
         pub vfs_root_metadata: bool, pub vfs_boot_root: bool, pub vfs_file_routed: bool,
         pub vfs_root_rebased: bool, pub vfs_stat_routed: bool, pub vfs_downloads_cwd: bool,
-        pub cwd: String, pub shared_owner: Option<usize>,
+        pub cwd: String,
+        // `shared_owner` is this adapter's name for the production
+        // `native_shared_owner`. `owns_address_space` mirrors the production
+        // group-owner rule: the owner owns the shared fd table, workers borrow.
+        pub shared_owner: Option<usize>, pub owns_address_space: bool,
         pub uid: u32, pub gid: u32,
         pub service_lookup_restrictions: Option<u64>,
         pub state: ProcessState, pub pending_call: Option<()>,
         pub ipc_reply_target: Option<()>, pub ipc_endpoint: Option<u32>,
         pub foreground: Foreground, pub address_space: AddressSpace,
     }
-    impl Process { pub fn is_exiting(&self) -> bool { self.exiting } }
+    impl Process {
+        pub fn is_exiting(&self) -> bool { self.exiting }
+        /// Same rule as the kernel record: own the VM, no Linux TGID, no Linux personality.
+        pub fn native_group_owner(&self) -> bool { self.owns_address_space }
+    }
     pub struct Scheduler {
         pub global_tick: u64, pub processes: Vec<Process>,
         pub(crate) pending_children: crate::process::pending_state::Pending<Box<Process>, 8>,
     }
     impl Scheduler {
+        pub const fn new() -> Self {
+            Self { global_tick: 0, processes: Vec::new(), pending_children: crate::process::pending_state::Pending::new() }
+        }
         pub fn current_process_index(&self) -> Option<usize> { Some(0) }
+        pub fn process_index_by_pid(&self, pid: usize) -> Option<usize> {
+            self.processes.iter().position(|p| p.pid == pid)
+        }
+        /// Same rule as `kernel/src/sched`: a `native_shared_owner` member
+        /// borrows that owner's table, provided the owner is a live native
+        /// group owner whose VM identity matches; otherwise it keeps its own.
+        /// Mirrors production, including its lack of an address-space scan.
         pub fn shared_process_index(&self, idx: usize) -> usize {
-            self.processes[idx].shared_owner.unwrap_or(idx)
+            let member = &self.processes[idx];
+            let Some(owner_pid) = member.shared_owner else { return idx; };
+            self.process_index_by_pid(owner_pid)
+                .filter(|owner| {
+                    let owner = &self.processes[*owner];
+                    owner.native_group_owner() && owner.address_space.identity() == member.address_space.identity()
+                })
+                .unwrap_or(idx)
         }
     }
 }
@@ -197,7 +232,8 @@ mod ipc {
         use crate::sched::{AddressSpace, Foreground, Process, Scheduler};
         let mut sched = Scheduler { global_tick: 0, pending_children: crate::process::pending_state::Pending::new(), processes: vec![Process {
             pid: 3, trusted_vfs_service: false, trusted_auth_broker: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
-            vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false, shared_owner: None,
+            vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false,
+            shared_owner: None, owns_address_space: false,
             state: crate::sched::ProcessState::Running, pending_call: None,
             ipc_reply_target: None, ipc_endpoint: None, service_lookup_restrictions: None, uid: 0, gid: 0,
             foreground: Foreground { incarnation: 5, ..Default::default() }, address_space: AddressSpace { generation: 7 },
@@ -224,7 +260,8 @@ mod ipc {
         assert_eq!(vfs_registration::register(3, 8, &sched, &caps), Ok(()));
         sched.processes.push(Process {
             pid: 4, trusted_vfs_service: true, trusted_auth_broker: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
-            vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false, shared_owner: None,
+            vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false,
+            shared_owner: None, owns_address_space: false,
             state: crate::sched::ProcessState::Running, pending_call: None,
             ipc_reply_target: None, ipc_endpoint: None, service_lookup_restrictions: None, uid: 0, gid: 0,
             foreground: Foreground { incarnation: 6, ..Default::default() }, address_space: AddressSpace { generation: 8 },
@@ -248,7 +285,8 @@ mod ipc {
         // from process records, independently of the service's credentials.
         sched.processes.push(Process {
             pid: 10, trusted_vfs_service: false, trusted_auth_broker: false, exiting: false, vfs_root_metadata: false, vfs_shared_cwd_join: None, vfs_shared_cwd_join_allowed: false, vfs_boot_root: false, vfs_file_routed: false, cwd: String::from("/"),
-            vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false, shared_owner: None,
+            vfs_root_rebased: false, vfs_stat_routed: false, vfs_downloads_cwd: false,
+            shared_owner: None, owns_address_space: false,
             state: crate::sched::ProcessState::Running, pending_call: None,
             ipc_reply_target: None, ipc_endpoint: None, service_lookup_restrictions: None, uid: 1001, gid: 1002,
             foreground: Foreground { incarnation: 11, ..Default::default() }, address_space: AddressSpace { generation: 12 },

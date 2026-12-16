@@ -10,6 +10,8 @@ pub const ISSUE_VFS_READ: u64 = 0xb106;
 pub const BIND_VFS_ATTACHMENT: u64 = 0xb107;
 pub const ISSUE_ATTACHMENT_WRITE: u64 = 0xb108;
 pub const ISSUE_ATTACHMENT_FLUSH: u64 = 0xb109;
+/// Idempotent revocation of the bound VFS parent and its child scopes.
+pub const REVOKE_UNCLEAN_ATTACHMENT: u64 = 0xb10a;
 
 pub fn attachment_live(lease: u64, connection: u64, committed: bool) -> bool {
     let (result, _) = unsafe {

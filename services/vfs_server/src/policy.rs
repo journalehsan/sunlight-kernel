@@ -336,6 +336,13 @@ impl<const P: usize, const L: usize, Device: BlockDevice> Policy<P, L, Device> {
         }
     }
 
+    pub(crate) fn worker_source(&self, scope: Scope) -> Result<Caller, Error> {
+        self.bindings.iter().flatten()
+            .find(|binding| binding.scope == scope)
+            .and_then(|binding| binding.cwd_owner)
+            .ok_or(Error::Scope)
+    }
+
     pub(crate) fn directory_generation(&self, scope: Scope) -> Result<u64, Error> {
         self.bindings.iter().flatten()
             .find(|binding| binding.scope == scope)

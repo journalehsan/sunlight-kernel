@@ -119,6 +119,18 @@ impl Outcome {
         if self.phase == Phase::Dispatched || !self.dma_settled { BUSY } else { OK }
     }
 
+    /// Terminal ownership can move to the provider quarantine while DMA
+    /// stays pinned. The caller must first close transfer admission.
+    pub fn unclean_retirement(&self, transfer_closed: bool) -> Result<bool, u64> {
+        if !matches!(self.phase, Phase::Terminal(_)) {
+            return Err(BUSY);
+        }
+        if !self.dma_settled && !transfer_closed {
+            return Err(sunlight_ipc::usb_storage::FENCED);
+        }
+        Ok(!self.dma_settled)
+    }
+
     /// No outcome of a write or flush permits automatic resubmission.
     pub fn retry_permitted(&self) -> bool {
         self.operation == Operation::Read && self.phase == Phase::Queued
@@ -190,6 +202,26 @@ mod tests {
     }
 
     #[test]
+    fn late_cancel_and_resource_release_preserve_mutation_results() {
+        for (result, expected) in [
+            (Ok(()), OK),
+            (Err(Error::Failed), SCSI),
+            (Err(Error::Timeout), INDETERMINATE),
+        ] {
+            let mut outcome = dispatched(Write);
+            assert_eq!(outcome.cancel(), Some(OK));
+            assert_eq!(outcome.revoke(), BUSY);
+            assert_eq!(outcome.finish(PossiblySubmitted, result), expected);
+            assert_eq!(outcome.revoke(), BUSY);
+            outcome.settle_dma();
+            assert_eq!(outcome.revoke(), OK);
+            assert_eq!(outcome.cancel(), None);
+            assert_eq!(outcome.label(), expected);
+            assert!(!outcome.retry_permitted());
+        }
+    }
+
+    #[test]
     fn terminal_outcomes_are_immutable_and_duplicates_ignored() {
         let mut outcome = dispatched(Write);
         assert_eq!(outcome.finish(PossiblySubmitted, Err(Error::Timeout)), INDETERMINATE);
@@ -246,5 +278,30 @@ mod tests {
         assert!(queued.retry_permitted());
         assert_eq!(queued.cancel(), Some(OK));
         assert_eq!(queued.label(), CANCELLED);
+    }
+}
+
+
+#[cfg(test)]
+mod unclean_tests {
+    use super::*;
+    use sunlight_ipc::usb_storage::FENCED;
+
+    #[test]
+    fn unclean_retirement_preserves_the_terminal_mutation_and_dma_state() {
+        let mut outcome = Outcome::new(Operation::Write);
+        assert_eq!(outcome.unclean_retirement(true), Err(BUSY));
+        assert!(outcome.dispatch());
+        assert_eq!(outcome.unclean_retirement(true), Err(BUSY));
+        assert_eq!(outcome.finish(Submission::PossiblySubmitted, Err(Error::Timeout)), INDETERMINATE);
+        assert_eq!(outcome.unclean_retirement(false), Err(FENCED));
+        assert_eq!(outcome.unclean_retirement(true), Ok(true));
+        assert_eq!(outcome.revoke(), BUSY);
+        assert!(!outcome.dma_settled());
+        assert!(!outcome.retry_permitted());
+        assert_eq!(outcome.finish(Submission::PossiblySubmitted, Ok(())), INDETERMINATE);
+        outcome.settle_dma();
+        assert_eq!(outcome.unclean_retirement(true), Ok(false));
+        assert_eq!(outcome.label(), INDETERMINATE);
     }
 }

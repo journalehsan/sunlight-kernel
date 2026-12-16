@@ -1,7 +1,34 @@
 use core::arch::asm;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 const CONFIG_ADDRESS: u16 = 0xCF8;
 const CONFIG_DATA: u16 = 0xCFC;
+
+/// Serializes the shared CF8/CFC configuration address/data port pair across
+/// cores. The critical section is one address write plus one data access, so a
+/// waiter's spin is bounded by the holder's forward progress. No interrupt
+/// handler performs configuration access, so there is no same-core re-entry.
+static PCI_CONFIG_BUSY: AtomicBool = AtomicBool::new(false);
+
+struct ConfigGuard;
+
+impl Drop for ConfigGuard {
+    #[inline]
+    fn drop(&mut self) {
+        PCI_CONFIG_BUSY.store(false, Ordering::Release);
+    }
+}
+
+#[inline]
+fn config_guard() -> ConfigGuard {
+    while PCI_CONFIG_BUSY
+        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
+    ConfigGuard
+}
 
 pub const VIRTIO_VENDOR_ID: u16 = 0x1AF4;
 pub const VIRTIO_BLK_LEGACY: u16 = 0x1001;
@@ -702,6 +729,7 @@ pub unsafe fn find_vmxnet3_bdf() -> Option<(u8, u8, u8)> {
 }
 
 pub unsafe fn pci_read32(bus: u8, slot: u8, func: u8, offset: u8) -> u32 {
+    let _guard = config_guard();
     let addr: u32 = 0x8000_0000
         | ((bus as u32) << 16)
         | ((slot as u32) << 11)
@@ -712,6 +740,7 @@ pub unsafe fn pci_read32(bus: u8, slot: u8, func: u8, offset: u8) -> u32 {
 }
 
 pub unsafe fn pci_write32(bus: u8, slot: u8, func: u8, offset: u8, value: u32) {
+    let _guard = config_guard();
     let addr: u32 = 0x8000_0000
         | ((bus as u32) << 16)
         | ((slot as u32) << 11)

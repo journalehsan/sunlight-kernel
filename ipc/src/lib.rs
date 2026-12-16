@@ -15,6 +15,7 @@ pub mod native_epoll;
 pub mod pty;
 pub mod resource_ledger;
 pub mod session_completion;
+pub mod application;
 pub mod spawn_env;
 pub mod supervision;
 pub mod storage;
@@ -1839,7 +1840,8 @@ pub mod sgp {
         pub const WORKSPACE_PREVIEW_TITLE_BYTES: usize = 64;
 
         // Session control — sent by tty_server to coordinate framebuffer ownership.
-        // words[0] = 0 (reserved)
+        // SESSION_DEACTIVATE words[0]: zero for VT handoff, SESSION_ENDED for logout.
+        pub const SESSION_ENDED: u64 = 1;
         pub const SESSION_ACTIVATE: u64 = 0xA110; // Desktop session takes framebuffer
         pub const SESSION_DEACTIVATE: u64 = 0xA111; // TTY session takes framebuffer
 
@@ -2495,6 +2497,9 @@ pub mod MezzoMsg {
     /// reattach (e.g. lock presenter unavailable, TTY re-auth).
     pub const SESSION_FORCE_UNLOCK_TRUSTED: u64 = 0xB107;
     pub const LOCK_ACTIVATE: u64 = 0xB100;
+    /// Acknowledge entry into EnteringLock before calling back into display.
+    /// The reply is receipt only. Display isolation begins at LOCK_ENTER.
+    pub const LOCK_SHORTCUT: u64 = 0xB110;
     pub const LOCK_STATUS: u64 = 0xB101;
     pub const LOCK_RECOVER: u64 = 0xB102;
     pub const PRESENTER_HELLO: u64 = 0xB103;
@@ -2522,6 +2527,74 @@ pub const SESSION_CALLER_KEYBOARD_SERVICE: u64 = 3;
 pub const SESSION_CALLER_VORTEX_SHELL: u64 = 4;
 pub const SESSION_CALLER_WAYLAND: u64 = 5;
 pub const SESSION_CALLER_USB_MOUSE: u64 = 6;
+pub const OBSERVE_WINDOW_CREATOR: u64 = 7;
+pub const OBSERVE_LIVE_APPLICATION: u64 = 8;
+pub const OBSERVE_RUNNING_DESKTOP: u64 = 9;
+pub const OBSERVE_DESKTOP_LIFECYCLE: u64 = 10;
+
+pub fn observe_running_desktop(reference: Option<account_session::SessionRef>) {
+    if option_env!("SUNLIGHT_APP_OBSERVE") == Some("1") {
+        let (id, epoch) = reference.map_or((0, 0), |r| (r.id, r.epoch));
+        unsafe {
+            raw_syscall(SunlightSyscall::ValidateSessionCaller, id, OBSERVE_RUNNING_DESKTOP,
+                epoch, 0, 0, 0, 0);
+        }
+    }
+}
+
+pub type WindowCreator = (application::Application, vfs_rpc::lifecycle::Caller);
+
+pub fn observe_window_application(pid: u64, registering: bool) -> Option<WindowCreator> {
+    observe_application_context(pid, registering).map(|sample| sample.0)
+}
+
+pub fn observe_application_context(
+    pid: u64,
+    registering: bool,
+) -> Option<(WindowCreator, Option<account_session::SessionRef>)> {
+    let kind = if registering {
+        OBSERVE_WINDOW_CREATOR
+    } else {
+        OBSERVE_LIVE_APPLICATION
+    };
+    application_sample(pid, kind).map(|(creator, reference, _)| (creator, reference))
+}
+
+/// Debug-only point sample. The returned label is the Running publication
+/// sequence, not a capability or a durable session identifier.
+pub fn observe_desktop_lifecycle(
+    pid: u64,
+) -> Option<(WindowCreator, Option<account_session::SessionRef>, u64)> {
+    application_sample(pid, OBSERVE_DESKTOP_LIFECYCLE)
+}
+
+fn application_sample(
+    pid: u64,
+    kind: u64,
+) -> Option<(WindowCreator, Option<account_session::SessionRef>, u64)> {
+    if option_env!("SUNLIGHT_APP_OBSERVE") != Some("1") || pid == 0 {
+        return None;
+    }
+    let (tag, msg) = unsafe {
+        raw_syscall(SunlightSyscall::ValidateSessionCaller, pid, kind, 0, 0, 0, 0, 0)
+    };
+    let app = match tag {
+        1 => application::Application::Files,
+        2 => application::Application::Calculator,
+        _ => return None,
+    };
+    let caller = vfs_rpc::lifecycle::Caller {
+        pid,
+        incarnation: msg.words[0],
+        address_space_generation: msg.words[1],
+    };
+    let session = (msg.words[2] != 0 && msg.words[3] != 0).then_some(account_session::SessionRef {
+        id: msg.words[2],
+        epoch: msg.words[3],
+    });
+    (caller.incarnation != 0 && caller.address_space_generation != 0)
+        .then_some(((app, caller), session, msg.label))
+}
 pub const SESSION_PROTOCOL_VERSION: u16 = 1;
 pub const SESSION_ENDPOINT: &str = "sunlight.session.v1";
 pub const SESSION_COMPONENT_APP_ID_MAX: usize = 32;

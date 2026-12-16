@@ -161,7 +161,10 @@ fn copy_file(node: &Node) -> Result<(), &'static str> {
             return Err("Cannot create destination; it may already exist or be read-only");
         }
     };
-    if libc::file_reserve(destination, node.size).is_err() {
+    if !matches!(
+        libc::file_reserve(destination, node.size),
+        Ok(()) | Err(crate::Errno::BadFd)
+    ) {
         let _ = libc::close(source);
         let _ = libc::close(destination);
         let _ = libc::unlink(node.destination.as_bytes());
@@ -594,7 +597,7 @@ mod tests {
             if FAIL_RESERVE.with(|flag| flag.get()) {
                 Err(Errno::Failed)
             } else {
-                Ok(())
+                Err(Errno::BadFd)
             }
         }
         pub fn read(fd: Fd, bytes: &mut [u8]) -> Result<usize, Errno> {

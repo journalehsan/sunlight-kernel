@@ -192,17 +192,34 @@ fn account_session_reference(record: &SessionRecord) -> sunlight_ipc::account_se
         epoch: record.generation.get(),
     }
 }
-fn sync_account_session_authority(state: &ServiceState) {
+// Keep the synchronous transition result separate from the desktop state.
+// A failed transition leaves the broker state unknown to this observer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SessionObservation {
+    reference: sunlight_ipc::account_session::SessionRef,
+    kind: SessionKind,
+    state: SessionState,
+    operation: u64,
+    committed: bool,
+}
+
+fn sync_account_session_authority(state: &ServiceState) -> Option<SessionObservation> {
     use sunlight_ipc::account_session::{transition, ACTIVATE, REVOKE, SUSPEND};
-    if let Some(active) = state.active.as_ref() {
+    state.active.as_ref().map(|active| {
         let operation = match active.record.state {
             SessionState::StartingRequiredComponents | SessionState::Running | SessionState::Degraded => ACTIVATE,
             SessionState::Stopping | SessionState::Stopped | SessionState::Failed => REVOKE,
             _ => SUSPEND,
         };
-        let _ = transition(account_session_reference(&active.record), operation);
-        // Failure cannot mint authority: Account always checks the broker again.
-    }
+        let reference = account_session_reference(&active.record);
+        SessionObservation {
+            reference,
+            kind: active.record.kind,
+            state: active.record.state,
+            operation,
+            committed: transition(reference, operation),
+        }
+    })
 }
 
 fn sync_wiseowl_session_authority(state: &mut ServiceState) {
@@ -1720,11 +1737,26 @@ pub extern "C" fn _start() -> ! {
     config_log("SERVICE_READY PASS");
     let mut state = ServiceState::new();
     let mut reply = IpcMsg::empty();
+    let mut previous_session = None;
     loop {
         supervise(&mut state);
         supervise_tty_sessions(&mut state);
-        sync_account_session_authority(&state);
+        let current = sync_account_session_authority(&state);
+        if option_env!("SUNLIGHT_APP_OBSERVE") == Some("1")
+            && previous_session.as_ref() != Some(&current)
+        {
+            use core::fmt::Write;
+            let mut line = heapless::String::<256>::new();
+            if writeln!(line, "[SESSION-OBS] {current:?}").is_ok() {
+                write_log(&line);
+            }
+            previous_session = Some(current);
+        }
         sync_wiseowl_session_authority(&mut state);
+        sunlight_ipc::observe_running_desktop(current.and_then(|sample| {
+            (sample.committed && sample.kind == SessionKind::Desktop
+                && sample.state == SessionState::Running).then_some(sample.reference)
+        }));
         ipc_reply(reply);
         // With no session there are no children, deferred launches, readiness
         // or stop deadlines to supervise. Only a queued request can create one.
@@ -1734,6 +1766,7 @@ pub extern "C" fn _start() -> ! {
         } else {
             ipc_recv_timeout_result(endpoint, 50)
         };
+        sunlight_ipc::observe_running_desktop(None);
         let message = match received {
             Ok(message) => message,
             Err(IpcError::DeadlineExpired) => {

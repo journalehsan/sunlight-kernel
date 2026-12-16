@@ -1,6 +1,105 @@
 use super::*;
 use crate::sched::{AddressSpace, Foreground, Process};
 
+#[test]
+fn parked_mutation_keeps_exact_result_across_sibling_close() {
+    for (operation, op, count) in [
+        (FileOperation::Write { token: 119, append: false, payload: b"abc" }, api::WRITE, 3),
+        (FileOperation::Sync { token: 119 }, api::SYNC, 0),
+    ] {
+        let (mut runtime, mut sched, identity) = setup();
+        let registration = identity.registration;
+        let sibling = Caller { pid: 24, incarnation: 25, ..identity.caller };
+        runtime.publish_file(identity, operation, None, &mut sched).unwrap();
+        let mut frame = [0; api::FRAME_BYTES];
+        let id = runtime.next_file(registration, &mut frame).unwrap().unwrap();
+        let request = api::Request::decode(&frame).unwrap();
+        assert_eq!((request.caller, request.op, request.token), (identity.caller, op, 119));
+        let unrelated = Caller { address_space_generation: 77, ..sibling };
+        assert_eq!(runtime.parked_owner(unrelated, 119), None);
+        assert_eq!(runtime.parked_owner(sibling, 120), None);
+        let owner = runtime.parked_owner(sibling, 119).unwrap();
+        assert_eq!(owner, identity.caller);
+        runtime.publish_file_close(registration, owner, 119, sched.global_tick).unwrap();
+        assert_eq!(runtime.next_file(registration, &mut frame), Ok(None));
+        assert_eq!(runtime.parked_owner(sibling, 119), Some(owner));
+        assert!(runtime.take_file(owner, op).is_none());
+        let reply = reply_frame(identity, id, op, 0, count, &[]);
+        runtime.reply_file(registration, &reply, &mut sched).unwrap();
+        let close_id = runtime.next_file(registration, &mut frame).unwrap().unwrap();
+        assert_ne!(id, close_id);
+        let close = api::Request::decode(&frame).unwrap();
+        assert_eq!((close.caller, close.op, close.token), (owner, api::CLOSE, 119));
+        let ack = reply_frame(identity, close_id, api::CLOSE, 0, 0, &[]);
+        runtime.reply_file(registration, &ack, &mut sched).unwrap();
+        let result = runtime.take_file(owner, op).unwrap();
+        assert_eq!((result.errno, result.result0), (0, count));
+        assert!(runtime.take_file(owner, op).is_none());
+        for stale in [ack, reply] {
+            assert_eq!(runtime.reply_file(registration, &stale, &mut sched), Err(Error::Identity));
+        }
+        assert!(runtime.file_publications.iter().all(Option::is_none));
+    }
+}
+
+#[test]
+fn parked_write_and_sync_outlive_opener_retirement() {
+    for (operation, op, count) in [
+        (FileOperation::Write { token: 119, append: false, payload: b"abc" }, api::WRITE, 3),
+        (FileOperation::Sync { token: 119 }, api::SYNC, 0),
+    ] {
+        let (mut runtime, mut sched, identity) = setup();
+        let reg = identity.registration;
+        let opener = Caller { pid: 24, incarnation: 25, ..identity.caller };
+        runtime.publish_file(identity, operation, None, &mut sched).unwrap();
+        let mut frame = [0; api::FRAME_BYTES];
+        let id = runtime.next_file(reg, &mut frame).unwrap().unwrap();
+        runtime.retire_process(opener);
+        assert_eq!(runtime.parked_owner(opener, 119), Some(identity.caller));
+        let reply = reply_frame(identity, id, op, 0, count, &[]);
+        runtime.reply_file(reg, &reply, &mut sched).unwrap();
+        let result = runtime.take_file(identity.caller, op).unwrap();
+        assert_eq!((result.errno, result.result0), (0, count));
+        assert!(runtime.take_file(identity.caller, op).is_none());
+    }
+}
+
+#[test]
+fn final_exit_waits_for_accepted_sync_before_retiring_files() {
+    let (mut runtime, mut sched, identity) = setup();
+    let reg = identity.registration;
+    insert_acked_caller(&mut runtime, identity.caller);
+    runtime.publish_file(identity, FileOperation::Sync { token: 119 }, None, &mut sched).unwrap();
+    let mut frame = [0; api::FRAME_BYTES];
+    let id = runtime.next_file(reg, &mut frame).unwrap().unwrap();
+    runtime.retire_process(identity.caller);
+    assert_eq!(runtime.next_control(reg), Ok(None));
+    let reply = reply_frame(identity, id, api::SYNC, 0, 0, &[]);
+    runtime.reply_file(reg, &reply, &mut sched).unwrap();
+    assert!(runtime.file_publications.iter().all(Option::is_none));
+    assert!(matches!(runtime.next_control(reg),
+        Ok(Some(Frame::FileOwnerRetired { caller, .. })) if caller == identity.caller));
+}
+
+#[test]
+fn undelivered_close_survives_issuer_exit_once() {
+    let (mut runtime, mut sched, identity) = setup();
+    let registration = identity.registration;
+    runtime.publish_file_close(registration, identity.caller, 119, 0).unwrap();
+    sched.processes[0].exiting = true;
+    runtime.retire_process(identity.caller);
+    runtime.retire_process(identity.caller);
+    let mut frame = [0; api::FRAME_BYTES];
+    let id = runtime.next_file(registration, &mut frame).unwrap().unwrap();
+    let close = api::Request::decode(&frame).unwrap();
+    assert_eq!((close.caller, close.op, close.token), (identity.caller, api::CLOSE, 119));
+    assert_eq!(runtime.next_file(registration, &mut frame), Ok(None));
+    let ack = reply_frame(identity, id, api::CLOSE, 0, 0, &[]);
+    runtime.reply_file(registration, &ack, &mut sched).unwrap();
+    assert_eq!(runtime.reply_file(registration, &ack, &mut sched), Err(Error::Identity));
+    assert!(runtime.file_publications.iter().all(Option::is_none));
+}
+
 fn reserve_backing(runtime: &mut Runtime, sched: &mut Scheduler, identity: AdmissionIdentity) -> u64 {
     reserve_range(runtime, sched, identity, 4096)
 }
@@ -255,6 +354,10 @@ fn backing_registration_retirement_preserves_unresolved_release() {
     assert!(runtime.file_publications.iter().all(Option::is_none));
 }
 
+pub(in crate::ipc::vfs_registration) fn scheduler() -> Scheduler {
+    setup().1
+}
+
 fn setup() -> (Runtime, Scheduler, AdmissionIdentity) {
     let mut runtime = Runtime::new();
     let registration = runtime
@@ -281,6 +384,7 @@ fn setup() -> (Runtime, Scheduler, AdmissionIdentity) {
         global_tick: 0,
         processes: alloc::vec![Process {
             pid: 10,
+            owns_address_space: true,
             trusted_vfs_service: false,
             trusted_auth_broker: false,
             vfs_root_metadata: false,

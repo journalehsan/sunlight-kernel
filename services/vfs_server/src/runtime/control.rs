@@ -35,14 +35,19 @@ pub trait Control {
     ) -> bool {
         false
     }
-    /// Pull the oldest copied file request for one independently authenticated
-    /// registration. Repeating the call returns the same request until its
-    /// exact reply is accepted, which lets the service revalidate publication.
+    /// Pull one request. Never re-pull to validate a mutation.
     fn file_next(
         &mut self,
         _epoch: u64,
     ) -> Result<Option<[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES]>, ()> {
         Err(())
+    }
+    fn validate_open(
+        &mut self,
+        _epoch: u64,
+        _bytes: &[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES],
+    ) -> bool {
+        false
     }
     fn file_reply(
         &mut self,
@@ -102,6 +107,13 @@ impl Control for CopiedControl {
         epoch: u64,
     ) -> Result<Option<[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES]>, ()> {
         sunlight_ipc::vfs_rpc::file_transport::next(epoch)
+    }
+    fn validate_open(
+        &mut self,
+        epoch: u64,
+        bytes: &[u8; sunlight_ipc::vfs_rpc::file_transport::FRAME_BYTES],
+    ) -> bool {
+        sunlight_ipc::vfs_rpc::file_transport::validate_open(epoch, bytes)
     }
     fn file_reply(
         &mut self,

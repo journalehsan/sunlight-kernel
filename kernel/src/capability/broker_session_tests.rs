@@ -40,6 +40,165 @@ fn reference(scope: GrantScope) -> SessionRef {
 }
 
 #[test]
+fn running_membership_requires_the_exact_broker_owner_and_epoch() {
+    let _serial = TEST_LOCK.lock().unwrap();
+    let (mut scheduler, scope, _) = active(100);
+    let session = reference(scope);
+    scheduler.processes[1].account_membership = Some(session);
+    let actual = RecipientIdentity::of(&scheduler.processes[1]);
+    let caller = sunlight_ipc::vfs_rpc::lifecycle::Caller {
+        pid: actual.pid as u64,
+        incarnation: actual.incarnation,
+        address_space_generation: actual.vm_generation,
+    };
+    let sample = |scheduler: &Scheduler| {
+        scheduler.observe_running_membership(&scheduler.processes[1], caller)
+    };
+    let publication = Some((session, 7, 1));
+    scheduler.processes[0].observed_desktop = publication;
+    assert_eq!(sample(&scheduler), None);
+    let stale = SessionRef { epoch: session.epoch + 1, ..session };
+    scheduler.processes[2].observed_desktop = Some((stale, 7, 1));
+    assert_eq!(sample(&scheduler), None);
+    scheduler.processes[2].observed_desktop = publication;
+    assert_eq!(sample(&scheduler), Some((session, 7)));
+    for index in [0, 2] {
+        scheduler.processes[index].exiting = true;
+        assert_eq!(sample(&scheduler), None);
+        scheduler.processes[index].exiting = false;
+        scheduler.processes[index].foreground.incarnation += 1;
+        assert_eq!(sample(&scheduler), None);
+        scheduler.processes[index].foreground.incarnation -= 1;
+    }
+    scheduler.global_tick = 25;
+    assert_eq!(sample(&scheduler), Some((session, 7)));
+    scheduler.global_tick = 26;
+    assert_eq!(sample(&scheduler), None);
+    for invalid in [(session, 0, 26), (session, 8, 27)] {
+        scheduler.processes[2].observed_desktop = Some(invalid);
+        assert_eq!(sample(&scheduler), None);
+    }
+    scheduler.processes[2].observed_desktop = Some((session, 8, 26));
+    assert_eq!(sample(&scheduler), Some((session, 8)));
+    scheduler.processes[2].observed_desktop = None;
+    assert_eq!(sample(&scheduler), None);
+    assert_eq!(scheduler.observe_membership(&scheduler.processes[1], caller), Some(session));
+}
+
+#[test]
+fn retained_application_membership_is_resampled_after_transitions() {
+    use sunlight_ipc::vfs_rpc::lifecycle::Caller;
+    let _serial = TEST_LOCK.lock().unwrap();
+    let (mut scheduler, scope, _) = active(100);
+    let session = reference(scope);
+    scheduler.processes.swap(0, 2);
+    let actual = RecipientIdentity::of(&scheduler.processes[1]);
+    let caller = Caller {
+        pid: actual.pid as u64,
+        incarnation: actual.incarnation,
+        address_space_generation: actual.vm_generation,
+    };
+    let sample = |scheduler: &Scheduler| {
+        scheduler.observe_membership(&scheduler.processes[1], caller)
+    };
+    scheduler.processes[1].account_membership = Some(SessionRef {
+        epoch: session.epoch + 1,
+        ..session
+    });
+    assert_eq!(sample(&scheduler), None);
+    scheduler.processes[1].account_membership = Some(session);
+    assert_eq!(sample(&scheduler), Some(session));
+    for (operation, expected) in [(SUSPEND, None), (ACTIVATE, Some(session)), (REVOKE, None)] {
+        scheduler.transition_account_session(session, operation).unwrap();
+        assert_eq!(sample(&scheduler), expected);
+        assert_eq!(scheduler.processes[1].account_membership, Some(session));
+    }
+}
+
+#[test]
+fn current_membership_requires_actual_submitter_and_both_live_roles() {
+    use sunlight_ipc::vfs_rpc::lifecycle::Caller;
+    let _serial = TEST_LOCK.lock().unwrap();
+    let (mut scheduler, scope, _) = active(100);
+    scheduler.processes.swap(0, 1);
+    let actual = RecipientIdentity::of(scheduler.current_process());
+    let caller = Caller {
+        pid: actual.pid as u64,
+        incarnation: actual.incarnation,
+        address_space_generation: actual.vm_generation,
+    };
+    assert_eq!(scheduler.observe_current_membership(caller), None);
+    let session = reference(scope);
+    scheduler.processes[0].account_membership = Some(session);
+    assert_eq!(scheduler.observe_current_membership(caller), Some(session));
+    for other in [
+        Caller {
+            pid: caller.pid + 1,
+            ..caller
+        },
+        Caller {
+            incarnation: caller.incarnation + 1,
+            ..caller
+        },
+        Caller {
+            address_space_generation: caller.address_space_generation + 1,
+            ..caller
+        },
+    ] {
+        assert_eq!(scheduler.observe_current_membership(other), None);
+    }
+    scheduler.processes[0].gid = 1;
+    assert_eq!(scheduler.observe_current_membership(caller), None);
+    scheduler.processes[0].gid = 0;
+    scheduler.processes[0].uid = 1;
+    assert_eq!(scheduler.observe_current_membership(caller), None);
+    scheduler.processes[0].uid = 0;
+    scheduler.processes[1].trusted_auth_broker = false;
+    assert_eq!(scheduler.observe_current_membership(caller), None);
+    scheduler.processes[1].trusted_auth_broker = true;
+    assert_eq!(scheduler.observe_current_membership(caller), Some(session));
+    scheduler.processes[2].trusted_session_service = false;
+    assert_eq!(scheduler.observe_current_membership(caller), None);
+}
+
+#[test]
+fn account_observation_tracks_exact_active_lifetime() {
+    let _serial = TEST_LOCK.lock().unwrap();
+    let (_scheduler, scope, owner) = registered(100, false);
+    let session = reference(scope);
+    let mut broker = CAP_BROKER.lock();
+    assert_eq!(broker.active_session_credentials(session, 1), None);
+    broker
+        .transition_account_session(owner, session, ACTIVATE, 1)
+        .unwrap();
+    let before = broker.session_inventory();
+    assert_eq!(broker.active_session_credentials(session, 99), Some((0, 0)));
+    assert_eq!(broker.active_session_credentials(session, 100), None);
+    for other in [
+        SessionRef {
+            id: session.id + 1,
+            ..session
+        },
+        SessionRef {
+            epoch: session.epoch + 1,
+            ..session
+        },
+    ] {
+        assert_eq!(broker.active_session_credentials(other, 1), None);
+    }
+    assert_eq!(broker.session_inventory(), before);
+    for operation in [SUSPEND, ACTIVATE, REVOKE] {
+        broker
+            .transition_account_session(owner, session, operation, 2)
+            .unwrap();
+        assert_eq!(
+            broker.active_session_credentials(session, 2).is_some(),
+            operation == ACTIVATE
+        );
+    }
+}
+
+#[test]
 fn failed_delivery_retires_only_its_exact_receipt_and_preserves_committed_reply() {
     let _serial = TEST_LOCK.lock().unwrap();
     for delivered in [false, true] {

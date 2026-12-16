@@ -46,6 +46,41 @@ mod unix_socket {
 #[path = "../../../../kernel/src/process/thread_admission.rs"]
 mod thread_admission;
 
+#[test]
+fn shared_table_close_race_reuse_and_last_participant_cleanup() {
+    use fd_table::{service_description, CapRights, FdTable};
+    use std::sync::{Arc, Barrier, Mutex};
+
+    let rights = CapRights::new(CapRights::READ);
+    let mut table = FdTable::new_boxed();
+    let number = table.open_service(119, 7, rights, 0).unwrap();
+    let original = table.get(number).unwrap().handle.service_index();
+    let table = Arc::new(Mutex::new(table));
+    let survivor = table.clone();
+    drop(table);
+    assert_eq!(service_description(original), Some((119, 7)));
+    let barrier = Barrier::new(2);
+    let close = || {
+        barrier.wait();
+        survivor.lock().unwrap().take(number).map(|entry| entry.release_backend)
+    };
+    std::thread::scope(|scope| {
+        let competing = scope.spawn(close);
+        let results = [close(), competing.join().unwrap()];
+        assert_eq!(results.iter().filter(|result| matches!(result, Ok(true))).count(), 1);
+        assert_eq!(results.iter().filter(|result| result.is_err()).count(), 1);
+    });
+    assert_eq!(service_description(original), None);
+    let mut table = survivor.lock().unwrap();
+    assert_eq!(table.open_service(120, 7, rights, 0).unwrap(), number);
+    let replacement = table.get(number).unwrap().handle.service_index();
+    table.dup(number).unwrap();
+    assert_eq!(service_description(replacement), Some((120, 7)));
+    table.take_all_handles();
+    assert_eq!(service_description(replacement), None);
+    table.take_all_handles();
+}
+
 #[cfg(test)]
 mod open_unlink {
     use super::fd_table::{CapRights, FdTable};

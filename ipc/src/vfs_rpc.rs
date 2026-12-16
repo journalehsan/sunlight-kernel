@@ -4,6 +4,7 @@
 //! address or caller-supplied credential is authority. The kernel must bind the
 //! buffer capability and authenticated caller to the pending operation.
 
+pub mod access;
 pub const VERSION: u64 = 1;
 pub const MAX_TRANSFER: u64 = 64 * 1024;
 pub const MAX_PATH_BYTES: usize = 4095;
@@ -18,6 +19,9 @@ pub mod codec;
 pub mod context;
 #[path = "vfs_rpc/lifecycle.rs"]
 pub mod lifecycle;
+#[cfg(test)]
+#[path = "vfs_rpc/desktop_contract_tests.rs"]
+mod desktop_contract_tests;
 #[path = "vfs_rpc/pending_table.rs"]
 pub mod pending_table;
 #[path = "vfs_rpc/registration.rs"]

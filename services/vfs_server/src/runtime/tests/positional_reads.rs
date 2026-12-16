@@ -22,6 +22,9 @@ impl Control for Channel {
     fn reply(&mut self, _: u64, _: &[u8; wire::FRAME_BYTES]) -> bool {
         false
     }
+    fn validate_open(&mut self, _: u64, bytes: &[u8; api::FRAME_BYTES]) -> bool {
+        self.current.as_ref() == Some(bytes)
+    }
     fn file_next(&mut self, _: u64) -> Result<Option<[u8; api::FRAME_BYTES]>, ()> {
         Ok(self.current)
     }

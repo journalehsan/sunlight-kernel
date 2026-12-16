@@ -812,6 +812,7 @@ struct Window {
     snap_restore: Option<Rect>,
     parent_focus_window_id: u64,
     owner_pid: u64,
+    creator: Option<sunlight_ipc::WindowCreator>,
     /// Workspace assignment. Workspace switching UI is a later layer.
     workspace_id: u32,
     hidden: bool,
@@ -1697,6 +1698,14 @@ fn desktop_overlays_from_commit(
     overlays
 }
 
+fn retire_session_focus(state: &mut CompositorState) {
+    for window in &mut state.windows {
+        if is_focusable_window(window) && window.id != state.lock_presenter_window {
+            window.config.state = WindowState::Minimized;
+        }
+    }
+}
+
 fn focused_window_idx(state: &CompositorState) -> Option<usize> {
     if state.lock_generation != 0 {
         return state
@@ -1713,6 +1722,112 @@ fn focused_window_idx(state: &CompositorState) -> Option<usize> {
         .windows
         .iter()
         .rposition(|win| is_focusable_window(win) && is_window_visible(state, win))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct DesktopObservation {
+    active: bool,
+    lock_generation: u64,
+    focus: Option<(u64, u64)>, // window ID and owner PID
+    application: Option<sunlight_ipc::WindowCreator>,
+}
+
+type ObservationRef = Option<sunlight_ipc::account_session::SessionRef>;
+
+#[derive(Default)]
+struct InteractiveEpoch {
+    publication: u64,
+    previous: Option<(DesktopObservation, ObservationRef, ObservationRef)>,
+    last: u64,
+    current: Option<u64>,
+    repeats: u64,
+}
+
+impl InteractiveEpoch {
+    fn lifecycle(
+        &mut self,
+        desktop: DesktopObservation,
+        activation: ObservationRef,
+        running: ObservationRef,
+        sequence: u64,
+    ) -> Option<(Option<u64>, u64)> {
+        let running = running.filter(|_| sequence != 0 && sequence >= self.publication);
+        if sequence > self.publication && running.is_some() {
+            self.publication = sequence;
+            self.previous = None;
+        }
+        self.observe(desktop, activation, running)
+    }
+
+    fn observe(
+        &mut self,
+        desktop: DesktopObservation,
+        activation: ObservationRef,
+        running: ObservationRef,
+    ) -> Option<(Option<u64>, u64)> {
+        let context = correlated_session(&desktop, activation, running);
+        let sample = (desktop, activation, context);
+        if self.previous == Some(sample) {
+            if self.current.is_some() {
+                self.repeats = self.repeats.saturating_add(1);
+            }
+            return None;
+        }
+        let retired = self.current.take();
+        self.previous = Some(sample);
+        let repeats = core::mem::take(&mut self.repeats);
+        if context.is_some() {
+            if let Some(next) = self.last.checked_add(1) {
+                self.last = next;
+                self.current = Some(next);
+            }
+        }
+        Some((retired, repeats))
+    }
+}
+
+fn correlated_session(
+    desktop: &DesktopObservation,
+    activation: Option<sunlight_ipc::account_session::SessionRef>,
+    running: Option<sunlight_ipc::account_session::SessionRef>,
+) -> Option<sunlight_ipc::account_session::SessionRef> {
+    let (_, caller) = desktop.application?;
+    let (window, pid) = desktop.focus?;
+    if !desktop.active || desktop.lock_generation != 0 || window == 0 || pid == 0
+        || caller.pid != pid || caller.incarnation == 0 || caller.address_space_generation == 0
+    {
+        return None;
+    }
+    running.filter(|s| s.id != 0 && s.epoch != 0 && Some(*s) == activation)
+}
+
+#[cfg(test)]
+fn observe_desktop(state: &CompositorState) -> DesktopObservation {
+    sample_desktop(state, |pid| sunlight_ipc::observe_window_application(pid, false))
+}
+
+fn sample_desktop(
+    state: &CompositorState,
+    live: impl FnOnce(u64) -> Option<sunlight_ipc::WindowCreator>,
+) -> DesktopObservation {
+    let mut application = None;
+    let focus = if state.session_active && state.lock_generation == 0 {
+        focused_window_idx(state).map(|idx| {
+            let window = &state.windows[idx];
+            application = window.creator.filter(|creator| {
+                creator.1.pid == window.owner_pid && live(window.owner_pid) == Some(*creator)
+            });
+            (window.id, window.owner_pid)
+        })
+    } else {
+        None
+    };
+    DesktopObservation {
+        active: state.session_active,
+        lock_generation: state.lock_generation,
+        focus,
+        application,
+    }
 }
 
 fn focused_window_id(state: &CompositorState) -> Option<u64> {
@@ -2144,22 +2259,22 @@ const MANUAL_LOCK_TIMEOUT_MS: u64 = 5_000;
 
 /// Send an authoritative manual-lock request to Mezzo (Super+L / Ctrl+Alt+L).
 fn request_manual_lock() {
-    debug_log("[DISPLAY] lock shortcut → mezzo LOCK_ACTIVATE\n");
+    debug_log("[DISPLAY] lock shortcut → mezzo LOCK_SHORTCUT\n");
     let Some(mezzo) = nameserver_lookup_timeout("mezzo", 500) else {
         debug_log("[DISPLAY] lock failed: mezzo unavailable\n");
         return;
     };
     match ipc_call_timeout(
         mezzo,
-        IpcMsg::with_label(MezzoMsg::LOCK_ACTIVATE),
+        IpcMsg::with_label(MezzoMsg::LOCK_SHORTCUT),
         MANUAL_LOCK_TIMEOUT_MS,
     ) {
         Ok(reply) if reply.label == MezzoMsg::REPLY => {
-            debug_log("[DISPLAY] lock activate accepted\n");
+            debug_log("[DISPLAY] lock shortcut acknowledged\n");
         }
         Ok(reply) => {
             debug_log(&alloc::format!(
-                "[DISPLAY] lock activate error code={}\n",
+                "[DISPLAY] lock shortcut error code={}\n",
                 reply.words[0]
             ));
         }
@@ -6300,6 +6415,7 @@ mod tests {
             saved_h: h,
             parent_focus_window_id: 0,
             owner_pid: 1,
+            creator: None,
             config: WindowConfig {
                 title: [0; 64],
                 window_type,
@@ -7312,9 +7428,214 @@ mod tests {
                 ZIndexType::Normal,
             ),
         ]);
-        state.windows[1].workspace_id = 1;
+        state.windows[1].workspace_id = state.active_workspace_id + 1;
 
         assert_eq!(topmost_window_id_at(&state, 100, 100), Some(1));
+        assert_eq!(focused_window_id(&state), Some(1));
+    }
+
+    #[test]
+    fn interactive_epoch_retires_before_return_or_recovery() {
+        use sunlight_ipc::{
+            account_session::SessionRef, application::Application, vfs_rpc::lifecycle::Caller,
+        };
+        let mut state = test_state(vec![management_window(1, 1), management_window(2, 1)]);
+        state.session_active = true;
+        for window in &mut state.windows {
+            window.owner_pid = 40 + window.id;
+            window.creator = Some((
+                if window.id == 1 { Application::Files } else { Application::Calculator },
+                Caller {
+                    pid: window.owner_pid,
+                    incarnation: window.id,
+                    address_space_generation: 9,
+                },
+            ));
+        }
+        let sample = |state: &CompositorState| {
+            sample_desktop(state, |pid| {
+                state.windows.iter().find(|w| w.owner_pid == pid)?.creator
+            })
+        };
+        let session = Some(SessionRef { id: 1, epoch: 1 });
+        let fresh = Some(SessionRef { id: 2, epoch: 1 });
+        let mut epochs = InteractiveEpoch::default();
+        let first = sample(&state);
+        assert_eq!(epochs.observe(first, session, session), Some((None, 0)));
+        assert_eq!(epochs.observe(first, session, session), None);
+        state.windows.swap(0, 1);
+        assert_eq!(epochs.observe(sample(&state), session, session), Some((Some(1), 1)));
+        assert_eq!(epochs.observe(first, session, session), Some((Some(2), 0)));
+        state.windows.swap(0, 1);
+        for previous in 3..=6 {
+            state.lock_generation = u64::from(previous == 3);
+            state.session_active = previous != 4;
+            let running = match previous {
+                5 => None,
+                6 => fresh,
+                _ => session,
+            };
+            assert_eq!(epochs.observe(sample(&state), session, running), Some((Some(previous), 0)));
+            assert_eq!(epochs.current, None);
+            epochs.observe(first, session, session);
+            assert_eq!(epochs.current, Some(previous + 1));
+        }
+        let dead = sample_desktop(&state, |_| None);
+        assert_eq!(epochs.observe(dead, session, session), Some((Some(7), 0)));
+        assert_eq!(epochs.current, None);
+        state.windows[1].creator.as_mut().unwrap().1.incarnation += 10;
+        epochs.observe(sample(&state), fresh, fresh);
+        assert_eq!(epochs.current, Some(8));
+        epochs.last = u64::MAX;
+        assert_eq!(epochs.observe(first, fresh, fresh), Some((Some(8), 0)));
+        assert_eq!(epochs.current, None);
+    }
+
+    #[test]
+    fn lifecycle_republication_breaks_continuity_even_without_a_sampled_gap() {
+        use sunlight_ipc::{
+            account_session::SessionRef, application::Application, vfs_rpc::lifecycle::Caller,
+        };
+        let desktop = DesktopObservation {
+            active: true,
+            lock_generation: 0,
+            focus: Some((1, 41)),
+            application: Some((Application::Files, Caller {
+                pid: 41,
+                incarnation: 7,
+                address_space_generation: 8,
+            })),
+        };
+        let reference = Some(SessionRef { id: 1, epoch: 1 });
+        let mut epochs = InteractiveEpoch::default();
+        for (sequence, expected) in [(7, 1), (7, 1), (9, 2), (7, 0), (0, 0), (10, 3)] {
+            let change = epochs.lifecycle(desktop, reference, reference, sequence);
+            if sequence == 9 {
+                assert_eq!(change, Some((Some(1), 1)));
+            }
+            assert_eq!(epochs.current.unwrap_or(0), expected);
+        }
+        for ambiguous in [
+            DesktopObservation { active: false, ..desktop },
+            DesktopObservation { lock_generation: 1, ..desktop },
+            DesktopObservation { focus: None, ..desktop },
+            DesktopObservation { focus: Some((1, 42)), ..desktop },
+            DesktopObservation { focus: Some((0, 41)), ..desktop },
+        ] {
+            epochs.lifecycle(ambiguous, reference, reference, 10);
+            assert_eq!(epochs.current, None);
+        }
+        let invalid = Some(SessionRef { id: 1, epoch: 0 });
+        epochs.lifecycle(desktop, invalid, invalid, 11);
+        assert_eq!(epochs.current, None);
+    }
+
+    #[test]
+    fn context_requires_matching_activation_and_unlocked_creator() {
+        use sunlight_ipc::{account_session::SessionRef, application::Application, vfs_rpc::lifecycle::Caller};
+        let mut state = test_state(vec![management_window(1, 1)]);
+        let creator = Some((Application::Files, Caller {
+            pid: state.windows[0].owner_pid,
+            incarnation: 8,
+            address_space_generation: 9,
+        }));
+        state.windows[0].creator = creator;
+        let session = Some(SessionRef { id: 1, epoch: 2 });
+        let desktop = sample_desktop(&state, |_| creator);
+        assert_eq!(correlated_session(&desktop, session, session), session);
+        assert_eq!(correlated_session(&desktop, None, session), None);
+        assert_eq!(correlated_session(&desktop, session, None), None);
+        let stale = Some(SessionRef { id: 1, epoch: 1 });
+        assert_eq!(correlated_session(&desktop, stale, session), None);
+        state.lock_generation = 1;
+        let locked = sample_desktop(&state, |_| creator);
+        assert_eq!(correlated_session(&locked, session, session), None);
+    }
+
+    #[test]
+    fn creator_requires_exact_live_image_even_after_pid_reuse() {
+        use sunlight_ipc::{application::Application, vfs_rpc::lifecycle::Caller};
+        let caller = Caller {
+            pid: 41,
+            incarnation: 7,
+            address_space_generation: 8,
+        };
+        let creator = Some((Application::Files, caller));
+        let mut state = test_state(vec![management_window(1, 1), management_window(2, 1)]);
+        for window in &mut state.windows {
+            window.owner_pid = caller.pid;
+        }
+        assert_eq!(sample_desktop(&state, |_| creator).application, None);
+        for window in &mut state.windows {
+            window.creator = creator;
+        }
+        for stale in [
+            None,
+            Some((Application::Calculator, caller)),
+            Some((Application::Files, Caller { incarnation: 9, ..caller })),
+            Some((Application::Files, Caller { address_space_generation: 10, ..caller })),
+        ] {
+            assert_eq!(sample_desktop(&state, |_| stale).application, None);
+        }
+        for id in [2, 1] {
+            let sample = sample_desktop(&state, |_| creator);
+            assert_eq!(sample.focus, Some((id, caller.pid)));
+            assert_eq!(sample.application, creator);
+            state.windows.pop();
+        }
+        assert_eq!(sample_desktop(&state, |_| creator).application, None);
+    }
+
+    #[test]
+    fn observation_tracks_window_owner_switch_exit_and_restart() {
+        let mut files = management_window(1, 1);
+        files.owner_pid = 41;
+        let mut calc = management_window(2, 1);
+        calc.owner_pid = 42;
+        let mut state = test_state(vec![files, calc]);
+        assert_eq!(observe_desktop(&state).focus, Some((2, 42)));
+        state.windows.swap(0, 1);
+        assert_eq!(observe_desktop(&state).focus, Some((1, 41)));
+        state.windows.pop();
+        assert_eq!(observe_desktop(&state).focus, Some((2, 42)));
+        let mut restarted = management_window(3, 1);
+        restarted.owner_pid = 43;
+        state.windows.push(restarted);
+        assert_eq!(observe_desktop(&state).focus, Some((3, 43)));
+        state.windows.clear();
+        assert_eq!(observe_desktop(&state).focus, None);
+    }
+
+    #[test]
+    fn logout_retires_focus_without_destroying_restorable_windows() {
+        let mut state = test_state(vec![management_window(1, 1), management_window(2, 1)]);
+        assert_eq!(focused_window_id(&state), Some(2));
+        state.session_active = false;
+        retire_session_focus(&mut state);
+        state.session_active = true;
+        assert_eq!(observe_desktop(&state).focus, None);
+        state.session_active = false;
+        assert!(activate_window(&mut state, 1));
+        assert_eq!(focused_window_id(&state), Some(1));
+        assert!(activate_window(&mut state, 2));
+    }
+
+    #[test]
+    fn observation_suppresses_retained_focus_during_lock_and_handoff() {
+        let mut state = test_state(vec![management_window(1, 1)]);
+        let before = observe_desktop(&state);
+        assert!(before.focus.is_some());
+        state.lock_generation = 7;
+        assert_eq!(observe_desktop(&state).lock_generation, 7);
+        assert_eq!(observe_desktop(&state).focus, None);
+        state.lock_presenter_window = 1;
+        state.lock_presenter_ready = true;
+        assert_eq!(focused_window_id(&state), Some(1));
+        assert_eq!(observe_desktop(&state).focus, None);
+        state.lock_generation = 0;
+        assert_eq!(observe_desktop(&state), before);
+        state.session_active = false;
+        assert_eq!(observe_desktop(&state).focus, None);
         assert_eq!(focused_window_id(&state), Some(1));
     }
 
@@ -7403,8 +7724,10 @@ mod tests {
             HitZone::CloseBtn
         );
 
-        let normal_min_slot = control_rect_compact(wx, wy, chrome_w, win.titlebar_height(), 2);
-        let min_pt = sunlight_ui::Point::new(normal_min_slot.x + 2, normal_min_slot.y + 2);
+        assert!(control_rect_for_kind(&win, wx, wy, chrome_w, WindowControlKind::Minimize).is_none());
+        // Probe the first unused slot, clear of the top resize edge.
+        let empty = control_rect_compact(wx, wy, chrome_w, win.titlebar_height(), 1);
+        let min_pt = sunlight_ui::Point::new(empty.x + 2, empty.y + (empty.h / 2) as i32);
         assert_eq!(
             hit_test_window(&win, min_pt.x as u32, min_pt.y as u32, 800, 600),
             HitZone::TitleBar
@@ -7434,8 +7757,10 @@ mod tests {
             HitZone::MinimizeBtn
         );
 
-        let normal_max_slot = control_rect_compact(wx, wy, chrome_w, win.titlebar_height(), 1);
-        let max_pt = sunlight_ui::Point::new(normal_max_slot.x + 2, normal_max_slot.y + 2);
+        assert!(control_rect_for_kind(&win, wx, wy, chrome_w, WindowControlKind::Maximize).is_none());
+        // Probe the first unused slot, clear of the top resize edge.
+        let empty = control_rect_compact(wx, wy, chrome_w, win.titlebar_height(), 2);
+        let max_pt = sunlight_ui::Point::new(empty.x + 2, empty.y + (empty.h / 2) as i32);
         assert_eq!(
             hit_test_window(&win, max_pt.x as u32, max_pt.y as u32, 800, 600),
             HitZone::TitleBar
@@ -7522,7 +7847,11 @@ mod tests {
         let restored_rect =
             control_rect_for_kind(&win, wx, wy, chrome_w, WindowControlKind::Maximize).unwrap();
         assert_eq!(normal_rect, restored_rect);
-        let pt = sunlight_ui::Point::new(normal_rect.x + 2, normal_rect.y + 2);
+        // A maximized window moves below the panel and spans the framebuffer.
+        let (wx, wy, chrome_w, _) = win.chrome_rect(800, 600);
+        let actual =
+            control_rect_for_kind(&win, wx, wy, chrome_w, WindowControlKind::Restore).unwrap();
+        let pt = sunlight_ui::Point::new(actual.x + 2, actual.y + 2);
         assert_eq!(
             hit_test_window(&win, pt.x as u32, pt.y as u32, 800, 600),
             HitZone::MaximizeBtn
@@ -7697,7 +8026,12 @@ mod tests {
         let far = solar_falloff_alpha(radius, radius, peak);
         assert!(near > mid);
         assert!(mid > far);
-        assert!(far > 0);
+        // Integer alpha can quantize the outermost sample to zero.
+        assert!(solar_falloff_alpha(radius * 3 / 4, radius, peak) > 0);
+        for distance in 2..=radius {
+            assert!(solar_falloff_alpha(distance, radius, peak)
+                <= solar_falloff_alpha(distance - 1, radius, peak));
+        }
         assert_eq!(solar_falloff_alpha(0, radius, peak), 0);
         assert_eq!(solar_falloff_alpha(radius + 1, radius, peak), 0);
     }
@@ -7912,7 +8246,13 @@ mod tests {
         state.windows[0].width += 40;
         let new = window_decoration_damage_bounds(&state, &state.windows[0]);
         mark_decoration_transition_damage(&mut state, Some(old), Some(new));
-        assert_eq!(state.dirty.count, 2);
+        // DirtyList merges these overlapping bounds into their exact union.
+        assert_eq!(state.dirty.count, 1);
+        let merged = state.dirty.rects[0];
+        assert_eq!(merged.x, old.x);
+        assert_eq!(merged.y, old.y);
+        assert_eq!(merged.right(), new.right());
+        assert_eq!(merged.bottom(), new.bottom());
 
         state.dirty.clear();
         mark_decoration_transition_damage(&mut state, Some(new), None);
@@ -8717,7 +9057,31 @@ pub extern "C" fn _start() -> ! {
 
     let mut next_win_id: u64 = 1;
     let mut next_maintenance_ms: u64 = 0;
+    let mut epochs = InteractiveEpoch::default();
+    let mut activation = None;
     loop {
+        if option_env!("SUNLIGHT_APP_OBSERVE") == Some("1") {
+            let mut running = None;
+            let mut publication = 0;
+            let desktop = sample_desktop(&state, |pid| {
+                let (creator, session, sequence) = sunlight_ipc::observe_desktop_lifecycle(pid)?;
+                publication = sequence;
+                running = session;
+                Some(creator)
+            });
+            if let Some((retired, repeats)) = epochs.lifecycle(desktop, activation, running, publication) {
+                if let Some(old) = retired {
+                    debug_log(&alloc::format!("[INTERACTIVE] retire={old} repeats={repeats}\n"));
+                }
+                let status = if epochs.current.is_some() { "matched" } else { "unavailable" };
+                let epoch = epochs.current.unwrap_or(0);
+                debug_log(&alloc::format!("[INTERACTIVE] epoch={epoch} publication={publication}\n"));
+                let reference = activation.map(|session| (session.id, session.epoch));
+                debug_log(&alloc::format!(
+                    "[DESKTOP-OBS] context={status} activation={reference:?} {desktop:?}\n"
+                ));
+            }
+        }
         let lifecycle_now = monotonic_millis();
         if !wiseowl_lifecycle_connected && lifecycle_now >= next_wiseowl_lifecycle_retry {
             wiseowl_lifecycle_connected = connect_wiseowl_lifecycle();
@@ -8798,6 +9162,7 @@ pub extern "C" fn _start() -> ! {
             // words[3] = title[0..8]
             // -------------------------------------------------------------------
             SgpMsg::CREATE_WINDOW => {
+                let creator = sunlight_ipc::observe_window_application(msg.badge, true);
                 let w = (msg.words[0] & 0xffffffff) as u32;
                 let h = (msg.words[0] >> 32) as u32;
                 let Ok(layout) = surface::SurfaceLayout::for_new_surface(w, h) else {
@@ -8915,6 +9280,7 @@ pub extern "C" fn _start() -> ! {
                                 // TODO: Use this for process-exit-driven cleanup in the
                                 // later hardening phase.
                                 owner_pid,
+                                creator,
                                 config,
                                 client_cursor: CursorShape::Pointer,
                                 pending_keys: KeyEventQueue::new(),
@@ -10559,6 +10925,12 @@ pub extern "C" fn _start() -> ! {
                     continue;
                 }
                 // Re-select even after a lost prior handoff reply.
+                epochs.previous = None;
+                activation = (msg.word_count >= 2 && msg.words[0] != 0 && msg.words[1] != 0)
+                    .then_some(sunlight_ipc::account_session::SessionRef {
+                        id: msg.words[0],
+                        epoch: msg.words[1],
+                    });
                 if state.session_active {
                     activate_virtio_scanout(&mut state);
                 }
@@ -10616,6 +10988,9 @@ pub extern "C" fn _start() -> ! {
                     cancel_move_drag(&mut state);
                     debug_log("[DISPLAY] [SESSION] deactivated — TTY owns framebuffer\n");
                     state.session_active = false;
+                }
+                if msg.words[0] == SgpMsg::SESSION_ENDED {
+                    retire_session_focus(&mut state);
                 }
                 state.vortex_launch_pending = false;
                 let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY));

@@ -40,6 +40,9 @@ pub fn reply(pid: usize, generation: u64, incarnation: u64) -> HostReply {
 pub struct Process {
     pub pid: usize,
     pub uid: u32,
+    pub gid: u32,
+    pub account_membership: Option<sunlight_ipc::account_session::SessionRef>,
+    pub observed_desktop: Option<(sunlight_ipc::account_session::SessionRef, u64, u64)>,
     pub system_allocation: bool,
     pub service_identity: u64,
     pub trusted_display_service: bool,

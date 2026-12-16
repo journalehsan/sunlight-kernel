@@ -532,3 +532,114 @@ fn split_withdrawal_keeps_topology_available_and_rejects_duplicate_work() {
     );
     vacant(&authority);
 }
+
+pub(crate) fn denied_fat_fixture() -> (
+    DirectoryNamespace<AttachmentDevice>,
+    DeviceAttachment,
+    Arc<DeviceLease>,
+) {
+    let namespace = namespace();
+    let (authority, media, session) = device(true);
+    let mut staged = namespace
+        .stage_device_attachment(TARGET, authority.clone(), &session, &media)
+        .unwrap();
+    staged.backend.deny_mutations();
+    let mounted = namespace.publish_device_attachment(staged).unwrap();
+    (namespace, mounted, authority)
+}
+
+#[test]
+fn removable_policy_follows_the_attachment_through_last_close() {
+    use crate::open::{Access, Seek, Table};
+    use sunlight_fs::vfs::OpenOptions;
+    use sunlight_ipc::vfs_rpc::lifecycle::Caller;
+
+    let (namespace, mut mounted, authority) = denied_fat_fixture();
+    let pair = namespace.pin("/", "/").unwrap();
+    let path = "/mnt/volume/KEEP.TXT";
+    let open = |path, caller, options| {
+        pair.open_file(
+            path, caller, options, false, false, false, false, false, None,
+        )
+    };
+    let user = Credential {
+        uid: 1001,
+        gid: 1001,
+    };
+    let rw = OpenOptions {
+        read: true,
+        write: true,
+        ..Default::default()
+    };
+    for (target, truncate) in [(path, true), (FILE, false)] {
+        let options = OpenOptions {
+            create_mode: Some(0o644),
+            exclusive: !truncate,
+            truncate,
+            ..rw
+        };
+        assert!(matches!(
+            open(target, ROOT, options),
+            Err(FsError::ReadOnlyFilesystem)
+        ));
+        assert!(matches!(
+            open(target, user, options),
+            Err(FsError::PermissionDenied)
+        ));
+    }
+    assert!(matches!(
+        open(path, user, rw),
+        Err(FsError::PermissionDenied)
+    ));
+    let caller = Caller {
+        pid: 13,
+        incarnation: 4,
+        address_space_generation: 5,
+    };
+    let peer = Caller {
+        incarnation: 6,
+        ..caller
+    };
+    let mut files = Table::<3, AttachmentDevice>::new();
+    let wo = open(path, ROOT, OpenOptions { read: false, ..rw }).unwrap();
+    let writer = files.insert(caller, wo, Access::Write).unwrap();
+    assert_eq!(
+        files.write(caller, writer, b"x"),
+        Err(FsError::PermissionDenied)
+    );
+    files.close(caller, writer).unwrap();
+    let token = files
+        .insert(caller, open(path, ROOT, rw).unwrap(), Access::ReadWrite)
+        .unwrap();
+    let alias = files.duplicate(caller, token).unwrap();
+    files.transfer(caller, alias, peer).unwrap();
+    assert_eq!(files.write(caller, token, b""), Ok(0));
+    assert_eq!(
+        files.write(caller, token, b"x"),
+        Err(FsError::PermissionDenied)
+    );
+    assert_eq!(
+        files.write_with_mode(peer, alias, b"x", true),
+        Err(FsError::PermissionDenied)
+    );
+    assert_eq!(files.seek(caller, token, Seek::Current(0)), Ok(0));
+    let mut bytes = [0; 10];
+    assert_eq!(files.read(caller, token, &mut bytes), Ok(9));
+    assert_eq!(&bytes[..9], b"untouched");
+    files.retire_caller(caller);
+    assert_eq!(
+        files.write(peer, alias, b"x"),
+        Err(FsError::PermissionDenied)
+    );
+    assert_eq!(files.truncate(peer, alias), Err(FsError::PermissionDenied));
+    assert_eq!(files.seek(peer, alias, Seek::Current(0)), Ok(9));
+    assert_eq!(files.stat(peer, alias).unwrap().size, 9);
+    assert!(matches!(pair.stat(FILE, ROOT), Err(FsError::NotFound)));
+    assert_eq!(
+        namespace.withdraw_device_attachment(&mut mounted),
+        Err(FsError::Busy.into())
+    );
+    files.close(peer, alias).unwrap();
+    namespace.withdraw_device_attachment(&mut mounted).unwrap();
+    vacant(&authority);
+}

@@ -98,3 +98,20 @@ mod tests {
         assert!(grant.permits_mmio(OWNER, BAR, SIZE));
     }
 }
+
+// QEMU xHCI exposes a 64-bit memory BAR even when firmware places it below 4 GiB.
+pub(crate) fn matches_xhci_bar(reserved: u64, low: u32, high: u32) -> bool {
+    low & 7 == 4 && reserved != 0 && reserved == (u64::from(high) << 32 | u64::from(low & !15))
+}
+
+#[test]
+fn terminal_fence_requires_the_entire_reserved_memory_bar() {
+    assert!(matches_xhci_bar(0xfebd4000, 0xfebd4004, 0));
+    assert!(matches_xhci_bar(0x8000000000, 4, 0x80));
+    assert!(!matches_xhci_bar(0x8000000000, 4, 0));
+    assert!(!matches_xhci_bar(0x8000000000, 0x4004, 0x80));
+    assert!(!matches_xhci_bar(0xfebd4000, 0xfebd4004, 1));
+    assert!(!matches_xhci_bar(0xfebd4000, 0xfebd4000, 0));
+    assert!(!matches_xhci_bar(0xfebd4000, 0xfebd4001, 0));
+    assert!(!matches_xhci_bar(0, 4, 0));
+}

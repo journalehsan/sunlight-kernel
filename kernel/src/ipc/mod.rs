@@ -30,7 +30,7 @@ pub(crate) use vfs_registration::{
     take_stat as vfs_take_stat, StatCall, StatError,
 };
 pub(crate) use vfs_registration::{
-    file_control as vfs_file_control, vfs_file_call, vfs_wake_file_callers, writev_replay, FileCall,
+    file_control as vfs_file_control, vfs_file_call, vfs_wake_file_callers, descriptor_continuation, FileCall,
     FileCompletion, FileControl, FileOperation,
 };
 
@@ -41,13 +41,14 @@ pub(crate) use vfs_registration::{
     expect_file_transfer as expect_vfs_file_transfer,
     finish_file_transfer as finish_vfs_file_transfer,
     transfer_file_owner as transfer_vfs_file_owner,
-    close_file_owner as close_vfs_file_owner,
+    close_file_owner as close_vfs_file_owner, close_service_descriptor as close_vfs_service_descriptor,
+    open_install_in_flight as vfs_open_install_in_flight,
 };
 pub(crate) use vfs_registration::{
     complete_image_exit as complete_vfs_image_exit,
     complete_private_exec as complete_vfs_private_exec,
     process_identity as vfs_process_identity, retire_endpoint as retire_vfs_endpoint,
-    retire_process as retire_vfs_process,
+    retire_process as retire_vfs_process, shared_descriptor_caller,
 };
 
 use crate::capability::{CapabilityBroker, CapabilityRights, CapabilityToken};

@@ -165,6 +165,7 @@ struct Description<Device: BlockDevice> {
 }
 struct Entry<Device: BlockDevice> {
     owner: Caller,
+    opener: Option<Caller>,
     token: u64,
     description: Arc<Mutex<Description<Device>>>,
 }
@@ -227,20 +228,40 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         let token = self.ids.allocate().ok_or(FsError::TooManyOpenFiles)?;
         self.entries[slot] = Some(Entry {
             owner,
+            opener: None,
             token,
             description,
         });
         Ok(token)
     }
+    /// Resolve an opaque token for its exact accepted owner.
     fn index(&self, owner: Caller, token: u64) -> Result<usize, FsError> {
         self.entries
             .iter()
             .position(|entry| {
-                entry
-                    .as_ref()
-                    .is_some_and(|e| e.owner == owner && e.token == token)
+                entry.as_ref().is_some_and(|e| {
+                    e.token == token && (e.owner == owner || e.opener == Some(owner))
+                })
             })
             .ok_or(FsError::BadHandle)
+    }
+    /// Resolve a token for CLOSE only. The exact owner wins; otherwise the
+    /// requester must share the owner's address space (and so its descriptor
+    /// table, per the kernel transfer rule). Unrelated callers never match and
+    /// an ambiguous relation is refused rather than guessed.
+    fn close_index(&self, owner: Caller, token: u64) -> Result<usize, FsError> {
+        if let Ok(exact) = self.index(owner, token) {
+            return Ok(exact);
+        }
+        let mut related = self.entries.iter().enumerate().filter(|(_, entry)| {
+            entry.as_ref().is_some_and(|e| {
+                e.token == token && crate::runtime::transfer_owner_relation(e.owner, owner)
+            })
+        });
+        match (related.next(), related.next()) {
+            (Some((slot, _)), None) => Ok(slot),
+            _ => Err(FsError::BadHandle),
+        }
     }
     fn description(&self, owner: Caller, token: u64) -> Result<&Mutex<Description<Device>>, FsError> {
         Ok(&self.entries[self.index(owner, token)?]
@@ -440,6 +461,7 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
             }
             aliases[index] = Some(Entry {
                 owner: child,
+                opener: None,
                 token,
                 description: self.entries[source].as_ref().unwrap().description.clone(),
             });
@@ -457,7 +479,7 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
         Ok(())
     }
     pub(crate) fn close(&mut self, owner: Caller, token: u64) -> Result<(), FsError> {
-        let index = self.index(owner, token)?;
+        let index = self.close_index(owner, token)?;
         self.entries[index] = None;
         Ok(())
     }
@@ -475,13 +497,23 @@ impl<const N: usize, Device: BlockDevice> Table<N, Device> {
             return Err(FsError::InvalidPath);
         }
         let index = self.index(owner, token)?;
-        self.entries[index].as_mut().unwrap().owner = new_owner;
+        let entry = self.entries[index].as_mut().unwrap();
+        entry.owner = new_owner;
+        entry.opener = None;
         Ok(token)
+    }
+    pub(crate) fn bind_shared(&mut self, opener: Caller, token: u64, owner: Caller) {
+        let index = self.index(opener, token).expect("newly inserted file");
+        let entry = self.entries[index].as_mut().unwrap();
+        entry.owner = owner;
+        entry.opener = Some(opener);
     }
     pub(crate) fn retire_caller(&mut self, owner: Caller) {
         for entry in &mut self.entries {
             if entry.as_ref().is_some_and(|e| e.owner == owner) {
                 *entry = None;
+            } else if let Some(row) = entry.as_mut().filter(|row| row.opener == Some(owner)) {
+                row.opener = None;
             }
         }
     }

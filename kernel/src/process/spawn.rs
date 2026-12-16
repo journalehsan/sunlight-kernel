@@ -493,6 +493,8 @@ fn exec_into_process_inner(
         crate::ipc::complete_vfs_private_exec(proof);
     }
 
+    process.commit_application_image(bytes, activate_on_success);
+
     // Bind this one publication to the actual embedded image. Do not reclassify
     // net_server for general service credentials or trust a path/name supplied
     // by a caller. A successful replacement also withdraws the marker.
@@ -1855,7 +1857,15 @@ pub(crate) fn prepare_capability_child(
 
     let envp_strings = process.env.to_envp();
     let envp: alloc::vec::Vec<&[u8]> = envp_strings.iter().map(|s| s.as_bytes()).collect();
-    if let Err(error) = exec_into_process(bytes, &mut process, pmm, hhdm_offset, &[], &envp, false)
+    // Native std reads argc/argv from the exec stack, before main sees
+    // any legacy service registers. Only the presenter alias needs argv[0].
+    let lock_presenter = matches!(
+        path,
+        "/bin/vortex-lock-presenter" | "/usr/bin/vortex-lock-presenter"
+    );
+    let presenter_args = [path.as_bytes()];
+    let argv: &[&[u8]] = if lock_presenter { &presenter_args } else { &[] };
+    if let Err(error) = exec_into_process(bytes, &mut process, pmm, hhdm_offset, argv, &envp, false)
     {
         unsafe {
             rollback_initial_image(&mut process, pmm, hhdm_offset);
@@ -1912,10 +1922,7 @@ pub(crate) fn prepare_capability_child(
         return Err(SpawnError::SessionRejected);
     }
     process.set_initial_args(
-        if matches!(
-            path,
-            "/bin/vortex-lock-presenter" | "/usr/bin/vortex-lock-presenter"
-        ) {
+        if lock_presenter {
             LOCK_PRESENTER_ENTRY_MAGIC
         } else {
             shell_id.unwrap_or(0)

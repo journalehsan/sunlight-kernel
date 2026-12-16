@@ -794,7 +794,7 @@ fn drain_files(state: &mut State) {
     state.storage.reap_cancelled(debug_log);
     #[cfg(feature = "vfs-c1e2-test")]
     if sunlight_ipc::block_grant::VFS_READ_PROFILE {
-        RetainedStorage::reap_disconnected(
+        state.storage.reap_disconnected(
             &state.namespace, registration.epoch, debug_log);
     }
     for _ in 0..64 {

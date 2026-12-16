@@ -39,6 +39,34 @@ fn mount_observation_uses_retained_root_and_hides_preparations() {
     ));
 }
 
+#[test]
+fn observation_does_not_relax_immutable_root_or_survive_republication() {
+    use sunlight_fs::FsOperation;
+    use sunlight_ipc::vfs_rpc::access::{State, Status};
+    let namespace = fixture();
+    for caller in [USER, Credential { uid: 0, gid: 0 }] {
+        let view = namespace.caller_view("/", "/", caller).unwrap();
+        for epoch in [1, 2] {
+            for operation in [
+                FsOperation::Create,
+                FsOperation::Mkdir,
+                FsOperation::Write,
+                FsOperation::Delete,
+            ] {
+                assert_eq!(super::super::authorize_write(
+                    &mut view.owner().lock(), "/mnt/new", caller, operation, false,
+                ), Err(FsError::ReadOnlyFilesystem));
+            }
+            assert_eq!(view.access_status(epoch, "/mnt", |_| true),
+                Ok(Status::observation(epoch, 0, State::Absent)));
+        }
+        let staged = namespace.stage_attachment(TARGET, backend()).unwrap();
+        let id = namespace.publish_attachment(staged).unwrap();
+        assert_eq!(view.access_status(2, TARGET, |_| true), Err(Error::Stale));
+        namespace.withdraw_attachment(id).unwrap();
+    }
+}
+
 fn fixture() -> DirectoryNamespace {
     let mut fs = Vfs::new();
     fs.mount_tmpfs("/", Tmpfs::new(&[])).unwrap();

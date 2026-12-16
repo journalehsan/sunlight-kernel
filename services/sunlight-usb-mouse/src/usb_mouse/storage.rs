@@ -589,6 +589,12 @@ impl usb_msc::Transport for StorageTransport<'_> {
                 }
             }
             if sunlight_ipc::monotonic_millis() >= deadline {
+                if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1") {
+                    storage_log(format_args!(
+                        "[USB-TERM] timeout slot={} endpoint={endpoint} input={input} bytes={td_len} trb={pointer:#x} tag={tag:#x} bounce={:#x}",
+                        controller.device.slot_id, controller.dma_phys + offset as u64
+                    ));
+                }
                 // A timed-out TD can still access the shared bounce buffer.
                 controller.faulted = true;
                 return Err(MscError::Timeout);
@@ -822,6 +828,22 @@ pub(crate) fn storage_mutate(
             sunlight_block::contract::Operation::Read => unreachable!(),
         };
         controller.device.storage_state = Some(disk.into_state());
+        // An unplugged target can end the wait before the TD timeout.
+        // Freeze submissions before poll_device can release/reuse the slot.
+        // Only the shutdown halt/PCI/reset proof can settle this DMA.
+        if operation == sunlight_block::contract::Operation::Write
+            && submission == sunlight_block::contract::Submission::PossiblySubmitted
+            && matches!(result, Err(MscError::Offline))
+        {
+            let port = controller.read_op32(XhciMouse::port_offset(device.port));
+            if port & PORT_CCS == 0 {
+                controller.faulted = true;
+                storage_log(format_args!(
+                    "[USB-TERM] disconnected WRITE generation={} PORTSC={port:#x} USBCMD={:#x} USBSTS={:#x} submissions=fenced",
+                    device.generation, controller.read_op32(USBCMD), controller.read_op32(USBSTS)
+                ));
+            }
+        }
         let settled = !controller.faulted && storage_device(usize::from(device.port)) == Some(device);
         return (submission, result, settled);
     }

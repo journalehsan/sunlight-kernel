@@ -405,6 +405,16 @@ struct DesktopSessionHandle {
     generation: u64,
 }
 
+fn desktop_activation(handle: Option<DesktopSessionHandle>) -> IpcMsg {
+    let message = IpcMsg::with_label(SgpMsg::SESSION_ACTIVATE);
+    if option_env!("SUNLIGHT_APP_OBSERVE") == Some("1") {
+        if let Some(handle) = handle {
+            return message.word(0, handle.session_id).word(1, handle.generation);
+        }
+    }
+    message
+}
+
 #[derive(Clone, Copy)]
 struct DesktopComponentSnapshot {
     pid: u64,
@@ -943,7 +953,7 @@ fn activate_desktop_session(
     if has_fb {
         erase_tui_pointer(fb_addr, fb32_w, fb32_h, fb32_p, mouse);
     }
-    if send_display_request(display_cap, IpcMsg::with_label(SgpMsg::SESSION_ACTIVATE)) {
+    if send_display_request(display_cap, desktop_activation(Some(handle))) {
         debug_log("[SESSION] switched to F2 GraphicalDesktop");
         *active_vt = VirtualTerminal::Desktop;
         *desktop_pointer_release_gate = true;
@@ -1660,7 +1670,7 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                                         }
                                         if send_display_request(
                                             &mut display_cap,
-                                            IpcMsg::with_label(SgpMsg::SESSION_ACTIVATE),
+                                            desktop_activation(desktop_session),
                                         ) {
                                             debug_log("[SESSION] switched to F2 GraphicalDesktop");
                                             active_vt = VirtualTerminal::Desktop;
@@ -2014,7 +2024,7 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                                         }
                                         if send_display_request(
                                             &mut display_cap,
-                                            IpcMsg::with_label(SgpMsg::SESSION_ACTIVATE),
+                                            desktop_activation(desktop_session),
                                         ) {
                                             debug_log("[SESSION] switched to F2 GraphicalDesktop");
                                             active_vt = VirtualTerminal::Desktop;
@@ -2456,7 +2466,8 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                         Some(SessionState::Failed) | Some(SessionState::Stopped) => {
                             let _ = send_display_request(
                                 &mut display_cap,
-                                IpcMsg::with_label(SgpMsg::SESSION_DEACTIVATE),
+                                IpcMsg::with_label(SgpMsg::SESSION_DEACTIVATE)
+                                    .word(0, SgpMsg::SESSION_ENDED),
                             );
                             active_vt = VirtualTerminal::Tty;
                             desktop_pointer_release_gate = false;

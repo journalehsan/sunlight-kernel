@@ -16,6 +16,7 @@ struct Entry {
 pub struct Table {
     entries: [Option<Entry>; 4],
     next: u64,
+    unclean_revocation: Option<Entry>,
 }
 
 impl Table {
@@ -23,6 +24,7 @@ impl Table {
         Self {
             entries: [None; 4],
             next: 1,
+            unclean_revocation: None,
         }
     }
 
@@ -43,7 +45,7 @@ impl Table {
             }
             return Some(IpcMsg::with_label(if valid { GRANTED } else { 0xb1ff }));
         }
-        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ | ISSUE_ATTACHMENT_WRITE | ISSUE_ATTACHMENT_FLUSH | CHECK | REVOKE) {
+        if !matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ | ISSUE_ATTACHMENT_WRITE | ISSUE_ATTACHMENT_FLUSH | CHECK | REVOKE | REVOKE_UNCLEAN_ATTACHMENT) {
             return None;
         }
         Some(
@@ -110,7 +112,7 @@ impl Table {
                 max_bytes: 512,
             };
             generation = 0;
-        } else if role == VFS_ROLE && !attachment && !matches!(msg.label, CHECK | REVOKE) {
+        } else if role == VFS_ROLE && !attachment && !matches!(msg.label, CHECK | REVOKE | REVOKE_UNCLEAN_ATTACHMENT) {
             return None;
         }
         if attachment || matches!(msg.label, ISSUE_WRITE | ISSUE_FLUSH) {
@@ -163,6 +165,26 @@ impl Table {
         }
         let same = |entry: &Entry| entry.recipient == recipient && entry.provider == provider
             && entry.role == role;
+        if msg.label == REVOKE_UNCLEAN_ATTACHMENT {
+            let matches_parent = |entry: &Entry| {
+                same(entry) && role == VFS_ROLE && entry.parent == 0
+                    && entry.lease != 0 && entry.scope.rights == INFORMATION | READ
+                    && entry.generation == generation && entry.device == device
+            };
+            if self.unclean_revocation.is_some_and(|entry| matches_parent(&entry)) {
+                return Some(grant_reply(self.unclean_revocation?));
+            }
+            // One writable quarantine reservation per provider for this boot.
+            if self.unclean_revocation.is_some() {
+                return None;
+            }
+            let slot = self.entries.iter_mut().find(|slot| slot.as_ref().is_some_and(matches_parent))?;
+            let entry = slot.take()?;
+            self.unclean_revocation = Some(entry);
+            self.entries.iter_mut().filter(|slot| slot.is_some_and(|child| child.parent == generation))
+                .for_each(|slot| *slot = None);
+            return Some(grant_reply(entry));
+        }
         let grant = if attachment || matches!(msg.label, ISSUE | ISSUE_WRITE | ISSUE_FLUSH | ISSUE_VFS_READ) {
             if generation != 0 {
                 return None;
@@ -217,15 +239,17 @@ impl Table {
             }
             entry
         };
-        let scope = grant.scope;
-        Some(
-            IpcMsg::with_label(GRANTED)
-                .word(0, grant.generation)
-                .word(1, scope.rights)
-                .word(2, scope.first << 32 | scope.blocks)
-                .word(3, scope.max_bytes),
-        )
+        Some(grant_reply(grant))
     }
+}
+
+fn grant_reply(grant: Entry) -> IpcMsg {
+    let scope = grant.scope;
+    IpcMsg::with_label(GRANTED)
+        .word(0, grant.generation)
+        .word(1, scope.rights)
+        .word(2, scope.first << 32 | scope.blocks)
+        .word(3, scope.max_bytes)
 }
 
 #[cfg(test)]
@@ -272,6 +296,34 @@ mod tests {
         assert!(run(&mut table,release,vfs,None).is_some());
         assert!(table.entries.iter().all(Option::is_none));
         assert!(run(&mut table,release,vfs,None).is_none());
+    }
+
+    #[test]
+    fn unclean_revocation_retry_is_bound_to_the_original_authorities() {
+        let mut table = Table::new();
+        let vfs = Some((R, VFS_ROLE));
+        let issue = msg(ISSUE_VFS_READ, 8192);
+        let parent = table.decide(&issue, Some(P), vfs, |_| true).unwrap().words[0];
+        let revoke = msg(REVOKE_UNCLEAN_ATTACHMENT, parent);
+        assert!(table.decide(&revoke, Some(P), vfs, |_| true).is_none());
+        table.entries[0].as_mut().unwrap().lease = 9;
+        let record = [1, 127, 99, 32, 3, 83700, 8192, 512, 2, 4, 1024, 1, 4, 8, 777];
+        for op in [ISSUE_ATTACHMENT_WRITE, ISSUE_ATTACHMENT_FLUSH] {
+            let child = IpcMsg::with_label(op).word(0, (8192 << 32) | 512)
+                .word(1, (83700 << 8) | 3).word(2, (1 << 32) | 4).word(3, 777);
+            assert!(table.decide_with_record(&child, Some(P), vfs, |_| true, Some(record)).is_some());
+        }
+        let wrong_provider = Some(Peer(9, 15, 27));
+        assert!(table.decide(&revoke, wrong_provider, vfs, |_| true).is_none());
+        assert_eq!(table.decide(&revoke, Some(P), vfs, |_| true).unwrap().words[0], parent);
+        assert!(table.entries.iter().all(Option::is_none));
+        assert_eq!(table.decide(&revoke, Some(P), vfs, |_| true).unwrap().words[0], parent);
+        assert!(table.decide(&revoke, wrong_provider, vfs, |_| true).is_none());
+        assert!(table.decide(&revoke, Some(P), Some((Peer(35, 83, 88), VFS_ROLE)), |_| true).is_none());
+        let replacement = table.decide(&issue, Some(P), vfs, |_| true).unwrap().words[0];
+        assert_ne!(replacement, parent);
+        assert_eq!(table.decide(&revoke, Some(P), vfs, |_| true).unwrap().words[0], parent);
+        assert!(table.decide(&msg(CHECK, replacement), Some(P), vfs, |_| true).is_some());
     }
 
     #[test]

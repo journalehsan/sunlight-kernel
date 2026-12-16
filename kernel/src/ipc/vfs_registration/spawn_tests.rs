@@ -246,6 +246,7 @@ fn reserve_in_image(sched: &mut Scheduler, pid: usize, image_generation: u64) ->
                 vfs_root_rebased: false,
                 vfs_downloads_cwd: false,
                 shared_owner: None,
+                owns_address_space: false,
                 vfs_stat_routed: false,
                 cwd: "/".into(),
                 uid: 1000,
@@ -279,6 +280,7 @@ fn c2i3_worker_order_replays_the_two_admission_gaps() {
     worker.pid = 11;
     worker.foreground.incarnation = 21;
     worker.shared_owner = Some(1);
+    worker.owns_address_space = false;
     let identity = AdmissionIdentity { caller: process_identity(&worker), ..parent };
 
     // C2I3 inserted/enqueued the task and then staged the VFS retain. Replay

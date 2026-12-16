@@ -12,6 +12,7 @@ class ReadGate:
     def __init__(self, media, path, journal, write_payload=None, hold_flush=False, succeed=False,
                  read_range=(512, 1024), modify_then_fail=False, fat_fault=None):
         self.fat_fault = fat_fault
+        self.hid_holds = {op: (threading.Event(), threading.Event()) for op in (1, 3)}
         self.modify_then_fail = modify_then_fail
         self.read_range = read_range
         self.media = media
@@ -119,6 +120,13 @@ class ReadGate:
         if not self.arm.is_set() or self.held.is_set():
             self.note("unexpected-mutation", op=op, offset=offset, length=length)
             return 5
+        if self.fat_fault[2] == "hid":
+            held, release = self.hid_holds[op]
+            if not held.is_set():
+                self.note("hid-hold", op=op, offset=offset, length=length)
+                held.set()
+                if not release.wait(10):
+                    raise TimeoutError("HID backend watchdog")
         if op == 3:
             os.fsync(disk.fileno())
             self.note("flush-success-reply", cookie=cookie)
@@ -129,7 +137,7 @@ class ReadGate:
         before = os.pread(disk.fileno(), length, offset)
         # Skip initial file creation. Select its directory update once the
         # entry contains both the allocated cluster and the written size.
-        fault = offset == target * 512 and any(
+        fault = mode != "hid" and offset == target * 512 and any(
             entry[:11] == name and int.from_bytes(entry[28:32], "little") == 41
             and (entry[20:22] != b"\0\0" or entry[26:28] != b"\0\0")
             for entry in (payload[i:i + 32] for i in range(0, 512, 32))
@@ -154,6 +162,8 @@ class ReadGate:
     def close(self):
         self.closed.set()
         self.release.set()
+        for _, release in self.hid_holds.values():
+            release.set()
         self.worker.join(2)
         self.listener.close()
         self.path.unlink(missing_ok=True)

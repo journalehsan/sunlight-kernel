@@ -256,3 +256,6 @@ impl DirectoryNamespace<AttachmentDevice> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::denied_fat_fixture;

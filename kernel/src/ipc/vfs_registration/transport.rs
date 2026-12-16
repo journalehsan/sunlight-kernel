@@ -236,9 +236,10 @@ impl Runtime {
         // distinct opcode/ack so credential withdrawal cannot close files.
         // Surviving non-CLOEXEC descriptors must be rekeyed first: the barrier
         // waits for both the publication gap and every pending transfer reply.
-        let transfer_pending = |caller| {
+        let file_work_pending = |caller| {
             file_publications.iter().flatten().any(|publication| {
-                publication.op == sunlight_ipc::vfs_rpc::file_transport::TRANSFER
+                (publication.op == sunlight_ipc::vfs_rpc::file_transport::TRANSFER
+                    || publication.mutation_pending())
                     && publication.identity.caller == caller
                     && !publication.replied
             })
@@ -248,7 +249,7 @@ impl Runtime {
             .iter_mut()
             .flatten()
             .filter(|c| c.file_retired && !c.file_transfer_pending)
-            .filter(|c| !transfer_pending(c.caller))
+            .filter(|c| !file_work_pending(c.caller))
             .min_by_key(|c| c.id)
         {
             caller.file_delivered = true;
@@ -561,8 +562,9 @@ pub(crate) fn file_control(
     use sunlight_ipc::vfs_rpc::file_transport as file;
     let mut runtime = RUNTIME.lock();
     let registration = authenticate(&mut runtime, pid, epoch, sched, caps)?;
-    #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
     if operation == file::NEXT {
+        runtime.expire_files(sched.global_tick);
+        #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
         runtime.revalidate_storage_files(sched);
     }
     match operation {
@@ -571,6 +573,7 @@ pub(crate) fn file_control(
             Ok(None) => Ok(FileControl::Empty),
             Err(_) => Err(IpcError::InvalidCapability),
         },
+        file::VALIDATE_OPEN if runtime.validate_open(registration, bytes, sched) => Ok(FileControl::Acked),
         file::REPLY => runtime
             .reply_file(registration, bytes, sched)
             .map(|_| FileControl::Acked)

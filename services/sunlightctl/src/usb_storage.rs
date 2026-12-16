@@ -259,6 +259,28 @@ fn run_command(args: &[&str]) -> Result<(), &'static str> {
             ));
             signal(b"/tmp/usb-quarantine-checked")?;
             if !rejected { return Err("quarantine admitted writable reacquisition"); }
+            // Keep the original independent credentials through shutdown.
+            // Only the disposable fault profile exercises denied IPC here.
+            if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1") {
+                let deadline = monotonic_millis() + 30000;
+                while monotonic_millis() < deadline {
+                    pause();
+                    let lease = lease_call(ACQUIRE_EXCLUSIVE, write)?;
+                    if lease.label != DENIED { return Err("exclusive lease protection lost"); }
+                    if lease.word_count != 1 || lease.words[0] != 1 { continue; }
+                    for msg in [
+                        IpcMsg::with_label(WRITE).word(0, write).word(1, 2).word(2, 1),
+                        IpcMsg::with_label(FLUSH).word(0, flush),
+                        IpcMsg::with_label(REQUEST_WRITE).word(0, 3),
+                        IpcMsg::with_label(REQUEST_FLUSH).word(0, 3),
+                    ] {
+                        if call(endpoint, msg)?.label != DENIED {
+                            return Err("post-retirement protection lost");
+                        }
+                    }
+                    break;
+                }
+            }
             return Ok(());
         }
         if *mode == "lease-contender" {

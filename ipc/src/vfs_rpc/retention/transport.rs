@@ -35,6 +35,7 @@ pub fn has_input(operation: u64) -> bool {
             | AUTHORIZE_ROOT
             | INITIAL_CWD
             | crate::vfs_rpc::file_transport::REPLY
+            | crate::vfs_rpc::file_transport::VALIDATE_OPEN
             | super::super::chdir_transport::CONTEXT
             | super::super::chdir_transport::FINISH
     )
@@ -68,6 +69,7 @@ pub fn copy_length(operation: u64, epoch: u64, length: u64, reserved: [u64; 3]) 
             super::super::chdir_transport::FINISH_BYTES
         }
         crate::vfs_rpc::file_transport::NEXT | crate::vfs_rpc::file_transport::REPLY
+            | crate::vfs_rpc::file_transport::VALIDATE_OPEN
             if epoch != 0 =>
         {
             crate::vfs_rpc::file_transport::FRAME_BYTES

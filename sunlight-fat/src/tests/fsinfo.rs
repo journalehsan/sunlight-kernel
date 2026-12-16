@@ -36,6 +36,7 @@ fn fixture(unknown: bool) -> Vec<u8> {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Event {
+    PublicationRead,
     Write(u64),
     Flush,
 }
@@ -81,7 +82,15 @@ impl BlockDevice for Disk {
     fn write_rejected(&self, error: BlockError) -> bool { self.applied == 0 && error == BlockError::Io }
     fn mutation_uncertain(&mut self) { self.notifications += 1; }
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK_SIZE]) -> Result<(), BlockError> {
-        MemDisk::new(&mut self.bytes).read_block(lba, buf)
+        MemDisk::new(&mut self.bytes).read_block(lba, buf)?;
+        // The medium completed the read, but the client failed to receive it.
+        if self.fault == Some(Event::PublicationRead)
+            && lba == ROOT
+            && self.events.last() == Some(&Event::Write(ROOT + 1))
+        {
+            return self.event(Event::PublicationRead);
+        }
+        Ok(())
     }
 
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK_SIZE]) -> Result<(), BlockError> {
@@ -156,6 +165,27 @@ fn allocation_and_rollback_failures_stop_at_first_uncertain_copy() {
         assert!(fs.mkdir_path(b"/SECOND").is_err());
         assert_eq!(disk.events.last(), Some(&Event::Write(FAT)));
         assert_eq!(disk.events.len(), if rollback { 9 } else { 4 });
+    }
+}
+
+#[test]
+fn failed_publication_read_keeps_private_extension_and_fences_mount() {
+    let mut disk = Disk::new(false);
+    disk.fault = Some(Event::PublicationRead);
+    let mut fs = Fat32::mount(&mut disk).unwrap();
+    fs.create_file_path(b"/TEMP.BIN").unwrap();
+    let root = ROOT as usize * BLOCK_SIZE;
+    let original = fs.device().bytes[root..root + BLOCK_SIZE].to_vec();
+    assert_eq!(fs.write_path(b"/TEMP.BIN", 0, &[2; BLOCK_SIZE]), Err(FatError::Io));
+    assert!(fs.media_uncertain());
+    assert!(fs.write_path(b"/TEMP.BIN", 0, b"x").is_err());
+    assert_eq!(fs.sync(), Err(BlockError::Io));
+    assert_eq!(disk.events.last(), Some(&Event::PublicationRead));
+    assert_eq!(&disk.bytes[root..root + BLOCK_SIZE], original.as_slice());
+    assert_eq!(&disk.bytes[root + BLOCK_SIZE..root + 2 * BLOCK_SIZE], &[2; BLOCK_SIZE]);
+    for lba in FAT..ROOT {
+        let start = lba as usize * BLOCK_SIZE + 12;
+        assert_eq!(&disk.bytes[start..start + 4], &0x0fff_fff8u32.to_le_bytes());
     }
 }
 

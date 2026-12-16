@@ -16,6 +16,8 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RUNTIME");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_READ");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_FAULT_PROBES");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_CONTENDER");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_PREFLIGHT");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_VFS_WRITABLE_FAT");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_PROVISION");
@@ -527,6 +529,7 @@ fn main() {
 
     let build_timestamp = build_timestamp();
     println!("cargo:rustc-env=SUNLIGHT_BUILD_TIMESTAMP={build_timestamp}");
+    println!("cargo:rerun-if-env-changed=SUNLIGHT_APP_OBSERVE");
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
 
     let service_rustflags = "-C link-arg=-Tservices/user-space.ld -C relocation-model=static";
@@ -1530,7 +1533,7 @@ fn main() {
         let path = release_dir.join(bin.output);
         if matches!(
             bin.output,
-            "sunlight-sm" | "block-probe" | "sunlightd" | "sunlight-display" | "sunlight-sessiond" | "wayland"
+            "sunlight-sm" | "block-probe" | "sunlightd" | "sunlight-display" | "mezzo" | "sunlight-sessiond" | "wayland"
                 | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlightctl" | "sunlight-tty-server" | "deviced"
         ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);

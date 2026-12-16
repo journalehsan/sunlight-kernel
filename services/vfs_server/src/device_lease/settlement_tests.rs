@@ -178,3 +178,58 @@ fn settlement_tests_bounded_retention_across_lifecycles() {
         assert!(!device.snapshot().flush_pending);
     }
 }
+
+#[test]
+fn direct_attachment_logical_release_waits_for_request_and_finishes_once() {
+    let device = DeviceLease::new();
+    let session = device.bind_registration(owner(1)).unwrap();
+    let media = device.register_media(Geometry { blocks: 1, block_bytes: 512 }).unwrap();
+    let extent = Extent { offset: 0, length: 512 };
+    let lease = device.acquire_authenticated(
+        &media,
+        &session,
+        extent,
+        Rights { read: true, write: false, flush: false },
+    ).unwrap();
+    let request = device.read_authenticated(&session, &lease, extent).unwrap();
+
+    assert!(matches!(device.settle_read_only(&lease), Err(Error::Unauthorized)));
+    assert_eq!(device.snapshot().status, Status::Active);
+    device.complete(&request, Outcome::Success).unwrap();
+    let release = device.settle_read_only(&lease).unwrap();
+    assert_eq!(device.snapshot().status, Status::Synchronized);
+    assert!(!device.snapshot().flush_pending);
+    assert_eq!(device.finish(&release), Ok(None));
+    assert_eq!(device.finish(&release), Err(Error::Stale));
+    assert_eq!(device.snapshot().status, Status::Vacant);
+}
+
+#[test]
+fn disconnected_direct_release_cannot_retire_a_replacement_lease() {
+    // The kernel-side direct grant is read-only even for a writable VFS
+    // attachment. The provider owns mutation rights and their retirement.
+    let device = DeviceLease::new();
+    let session = device.bind_registration(owner(1)).unwrap();
+    let media = device.register_media(Geometry { blocks: 1, block_bytes: 512 }).unwrap();
+    let extent = Extent { offset: 0, length: 512 };
+    let acquire = || {
+        device.acquire_authenticated(
+            &media,
+            &session,
+            extent,
+            Rights { read: true, write: false, flush: false },
+        ).unwrap()
+    };
+    let old = acquire();
+    let release = device.settle_read_only(&old).unwrap();
+    assert!(device.settle_read_only(&old).is_err());
+    assert_eq!(device.finish(&release), Ok(None));
+    let fresh = acquire();
+    assert_eq!(device.finish(&release), Err(Error::Stale));
+    assert!(device.settle_read_only(&old).is_err());
+    assert!(device.read_authenticated(&session, &old, extent).is_err());
+    assert_eq!(device.snapshot().status, Status::Active);
+    let release = device.settle_read_only(&fresh).unwrap();
+    assert_eq!(device.finish(&release), Ok(None));
+    assert_eq!(device.snapshot().status, Status::Vacant);
+}

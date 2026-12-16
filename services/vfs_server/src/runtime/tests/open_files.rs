@@ -128,10 +128,14 @@ fn rights_and_identity_are_checked_on_every_descriptor_call() {
             rt.duplicate_file(r, wrong, read),
             Err(Error::Filesystem(FsError::BadHandle))
         );
-        assert_eq!(
-            rt.close_file(r, wrong, read),
-            Err(Error::Filesystem(FsError::BadHandle))
-        );
+        // CLOSE alone admits a same-address-space sibling (covered by the
+        // shared-table tests); callers outside the transfer relation are refused here.
+        if !crate::runtime::transfer_owner_relation(c, wrong) {
+            assert_eq!(
+                rt.close_file(r, wrong, read),
+                Err(Error::Filesystem(FsError::BadHandle))
+            );
+        }
         rt.retire_caller(wrong);
         rt.retire_file_owner(wrong);
     }
@@ -481,4 +485,112 @@ fn downloads_directory_description_survives_rename_until_final_close() {
     rt.retire_registration(r).unwrap();
     assert_eq!(rt.stat_file(r, caller, directory), Err(Error::Identity));
     assert!(ns.shared().lock().open_handle_count() < baseline + 1);
+}
+
+fn caller_in(pid: u64, incarnation: u64, generation: u64) -> Caller {
+    Caller { pid, incarnation, address_space_generation: generation }
+}
+
+#[test]
+fn shared_table_sibling_closes_exactly_once_and_unrelated_tables_stay_isolated() {
+    let (mut rt, ns, receipt) = fixture::<4>();
+    let r = registration();
+    let opener = scope().caller;
+    let baseline = ns.shared().lock().open_handle_count();
+    let token = open(&mut rt, receipt, Access::ReadWrite);
+    assert_eq!(ns.shared().lock().open_handle_count(), baseline + 1);
+
+    // A different address space never reaches the row, even with the token.
+    let unrelated = caller_in(opener.pid + 9, opener.incarnation + 9, opener.address_space_generation + 1);
+    let mut bytes = [0; 1];
+    assert_eq!(rt.read_file(r, unrelated, token, &mut bytes), Err(Error::Filesystem(FsError::BadHandle)));
+    assert_eq!(rt.close_file(r, unrelated, token), Err(Error::Filesystem(FsError::BadHandle)));
+    assert_eq!(ns.shared().lock().open_handle_count(), baseline + 1);
+
+    // A sibling thread of the opener's address space may close it, but every
+    // other descriptor operation stays bound to the exact accepted owner.
+    let sibling = caller_in(opener.pid + 1, opener.incarnation + 1, opener.address_space_generation);
+    assert_eq!(rt.read_file(r, sibling, token, &mut bytes), Err(Error::Filesystem(FsError::BadHandle)));
+    assert_eq!(rt.close_file(r, sibling, token), Ok(()));
+    assert_eq!(ns.shared().lock().open_handle_count(), baseline);
+
+    // Release happens once; neither the opener nor the sibling can close again.
+    assert_eq!(rt.close_file(r, opener, token), Err(Error::Filesystem(FsError::BadHandle)));
+    assert_eq!(rt.close_file(r, sibling, token), Err(Error::Filesystem(FsError::BadHandle)));
+}
+
+#[test]
+#[cfg(feature = "vfs-c2e-candidate")]
+fn shared_open_exit_and_close_orderings_settle_one_backend_handle() {
+    use sunlight_ipc::vfs_rpc::file_transport as api;
+    for close in [Some(false), Some(true), None] {
+        let (mut runtime, namespace, parent) = fixture::<4>();
+        let owner = scope().caller;
+        let worker = Scope {
+            caller: Caller { pid: owner.pid + 1, incarnation: owner.incarnation + 1, ..owner },
+            namespace_generation: scope().namespace_generation + 1,
+            ..scope()
+        };
+        let reg = registration();
+        runtime.policy_mut(reg).unwrap().derive_retained_caller(parent, worker, || true).unwrap();
+        let receipt = acquire(&mut runtime, reg, worker, 2);
+        let baseline = namespace.shared().lock().open_handle_count();
+        let (token, _) = runtime.open_file_with_options(reg, receipt, "data", OWNER,
+            Access::Read, Some((api::ACCESS_READ | api::OPEN_SHARED_TABLE, 0, 0)), || true).unwrap();
+        let mut byte = [0];
+        assert_eq!(runtime.read_file(reg, worker.caller, token, &mut byte), Ok(1));
+        assert!(runtime.read_file(reg, Caller { pid: owner.pid + 5, ..owner }, token, &mut byte).is_err());
+        if close == Some(false) {
+            runtime.close_file(reg, owner, token).unwrap();
+        }
+        runtime.retire_caller(worker.caller);
+        runtime.retire_file_owner(worker.caller);
+        assert!(runtime.read_file(reg, worker.caller, token, &mut byte).is_err());
+        if close != Some(false) {
+            assert_eq!(namespace.shared().lock().open_handle_count(), baseline + 1);
+            assert_eq!(runtime.read_file(reg, owner, token, &mut byte), Ok(1));
+            assert_eq!(byte, [b'b']);
+        }
+        if close == Some(true) {
+            runtime.close_file(reg, owner, token).unwrap();
+        }
+        runtime.retire_file_owner(owner);
+        runtime.retire_file_owner(owner);
+        assert!(runtime.close_file(reg, owner, token).is_err());
+        assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
+    }
+}
+
+#[test]
+fn transferred_shared_row_survives_opener_and_retires_with_last_owner() {
+    let (mut runtime, namespace, receipt) = fixture::<4>();
+    let registration = registration();
+    let opener = scope().caller;
+    let survivor = caller_in(opener.pid + 1, opener.incarnation + 1, opener.address_space_generation);
+    let baseline = namespace.shared().lock().open_handle_count();
+    let token = open(&mut runtime, receipt, Access::ReadWrite);
+    assert_eq!(runtime.transfer_file(registration, opener, token, survivor), Ok(token));
+    runtime.retire_caller(opener);
+    runtime.retire_file_owner(opener);
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline + 1);
+    assert_eq!(runtime.read_file(registration, survivor, token, &mut [0]), Ok(1));
+    runtime.retire_file_owner(survivor);
+    runtime.retire_file_owner(survivor);
+    assert_eq!(namespace.shared().lock().open_handle_count(), baseline);
+    assert_eq!(runtime.close_file(registration, survivor, token), Err(Error::Filesystem(FsError::BadHandle)));
+}
+
+#[test]
+fn ambiguous_shared_rows_are_refused_and_exact_owner_wins() {
+    let (mut rt, _ns, receipt) = fixture::<4>();
+    let r = registration();
+    let opener = scope().caller;
+    let first = open(&mut rt, receipt, Access::Read);
+    let dup = rt.duplicate_file(r, opener, first).unwrap();
+    assert_ne!(first, dup);
+    let sibling = caller_in(opener.pid + 1, opener.incarnation + 1, opener.address_space_generation);
+    // Distinct tokens resolve independently for the sibling.
+    assert_eq!(rt.close_file(r, sibling, dup), Ok(()));
+    assert_eq!(rt.close_file(r, opener, first), Ok(()));
+    assert_eq!(rt.close_file(r, opener, first), Err(Error::Filesystem(FsError::BadHandle)));
 }

@@ -199,6 +199,46 @@ fn apply_fstab() -> Result<(), i64> {
     }
 }
 
+fn usb_matrix(rounds: u8) -> Result<(), sunlight_libc::Errno> {
+    use sunlight_libc as fs;
+    const A: &[u8] = b"/mnt/TEMP.BIN";
+    const B: &[u8] = b"/mnt/MOVED.BIN";
+    for round in 1..=rounds {
+        diagnostic(format_args!("[USB-FAT] round={round} create"));
+        let fd = fs::open_with_flags_mode(A, fs::O_CREAT | fs::O_EXCL | fs::O_WRONLY, 0o644)?;
+        fs::write_all(fd, &[round; 512])?;
+        fs::write_all(fd, &[round + 1; 19])?;
+        fs::close(fd)?;
+        let fd = fs::open_with_flags_mode(A, fs::O_WRONLY, 0)?;
+        fs::write_all(fd, &[round + 2; 7])?;
+        diagnostic(format_args!("[USB-FAT] round={round} sync"));
+        fs::file_sync(fd)?;
+        fs::close(fd)?;
+        fs::rename(A, B)?;
+        let fd = fs::open(B)?;
+        let mut data = [0; 512];
+        assert_eq!(fs::read(fd, &mut data)?, 512);
+        assert_eq!(data[..7], [round + 2; 7]);
+        assert_eq!(data[7..], [round; 505]);
+        assert_eq!(fs::read(fd, &mut data)?, 19);
+        assert_eq!(data[..19], [round + 1; 19]);
+        assert_eq!(fs::read(fd, &mut data)?, 0);
+        fs::close(fd)?;
+        diagnostic(format_args!("[USB-FAT] round={round} truncate"));
+        let fd = fs::open_with_flags_mode(B, fs::O_WRONLY | fs::O_TRUNC, 0)?;
+        fs::close(fd)?;
+        let fd = fs::open(B)?;
+        assert_eq!(fs::read(fd, &mut data)?, 0);
+        fs::close(fd)?;
+        fs::unlink(B)?;
+        diagnostic(format_args!("[USB-FAT] round={round} verified and deleted"));
+    }
+    fs::mkdir(b"/mnt/EMPTY", 0o755)?;
+    diagnostic(format_args!("[USB-FAT] rmdir={:?}", fs::unlink(b"/mnt/EMPTY")));
+    // Directory sync is unavailable. The writable unmount synchronizes metadata.
+    Ok(())
+}
+
 fn usb_new_files(write: bool) -> Result<(), i64> {
     use sunlight_libc as fs;
     const HELLO: &[u8] = b"Hello from SunlightOS Ring 3 USB storage!";
@@ -240,7 +280,7 @@ fn usb_new_files(write: bool) -> Result<(), i64> {
     Ok(())
 }
 
-fn usb_fault_containment(id: u64, source: u64) -> Result<(), i64> {
+fn usb_check_fence() -> Result<(), i64> {
     use sunlight_libc as fs;
     let await_file = |path: &[u8]| {
         let deadline = sunlight_ipc::monotonic_millis() + 30000;
@@ -252,17 +292,6 @@ fn usb_fault_containment(id: u64, source: u64) -> Result<(), i64> {
             sunlight_ipc::process_yield();
         }
     };
-    match fs::open(b"/mnt/README.TXT") {
-        Ok(fd) => {
-            let _ = fs::close(fd);
-            return Err(-5);
-        }
-        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault read denied error={error:?}")),
-    }
-    match fs::mkdir(b"/mnt/AFTER", 0o755) {
-        Ok(()) => return Err(-5),
-        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault mkdir denied error={error:?}")),
-    }
     let child = sunlight_libc::spawn(
         b"/bin/sunlightctl",
         &[b"sunlightctl", b"usb", b"future", b"quarantine"],
@@ -282,6 +311,23 @@ fn usb_fault_containment(id: u64, source: u64) -> Result<(), i64> {
         core::str::from_utf8(&data[..count]).unwrap_or("?")
     ));
     if &data[..count] != b"PASS" { return Err(-5); }
+    Ok(())
+}
+
+fn usb_fault_containment(id: u64, source: u64) -> Result<(), i64> {
+    use sunlight_libc as fs;
+    match fs::open(b"/mnt/README.TXT") {
+        Ok(fd) => {
+            let _ = fs::close(fd);
+            return Err(-5);
+        }
+        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault read denied error={error:?}")),
+    }
+    match fs::mkdir(b"/mnt/AFTER", 0o755) {
+        Ok(()) => return Err(-5),
+        Err(error) => diagnostic(format_args!("[USB-FAT] post-fault mkdir denied error={error:?}")),
+    }
+    usb_check_fence()?;
     match control(api::UNMOUNT, id, 0) {
         Ok(_) => return Err(-5),
         Err(error) => diagnostic(format_args!("[USB-FAT] post-fault unmount denied error={error}")),
@@ -369,7 +415,53 @@ fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
         Ok(())
     };
     verify_seeds()?;
-    if mode == b"usb-closed" {
+    if matches!(mode, b"usb-idle" | b"usb-open" | b"usb-idle-new" | b"usb-open-new") {
+        if !contender || option_env!("SUNLIGHT_USB_VFS_WRITABLE_FAT") != Some("1") {
+            return Err(-22);
+        }
+        await_signal(b"/tmp/usb-contender-checked")?;
+        usb_new_files(true)?;
+        let held = if matches!(mode, b"usb-open" | b"usb-open-new") {
+            Some((fs::open(b"/mnt/DATA.BIN").map_err(|_| -5)?,
+                fs::open_with_flags_mode(b"/mnt/HELLO.TXT", fs::O_WRONLY, 0).map_err(|_| -5)?))
+        } else { None };
+        diagnostic(format_args!("[USB-FAT] remove armed mount={id} held={held:?}"));
+        let deadline = sunlight_ipc::monotonic_millis() + 30000;
+        let check = || -> Result<(), i64> {
+            if fs::open(b"/mnt/README.TXT").is_ok() { return Err(-5); }
+            if let Some((reader, writer)) = held {
+                let read = fs::read(reader, &mut [0; 1]);
+                let write = fs::write(writer, b"x");
+                diagnostic(format_args!("[USB-FAT] stale read={read:?} write={write:?}"));
+                if read.is_ok() || write.is_ok() { return Err(-5); }
+            }
+            Ok(())
+        };
+        while control(api::INVENTORY, 0, row.as_mut_ptr() as u64)? != 0 {
+            if sunlight_ipc::monotonic_millis() >= deadline { return Err(-5); }
+            sunlight_ipc::process_yield();
+        }
+        check()?;
+        diagnostic(format_args!("[USB-FAT] invalidated attachment rejected"));
+        if mode.ends_with(b"-new") {
+            while control(api::INVENTORY, 0, row.as_mut_ptr() as u64)? == 0 {
+                if sunlight_ipc::monotonic_millis() >= deadline { return Err(-5); }
+                sunlight_ipc::process_yield();
+            }
+            let replacement = word(&row, 0);
+            if replacement == source { return Err(-5); }
+            check()?;
+            diagnostic(format_args!("[USB-FAT] replacement isolated source={replacement}"));
+        }
+        if let Some((reader, writer)) = held {
+            fs::close(reader).map_err(|_| -5)?;
+            fs::close(writer).map_err(|_| -5)?;
+            diagnostic(format_args!("[USB-FAT] descriptions closed"));
+        }
+        if control(api::UNMOUNT, id, 0).is_ok() { return Err(-5); }
+        diagnostic(format_args!("[USB-FAT] stale mount rejected"));
+        usb_check_fence()?;
+    } else if mode == b"usb-closed" {
         diagnostic(format_args!("[USB-FAT] remove armed mount={id}"));
     } else if matches!(mode, b"usb-remove" | b"usb-held" | b"usb-replace") {
         let fd = fs::open(b"/mnt/DATA.BIN").map_err(|_| -2)?;
@@ -415,7 +507,7 @@ fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
             diagnostic(format_args!("[USB-FAT] verified replacement mount={fresh}"));
         }
     } else {
-        if mode != b"usb-write-fat" {
+        if !matches!(mode, b"usb-write-fat" | b"usb-matrix" | b"usb-stress") {
             let error = fs::mkdir(b"/mnt/NEW", 0o755).expect_err("read-only mount admitted mutation");
             diagnostic(format_args!("[USB-FAT] mutation rejected {error:?}"));
         }
@@ -432,12 +524,18 @@ fn usb_read_fixture(mode: &[u8]) -> Result<(), i64> {
             ));
             if &data[..count] != b"PASS" { return Err(-5); }
         }
-        if mode == b"usb-write-fat" {
+        if matches!(mode, b"usb-write-fat" | b"usb-matrix" | b"usb-stress") {
             if let Err(error) = usb_new_files(true) {
                 if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1") {
                     usb_fault_containment(id, source)?;
                 }
                 return Err(error);
+            }
+            if mode != b"usb-write-fat" {
+                usb_matrix(if mode == b"usb-stress" { 8 } else { 1 }).map_err(|error| {
+                    diagnostic(format_args!("[USB-FAT] matrix error={error:?}"));
+                    -5
+                })?;
             }
             verify_seeds()?;
         } else if mode == b"usb-readback" {
@@ -535,9 +633,9 @@ fn run(args: &[&[u8]]) -> Result<(), i64> {
                 );
             }
         }
-        [mode @ (b"usb-read" | b"usb-remove" | b"usb-closed" | b"usb-held" | b"usb-replace" | b"usb-readback" | b"usb-write-fat")]
+        [mode @ (b"usb-idle" | b"usb-open" | b"usb-idle-new" | b"usb-open-new" | b"usb-read" | b"usb-remove" | b"usb-closed" | b"usb-held" | b"usb-replace" | b"usb-readback" | b"usb-write-fat" | b"usb-matrix" | b"usb-stress")]
             if sunlight_ipc::block_grant::VFS_READ_PROFILE
-                && (*mode != b"usb-write-fat" || sunlight_ipc::usb_storage::WRITABLE_FAT_PROFILE) => {
+                && (!matches!(*mode, b"usb-write-fat" | b"usb-matrix" | b"usb-stress") || sunlight_ipc::usb_storage::WRITABLE_FAT_PROFILE) => {
             if let Err(error) = usb_read_fixture(mode) {
                 diagnostic(format_args!("[USB-FAT] failed errno={error}"));
                 return Err(error);

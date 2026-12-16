@@ -6,7 +6,8 @@ use super::*;
 use crate::process::ProcessState;
 use sunlight_ipc::vfs_rpc::file_transport as api;
 
-/// Admission starts the budget; delivery and caller retries never extend it.
+/// Queue budget. Once NEXT hands a mutation to the service, only an
+/// authenticated completion, failed copyout or owner loss can settle it.
 pub(super) const TIMEOUT_TICKS: u64 = 5 * crate::timekeeping::TICK_HZ;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -37,6 +38,17 @@ pub(super) struct Publication {
     cleanup: Option<Cleanup>,
     frames: Option<super::physical::Frames>,
     detached: bool,
+    /// Index of the task blocked on this publication. The exact issuer is
+    /// recorded; a later resume from a sibling of the same address space is
+    /// admitted by `descriptor_owner_relation` and may replace the waiter.
+    waiter: Option<usize>,
+    /// An acknowledged OPEN is being installed by `finish_open`. A second
+    /// entry for the same OPEN returns after that install instead of running
+    /// it again, so one token is never duplicated or released twice.
+    install_in_flight: bool,
+    /// The original exact issuer exited while the operation had not parked.
+    /// A related live participant may adopt and complete it unchanged.
+    orphaned: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +62,23 @@ enum Cleanup {
 }
 
 impl Publication {
+    // These operations can change the medium before REPLY. In contrast,
+    // PUBLISH_PRIVATE and runtime publication require ACK to commit.
+    fn mutation(&self) -> bool {
+        api::namespace_mutation(self.op)
+            || matches!(self.op, api::WRITE | api::TRUNCATE | api::SYNC | api::OPEN | api::UNMOUNT_STORAGE)
+    }
+
+    pub(super) fn mutation_pending(&self) -> bool {
+        self.dispatched && !self.replied && self.mutation()
+    }
+
+    fn single_delivery(&self) -> bool {
+        self.mutation()
+            || (self.op == api::CLOSE && self.woken && !self.compensation)
+            || matches!(self.op, api::PUBLISH_STORAGE | api::PUBLISH_PRIVATE)
+    }
+
     fn mapping_settled(&self) -> bool {
         if self.cleanup == Some(Cleanup::Mapped) {
             return !self.frames.as_ref().expect("mapped backing missing frames").live(self.id);
@@ -126,6 +155,8 @@ pub(crate) enum FileOperation<'a> {
     #[cfg(feature = "vfs_c1e2_test")]
     InventoryStorage { index: u64 },
     #[cfg(feature = "vfs_c1e2_test")]
+    AccessStatus { id: u64, selector: u64, path: &'a [u8] },
+    #[cfg(any(test, feature = "vfs_c1e2_test"))]
     UnmountStorage { token: u64 },
     #[cfg(feature = "vfs_c2j3a_candidate")]
     SettleShutdown,
@@ -201,10 +232,13 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c1e1_test")]
             Self::PrepareStorage { source, .. } => source,
             #[cfg(feature = "vfs_c1e2_test")]
-            Self::AbortStorage { token } | Self::PublishStorage { token }
-            | Self::UnmountStorage { token } => token,
+            Self::AbortStorage { token } | Self::PublishStorage { token } => token,
+            #[cfg(any(test, feature = "vfs_c1e2_test"))]
+            Self::UnmountStorage { token } => token,
             #[cfg(feature = "vfs_c1e2_test")]
             Self::InventoryStorage { index } => index,
+            #[cfg(feature = "vfs_c1e2_test")]
+            Self::AccessStatus { id, .. } => id,
             Self::Open { anchor, .. } => anchor,
             Self::PublishPrivate { token, .. } => token,
             #[cfg(feature = "vfs_c2j3a_candidate")]
@@ -247,6 +281,8 @@ impl FileOperation<'_> {
             #[cfg(feature = "vfs_c1e2_test")]
             Self::InventoryStorage { .. } => api::INVENTORY_STORAGE,
             #[cfg(feature = "vfs_c1e2_test")]
+            Self::AccessStatus { .. } => api::ACCESS_STATUS,
+            #[cfg(any(test, feature = "vfs_c1e2_test"))]
             Self::UnmountStorage { .. } => api::UNMOUNT_STORAGE,
             Self::Open { .. } => api::OPEN,
             Self::PublishPrivate { .. } => api::PUBLISH_PRIVATE,
@@ -363,7 +399,7 @@ impl Runtime {
         }
     }
 
-    fn expire_files(&mut self, now_tick: u64) {
+    pub(super) fn expire_files(&mut self, now_tick: u64) {
         for slot in &mut self.file_publications {
             let Some(publication) = slot.as_mut().filter(|p| p.cleanup.is_some()) else {
                 continue;
@@ -384,8 +420,16 @@ impl Runtime {
                 _ => {}
             }
         }
+        let busy = self.file_publications.iter().flatten()
+            .find(|p| p.mutation_pending()).map(|p| p.identity.registration);
         for publication in self.file_publications.iter_mut().flatten() {
+            // A close/transfer queued behind a slow mutation still owes the
+            // service its token. Charge its wait only while it can be pulled.
+            if busy == Some(publication.identity.registration) && matches!(publication.op, api::CLOSE | api::TRANSFER) {
+                publication.started_tick = now_tick;
+            }
             if publication.cleanup.is_none()
+                && !publication.mutation_pending()
                 && !publication.compensation
                 && !publication.replied
                 && now_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS
@@ -425,6 +469,49 @@ impl Runtime {
                 p.as_ref()
                     .is_some_and(|p| p.identity.caller == caller && p.op != api::CLOSE && !p.detached)
             })
+    }
+
+    /// A WRITE or SYNC accepted from an exact issuer of this task's table and
+    /// still awaiting its result. Used by `close` only to address the accepted
+    /// owner so an operation and its teardown meet in one service row.
+    pub(super) fn parked_owner(&self, issuer: Caller, token: u64) -> Option<Caller> {
+        let mut candidates = self.file_publications.iter().flatten().filter(|p| {
+            matches!(p.op, api::WRITE | api::SYNC)
+                && p.token == token
+                && p.dispatched
+                && !p.replied
+                && !p.detached
+                && (p.identity.caller == issuer
+                    || descriptor_owner_relation(p.identity.caller, issuer))
+        });
+        let owner = candidates.next()?.identity.caller;
+        candidates.next().is_none().then_some(owner)
+    }
+
+    /// The publication this authenticated issuer may resume. Its own exact
+    /// continuation wins. Otherwise a sibling sharing its address space may
+    /// resume an operation orphaned by the exact issuer's exit; every
+    /// candidate is authenticated by token, op, fd and registration, and an
+    /// ambiguous set is refused.
+    pub(super) fn continuation_slot(&self, caller: Caller, op: u64, writev_fd: Option<i32>) -> Option<usize> {
+        let matches = |p: &Publication| {
+            p.op == op && p.writev_fd == writev_fd && !p.detached
+                && self.registry.active() == Some(p.identity.registration)
+        };
+        if let Some(slot) = self.caller_publication(caller) {
+            let publication = self.file_publications[slot].as_ref().unwrap();
+            return matches(publication).then_some(slot);
+        }
+        let mut related = self.file_publications.iter().enumerate().filter(|(_, p)| {
+            p.as_ref().is_some_and(|p| {
+                matches(p) && (p.orphaned || p.waiter.is_none())
+                    && descriptor_owner_relation(p.identity.caller, caller)
+            })
+        });
+        match (related.next(), related.next()) {
+            (Some((slot, _)), None) => Some(slot),
+            _ => None,
+        }
     }
 
     /// A late PREAD has no cursor side effect and its reply no longer names
@@ -584,6 +671,10 @@ impl Runtime {
                 (api::INVENTORY_STORAGE, *index, 0, 0, &[][..], None)
             }
             #[cfg(feature = "vfs_c1e2_test")]
+            FileOperation::AccessStatus { id, selector, path } => {
+                (api::ACCESS_STATUS, *id, *selector, ::sunlight_ipc::vfs_rpc::access::VERSION, *path, None)
+            }
+            #[cfg(any(test, feature = "vfs_c1e2_test"))]
             FileOperation::UnmountStorage { token } => {
                 (api::UNMOUNT_STORAGE, *token, 0, 0, &[][..], None)
             }
@@ -591,10 +682,16 @@ impl Runtime {
             FileOperation::SettleShutdown => (api::SETTLE_SHUTDOWN, 0, 0, 0, &[][..], None),
             FileOperation::Open { anchor, path, access, mode } => {
                 let receipt = receipt.ok_or(Error::NotReady)?;
+                if access & api::OPEN_SHARED_TABLE != 0 {
+                    return Err(Error::Identity);
+                }
+                let shared = cfg!(feature = "vfs_c2e_candidate")
+                    && sched.shared_process_index(idx) != idx
+                    && access & (api::OPEN_PRIVATE | api::OPEN_EXECUTABLE | api::OPEN_TRUSTED_KV) == 0;
                 (
                     api::OPEN,
                     *anchor,
-                    *access,
+                    *access | if shared { api::OPEN_SHARED_TABLE } else { 0 },
                     *mode,
                     path.as_bytes(),
                     Some((
@@ -681,7 +778,7 @@ impl Runtime {
             #[cfg(feature = "vfs_c2e_candidate")]
             FileOperation::StatAt { .. } | FileOperation::ReadDirectory { .. } | FileOperation::ResolvePath { .. } => (identity.uid, identity.gid),
             #[cfg(feature = "vfs_c1e2_test")]
-            FileOperation::InventoryStorage { .. } => (identity.uid, identity.gid),
+            FileOperation::InventoryStorage { .. } | FileOperation::AccessStatus { .. } => (identity.uid, identity.gid),
             _ => (0, 0),
         };
         let directory_generation = if op == api::OPEN || api::retained_path(op) {
@@ -742,6 +839,9 @@ impl Runtime {
             cleanup: (op == api::ACQUIRE_BACKING).then_some(Cleanup::Reserved),
             frames: None,
             detached: false,
+            waiter: Some(idx),
+            install_in_flight: false,
+            orphaned: false,
         });
         // Completion and teardown cannot observe a published request with an
         // unparked caller: publication and the parking transition are atomic
@@ -803,6 +903,9 @@ impl Runtime {
             cleanup: None,
             frames: None,
             detached: false,
+            waiter: None,
+            install_in_flight: false,
+            orphaned: false,
             replied: false,
             failed: false,
             woken: true,
@@ -847,6 +950,13 @@ impl Runtime {
     /// Wake readiness and NEXT must select the same work. In-flight
     /// mutations cannot be pulled again until explicitly made retryable.
     pub(super) fn pullable_file(&self, registration: Registration) -> Option<usize> {
+        // Match the single synchronous service dispatcher. Even a nested
+        // pull cannot overtake the current operation or replay its frame.
+        if self.file_publications.iter().flatten().any(|p| {
+            p.identity.registration == registration && p.mutation_pending()
+        }) {
+            return None;
+        }
         self.file_publications
             .iter()
             .enumerate()
@@ -922,8 +1032,7 @@ impl Runtime {
             _ => {}
         }
         if publication.cleanup.is_none() {
-            publication.dispatched = api::namespace_mutation(publication.op)
-                || matches!(publication.op, api::PUBLISH_STORAGE | api::PUBLISH_PRIVATE);
+            publication.dispatched = publication.single_delivery();
         }
         let id = publication.id;
         #[cfg(feature = "vfs_c1e10_test")]
@@ -953,11 +1062,22 @@ impl Runtime {
         }
     }
 
+    // OPEN validates its provisional handle without pulling another request.
+    pub(super) fn validate_open(
+        &self,
+        registration: Registration,
+        bytes: &[u8; api::FRAME_BYTES],
+        sched: &Scheduler,
+    ) -> bool {
+        self.registry.active() == Some(registration)
+            && self.file_publications.iter().flatten().any(|p| {
+                p.identity.registration == registration && p.op == api::OPEN
+                    && p.mutation_pending() && !p.detached && p.buffer == bytes
+                    && (!p.private || private_caller_live(p.identity, sched))
+            })
+    }
     pub(super) fn backing_copy_failed(&mut self, bytes: &[u8; api::FRAME_BYTES]) {
         let Ok(request) = api::Request::decode(bytes) else { return };
-        if !matches!(request.op, api::ACQUIRE_BACKING | api::RELEASE_BACKING) {
-            return;
-        }
         let Some(slot) = self.file_publications.iter_mut().find(|slot| {
             slot.as_ref().is_some_and(|publication| {
                 publication.id == request.request_id
@@ -967,6 +1087,15 @@ impl Runtime {
         }) else { return };
         let publication = slot.as_mut().unwrap();
         match (request.op, publication.cleanup) {
+            (_, None) if publication.mutation_pending() && publication.buffer == bytes => {
+                // NEXT failed before the service could execute. Do not retry.
+                if publication.detached {
+                    *slot = None;
+                } else {
+                    publication.failed = true;
+                    publication.replied = true;
+                }
+            }
             (api::ACQUIRE_BACKING, Some(Cleanup::Dispatched)) => {
                 if publication.detached {
                     *slot = None;
@@ -1124,7 +1253,7 @@ impl Runtime {
     pub(super) fn revalidate_storage_files(&mut self, sched: &mut Scheduler) {
         for slot in 0..self.file_publications.len() {
             let invalid = self.file_publications[slot].as_ref().is_some_and(|publication| {
-                !publication.replied && (
+                !publication.replied && !publication.mutation_pending() && (
                     ((api::namespace_mutation(publication.op) || matches!(publication.op, api::STAT_AT | api::READ_DIRECTORY | api::RESOLVE_PATH))
                         && !self.namespace_mutation_live(publication, sched))
                     || (publication.private && publication.op != api::CLOSE
@@ -1140,7 +1269,8 @@ impl Runtime {
         #[cfg(feature = "vfs_c1e2_test")]
         for publication in self.file_publications.iter_mut().flatten() {
             if !publication.replied
-                && (publication.op == api::INVENTORY_STORAGE || api::mount_mutation(publication.op))
+                && !publication.mutation_pending()
+                && (matches!(publication.op, api::INVENTORY_STORAGE | api::ACCESS_STATUS) || api::mount_mutation(publication.op))
                 && !storage_view_live(sched, publication.identity, publication.op)
             {
                 publication.replied = true;
@@ -1190,8 +1320,7 @@ impl Runtime {
                         && p.id == reply.request_id
                         && p.op == reply.op
                         && !p.replied
-                        && (!(api::namespace_mutation(p.op) || matches!(p.op, api::PUBLISH_STORAGE | api::PUBLISH_PRIVATE))
-                            || p.dispatched)
+                        && (!p.single_delivery() || p.dispatched)
                 })
             })
             .ok_or(Error::Identity)?;
@@ -1204,9 +1333,15 @@ impl Runtime {
         }
         #[cfg(any(feature = "vfs_c1e2_test", feature = "vfs_c2d_candidate", feature = "vfs_c2e_candidate"))]
         if (api::namespace_mutation(reply.op) || matches!(reply.op, api::STAT_AT | api::READ_DIRECTORY | api::RESOLVE_PATH))
+            && !self.file_publications[slot].as_ref().unwrap().detached
             && !self.namespace_mutation_live(self.file_publications[slot].as_ref().unwrap(), sched)
         {
-            self.revalidate_storage_files(sched);
+            // The service has finished. Revoked authority cannot receive
+            // this result, but the operation must no longer block teardown.
+            let publication = self.file_publications[slot].as_mut().unwrap();
+            publication.failed = true;
+            publication.replied = true;
+            self.wake_file_callers(sched);
             return Err(Error::Identity);
         }
         let publication = self.file_publications[slot].as_ref().unwrap();
@@ -1219,10 +1354,11 @@ impl Runtime {
                 || sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS);
         #[cfg(not(feature = "vfs_c2j3a_candidate"))]
         let bootstrap_expired = matches!(publication.op, api::PUBLISH_RUNTIME | api::RETIRE_RUNTIME);
-        if bootstrap_expired || publication.private && publication.op != api::CLOSE
+        if bootstrap_expired || publication.private && !publication.detached && publication.op != api::CLOSE
             && (self.registry.active() != Some(registration)
                 || !private_caller_live(publication.identity, sched)
-                || sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS)
+                || !publication.mutation_pending()
+                    && sched.global_tick.wrapping_sub(publication.started_tick) >= TIMEOUT_TICKS)
         {
             let publication = self.file_publications[slot].as_mut().unwrap();
             publication.failed = true;
@@ -1231,12 +1367,18 @@ impl Runtime {
             return Err(Error::Identity);
         }
         #[cfg(feature = "vfs_c1e2_test")]
-        if (reply.op == api::INVENTORY_STORAGE || api::mount_mutation(reply.op))
+        if !publication.detached
+            && (matches!(reply.op, api::INVENTORY_STORAGE | api::ACCESS_STATUS) || api::mount_mutation(reply.op))
             && !storage_view_live(
                 sched, self.file_publications[slot].as_ref().unwrap().identity, reply.op,
             )
         {
-            self.revalidate_storage_files(sched);
+            // The service has finished. Revoked authority cannot receive
+            // this result, but the operation must no longer block teardown.
+            let publication = self.file_publications[slot].as_mut().unwrap();
+            publication.failed = true;
+            publication.replied = true;
+            self.wake_file_callers(sched);
             return Err(Error::Identity);
         }
         #[cfg(feature = "vfs_c1e1_test")]
@@ -1315,7 +1457,15 @@ impl Runtime {
         }
         #[cfg(feature = "cpu_accounting_diag")]
         crate::telemetry::vfs_activity::completed(reply.caller.pid, reply.op);
-        if kernel_origin {
+        if self.file_publications[slot].as_ref().unwrap().detached {
+            // Exit dropped the continuation, not the operation. Successful
+            // OPEN still owes a CLOSE even if exit raced with validation.
+            if reply.op == api::OPEN && reply.errno == 0 {
+                self.finish_open(slot, |_, _| Err(125))?;
+            } else {
+                self.file_publications[slot] = None;
+            }
+        } else if kernel_origin {
             // No caller owns this terminal result; the reply itself discharges
             // the transfer/close obligation and releases the publication slot.
             // A fire-and-forget close names a live caller only to authorize the
@@ -1353,10 +1503,7 @@ impl Runtime {
         if self.registry.active() != Some(registration) {
             return Err(Error::NotReady);
         }
-        if !(old.pid == new.pid && old.incarnation == new.incarnation
-            || old.address_space_generation == new.address_space_generation)
-            || old == new
-        {
+        if !descriptor_owner_relation(old, new) {
             return Err(Error::Identity);
         }
         let slot = self
@@ -1406,6 +1553,9 @@ impl Runtime {
             cleanup: None,
             frames: None,
             detached: false,
+            waiter: None,
+            install_in_flight: false,
+            orphaned: false,
             replied: false,
             failed: false,
             woken: false,
@@ -1424,6 +1574,20 @@ impl Runtime {
             p.as_ref()
                 .is_some_and(|p| p.identity.caller == caller && p.op == op && p.replied && !p.detached)
         })?;
+        self.take_file_at(slot, op)
+    }
+
+    /// Take the terminal result of one authenticated continuation slot. The
+    /// slot was resolved by the caller's own exact publication or by the
+    /// address-space relation, and the completion still names the operation's
+    /// original accepted identity and token.
+    pub(super) fn take_file_at(&mut self, slot: usize, op: u64) -> Option<FileCompletion> {
+        let ready = self.file_publications[slot]
+            .as_ref()
+            .is_some_and(|p| p.op == op && p.replied && !p.detached);
+        if !ready {
+            return None;
+        }
         if op == api::ACQUIRE_BACKING {
             return self.take_backing(slot);
         }
@@ -1491,6 +1655,8 @@ impl Runtime {
                     .expect("validated OPEN reply supplies a valid close identity");
                 publication.buffer.copy_from_slice(&bytes);
                 publication.op = api::CLOSE;
+                publication.dispatched = false;
+                publication.detached = false;
                 publication.token = token;
                 publication.compensation = true;
                 publication.executable &= result.is_ok();
@@ -1517,14 +1683,38 @@ impl Runtime {
 
     pub(super) fn retire_file_publications(&mut self, expected: Caller) {
         for slot in 0..self.file_publications.len() {
+            if let Some(p) = self.file_publications[slot].as_mut() {
+                if p.identity.caller == expected && p.waiter.is_none() && !p.replied {
+                    p.orphaned = true;
+                }
+            }
             let Some(publication) = self.file_publications[slot]
                 .as_ref()
                 .filter(|publication| publication.identity.caller == expected)
             else {
                 continue;
             };
+            // The exact issuer left. A parked operation keeps running and its
+            // original token; a sibling of the same address space may adopt
+            // it. Nothing is transferred, rekeyed or republished here.
             if publication.op == api::ACQUIRE_BACKING || publication.cleanup.is_some() {
                 Self::detach_backing(&mut self.file_publications[slot]);
+                continue;
+            }
+            if publication.mutation_pending() {
+                self.file_publications[slot].as_mut().unwrap().detached = true;
+                continue;
+            }
+            if publication.op == api::CLOSE && !publication.private && !publication.compensation
+                && publication.woken && !publication.replied && publication.waiter.is_none()
+            {
+                // The final kernel reference is already gone, so this queued
+                // release is the only path that frees the service row. It
+                // names the exact issuer, which the service relates to the
+                // row by shared address space, so it must outlive a worker
+                // thread that exits right after close(2). Delivery stays
+                // single-shot; whole-process exit is still settled by the
+                // file-owner retirement barrier and registration retirement.
                 continue;
             }
             if publication.holds_private_close() {
@@ -1564,8 +1754,12 @@ impl Runtime {
                     if publication.cleanup == Some(Cleanup::Acquired) {
                         publication.release_backing();
                     }
-                } else if matches!(publication.op, api::CLOSE | api::TRANSFER) {
+                } else if matches!(publication.op, api::CLOSE | api::TRANSFER) || publication.detached {
                     *slot = None;
+                } else if publication.replied && publication.mutation() && publication.op != api::OPEN {
+                    // A completed result is immutable. OPEN tokens, however,
+                    // cannot be installed against a retired owner.
+                    continue;
                 } else {
                     publication.failed = true;
                     publication.replied = true;
@@ -1580,19 +1774,27 @@ impl Runtime {
             if publication.woken || !publication.replied || publication.detached {
                 continue;
             }
-            if let Some(idx) = sched
-                .processes
-                .iter()
-                .position(|p| process_identity(p) == publication.identity.caller && !p.is_exiting())
+            // Deliver to the task that actually parked on the accepted
+            // operation: the exact issuer, or a sibling that adopted an
+            // orphaned operation.
+            let waiter = publication.waiter.or_else(|| {
+                sched
+                    .processes
+                    .iter()
+                    .position(|p| process_identity(p) == publication.identity.caller && !p.is_exiting())
+            });
+            let Some(idx) = waiter.filter(|&idx| {
+                idx < sched.processes.len() && !sched.processes[idx].is_exiting()
+            }) else {
+                continue;
+            };
+            if sched.processes[idx].pending_call.is_some()
+                || file_reply_conflict(&sched.processes[idx], publication.op)
             {
-                if sched.processes[idx].pending_call.is_some()
-                    || file_reply_conflict(&sched.processes[idx], publication.op)
-                {
-                    continue;
-                }
-                if sched.processes[idx].state == ProcessState::BlockedOnIpc {
-                    super::super::wake_terminal(sched, idx);
-                }
+                continue;
+            }
+            if sched.processes[idx].state == ProcessState::BlockedOnIpc {
+                super::super::wake_terminal(sched, idx);
             }
             publication.woken = true;
         }
@@ -1632,11 +1834,49 @@ fn file_reply_conflict(process: &crate::process::Process, op: u64) -> bool {
     true
 }
 
-pub(crate) fn writev_replay(caller: Caller, fd: i32) -> Option<(u64, u64)> {
+/// A descriptor may move only within one process lifetime (exec changes the
+/// VM generation but not PID/incarnation) or within one address space (threads
+/// and fork-like sharing keep the generation). It never relates to an
+/// unrelated process, and the exact old/new identities must differ. This is
+/// the kernel's copy of the VFS service's transfer rule: the service still
+/// rechecks it, so the kernel only admission-gates and never substitutes the
+/// table owner for the authenticated issuer.
+pub(super) fn descriptor_owner_relation(old: Caller, new: Caller) -> bool {
+    old != new
+        && (old.pid == new.pid && old.incarnation == new.incarnation
+            || old.address_space_generation == new.address_space_generation)
+}
+
+/// Resume from the original authenticated publication. A shared descriptor
+/// can have been closed or reused while this thread was parked. When this
+/// exact issuer has no continuation, a sibling of the same address space may
+/// resume the accepted operation of an issuer who exited after parking it; the
+/// token and therefore the operation identity are preserved.
+pub(crate) fn descriptor_continuation(caller: Caller, op: u64, writev_fd: Option<i32>) -> Option<(u64, u64)> {
     let runtime = RUNTIME.lock();
-    let slot = runtime.caller_publication(caller)?;
+    let slot = runtime.continuation_slot(caller, op, writev_fd)?;
     let publication = runtime.file_publications[slot].as_ref()?;
-    (publication.writev_fd == Some(fd)).then_some((publication.token, publication.identity.registration.epoch))
+    Some((publication.token, publication.identity.registration.epoch))
+}
+
+/// The accepted WRITE or SYNC still parked on `token` from an issuer of this
+/// task's shared table, if exactly one such operation exists.
+pub(crate) fn parked_operation(
+    sched: &Scheduler,
+    issuer: Caller,
+    token: u64,
+) -> Option<Caller> {
+    let idx = sched.current_process_index()?;
+    if sched.processes[idx].owns_address_space || sched.shared_process_index(idx) == idx {
+        return None;
+    }
+    RUNTIME.lock().parked_owner(issuer, token)
+}
+
+pub(crate) fn open_install_in_flight(caller: Caller) -> bool {
+    RUNTIME.lock().file_publications.iter().flatten().any(|p| {
+        p.identity.caller == caller && p.install_in_flight
+    })
 }
 
 pub(crate) fn file_call(
@@ -1654,7 +1894,7 @@ pub(crate) fn file_call(
     let storage = (cfg!(feature = "vfs_c1e1_test") && operation.op() == api::PREPARE_STORAGE)
         || (cfg!(feature = "vfs_c1e2_test")
             && matches!(operation.op(), api::ABORT_STORAGE | api::PUBLISH_STORAGE
-                | api::UNMOUNT_STORAGE | api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN));
+                | api::UNMOUNT_STORAGE | api::ACCESS_STATUS | api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN));
     let candidate_path = cfg!(feature = "vfs_c2e_candidate")
         && (operation.op() == api::OPEN || api::retained_path(operation.op()) || descriptor.is_some());
     if !routed && !storage && !candidate_path && !operation.private()
@@ -1681,7 +1921,7 @@ pub(crate) fn file_call(
         return Err(Error::Identity);
     }
     #[cfg(feature = "vfs_c1e1_test")]
-    if storage && !matches!(op, api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN)
+    if storage && !matches!(op, api::ACCESS_STATUS | api::INVENTORY_STORAGE | api::SETTLE_SHUTDOWN)
         && !storage_caller_live(sched, caller, op)
     {
         return Err(Error::Identity);
@@ -1695,16 +1935,28 @@ pub(crate) fn file_call(
                 return Err(Error::Identity);
             }
         }
-        if let Some(slot) = runtime.caller_publication(caller) {
+        let fd_operation = match operation {
+            FileOperation::Writev { fd, .. } => Some(fd),
+            _ => None,
+        };
+        let continuation = runtime.continuation_slot(caller, op, fd_operation);
+        if let Some(slot) = continuation {
             let publication = runtime.file_publications[slot].as_ref().unwrap();
-            if publication.op != op
-                || publication.token != operation.token()
-                || publication.writev_fd != match operation {
-                    FileOperation::Writev { fd, .. } => Some(fd),
-                    _ => None,
-                }
-                || descriptor.is_some_and(|(_, epoch)| epoch != publication.identity.registration.epoch)
-                || (op != api::OPEN && !storage && !api::retained_path(op)
+            // Authenticate the requester against the accepted operation. The
+            // exact issuer resumes it directly; a sibling of the same address
+            // space may only resume an orphaned operation, having already
+            // proven the descriptor in its own table resolves to this token.
+            if publication.identity.caller != caller
+                && !(descriptor_owner_relation(publication.identity.caller, caller)
+                    && (publication.orphaned || publication.waiter.is_none()))
+            {
+                return Err(Error::Identity);
+            }
+            if (descriptor.is_some_and(|(_, epoch)| epoch != publication.identity.registration.epoch)
+                || publication.token != operation.token())
+                || (op != api::OPEN
+                    && !storage
+                    && !api::retained_path(op)
                     && descriptor != Some((caller, publication.identity.registration.epoch)))
             {
                 return Err(Error::Busy);
@@ -1732,12 +1984,24 @@ pub(crate) fn file_call(
                         && sched.processes[idx].gid == publication.identity.gid
                 });
                 if !valid {
-                    runtime.file_publications[slot] = None;
+                    if publication.mutation_pending() {
+                        runtime.file_publications[slot].as_mut().unwrap().detached = true;
+                    } else {
+                        runtime.file_publications[slot] = None;
+                    }
                     return Err(Error::Identity);
                 }
             }
+            if publication.install_in_flight {
+                // The first entry is still installing this token. Wait for
+                // its completion rather than publishing or installing again.
+                runtime.file_publications[slot].as_mut().unwrap().waiter = Some(idx);
+                sched.processes[idx].state = ProcessState::BlockedOnIpc;
+                return Ok(FileCall::Pending);
+            }
             if op == api::OPEN && publication.replied {
                 let authorized = !publication.private || private_caller_live(publication.identity, sched);
+                runtime.file_publications[slot].as_mut().unwrap().install_in_flight = true;
                 return runtime
                     .finish_open(slot, |token, epoch| {
                         if authorized { install(sched, token, epoch) } else { Err(13) }
@@ -1758,16 +2022,22 @@ pub(crate) fn file_call(
                     runtime.file_publications[slot].as_mut().unwrap().failed = true;
                 }
             }
-            if let Some(completion) = runtime.take_file(caller, op) {
+            if let Some(completion) = runtime.take_file_at(slot, op) {
                 return Ok(FileCall::Complete(completion));
             }
+            // The accepted operation is now served by this task. Every later
+            // wake and completion is delivered here, never to the issuer that
+            // has already left.
+            let resumed = runtime.file_publications[slot].as_mut().unwrap();
+            resumed.waiter = Some(idx);
+            resumed.orphaned = false;
             // A wake may reach the owning CPU before it switches away. Park
             // the same request again if its own completion has yet to arrive.
             sched.processes[idx].state = ProcessState::BlockedOnIpc;
             return Ok(FileCall::Pending);
         }
     }
-    if matches!(operation, FileOperation::Writev { payload: [], .. }) {
+    if matches!(operation, FileOperation::Writev { payload: [], .. } | FileOperation::Write { payload: [], .. }) {
         return Err(Error::Identity);
     }
     #[cfg(feature = "vfs_c2e_candidate")]
@@ -1778,7 +2048,7 @@ pub(crate) fn file_call(
     }
     let identity = capture(pid, sched, caps).map_err(|_| Error::Identity)?;
     #[cfg(feature = "vfs_c1e2_test")]
-    if (op == api::INVENTORY_STORAGE || api::mount_mutation(op))
+    if (matches!(op, api::INVENTORY_STORAGE | api::ACCESS_STATUS) || api::mount_mutation(op))
         && !storage_view_live(sched, identity, op)
     {
         return Err(Error::Identity);
@@ -1977,4 +2247,4 @@ pub(crate) fn wake_file_callers(sched: &mut Scheduler, now_tick: u64) {
 
 #[cfg(test)]
 #[path = "file_tests.rs"]
-mod tests;
+pub(in crate::ipc::vfs_registration) mod tests;

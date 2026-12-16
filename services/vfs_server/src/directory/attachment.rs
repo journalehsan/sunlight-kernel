@@ -165,6 +165,34 @@ impl<D: BlockDevice> CallerView<D> {
         Ok(fs.stat_beneath(self.pair.root, self.pair.directory, path, self.caller)?)
     }
 
+    pub fn access_status(
+        &self, epoch: u64, path: &str, removable: impl FnOnce(&D) -> bool,
+    ) -> Result<sunlight_ipc::vfs_rpc::access::Status, Error> {
+        use sunlight_ipc::vfs_rpc::access::{State, Status};
+        let mut fs = self.owner().lock();
+        check_revision(&fs, self.revision)?;
+        let result = fs.observe_attachment(self.pair.root, path, self.caller,
+            |id, device, protected, closed, uncertain| {
+                let state = if closed {
+                    State::Stale
+                } else if protected {
+                    return Status { mode: 0, ..Status::observation(epoch, id, State::Restricted) };
+                } else if !removable(device) {
+                    return Status::observation(epoch, 0, State::Unknown);
+                } else if uncertain && !device.is_read_only() {
+                    State::Uncertain
+                } else if !device.available() {
+                    State::Stale
+                } else if device.is_read_only() {
+                    State::ReadOnly
+                } else {
+                    State::Restricted
+                };
+                Status::observation(epoch, id, state)
+            })?;
+        Ok(result.unwrap_or_else(|| Status::observation(epoch, 0, State::Absent)))
+    }
+
     pub fn capacity(&self, path: &str) -> Result<AttachmentCapacity, Error> {
         let mut fs = self.owner().lock();
         check_revision(&fs, self.revision)?;
@@ -262,3 +290,39 @@ pub use native::{fat_mapping_byte, FAT_MAPPING_BYTES};
 pub use native::qualify_storage;
 #[cfg(all(target_os = "none", feature = "vfs-c1e2-test"))]
 pub use native::{Device as StorageDevice, RetainedStorage};
+
+/// An unclean receipt can release a logical lease while leaving a hardware
+/// obligation. No subsequent lease or shutdown retry can clear that latch.
+#[cfg(any(test, all(target_os = "none", feature = "vfs-c1e2-test")))]
+#[derive(Default)]
+struct ShutdownDma(Option<u64>);
+
+#[cfg(any(test, all(target_os = "none", feature = "vfs-c1e2-test")))]
+impl ShutdownDma {
+    fn record(&mut self, lease: u64, pending: bool) {
+        if pending {
+            self.0.get_or_insert(lease);
+        }
+    }
+
+    fn require_settled(&self, log: impl FnOnce(u64)) -> Result<(), u64> {
+        if let Some(lease) = self.0 {
+            log(lease);
+            return Err(16);
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn shutdown_retries_preserve_first_unsettled_controller_obligation() {
+    let mut dma = ShutdownDma::default();
+    dma.record(1, false);
+    assert_eq!(dma.require_settled(|_| unreachable!()), Ok(()));
+    dma.record(2, true);
+    for _ in 0..2 {
+        assert_eq!(dma.require_settled(|lease| assert_eq!(lease, 2)), Err(16));
+        dma.record(3, false);
+        dma.record(4, true);
+    }
+}

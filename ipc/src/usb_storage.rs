@@ -9,6 +9,16 @@ pub const CHUNK_BYTES: usize = 32;
 pub const OWNER_CPU_SAMPLE: u64 = u64::MAX - 1;
 pub const OWNER_INVENTORY: u64 = u64::MAX - 2;
 
+pub const OWNER_TERMINAL_FENCE: u64 = u64::MAX - 3;
+
+pub fn terminal_pci_fence(verify_only: bool) -> bool {
+    let (result, _) = unsafe {
+        raw_syscall(SunlightSyscall::UsbStorageClient, OWNER_TERMINAL_FENCE,
+            u64::from(verify_only), 0, 0, 0, 0, 0)
+    };
+    result == 1
+}
+
 pub fn inventory_change(connection: u64, blocks: u64) -> Option<u64> {
     let (id, _) = unsafe {
         raw_syscall(SunlightSyscall::UsbStorageClient, OWNER_INVENTORY, connection,
@@ -88,11 +98,120 @@ pub const COMPLETE_WRITABLE_ATTACHMENT: u64 = 28;
 pub const WRITABLE_WITHDRAWAL_STATUS: u64 = 29;
 pub const CLEAR_WRITABLE_ATTACHMENT: u64 = 30;
 pub const WRITABLE_CLEARANCE_STATUS: u64 = 31;
+/// Retire the exact quarantined attachment while preserving its provider fence.
+pub const RETIRE_UNCLEAN_ATTACHMENT: u64 = 32;
+pub const UNCLEAN_WITHDRAWAL_STATUS: u64 = 33;
 pub const WRITABLE_FAT_PROFILE: bool = matches!(
     option_env!("SUNLIGHT_USB_VFS_WRITABLE_FAT"),
     Some(value) if value.as_bytes().len() == 1 && value.as_bytes()[0] == b'1'
 );
 pub const WRITE_PAYLOAD_BYTES: usize = 16;
+
+/// Shutdown-only terminal controller settlement latch.
+///
+/// The kernel admits exactly one settlement per boot. The authenticated
+/// controller owner and the awaiting VFS reply target captured at the first
+/// PCI fence must stay identical through the second fence, so a cross-core
+/// owner or pending-call change cannot silently retarget the settlement.
+///
+/// The `Active -> Settled` transition is the settlement linearization point:
+/// before it the controller may be fenced but DMA is unsettled; after it the
+/// controller is halted, reset and its command/event rings are cleared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettlementPhase {
+    Idle,
+    Active,
+    Settled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettlementError {
+    Busy,
+    AlreadySettled,
+    NotActive,
+    Mismatch,
+}
+
+/// Immutable identity of one participant in the settlement contract.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SettlementOwner {
+    pub pid: usize,
+    pub incarnation: u64,
+    pub address_space: u64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SettlementLatch {
+    phase: SettlementPhase,
+    owner: Option<SettlementOwner>,
+    reply: Option<SettlementOwner>,
+    fences: u32,
+}
+
+impl SettlementLatch {
+    pub const fn new() -> Self {
+        Self {
+            phase: SettlementPhase::Idle,
+            owner: None,
+            reply: None,
+            fences: 0,
+        }
+    }
+
+    pub const fn phase(&self) -> SettlementPhase {
+        self.phase
+    }
+
+    pub const fn fences(&self) -> u32 {
+        self.fences
+    }
+
+    /// First fence: `Idle -> Active`. A retry by the same owner and reply
+    /// target is idempotent; any other participant is refused.
+    pub fn begin(
+        &mut self,
+        owner: SettlementOwner,
+        reply: SettlementOwner,
+    ) -> Result<(), SettlementError> {
+        match self.phase {
+            SettlementPhase::Idle => {
+                self.phase = SettlementPhase::Active;
+                self.owner = Some(owner);
+                self.reply = Some(reply);
+                Ok(())
+            }
+            SettlementPhase::Active if self.owner == Some(owner) && self.reply == Some(reply) => {
+                Ok(())
+            }
+            SettlementPhase::Active => Err(SettlementError::Busy),
+            SettlementPhase::Settled => Err(SettlementError::AlreadySettled),
+        }
+    }
+
+    /// Second fence: `Active -> Settled`. Requires the same owner and reply
+    /// target captured at `begin`. A repeat after settlement is idempotent.
+    pub fn confirm(
+        &mut self,
+        owner: SettlementOwner,
+        reply: SettlementOwner,
+    ) -> Result<(), SettlementError> {
+        match self.phase {
+            SettlementPhase::Active if self.owner == Some(owner) && self.reply == Some(reply) => {
+                self.phase = SettlementPhase::Settled;
+                Ok(())
+            }
+            SettlementPhase::Settled => Ok(()),
+            SettlementPhase::Active => Err(SettlementError::Mismatch),
+            SettlementPhase::Idle => Err(SettlementError::NotActive),
+        }
+    }
+
+    /// Count one attempted fence step. The latch only advances on `confirm`,
+    /// so a failed fence leaves the phase `Active` and shutdown refused.
+    pub fn note_fence(&mut self) {
+        self.fences = self.fences.saturating_add(1);
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Client {

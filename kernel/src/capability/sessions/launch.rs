@@ -150,9 +150,18 @@ impl CapabilityBroker {
     }
 
     pub(crate) fn session_allocation_live(&self, reference: SessionRef, now: u64) -> bool {
+        self.active_session_credentials(reference, now).is_some()
+    }
+
+    pub(crate) fn active_session_credentials(
+        &self,
+        reference: SessionRef,
+        now: u64,
+    ) -> Option<(u32, u32)> {
         self.sessions
             .rows
             .iter()
-            .any(|s| s.reference == reference && s.state == State::Active && now < s.deadline)
+            .find(|s| s.reference == reference && s.state == State::Active && now < s.deadline)
+            .map(|session| (session.uid, session.gid))
     }
 }

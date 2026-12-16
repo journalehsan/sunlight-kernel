@@ -19,6 +19,7 @@ pub mod rand;
 #[cfg(any(test, all(feature = "native-c", target_os = "sunlightos")))]
 pub mod random;
 pub mod sys;
+pub mod volume_access;
 pub mod temp;
 
 // ── libc extension modules ───────────────────────────────────────────────────

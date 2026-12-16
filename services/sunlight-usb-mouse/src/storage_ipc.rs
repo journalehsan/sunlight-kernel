@@ -91,7 +91,8 @@ struct Slot {
 }
 
 pub struct Server {
-    retired_preflight: Option<(Client, Grant, u64)>,
+    retired_attachment: Option<(Client, Grant, u64)>,
+    unclean_request: Option<Request>,
     checked_scopes: u64,
     writable_fat: bool,
     issued_scopes: [u64; 2],
@@ -114,12 +115,22 @@ impl Server {
         let caller = self.slots.iter().flatten()
             .find(|slot| slot.owner == owner && slot.grant.device == device)
             .and_then(|slot| Some((slot.grant.id, slot.exclusive?)));
-        self.fence.admit(op, caller, self.active.is_some(), self.mutation_closed,
+        let result = self.fence.admit(op, caller, self.active.is_some(), self.mutation_closed,
             self.quarantined,
             self.slots.iter().flatten().filter(|s| s.grant.device == device).map(|s| Attachment {
                 own: s.owner == owner, exclusive: s.exclusive.is_some(),
                 filesystem: s.grant.vfs_read, outstanding: s.request.is_some(),
-            }))
+            }));
+        if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1")
+            && self.retired_attachment.is_some() && self.quarantined
+            && usb_mouse::storage_device(usize::from(device.port)) == Some(device)
+        {
+            usb_mouse::storage_evidence(format_args!(
+                "[USB-ATTACH] retired online client={:?} op={op} admission={result:?} fence={:?}",
+                owner.process_identity(), self.fence.check(op, caller)
+            ));
+        }
+        result
     }
     pub fn register() -> Option<Self> {
         if !usb_mouse::runtime_supported() {
@@ -131,7 +142,8 @@ impl Server {
         }
         crate::debug_log("[USB-BLK] runtime endpoint ready\n");
         Some(Self {
-            retired_preflight: None,
+            retired_attachment: None,
+            unclean_request: None,
             issued_scopes: [0; 2],
             checked_scopes: 0,
             writable_fat: false,
@@ -159,6 +171,13 @@ impl Server {
                     && inventory_change(generation, 0) == Some(id)
                 {
                     self.published = None;
+                    if self.writable_fat && self.slots.iter().flatten().any(|slot| {
+                        slot.grant.vfs_read && slot.exclusive.is_some()
+                            && slot.grant.device.generation == generation
+                            && slot.grant.device.write_protected == Some(false)
+                    }) {
+                        self.quarantined = true;
+                    }
                     usb_mouse::storage_evidence(format_args!("[USB-INVENTORY] removed source={id} connection={generation}"));
                 }
             } else if let Some(dev) = device {
@@ -220,7 +239,12 @@ impl Server {
                 if slot.exclusive.is_some() && slot.request.is_none()
                     && usb_mouse::storage_device(usize::from(slot.grant.device.port)) != Some(slot.grant.device)
                 {
-                    slot.exclusive = None;
+                    if self.writable_fat && slot.grant.vfs_read && slot.grant.device.write_protected == Some(false) {
+                        // Retirement still authenticates this exact reservation.
+                        self.quarantined = true;
+                    } else {
+                        slot.exclusive = None;
+                    }
                 }
                 if !slot.owner.is_live() {
                     *entry = None;
@@ -235,6 +259,77 @@ impl Server {
         }
     }
 
+    fn retire_unclean(&mut self, owner: Client, key: (u64, u64), status_only: bool) -> IpcMsg {
+        if let Some((client, grant, lease)) = self.retired_attachment {
+            if self.fence.unclean_receipt(key, (client, grant.id, lease), (owner, key.0, key.1)) {
+                return if owner.is_live() && auth::issuer(grant.endpoint) == Some(grant.issuer) {
+                    IpcMsg::with_label(OK).word(0, u64::from(self.unclean_request.as_ref().is_some_and(Request::dma_pending)))
+                } else {
+                    IpcMsg::with_label(DENIED)
+                };
+            }
+        }
+        if status_only {
+            return IpcMsg::with_label(STALE);
+        }
+        let Some(index) = self.slots.iter().position(|slot| slot.as_ref().is_some_and(|slot| {
+            slot.owner == owner && slot.grant.id == key.0 && slot.exclusive == Some(key.1)
+        })) else { return IpcMsg::with_label(STALE) };
+        let slot = self.slots[index].as_ref().unwrap();
+        let grant = slot.grant;
+        if !self.writable_fat || !grant.vfs_read || !self.quarantined
+            || self.checked_scopes != auth::WRITE | auth::FLUSH
+            || self.fence.check_unclean_retirement(key).is_err()
+            || !owner.is_live() || auth::issuer(grant.endpoint) != Some(grant.issuer)
+        {
+            return IpcMsg::with_label(DENIED);
+        }
+        if self.active.is_some() || slot.request.as_ref().is_some_and(|request| request.outcome == PENDING) {
+            return IpcMsg::with_label(BUSY);
+        }
+        #[cfg(feature = "usb_write_test")]
+        let retain_dma = match slot.request.as_ref().and_then(|request| request.write) {
+            Some((state, _)) => {
+                let transfer_closed = self.mutation_closed
+                    && usb_mouse::storage_device(usize::from(grant.device.port)) != Some(grant.device);
+                match state.unclean_retirement(transfer_closed) {
+                    Ok(retain_dma) => retain_dma,
+                    Err(status) => return IpcMsg::with_label(status),
+                }
+            }
+            None => false,
+        };
+        #[cfg(not(feature = "usb_write_test"))]
+        let retain_dma = false;
+
+        // The manager revokes the parent and both children in one transaction.
+        if authority_call(grant.endpoint, auth::REVOKE_UNCLEAN_ATTACHMENT, grant.generation, grant.device).is_none() {
+            usb_mouse::storage_evidence(format_args!(
+                "[USB-ATTACH] unclean blocked grant={} lease={} manager revocation unconfirmed", key.0, key.1
+            ));
+            return IpcMsg::with_label(DENIED);
+        }
+        self.fence.retire_unclean(key).expect("checked unclean reservation");
+        self.retired_attachment = Some((owner, grant, key.1));
+        let slot = self.slots[index].take().unwrap();
+        self.unclean_request = slot.request;
+        usb_mouse::storage_evidence(format_args!(
+            "[USB-ATTACH] unclean grant={} lease={} client={:?} controller={} connection={} fence=retained dma_retained={retain_dma}",
+            key.0, key.1, owner.process_identity(), grant.device.controller_generation, grant.device.generation
+        ));
+        #[cfg(feature = "usb_write_test")]
+        if retain_dma {
+            if let Some((state, Submission::PossiblySubmitted)) =
+                self.unclean_request.as_mut().and_then(|r| r.write.as_mut())
+            {
+                usb_mouse::terminal_shutdown(state);
+            }
+        }
+        // First reply and duplicate status both report outstanding DMA,
+        // independently of the permanent grant pin and original result.
+        IpcMsg::with_label(OK).word(0, u64::from(self.unclean_request.as_ref().is_some_and(Request::dma_pending)))
+    }
+
     fn handle(&mut self, msg: IpcMsg) -> IpcMsg {
         let Some(owner) = Client::current_call() else {
             return IpcMsg::with_label(DENIED);
@@ -243,7 +338,8 @@ impl Server {
             ACQUIRE_EXCLUSIVE | RELEASE_EXCLUSIVE | LIST | REQUEST_WRITE | REQUEST_FLUSH | REQUEST_VFS_READ | INFO | STATUS | CANCEL | RELEASE | CAPABILITIES | FLUSH | REVOKE_GRANT => 1,
             CHUNK | BIND_VFS_ATTACHMENT | QUARANTINE_ATTACHMENT | COMPLETE_READONLY_PREFLIGHT | PREFLIGHT_WITHDRAWAL_STATUS
                 | SEAL_WRITABLE_ATTACHMENT | COMPLETE_WRITABLE_ATTACHMENT | WRITABLE_WITHDRAWAL_STATUS
-                | CLEAR_WRITABLE_ATTACHMENT | WRITABLE_CLEARANCE_STATUS => 2,
+                | CLEAR_WRITABLE_ATTACHMENT | WRITABLE_CLEARANCE_STATUS
+                | RETIRE_UNCLEAN_ATTACHMENT | UNCLEAN_WITHDRAWAL_STATUS => 2,
             READ | WRITE => 3,
             CHECK_ATTACHMENT_SCOPE => 4,
             #[cfg(feature = "usb_write_test")]
@@ -261,7 +357,7 @@ impl Server {
             let writable = matches!(msg.label, COMPLETE_WRITABLE_ATTACHMENT | WRITABLE_WITHDRAWAL_STATUS);
             let status_only = matches!(msg.label, PREFLIGHT_WITHDRAWAL_STATUS | WRITABLE_WITHDRAWAL_STATUS
                 | WRITABLE_CLEARANCE_STATUS);
-            let Some((client, grant, lease)) = self.retired_preflight else {
+            let Some((client, grant, lease)) = self.retired_attachment else {
                 usb_mouse::storage_evidence(format_args!("[USB-ATTACH] stale withdrawal grant={first} lease={second}"));
                 return IpcMsg::with_label(STALE);
             };
@@ -286,6 +382,9 @@ impl Server {
                 }
                 Err(status) => IpcMsg::with_label(status),
             };
+        }
+        if matches!(msg.label, RETIRE_UNCLEAN_ATTACHMENT | UNCLEAN_WITHDRAWAL_STATUS) {
+            return self.retire_unclean(owner, (first, second), msg.label == UNCLEAN_WITHDRAWAL_STATUS);
         }
         if self.active.is_none() {
             self.reap();
@@ -443,7 +542,7 @@ impl Server {
             if option_env!("SUNLIGHT_USB_VFS_PREFLIGHT") == Some("1") {
                 self.checked_scopes = 0;
                 self.writable_fat = false;
-                self.retired_preflight = None;
+                self.retired_attachment = None;
                 let fenced = device.write_protected != Some(true);
                 if fenced && self.fence.reserve(grant.id, second).is_err() {
                     return IpcMsg::with_label(DENIED);
@@ -485,6 +584,13 @@ impl Server {
         }
         let operation = if msg.label == WRITE_PAYLOAD { WRITE } else { msg.label };
         if let Err(status) = self.compatible(operation, owner, device) {
+            if option_env!("SUNLIGHT_USB_VFS_FAULT_PROBES") == Some("1")
+                && operation == ACQUIRE_EXCLUSIVE && status == DENIED && self.quarantined
+                && self.retired_attachment.is_some()
+                && usb_mouse::storage_device(usize::from(device.port)) == Some(device)
+            {
+                return IpcMsg::with_label(status).word(0, 1);
+            }
             return IpcMsg::with_label(status);
         }
         let filesystem_mutation = current.grant.vfs_read && matches!(operation, WRITE | FLUSH);
@@ -600,7 +706,7 @@ impl Server {
                             && self.checked_scopes == auth::WRITE | auth::FLUSH
                             && grant.scope.rights == auth::INFORMATION | auth::READ
                         {
-                            self.retired_preflight = Some((owner, grant, lease));
+                            self.retired_attachment = Some((owner, grant, lease));
                         }
                     }
                     self.slots[index] = None;

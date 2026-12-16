@@ -42,6 +42,7 @@ pub struct DeviceWithdrawal<D: BlockDevice> {
     transaction: Arc<()>,
     backend: FatFs<D>,
     synchronized: bool,
+    disconnected: bool,
 }
 
 impl<D: BlockDevice> DeviceWithdrawal<D> {
@@ -49,8 +50,18 @@ impl<D: BlockDevice> DeviceWithdrawal<D> {
         self.backend.fat.device()
     }
 
+    /// The coordinator checks the original committed connection, never a path.
+    pub fn observe_disconnect(&mut self, removed: impl FnOnce(&D) -> bool) {
+        self.disconnected |= removed(self.device());
+    }
+
+    pub fn is_unclean(&self) -> bool {
+        (self.disconnected || self.backend.fat.media_uncertain()) && !self.device().is_read_only()
+    }
+
     pub fn synchronize(&mut self) -> Result<(), FsError> {
         self.synchronized = false;
+        if self.is_unclean() { return Err(FsError::Io); }
         if !self.device().is_read_only() {
             self.backend.sync_dir("/")?;
         }
@@ -237,7 +248,7 @@ impl<D: BlockDevice> Vfs<D> {
 
     /// Attachment whose writable FAT backend has entered containment. The
     /// mount remains installed for verification; its lease cannot be released
-    /// or reacquired through the ordinary withdrawal path.
+    /// or reacquired through the clean withdrawal path.
     pub fn quarantined_attachment(&self) -> Option<u64> {
         self.mounts.iter().flatten().find_map(|mount| {
             let FsNode::Fat(backend) = &mount.fs else { return None };
@@ -253,11 +264,17 @@ impl<D: BlockDevice> Vfs<D> {
     }
 
     pub fn prepare_device_withdrawal(&mut self, id: u64) -> Result<DeviceWithdrawal<D>, FsError> {
-        self.prepare_device_retirement(id, false)
+        self.prepare_device_retirement(id, false, false)
     }
 
     pub fn prepare_shutdown_withdrawal(&mut self, id: u64) -> Result<DeviceWithdrawal<D>, FsError> {
-        self.prepare_device_retirement(id, true)
+        self.prepare_device_retirement(id, true, false)
+    }
+
+    /// Allows the trusted shutdown coordinator to obtain quarantined work.
+    /// The coordinator must authenticate provider retirement before commit.
+    pub fn prepare_shutdown_with_unclean_withdrawal(&mut self, id: u64) -> Result<DeviceWithdrawal<D>, FsError> {
+        self.prepare_device_retirement(id, true, true)
     }
 
     pub fn next_shutdown_attachment(&self) -> Option<u64> {
@@ -270,7 +287,7 @@ impl<D: BlockDevice> Vfs<D> {
         self.mounts.iter().flatten().find_map(|mount| {
             let state = mount.device_attachment.as_ref()?;
             let FsNode::Fat(backend) = &mount.fs else { return None };
-            (!mount.protected && backend.fat.device().is_read_only() && removed(backend.fat.device()))
+            (!mount.protected && (backend.fat.device().is_read_only() || !backend.fat.media_uncertain()) && removed(backend.fat.device()))
                 .then_some((u64::from(mount.tag) + 1, mount.open_handles as usize, !state.closed()))
         })
     }
@@ -291,6 +308,7 @@ impl<D: BlockDevice> Vfs<D> {
         &mut self,
         id: u64,
         shutdown: bool,
+        allow_unclean: bool,
     ) -> Result<DeviceWithdrawal<D>, FsError> {
         let index = self.device_attachment_index(id)?;
         if self.mounts[index].as_ref().unwrap().protected && !shutdown {
@@ -311,7 +329,7 @@ impl<D: BlockDevice> Vfs<D> {
         if mount.open_handles != 0 {
             return Err(FsError::Busy);
         }
-        if matches!(&mount.fs, FsNode::Fat(fs) if fs.fat.media_uncertain() && !fs.fat.device().is_read_only()) {
+        if !allow_unclean && matches!(&mount.fs, FsNode::Fat(fs) if fs.fat.media_uncertain() && !fs.fat.device().is_read_only()) {
             return Err(FsError::Io);
         }
         if !matches!(mount.device_attachment, Some(DeviceState::Closing)) {
@@ -329,11 +347,22 @@ impl<D: BlockDevice> Vfs<D> {
             transaction,
             backend,
             synchronized: false,
+            disconnected: false,
         })
     }
 
     /// Trusted coordinator commits under a covering device release pin.
     pub fn finish_device_withdrawal(&mut self, work: &DeviceWithdrawal<D>) -> Result<(), FsError> {
+        self.finish_device_retirement(work, work.synchronized)
+    }
+
+    /// Commit a quarantined attachment after authenticated provider retirement
+    /// and acquisition of the covering device release pin.
+    pub fn finish_unclean_device_withdrawal(&mut self, work: &DeviceWithdrawal<D>) -> Result<(), FsError> {
+        self.finish_device_retirement(work, work.is_unclean())
+    }
+
+    fn finish_device_retirement(&mut self, work: &DeviceWithdrawal<D>, ready: bool) -> Result<(), FsError> {
         let index = self.device_attachment_index(work.id)?;
         let revision = self.next_topology_revision()?;
         let mount = self.mounts[index].as_ref().unwrap();
@@ -342,13 +371,39 @@ impl<D: BlockDevice> Vfs<D> {
         {
             return Err(FsError::BadHandle);
         }
-        if !work.synchronized || mount.open_handles != 0 {
+        if !ready || mount.open_handles != 0 {
             return Err(FsError::Busy);
         }
         self.mounts[index] = None;
         self.count -= 1;
         self.topology_revision = revision;
         Ok(())
+    }
+
+    pub fn observe_attachment<T>(
+        &mut self,
+        root: FileHandle,
+        path: &str,
+        caller: Credential,
+        observe: impl FnOnce(u64, &D, bool, bool, bool) -> T,
+    ) -> Result<Option<T>, FsError> {
+        let resolved = self.walk_beneath(root, root, path, caller, |fs, parent, _| {
+            fs.lookup_metadata(parent).map(|metadata| metadata.stat)
+        })?;
+        let (index, local) = self.resolve_mount(resolved.as_str())?;
+        if local != "/" {
+            let metadata = self.lookup_metadata(resolved.as_str())?;
+            if path.ends_with('/') && metadata.stat.file_type != FileType::Directory {
+                return Err(FsError::NotDir);
+            }
+        }
+        let mount = self.mounts[index].as_ref().ok_or(FsError::NotFound)?;
+        let Some(state) = &mount.device_attachment else { return Ok(None) };
+        let FsNode::Fat(backend) = &mount.fs else { return Ok(None) };
+        Ok(Some(observe(
+            u64::from(mount.tag) + 1, backend.fat.device(), mount.protected,
+            state.closed(), backend.fat.media_uncertain(),
+        )))
     }
 
     pub fn attachment_rows(
