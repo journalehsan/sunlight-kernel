@@ -3140,6 +3140,10 @@ impl Scheduler {
         self.processes[idx].ipc_recv_timeout = None;
         self.processes[idx].pending_reply_wait = None;
         self.processes[idx].ipc_reply_target = None;
+        #[cfg(feature = "gpu-comp-settlement")]
+        for entry in &self.processes[idx].deferred_reply_targets {
+            crate::ipc::trace_gpu_deferred(&self.processes[idx], entry.token, entry.target, "reap", 0);
+        }
         self.processes[idx].deferred_reply_targets.clear();
         self.processes[idx].next_deferred_reply_token = 0;
         #[cfg(feature = "authenticated_cancel_test")]

@@ -1,4 +1,6 @@
-//! Synchronous Display probe. One locked transaction, no persistent client handles.
+//! Shared control queue for Display probes and compositor frames.
+mod job;
+pub use job::FrameJob;
 use super::*;
 
 const CONTEXT: u32 = 1;
@@ -190,12 +192,17 @@ impl VirtioGpu {
     pub unsafe fn indexed_frame(
         &mut self,
         stream: &[u32],
-        side: u32,
+        width: u32,
+        height: u32,
         addr: u64,
     ) -> Result<(), u32> {
         if !self.virgl || self.probe_pending {
             return Err(INVALID);
         }
+        let bytes = width
+            .checked_mul(height)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or(INVALID)?;
         self.probe_pending = true;
         let mut name = [0; 18];
         name[0] = 4;
@@ -207,8 +214,8 @@ impl VirtioGpu {
         let result = (|| {
             // Color, depth, vertex buffer and index buffer respectively.
             for (target, format, bind, w, h) in [
-                (2, 1, 2, side, side),
-                (2, 18, 1, side, side),
+                (2, 1, 2, width, height),
+                (2, 18, 1, width, height),
                 (0, 64, 16, 480, 1),
                 (0, 64, 32, 144, 1),
             ] {
@@ -223,7 +230,7 @@ impl VirtioGpu {
                     self.command(
                         VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING,
                         0,
-                        &[id, 1, addr as u32, (addr >> 32) as u32, side * side * 4, 0],
+                        &[id, 1, addr as u32, (addr >> 32) as u32, bytes, 0],
                     )?;
                     backed = true;
                 }
@@ -234,7 +241,7 @@ impl VirtioGpu {
             self.command(
                 TRANSFER_FROM_HOST_3D,
                 CONTEXT,
-                &[0, 0, 0, side, side, 1, 0, 0, TARGET, 0, 0, 0],
+                &[0, 0, 0, width, height, 1, 0, 0, TARGET, 0, 0, 0],
             )
         })();
         let mut cleanup = Ok(());

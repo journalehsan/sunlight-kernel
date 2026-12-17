@@ -267,6 +267,7 @@ struct Virtq {
 // ---------------------------------------------------------------------------
 
 mod probe;
+pub use probe::FrameJob;
 
 pub struct VirtioGpu {
     pub virgl: bool,
@@ -957,14 +958,23 @@ impl VirtioGpu {
     }
 
     /// Spin-poll the used ring for one completion entry.
+    unsafe fn try_complete(q: &mut Virtq, rsp_type_v: *const u32) -> Option<u32> {
+        let used_idx_ptr = (q.used_virt + 2) as *const u16;
+        fence(Ordering::SeqCst);
+        if used_idx_ptr.read_volatile() == q.last_used_idx {
+            return None;
+        }
+        q.last_used_idx = q.last_used_idx.wrapping_add(1);
+        fence(Ordering::SeqCst);
+        Some(rsp_type_v.read_volatile())
+    }
+
     /// Returns the device's response type code, or `DRIVER_ERR_TIMEOUT`.
     unsafe fn poll(q: &mut Virtq, rsp_type_v: *const u32) -> u32 {
-        let used_idx_ptr = (q.used_virt + 2) as *const u16;
         let mut limit = 10_000_000u32;
         loop {
-            fence(Ordering::SeqCst);
-            if used_idx_ptr.read_volatile() != q.last_used_idx {
-                break;
+            if let Some(response) = Self::try_complete(q, rsp_type_v) {
+                return response;
             }
             limit -= 1;
             if limit == 0 {
@@ -972,8 +982,36 @@ impl VirtioGpu {
             }
             core::hint::spin_loop();
         }
-        q.last_used_idx = q.last_used_idx.wrapping_add(1);
-        fence(Ordering::SeqCst);
-        rsp_type_v.read_volatile()
+    }
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::*;
+
+    #[test]
+    fn delayed_used_index_wraps_and_completes_once() {
+        let mut used = [0u16, u16::MAX];
+        let mut queue = Virtq {
+            queue_size: 16,
+            desc_virt: 0,
+            avail_virt: 0,
+            used_virt: used.as_mut_ptr() as u64,
+            avail_idx: 0,
+            last_used_idx: u16::MAX,
+            notify_off: 0,
+        };
+        let response = 0x1100;
+        unsafe {
+            assert_eq!(VirtioGpu::try_complete(&mut queue, &response), None);
+            assert_eq!(queue.last_used_idx, u16::MAX);
+            used.as_mut_ptr().add(1).write_volatile(0);
+            assert_eq!(
+                VirtioGpu::try_complete(&mut queue, &response),
+                Some(response)
+            );
+            assert_eq!(queue.last_used_idx, 0);
+            assert_eq!(VirtioGpu::try_complete(&mut queue, &response), None);
+        }
     }
 }

@@ -3093,7 +3093,13 @@ fn endpoint_create() -> u64 {
     }
     let mut caps = crate::capability::CAP_BROKER.lock();
     caps.create_endpoint(process.pid)
-        .map_or(0, |(_, token)| token.0)
+        .map_or(0, |(_id, token)| {
+            #[cfg(feature = "gpu-comp-settlement")]
+            if process.service_identity == ::sunlight_ipc::service_identity::GPU_COMP {
+                caps.trace_gpu_endpoint(_id, process.address_space.identity().generation, token);
+            }
+            token.0
+        })
 }
 
 /// Derive a public SEND_ONLY capability from an endpoint owner token.
@@ -16285,26 +16291,34 @@ fn current_gpu_surface() -> Option<u32> {
 }
 
 // Display supplies only transform constants. DMA never targets user memory.
+mod gpu_frame;
 fn gpu_indexed_frame(frame: &mut SyscallFrame) -> u64 {
     use ::sunlight_ipc::gpu_3d::cube;
-    const PAGES: usize = cube::BYTES / 4096;
+    let dimensions = if frame.r8 == 0 {
+        ::sunlight_ipc::gpu_comp::size(cube::SIDE, cube::SIDE)
+    } else {
+        frame.r8
+    };
+    let Some(layout) = cube::Layout::unpack(dimensions) else {
+        return gpu_err(frame, GPU_ERR_BAD_ARGS, 0);
+    };
     let mut matrix = [0u32; 16];
     let bytes = unsafe { core::slice::from_raw_parts_mut(matrix.as_mut_ptr().cast(), 64) };
     if copy_from_user(frame.rsi, bytes).is_err() {
         return gpu_err(frame, GPU_ERR_BAD_ARGS, 0);
     }
     let mut packet = [0; 512];
-    let len = cube::encode(&mut packet, &matrix);
-    let Some(base) = crate::PMM.lock().alloc_frames(PAGES) else {
+    let len = cube::encode_sized(&mut packet, &matrix, layout);
+    let Some(base) = crate::PMM.lock().alloc_frames(layout.pages) else {
         return gpu_err(frame, GPU_ERR_NO_DEVICE, 0);
     };
     let address = crate::HHDM_REQ.response().expect("hhdm").offset + base.as_u64();
-    unsafe { (address as *mut u8).write_bytes(0, cube::BYTES) };
-    let mut dev = crate::GPU_DEVICE.lock();
+    unsafe { (address as *mut u8).write_bytes(0, layout.bytes) };
+    let mut dev = gpu_frame::display_device();
     let mut result = Err(GPU_ERR_NO_DEVICE as u32);
     let mut settled = true;
     if let Some(gpu) = dev.as_mut().filter(|gpu| gpu.virgl && gpu.frame_settled()) {
-        result = unsafe { gpu.indexed_frame(&packet[..len], cube::SIDE, base.as_u64()) };
+        result = unsafe { gpu.indexed_frame(&packet[..len], layout.width, layout.height, base.as_u64()) };
         settled = gpu.frame_settled();
         if gpu.probe_timeout {
             *dev = None;
@@ -16312,7 +16326,7 @@ fn gpu_indexed_frame(frame: &mut SyscallFrame) -> u64 {
     }
     drop(dev);
     if result.is_ok() {
-        let pixels = unsafe { core::slice::from_raw_parts(address as *const u8, cube::BYTES) };
+        let pixels = unsafe { core::slice::from_raw_parts(address as *const u8, layout.bytes) };
         if copy_to_user(frame.rdx, pixels).is_err() {
             result = Err(GPU_ERR_BAD_ARGS as u32);
         }
@@ -16320,7 +16334,7 @@ fn gpu_indexed_frame(frame: &mut SyscallFrame) -> u64 {
     // Never return possibly live DMA pages to the allocator.
     if settled {
         let mut pmm = crate::PMM.lock();
-        for i in 0..PAGES {
+        for i in 0..layout.pages {
             pmm.free_frame(base + (i * 4096) as u64);
         }
     }
@@ -16335,6 +16349,14 @@ fn gpu_indexed_frame(frame: &mut SyscallFrame) -> u64 {
 fn sys_gpu_get_info(frame: &mut SyscallFrame) -> u64 {
     if frame.rdi != 0 {
         use ::sunlight_ipc::gpu_3d;
+        if matches!(frame.rdi,gpu_3d::cube::BEGIN | gpu_3d::cube::ADVANCE | gpu_3d::cube::RECOVER) {
+            let owner = sched::with_scheduler(|scheduler| {
+                let process = scheduler.current_process();
+                (process.service_identity == ::sunlight_ipc::service_identity::GPU_COMP)
+                    .then(||process.address_space.identity().generation)
+            });
+            return owner.map_or(0, |generation| gpu_frame::step(frame,generation));
+        }
         if frame.rdi == gpu_3d::cube::FRAME
             && crate::sched::SCHEDULER.lock().current_process().service_identity
                 == ::sunlight_ipc::service_identity::GPU_COMP
@@ -16347,7 +16369,7 @@ fn sys_gpu_get_info(frame: &mut SyscallFrame) -> u64 {
         if frame.rdi == gpu_3d::cube::FRAME {
             return gpu_indexed_frame(frame);
         }
-        let mut dev = crate::GPU_DEVICE.lock();
+        let mut dev = gpu_frame::display_device();
         let Some(gpu) = dev.as_mut() else {
             return 0;
         };
@@ -16511,7 +16533,7 @@ fn sys_gpu_attach_backing(frame: &mut SyscallFrame) -> u64 {
         return gpu_err(frame, GPU_ERR_SG_OVERFLOW, entries.len() as u32);
     }
 
-    let mut dev = crate::GPU_DEVICE.lock();
+    let mut dev = gpu_frame::display_device();
     let gpu = match dev.as_mut() {
         Some(g) => g,
         None => return gpu_err(frame, GPU_ERR_NO_DEVICE, 0),
@@ -16572,7 +16594,7 @@ fn sys_gpu_set_scanout(frame: &mut SyscallFrame) -> u64 {
     let Some(resource_id) = current_gpu_surface() else {
         return gpu_err(frame, GPU_ERR_NOT_DISPLAY_SERVER, 0);
     };
-    let mut dev = crate::GPU_DEVICE.lock();
+    let mut dev = gpu_frame::display_device();
     let gpu = match dev.as_mut() {
         Some(g) => g,
         None => return gpu_err(frame, GPU_ERR_NO_DEVICE, 0),
@@ -16611,7 +16633,7 @@ fn sys_gpu_flush(frame: &mut SyscallFrame) -> u64 {
     let w = (frame.rsi & 0xFFFF_FFFF) as u32;
     let h = (frame.rsi >> 32) as u32;
 
-    let mut dev = crate::GPU_DEVICE.lock();
+    let mut dev = gpu_frame::display_device();
     let gpu = match dev.as_mut() {
         Some(g) => g,
         None => return 0,
@@ -16652,7 +16674,7 @@ fn sys_gpu_update_cursor(frame: &mut SyscallFrame) -> u64 {
         }
     }
     {
-        let mut dev = crate::GPU_DEVICE.lock();
+        let mut dev = gpu_frame::display_device();
         let gpu = match dev.as_mut() {
             Some(g) => g,
             None => return 0,
@@ -16669,7 +16691,7 @@ fn sys_gpu_update_cursor(frame: &mut SyscallFrame) -> u64 {
         }
     }
 
-    let mut dev = crate::GPU_DEVICE.lock();
+    let mut dev = gpu_frame::display_device();
     let gpu = match dev.as_mut() {
         Some(g) => g,
         None => return 0,
@@ -16754,7 +16776,7 @@ fn sys_gpu_move_cursor(frame: &mut SyscallFrame) -> u64 {
     let x = (frame.rdi & 0xFFFF_FFFF) as u32;
     let y = (frame.rdi >> 32) as u32;
 
-    let mut dev = crate::GPU_DEVICE.lock();
+    let mut dev = gpu_frame::display_device();
     let gpu = match dev.as_mut() {
         Some(g) => g,
         None => return 0,

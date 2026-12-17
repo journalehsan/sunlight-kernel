@@ -1667,7 +1667,7 @@ fn build_package(
         .arg("--package")
         .arg(bin.package)
         .args(bin.args);
-    if bin.output == "sunlightd" && env::var_os("CARGO_FEATURE_GPU_COMP_TEST").is_some() {
+    if matches!(bin.output, "sunlightd" | "sunlight-display" | "sunlight-gpu-comp") && env::var_os("CARGO_FEATURE_GPU_COMP_TEST").is_some() {
         cmd.args(["--features", "gpu-comp-test"]);
     }
 

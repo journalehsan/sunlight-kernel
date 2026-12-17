@@ -551,6 +551,10 @@ impl IpcBusShard {
             kind: MessageKind::Ordinary(call),
         });
         record_enqueue(queue.messages.len());
+        #[cfg(feature = "gpu-comp-test")]
+        if matches!(msg.label, sunlight_ipc::gpu_comp::QUERY | sunlight_ipc::gpu_comp::ACQUIRE) && msg.words[3]==1 {
+            crate::serial_println!("[05H] enqueue op={} epoch={} handle={} ns={}",msg.label,msg.words[1],msg.words[2],crate::arch::x86_64::interrupts::now_ns());
+        }
         let waiters = self.reply_waiters_for(endpoint_id);
         if !waiters.iter().any(|waiter| *waiter == call) {
             waiters.push_back(call);
@@ -1061,6 +1065,10 @@ pub(crate) fn deliver_reply_to_target(
 
 fn remove_deferred_target(sched: &mut Scheduler, target: IpcReplyTarget) {
     for process in &mut sched.processes {
+        #[cfg(feature = "gpu-comp-settlement")]
+        for entry in process.deferred_reply_targets.iter().filter(|entry| entry.target == target) {
+            trace_gpu_deferred(process, entry.token, target, "withdraw", 0);
+        }
         process
             .deferred_reply_targets
             .retain(|entry| entry.target != target);
@@ -1893,6 +1901,17 @@ pub fn defer_current_reply(server_pid: usize, sched: &mut Scheduler) -> Result<u
     sched.processes[server_idx]
         .deferred_reply_targets
         .push_back(DeferredIpcReply { token, target });
+    #[cfg(feature = "gpu-comp-settlement")]
+    trace_gpu_deferred(
+        &sched.processes[server_idx],
+        token,
+        target,
+        "defer",
+        sched.processes.iter()
+            .find(|p| p.pid == target.call.pid)
+            .and_then(|p| p.ipc_deadline)
+            .map_or(0, |(_, deadline)| deadline),
+    );
     Ok(token)
 }
 
@@ -2025,7 +2044,13 @@ pub fn complete_deferred_reply(
         .remove(entry_idx)
         .ok_or(IpcError::InvalidArgument)?
         .target;
-    if !reply_target_is_live(target, sched) {
+    let live = reply_target_is_live(target, sched);
+    #[cfg(feature = "gpu-comp-settlement")]
+    trace_gpu_deferred(
+        &sched.processes[server_idx], token, target,
+        if live { "complete" } else { "discard" }, reply.label,
+    );
+    if !live {
         bus.reply_waiter_remove(target.endpoint_id, target.call);
         caps.settle_grant_delivery(
             target.call.pid,
@@ -2037,6 +2062,23 @@ pub fn complete_deferred_reply(
         return Err(IpcError::InvalidArgument);
     }
     deliver_reply_to_target(target, reply, sched, caps, bus)
+}
+
+#[cfg(feature = "gpu-comp-settlement")]
+pub(crate) fn trace_gpu_deferred(
+    process: &crate::process::Process,
+    token: u64,
+    target: IpcReplyTarget,
+    event: &str,
+    detail: u64,
+) {
+    if process.service_identity == ::sunlight_ipc::service_identity::GPU_COMP {
+        crate::serial_println!(
+            "[05I-REPLY] {event} vm={} token={token} endpoint={} caller={} incarnation={} call={} detail={detail} ns={}",
+            process.address_space.identity().generation, target.endpoint_id, target.call.pid,
+            target.call.incarnation, target.call.generation, crate::arch::x86_64::interrupts::now_ns()
+        );
+    }
 }
 
 /// Successful exec withdraws the old image's server reply authority. Called

@@ -202,6 +202,8 @@ pub fn alloc_shared_region(
         size: actual_size,
     });
     caller.mapped_shared.push((token, virt, actual_size));
+    #[cfg(feature = "gpu-comp-settlement")]
+    trace_gpu_view(caps, caller, token, virt, actual_size, "create");
     #[cfg(all(debug_assertions, feature = "fastlane_census_trace"))]
     caps.trace_view_add(caller, token, virt.as_u64(), actual_size);
 
@@ -265,6 +267,8 @@ pub fn map_shared_page(
     caps.increment_map_count(token);
 
     receiver.mapped_shared.push((token, virt, size));
+    #[cfg(feature = "gpu-comp-settlement")]
+    trace_gpu_view(caps, receiver, token, virt, size, "map");
     #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
     super::quota_lifecycle::view(caps, receiver, token, virt.as_u64(), "attached");
     #[cfg(all(debug_assertions, feature = "fastlane_census_trace"))]
@@ -433,6 +437,8 @@ pub fn free_shared_page(
         #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
         let lifecycle_id = caps.lifecycle_resource(token);
         let released = caps.decrement_map_count(token);
+        #[cfg(feature = "gpu-comp-settlement")]
+        trace_gpu_view(caps, process, token, base_virt, sz, "unmap");
         #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
         super::quota_lifecycle::event(
             lifecycle_id,
@@ -464,6 +470,26 @@ pub fn free_shared_page(
         }
     }
     Ok(())
+}
+
+#[cfg(feature = "gpu-comp-settlement")]
+fn trace_gpu_view(
+    caps: &mut CapabilityBroker,
+    process: &Process,
+    token: CapabilityToken,
+    base: VirtAddr,
+    size: usize,
+    event: &str,
+) {
+    let publish = event == "create"
+        && process.service_identity == ::sunlight_ipc::service_identity::GPU_COMP;
+    if caps.trace_gpu_shared(token, publish) {
+        crate::serial_println!(
+            "[05I-SHM] {event} token={} pid={} vm={} va={} pages={} views={}",
+            token.0, process.pid, process.address_space.identity().generation, base.as_u64(),
+            size / PAGE_SIZE, caps.shared_region_map_count(token).unwrap_or(0)
+        );
+    }
 }
 
 /// Called on process exit (under sched lock) to release owned frames and unmap views.

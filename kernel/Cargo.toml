@@ -728,6 +728,7 @@ lz4_flex = { version = "0.11", default-features = false }
 
 [features]
 gpu-comp-test = []
+gpu-comp-settlement = []
 demand_main_stack = []
 main_stack_census = ["boot_resources"]
 main_stack_test = ["demand_main_stack", "mm2a_test_injection"]

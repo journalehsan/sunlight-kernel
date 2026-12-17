@@ -50,11 +50,57 @@ class CubeGuest(Guest):
         for _ in range(5):
             image = capture(self.out, None)
             try:
-                return self.locate_pointer(image)
+                point = self.locate_pointer(image)
             except RuntimeError:
                 time.sleep(.08)
+                continue
+            with (self.out / "pointer.jsonl").open("a") as log:
+                print(json.dumps(point), file=log)
+            if all(abs(actual - goal) <= 3 for actual, goal in zip(point, self.close_target)):
+                image.save(self.out / "hover.png")
+            return point
         image.save(self.out / "pointer-failure.png")
         raise RuntimeError("Could not locate cursor during animation")
+
+
+def face_counts(image, size):
+    if image.size != size or size[0] < 322 or size[1] < 368:
+        raise ValueError(f"RFB {image.size} incompatible with Display {size}")
+    left, top = (size[0] - 320) // 2 + 1, (size[1] - 320) // 2 + 24
+    colors = {rgb: count for count, rgb in
+              image.crop((left, top, left + 320, top + 320)).getcolors(102400)}
+    return [colors.get(color, 0) for color in
+            ((40, 191, 255), (255, 72, 96), (171, 104, 255), (10, 18, 36))]
+
+
+def matches(counts, stage):
+    cyan, red, top, background = counts
+    if stage.startswith("closed"):
+        return background < 1000 and max(cyan, red, top) < 1000
+    if stage.startswith("motion"):
+        return red > 4000 and cyan == 0 and top > 4000
+    return cyan > 4000 and red == 0 and top > 4000
+
+
+def observe(out, stage, size):
+    deadline = time.monotonic() + 6.4
+    while True:
+        image = capture(out, None)
+        counts = face_counts(image, size)
+        try:
+            point = Guest.locate_pointer(image)
+        except RuntimeError:
+            point = None
+        with (out / "observations.jsonl").open("a") as log:
+            print(json.dumps(dict(stage=stage, size=image.size, counts=counts,
+                                  pointer=point, time=time.monotonic())), file=log)
+        if point and matches(counts, stage):
+            image.save(out / f"{stage}.png")
+            return point
+        if time.monotonic() >= deadline:
+            image.save(out / f"{stage}-failure.png")
+            raise RuntimeError(f"{stage}: size={size}, counts={counts}, pointer={point}")
+        time.sleep(.08)
 
 
 def sample(guest):
@@ -103,24 +149,6 @@ def verify(out):
             pos = block.index(event, pos) + 1
         assert block.count("cmd_ctx_res_attach") == block.count("cmd_ctx_res_detach") == 4
 
-    def pixels(name):
-        image = Image.open(out / (name + ".png"))
-        return {rgb: n for n, rgb in image.crop((481, 264, 801, 584)).getcolors(102400)}
-
-    # At the first angle the +Z side covers the later -Z triangles.
-    # After the quarter turn -Z is exposed. +Y remains on top throughout.
-    cyan, red, top = (40, 191, 255), (255, 72, 96), (171, 104, 255)
-    for name in ("open1", "open2"):
-        colors = pixels(name)
-        assert colors.get(cyan, 0) > 4000 and colors.get(red, 0) == 0
-        assert colors.get(top, 0) > 4000
-    colors = pixels("motion")
-    assert colors.get(red, 0) > 4000 and colors.get(cyan, 0) == 0
-    assert colors.get(top, 0) > 4000
-    for name in ("closed1", "closed2"):
-        assert pixels(name).get((10, 18, 36), 0) < 1000
-    assert Guest.locate_pointer(Image.open(out / "open1.png")) != Guest.locate_pointer(
-        Image.open(out / "motion.png"))
     samples = json.loads((out / "samples.json").read_text())
     for (a, cpu_a, engines_a), (b, cpu_b, engines_b) in zip(samples, samples[1:]):
         assert engines_a.keys() == engines_b.keys()
@@ -129,7 +157,41 @@ def verify(out):
               f"render {render} ns ({render/1e7/(b-a):.3f}%)")
 
 
-def run(iso, out, ovmf):
+def sustain(guest, out, size):
+    deadline = time.monotonic() + 240
+    checkpoint = 400
+    proc = Path(f"/proc/{guest.process.pid}")
+    with (out / "sustained.jsonl").open("x") as log:
+        while time.monotonic() < deadline:
+            serial = guest.read()
+            if "[CUBE] closed" in serial or "frame failed" in serial:
+                raise RuntimeError("unexpected cube termination")
+            if serial.count("[GPU-COMP] registered ready") != 2:
+                raise RuntimeError("unexpected compositor registration count")
+            trace = (out / "gpu.trace").read_bytes()
+            contexts = trace.count(b"cmd_ctx_create ctx 0x1, name cube")
+            if contexts >= checkpoint:
+                started = time.monotonic()
+                guest.move(410 if checkpoint % 800 else 430, 200)
+                observe(out, f"open-at-{checkpoint}", size)
+                observe(out, f"motion-at-{checkpoint}", size)
+                stamp, cpu, engines = sample(guest)
+                print(json.dumps(dict(checkpoint=checkpoint, contexts=contexts,
+                                      time=stamp, check_seconds=stamp-started,
+                                      cpu=cpu, engines=engines, load=os.getloadavg(),
+                                      rss_pages=int((proc / "statm").read_text().split()[1]),
+                                      pressure=Path("/proc/pressure/cpu").read_text())),
+                      file=log, flush=True)
+                if checkpoint == 2000:
+                    if stamp > deadline:
+                        break
+                    return
+                checkpoint += 400
+            time.sleep(.5)
+    raise TimeoutError("240 s sustained observation budget")
+
+
+def run(iso, out, ovmf, sustained=False):
     out.mkdir(parents=True, exist_ok=False)
     g = CubeGuest(iso, out, offline=True, gpu_trace=True, rendernode="/dev/dri/renderD128",
               optical_firmware=None if ovmf else False, q35_dvd=ovmf, vnc_capture=True)
@@ -140,29 +202,34 @@ def run(iso, out, ovmf):
         g.type("root\n")
         g.wait("[SESSION] switched to F2 GraphicalDesktop")
         g.wait("[DISPLAY] gpu_set_scanout OK")
-        time.sleep(3)
+        g.wait("[GPU-COMP] registered ready")
+        g.wait("[DISPLAY] cursor_mode=software")
+        g.wait("[VORTEX] wallpaper decode ok")
+        size = tuple(map(int, re.search(r"\[DISPLAY\] compositor size (\d+)x(\d+)", g.read()).groups()))
+        g.close_target = ((size[0] - 320) // 2 + 308, (size[1] - 320) // 2 + 12)
+        observe(out, "closed0", size)
         samples = [sample(g)]
         time.sleep(2)
         samples.append(sample(g))
         for launch in (1, 2):
             g.key("ctrl", "alt", "g")
             g.wait("[CUBE] open", launch, 6)
-            time.sleep(.65)
-            capture(out, f"open{launch}")
+            initial = observe(out, f"open{launch}", size)
             if launch == 1:
                 g.request("human-monitor-command", {"command-line": "mouse_move 90 45"})
-                time.sleep(1.6)
-                capture(out, "motion")
+                assert observe(out, "motion", size) != initial
+                if sustained:
+                    sustain(g, out, size)
                 time.sleep(3)
                 samples.append(sample(g))
                 (out / "samples.json").write_text(json.dumps(samples))
             if launch == 1:
                 g.key("ctrl", "alt", "g")
             else:
-                g.click(788, 252)
+                observe(out, "motion2", size)
+                g.click(*g.close_target)
             g.wait("[CUBE] closed", launch, 5)
-            time.sleep(.4)
-            capture(out, f"closed{launch}")
+            observe(out, f"closed{launch}", size)
         g.switch("f1")
         time.sleep(1)
         g.type("root")
@@ -181,6 +248,12 @@ def run(iso, out, ovmf):
     finally:
         g.close()
     verify(out)
+    if sustained:
+        serial = (out / "serial.log").read_text()
+        assert int(re.search(r"presented=(\d+)", serial)[1]) >= 2000
+        assert serial.count("[GPU-COMP] registered ready") == 2
+        assert "[CUBE] cleanup" not in serial
+        assert "[GPU-COMP] reply failed" not in serial and "[GPU-COMP] draw failed" not in serial
 
 
 if __name__ == "__main__":
@@ -188,5 +261,6 @@ if __name__ == "__main__":
     parser.add_argument("iso", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--ovmf", action="store_true")
+    parser.add_argument("--sustained", action="store_true")
     args = parser.parse_args()
-    run(args.iso, args.out, args.ovmf)
+    run(args.iso, args.out, args.ovmf, args.sustained)

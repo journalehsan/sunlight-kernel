@@ -768,9 +768,9 @@ fn cancel_move_drag(state: &mut CompositorState) -> bool {
 }
 
 fn resize_from_left(win: &mut Window, anchor_x: i32, anchor_w: i32, delta_x: i32) {
-    let new_x = (anchor_x + anchor_w - win.size_hints.constrain(0, anchor_w - delta_x, MIN_WIN_W as i32, u16::MAX as i32))
+    let new_x = (anchor_x + anchor_w - win.size_hints.constrain(0, anchor_w - delta_x, win.resize_floor_width as i32, u16::MAX as i32))
         .max(0)
-        .min(anchor_x + (anchor_w - MIN_WIN_W as i32).max(0));
+        .min(anchor_x + (anchor_w - win.resize_floor_width as i32).max(0));
     win.x = new_x as u32;
     win.width = (anchor_w - (new_x - anchor_x)) as u32;
 }
@@ -800,6 +800,7 @@ struct Window {
     /// Monotonic identity of the currently attached client surface. Generation
     /// one is the CREATE_WINDOW surface; zero is never published.
     surface_generation: u64,
+    resize_floor_width: u32,
     desktop_overlays: [Option<Rect>; MAX_DESKTOP_OVERLAYS],
     desktop_overlay_keep_focus: bool,
     preview: Option<CommittedPreview>,
@@ -877,6 +878,7 @@ fn basic_window(
         surface_stride_bytes: w as usize * surface::BYTES_PER_PIXEL as usize,
         surface_len_bytes: w as usize * h as usize * surface::BYTES_PER_PIXEL as usize,
         surface_generation: 1,
+        resize_floor_width: MIN_WIN_W,
         desktop_overlays: [None; MAX_DESKTOP_OVERLAYS],
         desktop_overlay_keep_focus: false,
         preview: None,
@@ -2258,6 +2260,21 @@ fn mark_chrome_hover_dirty(state: &mut CompositorState, hover: Option<(u64, HitZ
     if let Some(rect) = control_rect_for_kind(win, wx, wy, chrome_w, kind) {
         // Include a 1-px border pad so hover backplate edges refresh cleanly.
         mark_dirty_rect(state, rect.inset(-1));
+    }
+}
+
+fn mark_chrome_transition(state: &mut CompositorState, hover: Option<(u64, HitZone)>) {
+    mark_chrome_hover_dirty(state, state.last_chrome_hover);
+    mark_chrome_hover_dirty(state, hover);
+    if !state.hw_cursor_active {
+        let saved = &state.software_cursor;
+        if saved.valid {
+            let old = Rect::new(saved.x as i32, saved.y as i32, saved.w, saved.h);
+            mark_dirty_rect(state, old);
+        }
+        if let Some(new) = cursor_rect(state, state.mouse_x as u32, state.mouse_y as u32) {
+            mark_dirty_rect(state, new);
+        }
     }
 }
 
@@ -7990,6 +8007,78 @@ mod tests {
     }
 
     #[test]
+    fn overlap_composes_fronts_in_order_and_restores_exposure() {
+        let mut lower = [1u32; 16];
+        let mut upper = [2u32; 16];
+        let mut windows = Vec::new();
+        for (id, pixels) in [(1, &mut lower), (2, &mut upper)] {
+            let mut window = test_window(
+                id, 1, 1, 4, 4, WindowType::Normal, WindowState::Normal, ZIndexType::Normal,
+            );
+            window.config.border = BorderStyle::None;
+            window.buffer = pixels.as_mut_ptr();
+            windows.push(window);
+        }
+        let mut state = test_state(windows);
+        let paint = |state: &CompositorState| {
+            let mut back = vec![0; 800 * 600];
+            for window in &state.windows {
+                composite_window(state, &mut back, window, false);
+            }
+            back
+        };
+        let origin = 2 + (1 + state.windows[0].titlebar_height() as usize) * 800;
+        lower.fill(3);
+        assert_eq!(&paint(&state)[origin..origin + 6], &[2, 2, 2, 2, 0, 0]);
+        state.windows[1].x += 2;
+        assert_eq!(&paint(&state)[origin..origin + 6], &[3, 3, 2, 2, 2, 2]);
+        raise_window_by_id(&mut state, 1);
+        assert_eq!(&paint(&state)[origin..origin + 6], &[3, 3, 3, 3, 2, 2]);
+        state.windows.pop();
+        assert_eq!(&paint(&state)[origin..origin + 6], &[0, 0, 2, 2, 2, 2]);
+    }
+
+    #[test]
+    fn clipped_client_respects_both_strides_and_cursor_restore() {
+        let mut source = [1u32, 2, 3, 99, 4, 5, 6, 99, 7, 8, 9, 99];
+        let mut window = test_window(
+            1, 797, 0, 3, 3, WindowType::Normal, WindowState::Normal, ZIndexType::Normal,
+        );
+        window.config.border = BorderStyle::None;
+        window.y = 598 - window.titlebar_height();
+        window.buffer = source.as_mut_ptr();
+        window.surface_stride_bytes = 16;
+        window.surface_len_bytes = 48;
+        let mut state = test_state(vec![window]);
+        state.fb_pitch = 805 * 4;
+        let mut back = vec![42; 805 * 600];
+        composite_window(&state, &mut back, &state.windows[0], true);
+        let mut expected = vec![42; back.len()];
+        for (row, values) in [(598, [1, 2]), (599, [4, 5])] {
+            expected[row * 805 + 798..row * 805 + 800].copy_from_slice(&values);
+        }
+        assert!(back == expected);
+        state.mouse_x = 799;
+        state.mouse_y = 599;
+        draw_cursor(&mut state, &mut back);
+        assert!(back != expected);
+        restore_software_cursor_under(&mut state, &mut back).unwrap();
+        assert!(back == expected);
+    }
+
+    #[test]
+    fn signed_damage_intersections_and_source_offsets() {
+        let original = Rect::new(-3, -2, 4, 3);
+        let visible = clip_to_screen(original, 8, 6);
+        assert_eq!((visible.x, visible.y, visible.w, visible.h), (0, 0, 1, 1));
+        assert_eq!((visible.x - original.x, visible.y - original.y), (3, 2));
+        for rect in [Rect::new(-4, 0, 4, 3), Rect::new(8, 0, 1, 1), Rect::new(0, 6, 1, 1)] {
+            let empty = clip_to_screen(rect, 8, 6);
+            assert_eq!((empty.w, empty.h), (0, 0));
+        }
+    }
+
+    #[test]
     fn application_content_blit_path_is_opaque_xrgb() {
         // Client buffers are copied with copy_nonoverlapping / coverage blend
         // that forces XRGB high byte — never 65% window transparency.
@@ -8097,6 +8186,40 @@ mod tests {
         // No geometry change, no drag → idle; hover handling is edge-triggered.
         assert!(!mouse_requires_scene_redraw(false, false, false));
         assert!(mouse_requires_scene_redraw(true, false, false));
+    }
+
+    #[test]
+    fn chrome_transition_presents_both_cursor_tails_outside_window() {
+        let mut state = test_state(vec![test_window(
+            1,
+            280,
+            240,
+            320,
+            320,
+            WindowType::Normal,
+            WindowState::Normal,
+            ZIndexType::Normal,
+        )]);
+        state.windows[0].config.decoration = WindowDecoration::CompactClose;
+        state.hw_cursor_active = false;
+        state.mouse_x = 588;
+        state.mouse_y = 280;
+        let pixels = vec![0; 800 * 600];
+        let old = save_software_cursor_under(&mut state, &pixels).unwrap();
+        state.mouse_y = 256;
+        let new = cursor_rect(&state, 588, 256).unwrap();
+        state.dirty.clear();
+        mark_chrome_transition(&mut state, Some((1, HitZone::CloseBtn)));
+        for rect in [old, new] {
+            let window = window_decoration_damage_bounds(&state, &state.windows[0]);
+            assert!(rect.right() > window.right());
+            assert!(state.dirty.rects[..state.dirty.count].iter().any(|area| {
+                area.x <= rect.x
+                    && area.y <= rect.y
+                    && area.right() >= rect.right()
+                    && area.bottom() >= rect.bottom()
+            }));
+        }
     }
 
     #[test]
@@ -9113,7 +9236,7 @@ pub extern "C" fn _start() -> ! {
     apply_stored_vmware_mode(&mut state);
     debug_log("[DISPLAY] metrics published generation=1\n");
 
-    let mut demo = None;
+    let mut demos = [None, None];
     let mut next_win_id: u64 = 1;
     let mut next_maintenance_ms: u64 = 0;
     let mut epochs = InteractiveEpoch::default();
@@ -9176,7 +9299,7 @@ pub extern "C" fn _start() -> ! {
             }
             next_maintenance_ms = monotonic_millis().saturating_add(100);
         }
-        let animation = cube::Demo::poll(&mut demo, &mut state);
+        let animation = demos.iter_mut().filter_map(|slot| cube::Demo::poll(slot, &mut state)).min();
         let ordinary = compositor_poll_timeout_ms(&state);
         let timeout = ordinary.into_iter().chain(animation).min();
         let msg = if let Some(timeout_ms) = timeout {
@@ -9324,6 +9447,7 @@ pub extern "C" fn _start() -> ! {
                                 surface_stride_bytes: layout.stride_bytes,
                                 surface_len_bytes: layout.surface_len_bytes,
                                 surface_generation: 1,
+                                resize_floor_width: MIN_WIN_W,
                                 desktop_overlays: [None; MAX_DESKTOP_OVERLAYS],
                                 desktop_overlay_keep_focus: false,
                                 preview: None,
@@ -10302,12 +10426,22 @@ pub extern "C" fn _start() -> ! {
                         state.windows[index].pending_keys.push(packed);
                     }
                     consumed = true;
+                } else if cfg!(feature = "gpu-comp-test") && ctrl_down && alt_down && state.session_active
+                    && (2..=5).contains(&keycode) && demos[0].is_some()
+                {
+                    #[cfg(feature = "gpu-comp-test")]
+                    if pressed && !was_down {
+                        if let Some(demo) = demos[0].as_mut() {
+                            demo.arm(keycode - 1);
+                        }
+                    }
+                    consumed = true;
                 } else if cube_ready && state.session_active && ctrl_down && alt_down
                     && keycode == KEY_G && state.window_switch.is_none()
-                    && (demo.is_some() || focused_window_idx(&state).is_none())
+                    && (demos.iter().any(Option::is_some) || focused_window_idx(&state).is_none())
                 {
                     if pressed && !was_down {
-                        cube::Demo::toggle(&mut demo, &mut state, &mut next_win_id);
+                        cube::Demo::toggle(&mut demos[shift as usize], &mut state, &mut next_win_id);
                     }
                     consumed = true;
                 } else if (state.window_switch.is_some() || state.keyboard.switcher_owned[slot])
@@ -10798,7 +10932,7 @@ pub extern "C" fn _start() -> ! {
                                     match edge {
                                         ResizeEdge::Right => {
                                             win.width =
-                                                win.size_hints.constrain(0, aww + total_dx, MIN_WIN_W as i32, u16::MAX as i32) as u32;
+                                                win.size_hints.constrain(0, aww + total_dx, win.resize_floor_width as i32, u16::MAX as i32) as u32;
                                         }
                                         ResizeEdge::Bottom => {
                                             win.height =
@@ -10816,12 +10950,12 @@ pub extern "C" fn _start() -> ! {
                                         }
                                         ResizeEdge::CornerTR => {
                                             win.width =
-                                                win.size_hints.constrain(0, aww + total_dx, MIN_WIN_W as i32, u16::MAX as i32) as u32;
+                                                win.size_hints.constrain(0, aww + total_dx, win.resize_floor_width as i32, u16::MAX as i32) as u32;
                                             resize_from_top(win, awy, awh, total_dy);
                                         }
                                         ResizeEdge::CornerBR => {
                                             win.width =
-                                                win.size_hints.constrain(0, aww + total_dx, MIN_WIN_W as i32, u16::MAX as i32) as u32;
+                                                win.size_hints.constrain(0, aww + total_dx, win.resize_floor_width as i32, u16::MAX as i32) as u32;
                                             win.height =
                                                 win.size_hints.constrain(1, awh + total_dy, MIN_WIN_H as i32, u16::MAX as i32) as u32;
                                         }
@@ -10887,9 +11021,7 @@ pub extern "C" fn _start() -> ! {
                         .unwrap_or(HitZone::Miss),
                 ) && (left_down != was_left_down);
                 if chrome_hover_changed || chrome_press_edge {
-                    let prev_hover = state.last_chrome_hover;
-                    mark_chrome_hover_dirty(&mut state, prev_hover);
-                    mark_chrome_hover_dirty(&mut state, new_chrome_hover);
+                    mark_chrome_transition(&mut state, new_chrome_hover);
                     scene_changed = true;
                 }
                 state.last_chrome_hover = new_chrome_hover;
@@ -10936,7 +11068,6 @@ pub extern "C" fn _start() -> ! {
                         redraw_scene(&mut state);
                     }
                 } else {
-                    // Geometry changes present fully; chrome hover keeps button dirty rects.
                     if window_changed && full_geometry_dirty {
                         mark_dirty_full(&mut state);
                     }

@@ -893,7 +893,14 @@ fn session_action(
 }
 
 fn query_desktop_session(handle: DesktopSessionHandle, timeout_ms: u64) -> Option<SessionState> {
-    let sessiond = nameserver_lookup(SESSION_ENDPOINT)?;
+    session_status(handle, timeout_ms).ok()
+}
+
+fn session_status(
+    handle: DesktopSessionHandle,
+    timeout_ms: u64,
+) -> Result<SessionState, (&'static str, Option<sunlight_ipc::IpcCallError>, u64)> {
+    let sessiond = nameserver_lookup(SESSION_ENDPOINT).ok_or(("lookup", None, 0))?;
     let reply = ipc_call_timeout(
         sessiond,
         IpcMsg::with_label(SessionMsg::SESSION_GET)
@@ -901,11 +908,15 @@ fn query_desktop_session(handle: DesktopSessionHandle, timeout_ms: u64) -> Optio
             .word(1, handle.generation),
         timeout_ms,
     )
-    .ok()?;
-    if reply.label != SessionMsg::REPLY {
-        return None;
+    .map_err(|err| ("SESSION_GET", Some(err), 0))?;
+    if reply.label == SessionMsg::ERROR {
+        return Err(("SESSION_GET_error", None, reply.words[0]));
     }
-    SessionState::from_u64((reply.words[2] >> 32) & 0xff)
+    if reply.label != SessionMsg::REPLY {
+        return Err(("label", None, reply.label));
+    }
+    let state = (reply.words[2] >> 32) & 0xff;
+    SessionState::from_u64(state).ok_or(("state", None, state))
 }
 
 /// Whether a session state means the managed desktop is still live.
@@ -2459,11 +2470,11 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                     }
                 };
                 if should_poll {
-                    match query_desktop_session(handle, SESSION_QUERY_TIMEOUT_MS) {
+                    match session_status(handle, SESSION_QUERY_TIMEOUT_MS) {
                         // Only end the local login handoff on definitive terminal
                         // states. IPC timeout/None used to drop a live session and
                         // leave sessiond busy, blocking the next Desktop login.
-                        Some(SessionState::Failed) | Some(SessionState::Stopped) => {
+                        Ok(SessionState::Failed) | Ok(SessionState::Stopped) => {
                             let _ = send_display_request(
                                 &mut display_cap,
                                 IpcMsg::with_label(SgpMsg::SESSION_DEACTIVATE)
@@ -2481,8 +2492,8 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                                 );
                             }
                         }
-                        Some(state) if desktop_session_is_live(state) => {}
-                        None => {
+                        Ok(state) if desktop_session_is_live(state) => {}
+                        Err((op, status, value)) => {
                             // Transient miss under load — keep the handle.
                             let should_log = unsafe {
                                 if now.saturating_sub(LAST_SESSION_MISS_LOG_MS) >= 5_000 {
@@ -2493,12 +2504,13 @@ pub extern "C" fn _start(fb_addr: u64, fb_width: u64, fb_height: u64, fb_pitch: 
                                 }
                             };
                             if should_log {
-                                debug_log(
-                                    "[SESSION] poll miss (timeout/lookup); keeping desktop session\n",
-                                );
+                                debug_log(&alloc::format!(
+                                    "[SESSION] poll miss op={op} status={status:?} value={value} id={} generation={} call_ms={SESSION_QUERY_TIMEOUT_MS}; keeping desktop session\n",
+                                    handle.session_id, handle.generation
+                                ));
                             }
                         }
-                        Some(_) => {}
+                        Ok(_) => {}
                     }
                 }
             }

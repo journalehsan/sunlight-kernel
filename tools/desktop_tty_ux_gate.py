@@ -26,7 +26,7 @@ VISIBLE = {
 class Guest:
     def __init__(self, iso, out, vga="virtio", accel=None, serial_control=False, offline=False,
                  qmp=True, ram=4096, optical_firmware=None, gpu_trace=False, rendernode=None,
-                 q35_dvd=False, vnc_capture=False):
+                 q35_dvd=False, vnc_capture=False, cpus=2):
         self.out = out.resolve()
         self.out.mkdir(parents=True, exist_ok=True)
         self.serial = self.out / "serial.log"
@@ -37,7 +37,7 @@ class Guest:
         code = Path(os.environ.get("SUNLIGHT_OVMF_CODE", "/usr/share/edk2/x64/OVMF_CODE.4m.fd"))
         variables = Path(os.environ.get("SUNLIGHT_OVMF_VARS", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"))
         cmd = ["qemu-system-x86_64", "-cdrom", str(iso.resolve()),
-               "-serial", f"file:{self.serial}", "-display", "none", "-m", f"{ram}M", "-smp", "2",
+               "-serial", f"file:{self.serial}", "-display", "none", "-m", f"{ram}M", "-smp", str(cpus),
                "-device", "virtio-rng-pci,disable-modern=on", "-no-reboot", "-no-shutdown"]
         if optical_firmware is None:
             shutil.copyfile(variables, self.out / "vars.fd")

@@ -350,6 +350,8 @@ impl ReclaimedShared {
         };
         let entry = &mut caps.shared_regions[index];
         assert!(entry.lifetime.is_retired() && entry.lifetime.views() == 0);
+        #[cfg(feature = "gpu-comp-settlement")]
+        let gpu_backing = entry.gpu_comp_trace.then(|| (entry.obj.frames.len(), pmm.free_page_count()));
 
         #[cfg(all(
             debug_assertions,
@@ -392,6 +394,11 @@ impl ReclaimedShared {
         // All views have synchronously retired and all backing is now free.
         drop(entry.quota.take());
         caps.shared_regions.swap_remove(index);
+        #[cfg(feature = "gpu-comp-settlement")]
+        if let Some((pages, before)) = gpu_backing {
+            assert_eq!(pmm.free_page_count(), before + pages);
+            crate::serial_println!("[05I-SHM] reclaimed token={} pages={} views=0", self.token.0, pages);
+        }
         #[cfg(all(
             debug_assertions,
             feature = "fastlane_mapping_test",
@@ -421,6 +428,8 @@ impl ReclaimedShared {
 
 /// Entry in the shared-region table.
 struct ShmEntry {
+    #[cfg(feature = "gpu-comp-settlement")]
+    gpu_comp_trace: bool,
     #[cfg(all(debug_assertions, feature = "fastlane_census_trace"))]
     trace_id: u64,
     // Restricted objects are never admitted through legacy bearer APIs.
@@ -509,6 +518,8 @@ impl PreparedSharedRegion<'_> {
         assert!(!self.broker.token_in_use(self.token));
         assert!(self.broker.shared_regions.len() < self.broker.shared_regions.capacity());
         self.broker.shared_regions.push(ShmEntry {
+            #[cfg(feature = "gpu-comp-settlement")]
+            gpu_comp_trace: false,
             #[cfg(all(debug_assertions, feature = "fastlane_census_trace"))]
             trace_id: crate::memory::census_trace::object_id(),
             restricted: false,
@@ -948,6 +959,15 @@ impl CapabilityBroker {
         self.shared_regions.len()
     }
 
+    #[cfg(feature = "gpu-comp-settlement")]
+    pub(crate) fn trace_gpu_shared(&mut self, token: CapabilityToken, publish: bool) -> bool {
+        let Some(entry) = self.shared_regions.iter_mut().find(|entry| entry.token == token) else {
+            return false;
+        };
+        entry.gpu_comp_trace |= publish;
+        entry.gpu_comp_trace
+    }
+
     pub fn shared_region_map_count(&self, token: CapabilityToken) -> Option<usize> {
         self.shared_regions
             .iter()
@@ -979,7 +999,12 @@ impl CapabilityBroker {
             .map_err(|_| CapError::CapabilityStoreFull)?;
         let token = self.issue_token(CapabilityToken::TAG_IPC)?;
         self.next_endpoint_id = next_id;
-        self.endpoints.push(Endpoint { id, owner_pid });
+        self.endpoints.push(Endpoint {
+            id,
+            owner_pid,
+            #[cfg(feature = "gpu-comp-settlement")]
+            gpu_vm: None,
+        });
         self.publish_ipc_token(token, id, CapabilityRights::SEND_RECV);
         serial_println!("[CAP] Created endpoint {} for pid={}", id, owner_pid);
         Ok((id, token))
@@ -991,6 +1016,10 @@ impl CapabilityBroker {
             self.token_slots[token.0 as usize % self.token_slots.len()] = self.capabilities.len();
         }
         self.capabilities.push((token, id, rights));
+        #[cfg(feature = "gpu-comp-settlement")]
+        if let Some(vm) = self.gpu_endpoint_vm(id) {
+            crate::serial_println!("[05I-CAP] publish vm={vm} endpoint={id} token={}", token.0);
+        }
     }
 
     /// Validate that `token` grants at least the requested rights for its IPC
@@ -1181,6 +1210,8 @@ impl CapabilityBroker {
         if self.endpoint_owner(endpoint_id) != Some(caller_pid) {
             return Err(CapError::InsufficientRights);
         }
+        #[cfg(feature = "gpu-comp-settlement")]
+        self.trace_gpu_endpoint_retirement(endpoint_id);
         self.endpoints.retain(|endpoint| endpoint.id != endpoint_id);
         self.capabilities
             .retain(|(_, capability_endpoint, _)| *capability_endpoint != endpoint_id);
@@ -1241,6 +1272,10 @@ impl CapabilityBroker {
 
     pub fn revoke_endpoints_owned_by(&mut self, owner_pid: usize) {
         let endpoint_ids = self.endpoints_owned_by(owner_pid);
+        #[cfg(feature = "gpu-comp-settlement")]
+        for &endpoint in &endpoint_ids {
+            self.trace_gpu_endpoint_retirement(endpoint);
+        }
         self.endpoints
             .retain(|endpoint| endpoint.owner_pid != owner_pid);
         self.capabilities
@@ -1249,6 +1284,33 @@ impl CapabilityBroker {
         // revocation contract. Preserve that lifetime; the bound remains 64.
         self.retire_recipient_grants(owner_pid);
         crate::memory::security::revoke_display_authority_for_owner(owner_pid);
+    }
+
+    #[cfg(feature = "gpu-comp-settlement")]
+    pub(crate) fn gpu_endpoint_vm(&self, id: u32) -> Option<u64> {
+        self.endpoints.iter().find(|endpoint| endpoint.id == id)?.gpu_vm
+    }
+
+    #[cfg(feature = "gpu-comp-settlement")]
+    pub(crate) fn trace_gpu_endpoint(
+        &mut self,
+        id: u32,
+        vm: u64,
+        owner_token: CapabilityToken,
+    ) {
+        self.endpoints.iter_mut().find(|endpoint| endpoint.id == id).unwrap().gpu_vm = Some(vm);
+        crate::serial_println!("[05I-ENDPOINT] open vm={vm} endpoint={id}");
+        crate::serial_println!("[05I-CAP] publish vm={vm} endpoint={id} token={}", owner_token.0);
+    }
+
+    #[cfg(feature = "gpu-comp-settlement")]
+    fn trace_gpu_endpoint_retirement(&self, id: u32) {
+        if let Some(vm) = self.gpu_endpoint_vm(id) {
+            for (token, _, _) in self.capabilities.iter().filter(|(_, endpoint, _)| *endpoint == id) {
+                crate::serial_println!("[05I-CAP] revoke vm={vm} endpoint={id} token={}", token.0);
+            }
+            crate::serial_println!("[05I-ENDPOINT] revoke vm={vm} endpoint={id}");
+        }
     }
 
     #[cfg(any(test, feature = "cap_issuance_test", feature = "production_grant_test", feature = "fastlane_hybrid_lifecycle_test"))]
@@ -1632,6 +1694,8 @@ pub const ELEVATED_EXEC_PREFIX_COUNT: usize = ELEVATED_EXEC_PREFIXES.len();
 pub struct Endpoint {
     pub id: u32,
     pub owner_pid: usize,
+    #[cfg(feature = "gpu-comp-settlement")]
+    gpu_vm: Option<u64>,
 }
 
 #[cfg(test)]
