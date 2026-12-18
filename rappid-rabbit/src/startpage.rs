@@ -75,7 +75,7 @@ mod tests {
         assert!(html.contains("Explore"));
         assert!(html.contains("DistroWatch"));
         assert!(html.contains("https://distrowatch.com/"));
-        assert!(html.contains("https://github.com/journalehsan/sunlight-kernel"));
+        assert!(html.contains("https://github.com/journalehsan/sunlight-os"));
         assert!(!html.contains("wiki.archlinux.org"));
     }
 }

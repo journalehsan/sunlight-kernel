@@ -1107,6 +1107,11 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         2 => ipc_reply(frame),
         3 => ipc_reply_wait(frame),
         4 => ipc_recv(frame),
+        number if !linux_compat
+            && number == ::sunlight_ipc::SunlightSyscall::IpcRecvUntil as u64 =>
+        {
+            ipc_recv_until(frame)
+        }
         5 => ipc_notify_send(frame.rdi),
         6 => ipc_notify_wait(frame.rdi),
         7 => ipc_cancel(),
@@ -1272,6 +1277,44 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 op @ 71..=86 => scheduler.sleep_stats[(op - 71) as usize],
                 op @ 87..=90 => process.sleep_trace[(op - 87) as usize],
                 91 => scheduler.sleep_count(),
+                123 => process.absolute_receive_trace.get(frame.rsi as usize).copied().unwrap_or(u64::MAX),
+                124 => scheduler.process_index_by_pid(frame.rsi as usize).map_or(0, |slot| {
+                    scheduler.processes[slot].absolute_receive.map_or(0, |wait| {
+                        u64::from(scheduler.absolute_receive_pending(slot, wait.endpoint))
+                    })
+                }),
+                125 => {
+                    let vm = process.address_space.identity();
+                    let token = frame.rdx;
+                    let Some(slot) = scheduler.process_index_by_pid(frame.rsi as usize) else {
+                        return u64::MAX;
+                    };
+                    let target = &scheduler.processes[slot];
+                    if target.address_space.identity() != vm
+                        || !target.absolute_receive.is_some_and(|wait| {
+                            wait.token == token && scheduler.absolute_receive_pending(slot, wait.endpoint)
+                        })
+                    {
+                        return u64::MAX;
+                    }
+                    destroy_owned_endpoint(&mut scheduler, slot, token)
+                }
+                126 => {
+                    let parent = process.pid;
+                    let Some(slot) = scheduler.process_index_by_pid(frame.rsi as usize) else {
+                        return u64::MAX;
+                    };
+                    let target = &scheduler.processes[slot];
+                    let Some(wait) = target.absolute_receive.filter(|wait| {
+                        wait.token == frame.rdx
+                            && target.ppid == parent
+                            && scheduler.absolute_receive_pending(slot, wait.endpoint)
+                    }) else {
+                        return u64::MAX;
+                    };
+                    scheduler.processes[slot].absolute_receive_kill_ticket = Some(wait.generation);
+                    0
+                }
                 114 => super::clock_event::trace::read(
                     frame.rsi, scheduler.current_process_index().unwrap(),
                 ),
@@ -1996,6 +2039,20 @@ fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
                     #[cfg(not(feature = "ipc_park_experiment"))]
                     sched::request_reschedule_on(entry_cpu);
                     if let Some(receiver) = sched.process_index_by_pid(target_owner) {
+                        #[cfg(feature = "time_hr_smp_test")]
+                        {
+                            let receiver = &mut sched.processes[receiver];
+                            if let Some(wait) = receiver.absolute_receive.filter(|wait| {
+                                wait.endpoint == endpoint_id
+                                    && wait.result.is_some_and(|result| result.is_ok())
+                                    && receiver.absolute_receive_kill_ticket == Some(wait.generation)
+                            }) {
+                                let pid = receiver.pid;
+                                receiver.absolute_receive_kill_ticket = None;
+                                assert!(sched.terminate_process_by_pid(pid, 137, "hr06a-delivery-cut"));
+                                crate::serial_println!("[HR06A-CUT] receiver={} endpoint={} generation={}", pid, wait.endpoint, wait.generation);
+                            }
+                        }
                         let process = &sched.processes[receiver];
                         if process.state == ProcessState::BlockedOnIpc
                             && process.ipc_endpoint == Some(endpoint_id)
@@ -3113,6 +3170,88 @@ fn ipc_recv(frame: &mut SyscallFrame) -> u64 {
     })
 }
 
+fn ipc_recv_until(frame: &mut SyscallFrame) -> u64 {
+    use ::sunlight_ipc::IpcReceiveError;
+    use crate::{capability::CapError, sched::deadline::Deadline};
+
+    let mut sched = sched::SCHEDULER.lock();
+    let Some(slot) = sched.current_process_index() else {
+        return IpcReceiveError::Unavailable as u64;
+    };
+    #[cfg(feature = "time_hr_smp_test")]
+    {
+        let task = &mut sched.processes[slot];
+        if task.absolute_receive.is_none() {
+            task.absolute_receive_trace = [0; 10];
+        }
+        task.absolute_receive_trace[0] += 1;
+    }
+    let task = &sched.processes[slot];
+    if task.is_exiting() {
+        return IpcReceiveError::Cancelled as u64;
+    }
+    let token = CapabilityToken(frame.rsi);
+    let Some(deadline) = Deadline::absolute(frame.rdi) else {
+        return IpcReceiveError::InvalidArgument as u64;
+    };
+    let result = if let Some(wait) = task.absolute_receive {
+        if wait.token != token.0 || wait.deadline != deadline {
+            return IpcReceiveError::InvalidArgument as u64;
+        }
+        if wait.result.is_some() {
+            #[cfg(feature = "time_hr_smp_test")]
+            {
+                sched.processes[slot].absolute_receive_trace[6] = super::shadow_clock::monotonic_now_ns();
+            }
+            sched.processes[slot].absolute_receive = None;
+        }
+        wait.result
+    } else {
+        let caps = crate::capability::CAP_BROKER.lock();
+        let endpoint = match caps.token_owner(token, CapabilityRights::RECV_ONLY) {
+            Ok((id, owner)) if owner == task.pid => id,
+            Err(CapError::EndpointNotFound) => return IpcReceiveError::EndpointNotFound as u64,
+            _ => return IpcReceiveError::InvalidCapability as u64,
+        };
+        if task.ipc_reply_target.is_some()
+            || task.pending_call.is_some()
+            || task.ipc_call_outcome.is_some()
+            || task.pending_reply_wait.is_some()
+            || task.ipc_recv_deadline.is_some()
+            || task.ipc_recv_timeout.is_some()
+            || task.ipc_next_deadline_tick.is_some()
+        {
+            return IpcReceiveError::InvalidArgument as u64;
+        }
+        crate::ipc::with_shard(endpoint, |bus| {
+            if let Some(msg) = crate::ipc::take_absolute_receive_message(&mut sched, slot, endpoint, bus) {
+                Some(Ok(msg))
+            } else if deadline.due(super::shadow_clock::monotonic_now_ns()) {
+                Some(Err(IpcReceiveError::Timeout))
+            } else {
+                sched.register_absolute_receive(slot, token.0, endpoint, deadline).err().map(Err)
+            }
+        })
+    };
+    match result {
+        Some(Ok(message)) => {
+            message.to_registers(frame);
+            0
+        }
+        Some(Err(error)) => error as u64,
+        None => {
+            frame.rcx = frame.rcx.saturating_sub(2);
+            sched::request_park_after_sysret();
+            #[cfg(feature = "time_hr_oneshot")]
+            {
+                drop(sched);
+                super::clock_event::notify();
+            }
+            ::sunlight_ipc::SunlightSyscall::IpcRecvUntil as u64
+        }
+    }
+}
+
 fn ipc_try_recv(frame: &mut SyscallFrame) -> u64 {
     let endpoint_token = CapabilityToken(frame.rsi);
     let mut sched = crate::sched::SCHEDULER.lock();
@@ -3276,8 +3415,15 @@ fn nameserver_diagnostic_event(event: u64) -> u64 {
 
 fn endpoint_destroy(token: u64) -> u64 {
     let mut sched = crate::sched::SCHEDULER.lock();
-    let caller_pid = sched.current_process().pid;
-    let owner = crate::ipc::vfs_process_identity(sched.current_process());
+    let Some(slot) = sched.current_process_index() else {
+        return IpcError::InvalidCapability as u64;
+    };
+    destroy_owned_endpoint(&mut sched, slot, token)
+}
+
+fn destroy_owned_endpoint(sched: &mut sched::Scheduler, slot: usize, token: u64) -> u64 {
+    let caller_pid = sched.processes[slot].pid;
+    let owner = crate::ipc::vfs_process_identity(&sched.processes[slot]);
     let endpoint_id = {
         let mut caps = crate::capability::CAP_BROKER.lock();
         match caps.destroy_endpoint(caller_pid, CapabilityToken(token)) {
@@ -3297,7 +3443,7 @@ fn endpoint_destroy(token: u64) -> u64 {
     crate::arch::x86_64::keyboard::unregister_kbd_endpoint(endpoint_id);
     crate::arch::x86_64::mouse::unregister_mouse_endpoint(endpoint_id);
     let calls = crate::ipc::with_shard(endpoint_id, |bus| bus.remove_endpoint(endpoint_id));
-    crate::ipc::finish_peer_closed_calls(endpoint_id, calls, &mut sched);
+    crate::ipc::finish_peer_closed_calls(endpoint_id, calls, sched);
     0
 }
 

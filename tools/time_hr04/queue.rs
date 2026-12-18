@@ -158,6 +158,7 @@ fn mixed_model() {
                     serial += 1;
                     assert_eq!(result.unwrap().0, serial);
                     model[slot] = Some(Entry {
+                        kind: Kind::Sleep,
                         owner: task,
                         deadline,
                         generation: serial,

@@ -11,6 +11,21 @@ SPEC.loader.exec_module(metrics)
 
 
 class MetricsTests(unittest.TestCase):
+    def test_os_components(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("kernel", "services/init", "services/timed", "kernel/vendor/lib"):
+                folder = root / name
+                folder.mkdir(parents=True)
+                (folder / "main.rs").write_text("one\n\n")
+            data = metrics.collect(root, "filesystem", include_vendored=True)
+            groups = data["rust_components"]
+            self.assertEqual(list(groups), ["kernel", "services/init", "services/timed"])
+            self.assertEqual(groups["services/init"]["nonblank_lines"], 1)
+            self.assertEqual(data["subsystems"]["Services and session programs"]["lines"], 4)
+            self.assertEqual(data["rust"]["kernel_percent_of_first_party"], 33.33)
+            self.assertIn("4 lines in 2 directories", metrics.human(data))
+
     def test_physical_lines_and_unicode_binary(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,8 +1,43 @@
-# SunlightOS Documentation
+# Sunlight OS Documentation
 
 This directory groups project documentation by subsystem and purpose. Historical
 phase plans and session reports are kept under `history/`; current work should
 be documented alongside its subsystem.
+
+## Start here
+
+- [Build and boot Sunlight OS](../README.md#build-instructions)
+- [Check the Rust workspace](workspace-checks.md)
+- [Trace kernel and user-space ownership](architecture/ownership-boundaries.md)
+- [Desktop compositor](architecture/sunlight-gpu-comp-05f.md),
+  [media playback](architecture/sunlight-media-04b.md), and
+  [high-resolution timers](architecture/sunlight-time-hr-05f.md)
+
+## Project metrics
+
+Run [count-lines.py](../count-lines.py) from the repository root. By default
+it reads working copies of Git-tracked files and skips vendored code, evidence,
+and recognized generated files. Use `--mode filesystem` to include untracked
+files. Physical lines include comments and blank lines.
+
+- `--subsystems` ranks source trees by their share of all counted source lines.
+  Each file contributes to one row. Programs in `services/` include desktop
+  components and utilities as well as daemons.
+- `--details` adds language totals, the 15 largest first-party Rust components,
+  and large Rust files and directories. Components are top-level directories
+  with each `services/<name>/` counted separately. They differ from Cargo
+  workspace members. Rust outside the kernel includes host tools and tests.
+- `--json` includes the full `rust_components` breakdown. Test indicators
+  identify files containing test code and do not measure pass rates or coverage.
+
+```bash
+python3 count-lines.py --markdown /tmp/sunlight.md
+python3 count-lines.py --json > /tmp/sunlight.json
+python3 count-lines.py --save-snapshot /tmp/before.json
+# After changing the checkout, use the same scan options and script version.
+python3 count-lines.py --save-snapshot /tmp/after.json
+python3 count-lines.py --compare /tmp/before.json /tmp/after.json
+```
 
 ## Subsystems
 

@@ -2,8 +2,25 @@
 //! Exercise the real locked operations. Dispatch and cleanup are explicit
 //! fixture transitions. They never run halfway through a scheduler operation.
 #![allow(dead_code)]
+extern crate self as sched;
+extern crate self as sunlight_ipc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IpcReceiveError {
+    Capacity,
+    Interrupted,
+    PeerClosed,
+    Timeout,
+}
+
+#[path = "../../kernel/src/ipc/absolute_receive.rs"]
+mod absolute_receive;
 #[path = "../../kernel/src/sched/deadline.rs"]
 mod deadline;
+mod ipc {
+    pub(crate) use crate::absolute_receive;
+    pub type IpcMsg = u64;
+}
 #[path = "../../kernel/src/arch/x86_64/shadow_clock/math.rs"]
 mod math;
 #[path = "../../kernel/src/sched/sleep.rs"]
@@ -66,6 +83,8 @@ struct Task {
     foreground: Identity,
     address_space: Identity,
     sleep_wait: Option<Wait>,
+    absolute_receive: Option<absolute_receive::Wait<ipc::IpcMsg>>,
+    ipc_endpoint: Option<u32>,
     state: ProcessState,
     block_start_tick: u64,
     priority_wake_pending: bool,
@@ -82,6 +101,8 @@ impl Task {
             foreground: identity(),
             address_space: identity(),
             sleep_wait: None,
+            absolute_receive: None,
+            ipc_endpoint: None,
             state: Running,
             block_start_tick: 0,
             priority_wake_pending: false,
@@ -136,7 +157,7 @@ impl Scheduler {
         assert!(!std::mem::replace(&mut self.processes[i].queued, true));
     }
     fn terminate(&mut self) {
-        self.retire_sleep(0);
+        self.retire_absolute_deadline(0);
         self.processes[0].state = Finished;
         self.processes[0].queued = false;
     }
@@ -153,7 +174,7 @@ fn termination_cuts() {
             let stale = s.deadlines.first();
             NOW.set(10);
             if cut >= 2 {
-                s.expire_sleeps();
+                s.expire_absolute_deadlines();
                 assert_eq!(s.processes[0].queued, !live);
                 assert_eq!(POSTS.get(), live as usize);
                 assert_eq!(s.processes[0].sleep_wait, Some(Wait::Expired));
@@ -169,7 +190,7 @@ fn termination_cuts() {
             assert_eq!(s.sleep_monotonic(20, 0), Some(u64::MAX));
             assert_eq!(s.deadlines.len, 0);
             s.set_state(0, Reaped);
-            s.expire_sleeps();
+            s.expire_absolute_deadlines();
             assert_eq!(s.wakes, (cut >= 2) as usize);
             s.processes[0] = Task::new(20);
             s.live = false;
@@ -178,11 +199,11 @@ fn termination_cuts() {
                 if let Some(old) = stale {
                     assert!(s.deadlines.remove(old.owner, old.generation).is_none());
                 }
-                s.expire_sleeps();
+                s.expire_absolute_deadlines();
                 assert_eq!(s.processes[0].state, BlockedOnDeadline);
                 NOW.set(target);
-                s.expire_sleeps();
-                s.interrupt_sleep(0);
+                s.expire_absolute_deadlines();
+                s.interrupt_absolute_deadline(0);
                 assert!(s.processes[0].queued);
                 s.processes[0].queued = false;
                 s.set_state(0, Running);
@@ -214,11 +235,11 @@ fn recovery_cuts() {
             epoch,
             &pm,
             || {
-                s.interrupt_sleep(1);
+                s.interrupt_absolute_deadline(1);
                 assert!(!clock.failed());
                 clock.validate(epoch, &pm, || raw, || Some(3579545));
                 assert!(clock.failed());
-                s.interrupt_sleep(2);
+                s.interrupt_absolute_deadline(2);
                 s.terminate();
                 15000000
             },
@@ -233,13 +254,69 @@ fn recovery_cuts() {
         for seconds in 1..=2 {
             pm.refresh(|| Some(3579545 * seconds));
             NOW.set(clock.guarded(epoch, &pm, || panic!(), || None));
-            s.expire_sleeps();
+            s.expire_absolute_deadlines();
             assert_eq!(s.deadlines.len, 2 - seconds as usize);
         }
         assert_eq!(s.wakes, 3);
         for i in 1..4 {
             s.current = i;
             assert_eq!(s.sleep_monotonic(2000000000, 0), Some((i != 3) as u64));
+        }
+    }
+}
+
+#[test]
+fn ipc_delivery_and_expiration_cuts() {
+    use IpcReceiveError::*;
+    for live in [false, true] {
+        for outcome in [Ok(77), Err(Timeout), Err(Interrupted), Err(PeerClosed)] {
+            let mut scheduler = Scheduler::new();
+            scheduler.live = live;
+            scheduler
+                .register_absolute_receive(0, 88, 42, deadline::Deadline::absolute(100).unwrap())
+                .unwrap();
+            let stale = scheduler.deadlines.first().unwrap();
+            assert!(scheduler.absolute_receive_pending(0, 42));
+            NOW.set(99);
+            scheduler.expire_absolute_deadlines();
+            assert_eq!(scheduler.wakes, 0);
+            match outcome {
+                Ok(message) => scheduler.complete_absolute_receive(0, Ok(message)),
+                Err(Timeout) => {
+                    NOW.set(100);
+                    scheduler.expire_absolute_deadlines();
+                }
+                Err(Interrupted) => scheduler.interrupt_absolute_deadline(0),
+                Err(PeerClosed) => scheduler.close_absolute_receives(42),
+                Err(Capacity) => unreachable!(),
+            }
+            assert_eq!(
+                scheduler.processes[0].absolute_receive.unwrap().result,
+                Some(outcome)
+            );
+            assert_eq!(scheduler.deadlines.len, 0);
+            NOW.set(101);
+            scheduler.expire_absolute_deadlines();
+            scheduler.interrupt_absolute_deadline(0);
+            scheduler.close_absolute_receives(42);
+            assert_eq!(scheduler.wakes, 1);
+            assert_eq!(POSTS.get(), usize::from(live));
+            assert_eq!(scheduler.processes[0].queued, !live);
+            scheduler.terminate();
+            scheduler.set_state(0, Reaped);
+            assert!(scheduler.processes[0].absolute_receive.is_none());
+            scheduler.processes[0] = Task::new(22);
+            scheduler
+                .register_absolute_receive(0, 88, 42, deadline::Deadline::absolute(200).unwrap())
+                .unwrap();
+            assert!(scheduler
+                .deadlines
+                .remove(stale.owner, stale.generation)
+                .is_none());
+            assert!(scheduler.absolute_receive_pending(0, 42));
+            scheduler.terminate();
+            assert_eq!(scheduler.deadlines.len, 0);
+            assert_eq!(scheduler.wakes, 1);
         }
     }
 }

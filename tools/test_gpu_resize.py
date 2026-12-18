@@ -12,46 +12,89 @@ SIZES = [(160,120),(240,240),(320,320),(480,320),(320,480),(640,480),
          (800,600),(960,540),(513,377)]
 
 
+def correction(offset, previous, detour):
+    if abs(offset) == 1 and offset == -previous:
+        return offset * detour
+    return max(-16, min(16, int(offset / 1.5))) or (1 if offset > 0 else -1)
+
+
 class Resize(Scene):
     def button(self, down):
         self.request("human-monitor-command", {"command-line": f"mouse_button {int(down)}"})
+        self.record("button", down=down)
         time.sleep(.8)
 
     def commits(self):
         return re.findall(r"\[CUBE\] commit id=(\d+) gen=(\d+) epoch=(\d+) handle=(\d+) seq=(\d+) old=\d+x\d+ size=(\d+)x(\d+)", self.read())
 
-    def drag_size(self, origin, old, sizes):
-        start = self.move(origin[0]+old[0]-2, origin[1]+old[1]+21)
-        right, bottom = origin[0]+old[0]+2, origin[1]+old[1]+25
-        if not (right-10 <= start[0] < right and bottom-6 <= start[1] < bottom):
-            start = self.move(right-5, bottom-3)
-        self.record("resize-grip", origin=origin, start=start, right=right, bottom=bottom)
-        require(right-10 <= start[0] < right and bottom-6 <= start[1] < bottom,
-                "pointer outside bottom-right resize hit area")
-        self.button(True)
-        for width,height in sizes:
-            target = (start[0]+width-old[0], start[1]+height-old[1])
-            self.move(*target)
-            deadline = time.monotonic()+6.4
-            attempt = 0
-            while time.monotonic()<deadline:
-                attempt += 1
-                rows = self.commits()
-                if rows and tuple(map(int,rows[-1][-2:])) == (width,height):
-                    break
-                pos = self.pointer()
-                for axis,delta in zip("xy",[a-b for a,b in zip(target,pos)]):
-                    if delta:
-                        self.request("input-send-event", {"events":[dict(type="rel",data=dict(axis=axis,value=(1 if delta>0 else -1)*(4 if attempt%7==0 and abs(delta)==1 else max(1,min(12,int(abs(delta)/1.4))))))]})
-                time.sleep(.09)
+    def resize_target(self, target, window, width, height, seen):
+        deadline = time.monotonic()+6.4
+        previous = [0, 0]
+        detour = [3, 3]
+        awaiting = None
+        while time.monotonic() < deadline:
+            pos = self.pointer()
+            rows = self.commits()[seen:]
+            row = next((row for row in reversed(rows) if row[0] == window), None)
+            if pos == target and row and tuple(map(int, row[-2:])) == (width, height):
+                return row
+            offsets = [goal-actual for goal, actual in zip(target, pos)]
+            if pos != awaiting and any(offsets):
+                pending = []
+                for index, offset in enumerate(offsets):
+                    if not offset:
+                        continue
+                    value = correction(offset, previous[index], detour[index])
+                    if abs(offset) == 1:
+                        if pending:
+                            continue
+                        if abs(value) > 1:
+                            detour[index] = 3 + (detour[index]-2) % 6
+                    previous[index] = offset
+                    pending.append(dict(type="rel", data=dict(axis="xy"[index], value=value)))
+                    if abs(offset) == 1:
+                        break
+                self.request("input-send-event", {"events": pending})
+                self.record("resize-input", before=pos, target=target, events=pending, window=window)
+                awaiting = pos
             else:
-                raise RuntimeError(f"missed {width}x{height}: {rows[-4:]} target={target} pos={pos}")
-            self.record("commit", row=rows[-1], target=target)
-            self.motion(origin,width,height,f"{width}x{height}")
-        if args.stress and sizes == SIZES:
-            self.primary=self.commits()[-1][0]
-            self.stress(origin)
-        self.button(False)
+                time.sleep(.03)
+        raise RuntimeError(f"missed {width}x{height}: {self.commits()[-4:]} target={target} pos={pos}")
+
+    def drag_size(self, origin, old, sizes, window, edge="corner", prefix=""):
+        right, bottom = origin[0]+old[0]+2, origin[1]+old[1]+25
+        if edge == "right":
+            grip = (right-3, origin[1]+old[1]//2)
+        elif edge == "bottom":
+            grip = (origin[0]+old[0]//2, bottom-3)
+        else:
+            grip = (right-5, bottom-4)
+        self.move(*grip)
+        start = self.pointer()
+        self.record("resize-grip", origin=origin, start=start, right=right, bottom=bottom,
+                    edge=edge, window=window, old=old)
+        require({
+            "corner": right-10 <= start[0] < right and bottom-6 <= start[1] < bottom,
+            "right": right-6 <= start[0] < right and origin[1]+24 <= start[1] < bottom-6,
+            "bottom": bottom-6 <= start[1] < bottom and origin[0]+10 <= start[0] < right-10,
+        }[edge], f"pointer outside {edge} resize hit area")
+        self.button(True)
+        try:
+            for width, height in sizes:
+                target = (start[0]+width-old[0], start[1]+height-old[1])
+                seen = len(self.commits())
+                self.move(*target)
+                row = self.resize_target(target, window, width, height, seen)
+                self.record("commit", row=row, target=target)
+                self.motion(origin, width, height, f"{prefix}{width}x{height}")
+            if args.stress and sizes == SIZES:
+                self.primary = window
+                self.stress(origin)
+        finally:
+            self.button(False)
+        last = [row for row in self.commits() if row[0] == window][-1]
+        require(tuple(map(int, last[-2:])) == sizes[-1], f"geometry changed after release: {last}")
+        self.record("resize-released", row=last, target=target)
 
     def motion(self, origin, width, height, name):
         left, top = origin[0]+1, origin[1]+24
@@ -91,7 +134,7 @@ class Resize(Scene):
         self.wait("[CUBE] open",2,6)
         self.record("overlap-open", commits=len(self.commits()), pointer=self.pointer())
         second=self.active(self.center)
-        self.drag_size(second,(320,320),[(420,265)])
+        self.drag_size(second,(320,320),[(420,265)],self.window_id())
         self.screen().save(self.out/"overlap.png")
         self.key("ctrl","alt","shift","g")
         self.wait("[CUBE] closed",1,5)
@@ -156,8 +199,8 @@ class Resize(Scene):
             if getattr(args, "settlement", False):
                 self.shutdown()
             return
-        self.drag_size(origin,(320,320),SIZES)
-        self.primary=self.commits()[-1][0]
+        self.primary = self.window_id()
+        self.drag_size(origin,(320,320),SIZES,self.primary)
         if args.sustained:
             self.sustain(origin)
         if args.stress or args.overlap:
@@ -169,6 +212,9 @@ class Resize(Scene):
         self.close_cube(2 + extra)
         observe(self.out,"closed2",self.size)
         self.shutdown()
+
+    def window_id(self):
+        return re.findall(r"\[CUBE\] open id=(\d+)", self.read())[-1]
 
     def shutdown(self):
         self.switch("f1")

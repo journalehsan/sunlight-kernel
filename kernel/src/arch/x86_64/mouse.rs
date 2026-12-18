@@ -551,6 +551,7 @@ pub fn handle_irq12() {
         if server_pid != 0 {
             crate::ipc::with_shard(endpoint, |bus| {
                 bus.send_input_notification(endpoint);
+                crate::ipc::deliver_absolute_receive(&mut sched, bus, endpoint, server_pid);
             });
             sched.wake_pid(server_pid);
         }

@@ -1200,7 +1200,7 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
     if cpu_id == 0 && !super::clock_event::maintenance() {
         crate::sched::accounting::interrupt_entry(cpu_id);
         let mut sched = crate::sched::SCHEDULER.lock();
-        sched.expire_sleeps();
+        sched.expire_absolute_deadlines();
         super::clock_event::service(&sched, true);
         let result = if crate::sched::peek_reschedule_on(cpu_id) {
             sched.schedule_tick(cpu_id, saved_rsp)
@@ -1402,6 +1402,7 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
                 crate::scheduler_bench_diag::timer_deadline(ticks_total, now_ns());
                 crate::ipc::with_shard(endpoint_id, |bus| {
                     bus.send_timer_tick(endpoint_id, ticks_total);
+                    crate::ipc::deliver_absolute_receive(&mut sched, bus, endpoint_id, timer_pid);
                 });
                 #[cfg(feature = "scheduler_timer_trace")]
                 crate::scheduler_timer_trace::event(&sched, 2, timer_pid, ticks_total, 0, 0);

@@ -1,0 +1,6775 @@
+{
+  "milestone": "SUNLIGHT-TIME-HR-06A",
+  "date": "2026-12-19",
+  "status": "PARTIAL",
+  "time_hr_06b_ready": false,
+  "evidence_root": "target/time-hr-06a",
+  "abi": {
+    "receive": 196,
+    "clock": 194,
+    "sleep": 195,
+    "deadline_domain": "monotonic ns"
+  },
+  "shared_capacity": 512,
+  "expiration_budget": 32,
+  "host_mixed_operations": 200000,
+  "identities": {
+    "diagnostic": "e76141ad53ee3511f6b5194247038fc862f661d5adf6d6ba005c7bf8556aa35a",
+    "diagnostic-02": "7666e73e5f62a758cc2359ced720fba0868d2ab3e76b501aaf8353bf8e315c3a",
+    "diagnostic-03": "54ba1ed76310771aa947efaeb0a77fd765eae5d8ab02ab68703f8fce3d44f4bc",
+    "pilot": "cc1cac211bcffc812d338ee5f8dbd8f80bcde86262bdf90acd5590c41b41aea3",
+    "release": "44fa0396dbd5bdb2aecb99d2332cba5d2d6cc7beb5ef24743eedb720d3eaa698",
+    "release-final": "3d689157c68ee89f38997b3eb9c8d5b5af03161bbc7c915a0ea4dff1f7c1bb2b"
+  },
+  "host_suites": {
+    "host-libs-final": {
+      "passes": 324,
+      "failures": 0
+    },
+    "recovery": {
+      "passes": 12,
+      "failures": 0
+    },
+    "queue": {
+      "passes": 6,
+      "failures": 0
+    },
+    "boundaries": {
+      "passes": 3,
+      "failures": 0
+    },
+    "ownership": {
+      "passes": 3,
+      "failures": 0
+    },
+    "event-plan": {
+      "passes": 3,
+      "failures": 0
+    },
+    "production-policy": {
+      "passes": 2,
+      "failures": 0
+    },
+    "topology": {
+      "passes": 7,
+      "failures": 0
+    },
+    "admission": {
+      "passes": 1,
+      "failures": 0
+    },
+    "signals": {
+      "passes": 4,
+      "failures": 0
+    },
+    "scheduler-timer": {
+      "passes": 6,
+      "failures": 0
+    },
+    "detector": {
+      "passes": 2,
+      "failures": 0
+    },
+    "libc-time": {
+      "passes": 12,
+      "failures": 0
+    },
+    "video-clock": {
+      "passes": 5,
+      "failures": 0
+    },
+    "native-ui": {
+      "passes": 297,
+      "failures": 0
+    },
+    "vfs-host-02": {
+      "passes": 155,
+      "failures": 0
+    }
+  },
+  "host_passes": 842,
+  "host_failures": 0,
+  "runs": {
+    "diag-02-freeze-ovmf2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "ovmf",
+      "firmware_sha256": "8985ccc0468b62b941acc9162a9088f28b9d5679fffb6c4f31e828d6442b0476",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/diagnostic-02/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-freeze-ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-freeze-ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-freeze-ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-freeze-ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "5bfaf796b37c822018c02016a7b955b294eabd229894c050f3989dbafd2f2175",
+      "probe_sha256": "16cfcf3d90b0ce5428b4575c3d93377e9b1e71fe441e73da7d4a56766c97e0d2",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/diag-02-freeze-ovmf2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62533300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "recovery": [
+        "fault=69 before=ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 } after=ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 } baseline=0 final=0 deadline=16963909697"
+      ],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "17260476295"
+        ],
+        [
+          "1",
+          "49",
+          "17300974933"
+        ],
+        [
+          "2",
+          "50",
+          "17340502987"
+        ],
+        [
+          "3",
+          "51",
+          "17380915555"
+        ]
+      ],
+      "remote_group_reaps": [
+        [
+          "52",
+          "53",
+          "54",
+          "0"
+        ]
+      ],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 39025,
+            "median": 122412.5,
+            "p95": 339708,
+            "p99": 339708,
+            "max": 339708
+          },
+          "250": {
+            "n": 8,
+            "min": 62636,
+            "median": 98171.5,
+            "p95": 368783,
+            "p99": 368783,
+            "max": 368783
+          },
+          "500": {
+            "n": 8,
+            "min": 79140,
+            "median": 141759.0,
+            "p95": 8724927,
+            "p99": 8724927,
+            "max": 8724927
+          },
+          "1000": {
+            "n": 8,
+            "min": 66980,
+            "median": 94604.0,
+            "p95": 271123,
+            "p99": 271123,
+            "max": 271123
+          },
+          "2000": {
+            "n": 8,
+            "min": 47582,
+            "median": 108930.0,
+            "p95": 177537,
+            "p99": 177537,
+            "max": 177537
+          },
+          "5000": {
+            "n": 8,
+            "min": 40426,
+            "median": 79569.0,
+            "p95": 208108,
+            "p99": 208108,
+            "max": 208108
+          },
+          "10000": {
+            "n": 8,
+            "min": 115837,
+            "median": 153478.0,
+            "p95": 311000,
+            "p99": 311000,
+            "max": 311000
+          },
+          "16667": {
+            "n": 8,
+            "min": 49617,
+            "median": 90281.5,
+            "p95": 165818,
+            "p99": 165818,
+            "max": 165818
+          },
+          "33333": {
+            "n": 8,
+            "min": 65122,
+            "median": 87475.5,
+            "p95": 208366,
+            "p99": 208366,
+            "max": 208366
+          },
+          "41667": {
+            "n": 8,
+            "min": 30828,
+            "median": 96819.5,
+            "p95": 2802242,
+            "p99": 2802242,
+            "max": 2802242
+          },
+          "100000": {
+            "n": 8,
+            "min": 43740,
+            "median": 173028.0,
+            "p95": 9968405,
+            "p99": 9968405,
+            "max": 9968405
+          },
+          "all": {
+            "n": 88,
+            "min": 30828,
+            "median": 107346.0,
+            "p95": 368783,
+            "p99": 9968405,
+            "max": 9968405
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 5283462,
+            "median": 9427471.5,
+            "p95": 9978223,
+            "p99": 9978223,
+            "max": 9978223
+          },
+          "250": {
+            "n": 8,
+            "min": 8898307,
+            "median": 9388689.5,
+            "p95": 9613723,
+            "p99": 9613723,
+            "max": 9613723
+          },
+          "500": {
+            "n": 8,
+            "min": 437504,
+            "median": 8794656.0,
+            "p95": 8987344,
+            "p99": 8987344,
+            "max": 8987344
+          },
+          "1000": {
+            "n": 8,
+            "min": 7493605,
+            "median": 7952479.5,
+            "p95": 8402635,
+            "p99": 8402635,
+            "max": 8402635
+          },
+          "2000": {
+            "n": 8,
+            "min": 5314044,
+            "median": 5954440.5,
+            "p95": 6399926,
+            "p99": 6399926,
+            "max": 6399926
+          },
+          "5000": {
+            "n": 8,
+            "min": -613335,
+            "median": -122741.0,
+            "p95": 322211,
+            "p99": 322211,
+            "max": 322211
+          },
+          "10000": {
+            "n": 8,
+            "min": -376333,
+            "median": -161523.0,
+            "p95": 10150,
+            "p99": 10150,
+            "max": 10150
+          },
+          "16667": {
+            "n": 8,
+            "min": -4043470,
+            "median": -3501942.5,
+            "p95": -3101094,
+            "p99": -3101094,
+            "max": -3101094
+          },
+          "33333": {
+            "n": 8,
+            "min": 2885910,
+            "median": 3192321.0,
+            "p95": 3570032,
+            "p99": 3570032,
+            "max": 3570032
+          },
+          "41667": {
+            "n": 8,
+            "min": 4166508,
+            "median": 6375693.0,
+            "p95": 6801004,
+            "p99": 6801004,
+            "max": 6801004
+          },
+          "100000": {
+            "n": 8,
+            "min": -505695,
+            "median": -18644.0,
+            "p95": 336258,
+            "p99": 336258,
+            "max": 336258
+          },
+          "all": {
+            "n": 88,
+            "min": -4043470,
+            "median": 5411911.5,
+            "p95": 9578335,
+            "p99": 9978223,
+            "max": 9978223
+          }
+        }
+      },
+      "races": {
+        "delivery": 43,
+        "timeout": 73
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 11444,
+        "median": 17510,
+        "p95": 82206,
+        "p99": 82206,
+        "max": 82206
+      },
+      "race_delivery_ns": {
+        "n": 116,
+        "min": 51862,
+        "median": 171280.5,
+        "p95": 29996057,
+        "p99": 30058838,
+        "max": 30162161
+      },
+      "delayed_delivery_ns": {
+        "n": 15,
+        "min": 51862,
+        "median": 117211,
+        "p95": 295277,
+        "p99": 295277,
+        "max": 295277
+      },
+      "trace_statuses": {
+        "0": 35,
+        "8": 76,
+        "10": 1,
+        "11": 1
+      },
+      "syscalls_per_receive": {
+        "2": 107,
+        "1": 9,
+        "3": 6
+      },
+      "trace_ns": {
+        "entry_to_registration": {
+          "n": 107,
+          "min": 4222,
+          "median": 7297,
+          "p95": 14153,
+          "p99": 15177,
+          "max": 23843
+        },
+        "claim_to_ready": {
+          "n": 113,
+          "min": 0,
+          "median": 900,
+          "p95": 1414,
+          "p99": 1469,
+          "max": 3883
+        },
+        "ready_to_running": {
+          "n": 113,
+          "min": 0,
+          "median": 58413,
+          "p95": 204395,
+          "p99": 282329,
+          "max": 330663
+        },
+        "running_to_replay": {
+          "n": 113,
+          "min": 0,
+          "median": 8077,
+          "p95": 88255,
+          "p99": 107899,
+          "max": 108109
+        },
+        "replay_to_user": {
+          "n": 107,
+          "min": 3349,
+          "median": 6169,
+          "p95": 14583,
+          "p99": 85022,
+          "max": 165954
+        },
+        "expiration_detection_lateness": {
+          "n": 73,
+          "min": 4448,
+          "median": 17670,
+          "p95": 33855,
+          "p99": 59903,
+          "max": 59903
+        }
+      },
+      "timeout_then_enqueue_before_replay": [
+        {
+          "message_id": 20006,
+          "claim": 13931079252,
+          "enqueue": 13931108033,
+          "replay": 13931149683,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20020,
+          "claim": 14000863379,
+          "enqueue": 14000897608,
+          "replay": 14001076169,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20022,
+          "claim": 14010831790,
+          "enqueue": 14010850324,
+          "replay": 14010945708,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20023,
+          "claim": 14015940233,
+          "enqueue": 14015974200,
+          "replay": 14016028020,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20024,
+          "claim": 14021189603,
+          "enqueue": 14021194633,
+          "replay": 14021244403,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20037,
+          "claim": 14087963989,
+          "enqueue": 14087997527,
+          "replay": 14088051475,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20039,
+          "claim": 14098227998,
+          "enqueue": 14098432016,
+          "replay": 14098465237,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20043,
+          "claim": 14118217364,
+          "enqueue": 14118344722,
+          "replay": 14118377713,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20057,
+          "claim": 14188036822,
+          "enqueue": 14188054449,
+          "replay": 14188124558,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20059,
+          "claim": 14198221427,
+          "enqueue": 14198542600,
+          "replay": 14198560221,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20072,
+          "claim": 14263478454,
+          "enqueue": 14263504101,
+          "replay": 14263593547,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20073,
+          "claim": 14268392551,
+          "enqueue": 14268452938,
+          "replay": 14268534541,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20074,
+          "claim": 14273440626,
+          "enqueue": 14273529720,
+          "replay": 14273580803,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20075,
+          "claim": 14278683762,
+          "enqueue": 14278712563,
+          "replay": 14278758034,
+          "queue_depth": 1
+        }
+      ],
+      "timeout_submit_before_return": 14,
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 54430,
+            "median": 81508.0,
+            "p95": 2328886,
+            "p99": 2328886,
+            "max": 2328886
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 69523,
+            "median": 119267.5,
+            "p95": 162681,
+            "p99": 215239,
+            "max": 454400
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 29392,
+            "median": 101881.0,
+            "p95": 134137,
+            "p99": 134137,
+            "max": 134137
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 49361,
+            "median": 104315.0,
+            "p95": 210442,
+            "p99": 373002,
+            "max": 453045
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 77398,
+            "median": 145935.5,
+            "p95": 757994,
+            "p99": 757994,
+            "max": 757994
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 79548,
+            "median": 196142.5,
+            "p95": 231633,
+            "p99": 2801253,
+            "max": 9778551
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 3
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 69474,
+            "median": 146238.0,
+            "p95": 6240071,
+            "p99": 6240071,
+            "max": 6240071
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 97026,
+            "median": 196288.0,
+            "p95": 239910,
+            "p99": 514684,
+            "max": 623081
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "diag-02-jump-ovmf2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "ovmf",
+      "firmware_sha256": "8985ccc0468b62b941acc9162a9088f28b9d5679fffb6c4f31e828d6442b0476",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/diagnostic-02/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-jump-ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-jump-ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-jump-ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-02-jump-ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "5bfaf796b37c822018c02016a7b955b294eabd229894c050f3989dbafd2f2175",
+      "probe_sha256": "16cfcf3d90b0ce5428b4575c3d93377e9b1e71fe441e73da7d4a56766c97e0d2",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/diag-02-jump-ovmf2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62523400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "recovery": [
+        "fault=70 before=ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 } after=ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 } baseline=0 final=0 deadline=16650834018"
+      ],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "16997868997"
+        ],
+        [
+          "1",
+          "49",
+          "17027694673"
+        ],
+        [
+          "2",
+          "50",
+          "17057434699"
+        ],
+        [
+          "3",
+          "51",
+          "17087841237"
+        ]
+      ],
+      "remote_group_reaps": [
+        [
+          "52",
+          "53",
+          "54",
+          "0"
+        ]
+      ],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 76222,
+            "median": 125188.5,
+            "p95": 216674,
+            "p99": 216674,
+            "max": 216674
+          },
+          "250": {
+            "n": 8,
+            "min": 53666,
+            "median": 79212.0,
+            "p95": 223821,
+            "p99": 223821,
+            "max": 223821
+          },
+          "500": {
+            "n": 8,
+            "min": 58921,
+            "median": 144521.0,
+            "p95": 9142012,
+            "p99": 9142012,
+            "max": 9142012
+          },
+          "1000": {
+            "n": 8,
+            "min": 79266,
+            "median": 106019.0,
+            "p95": 178775,
+            "p99": 178775,
+            "max": 178775
+          },
+          "2000": {
+            "n": 8,
+            "min": 50098,
+            "median": 96725.5,
+            "p95": 142217,
+            "p99": 142217,
+            "max": 142217
+          },
+          "5000": {
+            "n": 8,
+            "min": 55700,
+            "median": 92996.5,
+            "p95": 157760,
+            "p99": 157760,
+            "max": 157760
+          },
+          "10000": {
+            "n": 8,
+            "min": 54990,
+            "median": 171935.0,
+            "p95": 278610,
+            "p99": 278610,
+            "max": 278610
+          },
+          "16667": {
+            "n": 8,
+            "min": 63085,
+            "median": 101843.5,
+            "p95": 176930,
+            "p99": 176930,
+            "max": 176930
+          },
+          "33333": {
+            "n": 8,
+            "min": 57604,
+            "median": 78166.5,
+            "p95": 109912,
+            "p99": 109912,
+            "max": 109912
+          },
+          "41667": {
+            "n": 8,
+            "min": 37528,
+            "median": 78970.5,
+            "p95": 172757,
+            "p99": 172757,
+            "max": 172757
+          },
+          "100000": {
+            "n": 8,
+            "min": 42097,
+            "median": 143948.5,
+            "p95": 2172918,
+            "p99": 2172918,
+            "max": 2172918
+          },
+          "all": {
+            "n": 88,
+            "min": 37528,
+            "median": 101753.5,
+            "p95": 278610,
+            "p99": 9142012,
+            "max": 9142012
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4091526,
+            "median": 9688567.5,
+            "p95": 9912479,
+            "p99": 9912479,
+            "max": 9912479
+          },
+          "250": {
+            "n": 8,
+            "min": 9138703,
+            "median": 9351801.0,
+            "p95": 9643556,
+            "p99": 9643556,
+            "max": 9643556
+          },
+          "500": {
+            "n": 8,
+            "min": 224103,
+            "median": 9068759.5,
+            "p95": 9662632,
+            "p99": 9662632,
+            "max": 9662632
+          },
+          "1000": {
+            "n": 8,
+            "min": 7381577,
+            "median": 7774604.5,
+            "p95": 8054506,
+            "p99": 8054506,
+            "max": 8054506
+          },
+          "2000": {
+            "n": 8,
+            "min": 5731402,
+            "median": 5981966.5,
+            "p95": 6266277,
+            "p99": 6266277,
+            "max": 6266277
+          },
+          "5000": {
+            "n": 8,
+            "min": -584782,
+            "median": -207211.0,
+            "p95": 384633,
+            "p99": 384633,
+            "max": 384633
+          },
+          "10000": {
+            "n": 8,
+            "min": -669048,
+            "median": -183367.0,
+            "p95": 47395,
+            "p99": 47395,
+            "max": 47395
+          },
+          "16667": {
+            "n": 8,
+            "min": -3663841,
+            "median": -3316416.0,
+            "p95": -3157924,
+            "p99": -3157924,
+            "max": -3157924
+          },
+          "33333": {
+            "n": 8,
+            "min": 2851870,
+            "median": 3089084.5,
+            "p95": 3450288,
+            "p99": 3450288,
+            "max": 3450288
+          },
+          "41667": {
+            "n": 8,
+            "min": 6349898,
+            "median": 6542705.0,
+            "p95": 6866205,
+            "p99": 6866205,
+            "max": 6866205
+          },
+          "100000": {
+            "n": 8,
+            "min": -2105517,
+            "median": -267823.0,
+            "p95": -49468,
+            "p99": -49468,
+            "max": -49468
+          },
+          "all": {
+            "n": 88,
+            "min": -3663841,
+            "median": 5856846.5,
+            "p95": 9673032,
+            "p99": 9912479,
+            "max": 9912479
+          }
+        }
+      },
+      "races": {
+        "delivery": 32,
+        "timeout": 84
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 13896,
+        "median": 16974,
+        "p95": 119473,
+        "p99": 119473,
+        "max": 119473
+      },
+      "race_delivery_ns": {
+        "n": 116,
+        "min": 73096,
+        "median": 1040476.5,
+        "p95": 29931933,
+        "p99": 30001767,
+        "max": 30041720
+      },
+      "delayed_delivery_ns": {
+        "n": 12,
+        "min": 86933,
+        "median": 132517.5,
+        "p95": 228810,
+        "p99": 228810,
+        "max": 228810
+      },
+      "trace_statuses": {
+        "0": 24,
+        "8": 87,
+        "10": 1,
+        "11": 1
+      },
+      "syscalls_per_receive": {
+        "2": 111,
+        "1": 9,
+        "3": 2
+      },
+      "trace_ns": {
+        "entry_to_registration": {
+          "n": 107,
+          "min": 5881,
+          "median": 9229,
+          "p95": 18672,
+          "p99": 30172,
+          "max": 31090
+        },
+        "claim_to_ready": {
+          "n": 113,
+          "min": 0,
+          "median": 1242,
+          "p95": 1660,
+          "p99": 2162,
+          "max": 2658
+        },
+        "ready_to_running": {
+          "n": 113,
+          "min": 0,
+          "median": 82707,
+          "p95": 193145,
+          "p99": 411253,
+          "max": 5310605
+        },
+        "running_to_replay": {
+          "n": 113,
+          "min": 0,
+          "median": 10263,
+          "p95": 15751,
+          "p99": 117582,
+          "max": 126065
+        },
+        "replay_to_user": {
+          "n": 107,
+          "min": 4600,
+          "median": 7625,
+          "p95": 12533,
+          "p99": 14071,
+          "max": 105772
+        },
+        "expiration_detection_lateness": {
+          "n": 84,
+          "min": 11175,
+          "median": 23185.0,
+          "p95": 58797,
+          "p99": 72885,
+          "max": 72885
+        }
+      },
+      "timeout_then_enqueue_before_replay": [
+        {
+          "message_id": 20003,
+          "claim": 13624365608,
+          "enqueue": 13624395076,
+          "replay": 13624464662,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20004,
+          "claim": 13630169069,
+          "enqueue": 13630201364,
+          "replay": 13630260746,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20005,
+          "claim": 13636055231,
+          "enqueue": 13636131638,
+          "replay": 13636193074,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20006,
+          "claim": 13642107377,
+          "enqueue": 13642133256,
+          "replay": 13642249114,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20007,
+          "claim": 13647973520,
+          "enqueue": 13647998697,
+          "replay": 13648072636,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20020,
+          "claim": 13722234199,
+          "enqueue": 13722314433,
+          "replay": 13722382745,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20021,
+          "claim": 13728188694,
+          "enqueue": 13728224146,
+          "replay": 13728340028,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20022,
+          "claim": 13733846366,
+          "enqueue": 13733911751,
+          "replay": 13733941248,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20023,
+          "claim": 13739596608,
+          "enqueue": 13739621544,
+          "replay": 13739692845,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20024,
+          "claim": 13745562947,
+          "enqueue": 13745668186,
+          "replay": 13745693092,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20038,
+          "claim": 13840622068,
+          "enqueue": 13840631707,
+          "replay": 13840699187,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20039,
+          "claim": 13846305276,
+          "enqueue": 13846535808,
+          "replay": 13846661207,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20040,
+          "claim": 13852379327,
+          "enqueue": 13852499528,
+          "replay": 13852541202,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20041,
+          "claim": 13858260292,
+          "enqueue": 13858285720,
+          "replay": 13858350668,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20053,
+          "claim": 13938578673,
+          "enqueue": 13938599930,
+          "replay": 13938659557,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20056,
+          "claim": 13955926596,
+          "enqueue": 13956048066,
+          "replay": 13956081949,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20057,
+          "claim": 13962139440,
+          "enqueue": 13962215243,
+          "replay": 13962285447,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20069,
+          "claim": 14031701436,
+          "enqueue": 14031732382,
+          "replay": 14031813588,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20070,
+          "claim": 14037639399,
+          "enqueue": 14037671144,
+          "replay": 14037793119,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20072,
+          "claim": 14048907446,
+          "enqueue": 14048951650,
+          "replay": 14049064597,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20073,
+          "claim": 14054574394,
+          "enqueue": 14054594866,
+          "replay": 14054656195,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20074,
+          "claim": 14060890671,
+          "enqueue": 14060961218,
+          "replay": 14061046641,
+          "queue_depth": 1
+        }
+      ],
+      "timeout_submit_before_return": 26,
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 59378,
+            "median": 93609.5,
+            "p95": 1591631,
+            "p99": 1591631,
+            "max": 1591631
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 90188,
+            "median": 106685.5,
+            "p95": 214242,
+            "p99": 255554,
+            "max": 416104
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 44484,
+            "median": 66702.0,
+            "p95": 107914,
+            "p99": 107914,
+            "max": 107914
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 65360,
+            "median": 84574.0,
+            "p95": 167822,
+            "p99": 222125,
+            "max": 315314
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 39741,
+            "median": 68822.5,
+            "p95": 189536,
+            "p99": 189536,
+            "max": 189536
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 61734,
+            "median": 82808.5,
+            "p95": 156432,
+            "p99": 195390,
+            "max": 208795
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 40578,
+            "median": 91570.5,
+            "p95": 6222884,
+            "p99": 6222884,
+            "max": 6222884
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 62404,
+            "median": 74144.0,
+            "p95": 142900,
+            "p99": 152583,
+            "max": 453286
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "diag-03-delivery-cut2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "ovmf",
+      "firmware_sha256": "8985ccc0468b62b941acc9162a9088f28b9d5679fffb6c4f31e828d6442b0476",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/diagnostic-03/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-03-delivery-cut2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-03-delivery-cut2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-03-delivery-cut2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-03-delivery-cut2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "52d569e0eae67cdd89de449c50de8517f3628c31b778967ad2bbdfd2ae7477fc",
+      "probe_sha256": "7b20907989a9002430755005d297facf2ac03ba5f74b4b67d1190c73c9898dd3",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/diag-03-delivery-cut2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62572300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [
+        "fault=0 before=ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 } after=ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 } baseline=0 final=0 deadline=16666103756"
+      ],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "16953533616"
+        ],
+        [
+          "1",
+          "49",
+          "16983447327"
+        ],
+        [
+          "2",
+          "50",
+          "17013780158"
+        ],
+        [
+          "3",
+          "51",
+          "17043460780"
+        ]
+      ],
+      "remote_group_reaps": [
+        [
+          "52",
+          "53",
+          "54",
+          "0"
+        ]
+      ],
+      "delivery_reaps": [
+        [
+          "55",
+          "0"
+        ]
+      ],
+      "delivery_cut": [
+        "receiver=55 endpoint=46 generation=914"
+      ],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 51010,
+            "median": 131351.0,
+            "p95": 277338,
+            "p99": 277338,
+            "max": 277338
+          },
+          "250": {
+            "n": 8,
+            "min": 48998,
+            "median": 101226.5,
+            "p95": 177760,
+            "p99": 177760,
+            "max": 177760
+          },
+          "500": {
+            "n": 8,
+            "min": 62138,
+            "median": 100421.5,
+            "p95": 11639287,
+            "p99": 11639287,
+            "max": 11639287
+          },
+          "1000": {
+            "n": 8,
+            "min": 65146,
+            "median": 108651.0,
+            "p95": 181694,
+            "p99": 181694,
+            "max": 181694
+          },
+          "2000": {
+            "n": 8,
+            "min": 47124,
+            "median": 131452.0,
+            "p95": 859358,
+            "p99": 859358,
+            "max": 859358
+          },
+          "5000": {
+            "n": 8,
+            "min": 44077,
+            "median": 106544.5,
+            "p95": 4498980,
+            "p99": 4498980,
+            "max": 4498980
+          },
+          "10000": {
+            "n": 8,
+            "min": 43542,
+            "median": 129920.5,
+            "p95": 301359,
+            "p99": 301359,
+            "max": 301359
+          },
+          "16667": {
+            "n": 8,
+            "min": 84664,
+            "median": 122928.5,
+            "p95": 172517,
+            "p99": 172517,
+            "max": 172517
+          },
+          "33333": {
+            "n": 8,
+            "min": 53166,
+            "median": 81957.5,
+            "p95": 151240,
+            "p99": 151240,
+            "max": 151240
+          },
+          "41667": {
+            "n": 8,
+            "min": 44584,
+            "median": 120429.5,
+            "p95": 251710,
+            "p99": 251710,
+            "max": 251710
+          },
+          "100000": {
+            "n": 8,
+            "min": 58530,
+            "median": 161504.0,
+            "p95": 3244081,
+            "p99": 3244081,
+            "max": 3244081
+          },
+          "all": {
+            "n": 88,
+            "min": 43542,
+            "median": 122928.5,
+            "p95": 304307,
+            "p99": 11639287,
+            "max": 11639287
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4508786,
+            "median": 9639392.0,
+            "p95": 9797396,
+            "p99": 9797396,
+            "max": 9797396
+          },
+          "250": {
+            "n": 8,
+            "min": 9267220,
+            "median": 9459422.5,
+            "p95": 9736684,
+            "p99": 9736684,
+            "max": 9736684
+          },
+          "500": {
+            "n": 8,
+            "min": 7510154,
+            "median": 8737069.5,
+            "p95": 9106411,
+            "p99": 9106411,
+            "max": 9106411
+          },
+          "1000": {
+            "n": 8,
+            "min": 7627260,
+            "median": 7900642.5,
+            "p95": 8453027,
+            "p99": 8453027,
+            "max": 8453027
+          },
+          "2000": {
+            "n": 8,
+            "min": 5301485,
+            "median": 5918400.5,
+            "p95": 12294794,
+            "p99": 12294794,
+            "max": 12294794
+          },
+          "5000": {
+            "n": 8,
+            "min": -4623287,
+            "median": -75083.5,
+            "p95": 2810070,
+            "p99": 2810070,
+            "max": 2810070
+          },
+          "10000": {
+            "n": 8,
+            "min": -373414,
+            "median": -217020.0,
+            "p95": 72254,
+            "p99": 72254,
+            "max": 72254
+          },
+          "16667": {
+            "n": 8,
+            "min": -3628968,
+            "median": -3380941.0,
+            "p95": 4593843,
+            "p99": 4593843,
+            "max": 4593843
+          },
+          "33333": {
+            "n": 8,
+            "min": 2954210,
+            "median": 3300560.0,
+            "p95": 4919450,
+            "p99": 4919450,
+            "max": 4919450
+          },
+          "41667": {
+            "n": 8,
+            "min": 6303956,
+            "median": 6532978.5,
+            "p95": 6811418,
+            "p99": 6811418,
+            "max": 6811418
+          },
+          "100000": {
+            "n": 8,
+            "min": -3063457,
+            "median": -133457.5,
+            "p95": 43881,
+            "p99": 43881,
+            "max": 43881
+          },
+          "all": {
+            "n": 88,
+            "min": -4623287,
+            "median": 5812861.0,
+            "p95": 9665983,
+            "p99": 12294794,
+            "max": 12294794
+          }
+        }
+      },
+      "races": {
+        "delivery": 35,
+        "timeout": 81
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 14445,
+        "median": 23415,
+        "p95": 33359,
+        "p99": 33359,
+        "max": 33359
+      },
+      "race_delivery_ns": {
+        "n": 116,
+        "min": 93850,
+        "median": 1109362.0,
+        "p95": 29829355,
+        "p99": 29988906,
+        "max": 29995428
+      },
+      "delayed_delivery_ns": {
+        "n": 14,
+        "min": 93850,
+        "median": 143126.5,
+        "p95": 529249,
+        "p99": 529249,
+        "max": 529249
+      },
+      "trace_statuses": {
+        "0": 27,
+        "8": 84,
+        "10": 1,
+        "11": 1
+      },
+      "syscalls_per_receive": {
+        "2": 111,
+        "1": 9,
+        "3": 2
+      },
+      "trace_ns": {
+        "entry_to_registration": {
+          "n": 107,
+          "min": 6303,
+          "median": 10970,
+          "p95": 19944,
+          "p99": 21477,
+          "max": 22327
+        },
+        "claim_to_ready": {
+          "n": 113,
+          "min": 1052,
+          "median": 1393,
+          "p95": 2297,
+          "p99": 2625,
+          "max": 3101
+        },
+        "ready_to_running": {
+          "n": 113,
+          "min": 25325,
+          "median": 87653,
+          "p95": 1226902,
+          "p99": 7327578,
+          "max": 12247651
+        },
+        "running_to_replay": {
+          "n": 113,
+          "min": 8330,
+          "median": 12302,
+          "p95": 126392,
+          "p99": 145816,
+          "max": 187657
+        },
+        "replay_to_user": {
+          "n": 107,
+          "min": 5188,
+          "median": 9781,
+          "p95": 25980,
+          "p99": 144478,
+          "max": 146039
+        },
+        "expiration_detection_lateness": {
+          "n": 81,
+          "min": 10351,
+          "median": 27865,
+          "p95": 66271,
+          "p99": 89435,
+          "max": 89435
+        }
+      },
+      "timeout_then_enqueue_before_replay": [
+        {
+          "message_id": 7,
+          "claim": 12740921936,
+          "enqueue": 12741166065,
+          "replay": 12741464379,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20004,
+          "claim": 13533318614,
+          "enqueue": 13533329233,
+          "replay": 13533540882,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20005,
+          "claim": 13539724759,
+          "enqueue": 13539765807,
+          "replay": 13539845333,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20006,
+          "claim": 13546392882,
+          "enqueue": 13546433852,
+          "replay": 13546513576,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20007,
+          "claim": 13552552010,
+          "enqueue": 13552718274,
+          "replay": 13552761084,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20019,
+          "claim": 13626191370,
+          "enqueue": 13626210157,
+          "replay": 13626285796,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20023,
+          "claim": 13650714630,
+          "enqueue": 13650757631,
+          "replay": 13650838995,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20033,
+          "claim": 13711527080,
+          "enqueue": 13712038009,
+          "replay": 13712065159,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20038,
+          "claim": 13741824620,
+          "enqueue": 13741951494,
+          "replay": 13741998123,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20039,
+          "claim": 13748093817,
+          "enqueue": 13748247351,
+          "replay": 13748325743,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20040,
+          "claim": 13754477521,
+          "enqueue": 13754558911,
+          "replay": 13754598745,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20041,
+          "claim": 13761437937,
+          "enqueue": 13761828023,
+          "replay": 13761924890,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20042,
+          "claim": 13768600317,
+          "enqueue": 13768731260,
+          "replay": 13769218370,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20043,
+          "claim": 13775584803,
+          "enqueue": 13787684827,
+          "replay": 13787846913,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20044,
+          "claim": 13794057533,
+          "enqueue": 13794274283,
+          "replay": 13801400436,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20051,
+          "claim": 13849178237,
+          "enqueue": 13849187440,
+          "replay": 13849263403,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20052,
+          "claim": 13855362786,
+          "enqueue": 13855373030,
+          "replay": 13855498301,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20053,
+          "claim": 13861597149,
+          "enqueue": 13861735050,
+          "replay": 13862104507,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20054,
+          "claim": 13868419540,
+          "enqueue": 13868525997,
+          "replay": 13868605377,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20055,
+          "claim": 13874983720,
+          "enqueue": 13875106224,
+          "replay": 13875161017,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20056,
+          "claim": 13881478684,
+          "enqueue": 13881669460,
+          "replay": 13881711129,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20057,
+          "claim": 13888422463,
+          "enqueue": 13888566996,
+          "replay": 13888641382,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20072,
+          "claim": 13978888661,
+          "enqueue": 13979000259,
+          "replay": 13979070895,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20073,
+          "claim": 13985001887,
+          "enqueue": 13985079364,
+          "replay": 13985119777,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20074,
+          "claim": 13991248906,
+          "enqueue": 13991623469,
+          "replay": 13991706009,
+          "queue_depth": 1
+        },
+        {
+          "message_id": 20075,
+          "claim": 13997449100,
+          "enqueue": 13997537555,
+          "replay": 13997580336,
+          "queue_depth": 1
+        }
+      ],
+      "timeout_submit_before_return": 27,
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 57709,
+            "median": 109976.5,
+            "p95": 542423,
+            "p99": 542423,
+            "max": 542423
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 142031,
+            "median": 267497.0,
+            "p95": 486736,
+            "p99": 914658,
+            "max": 2592165
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 53295,
+            "median": 82069.5,
+            "p95": 464083,
+            "p99": 464083,
+            "max": 464083
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 53061,
+            "median": 162183.5,
+            "p95": 180016,
+            "p99": 329471,
+            "max": 642886
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 58388,
+            "median": 81425.5,
+            "p95": 207366,
+            "p99": 207366,
+            "max": 207366
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 35188,
+            "median": 125378.5,
+            "p95": 169888,
+            "p99": 299192,
+            "max": 362854
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 55453,
+            "median": 84691.0,
+            "p95": 152474,
+            "p99": 152474,
+            "max": 152474
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 37744,
+            "median": 120832.5,
+            "p95": 194998,
+            "p99": 321481,
+            "max": 9127530
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "diag-freeze-ovmf2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "ovmf",
+      "firmware_sha256": "8985ccc0468b62b941acc9162a9088f28b9d5679fffb6c4f31e828d6442b0476",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/diagnostic/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-freeze-ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-freeze-ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-freeze-ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-freeze-ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "be2691570324816c16f572acf9abc10bb7e2a587e8cf876e00710762eb25e9b5",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/diag-freeze-ovmf2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62602500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "recovery": [
+        "fault=69 before=ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 } after=ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 } baseline=0 final=0 deadline=20577366799"
+      ],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "20938817771"
+        ],
+        [
+          "1",
+          "49",
+          "20988947152"
+        ],
+        [
+          "2",
+          "50",
+          "21028943719"
+        ],
+        [
+          "3",
+          "51",
+          "21069114447"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 61744,
+            "median": 150227.5,
+            "p95": 436802,
+            "p99": 436802,
+            "max": 436802
+          },
+          "250": {
+            "n": 8,
+            "min": 75882,
+            "median": 155071.5,
+            "p95": 209345,
+            "p99": 209345,
+            "max": 209345
+          },
+          "500": {
+            "n": 8,
+            "min": 89509,
+            "median": 99873.0,
+            "p95": 145199,
+            "p99": 145199,
+            "max": 145199
+          },
+          "1000": {
+            "n": 8,
+            "min": 31284,
+            "median": 90593.0,
+            "p95": 262800,
+            "p99": 262800,
+            "max": 262800
+          },
+          "2000": {
+            "n": 8,
+            "min": 71791,
+            "median": 91503.5,
+            "p95": 180399,
+            "p99": 180399,
+            "max": 180399
+          },
+          "5000": {
+            "n": 8,
+            "min": 54279,
+            "median": 113256.5,
+            "p95": 189339,
+            "p99": 189339,
+            "max": 189339
+          },
+          "10000": {
+            "n": 8,
+            "min": 104204,
+            "median": 152288.0,
+            "p95": 3731966,
+            "p99": 3731966,
+            "max": 3731966
+          },
+          "16667": {
+            "n": 8,
+            "min": 67961,
+            "median": 83425.5,
+            "p95": 195543,
+            "p99": 195543,
+            "max": 195543
+          },
+          "33333": {
+            "n": 8,
+            "min": 57115,
+            "median": 86664.5,
+            "p95": 118187,
+            "p99": 118187,
+            "max": 118187
+          },
+          "41667": {
+            "n": 8,
+            "min": 45333,
+            "median": 100091.5,
+            "p95": 217889,
+            "p99": 217889,
+            "max": 217889
+          },
+          "100000": {
+            "n": 8,
+            "min": 83972,
+            "median": 191211.5,
+            "p95": 324967,
+            "p99": 324967,
+            "max": 324967
+          },
+          "all": {
+            "n": 88,
+            "min": 31284,
+            "median": 111327.5,
+            "p95": 264948,
+            "p99": 3731966,
+            "max": 3731966
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4971367,
+            "median": 9443967.0,
+            "p95": 10105392,
+            "p99": 10105392,
+            "max": 10105392
+          },
+          "250": {
+            "n": 8,
+            "min": 8855332,
+            "median": 9346634.0,
+            "p95": 9640250,
+            "p99": 9640250,
+            "max": 9640250
+          },
+          "500": {
+            "n": 8,
+            "min": 8719012,
+            "median": 8813005.5,
+            "p95": 9102085,
+            "p99": 9102085,
+            "max": 9102085
+          },
+          "1000": {
+            "n": 8,
+            "min": 7756679,
+            "median": 7960270.0,
+            "p95": 8281752,
+            "p99": 8281752,
+            "max": 8281752
+          },
+          "2000": {
+            "n": 8,
+            "min": 5303756,
+            "median": 5884855.0,
+            "p95": 6189675,
+            "p99": 6189675,
+            "max": 6189675
+          },
+          "5000": {
+            "n": 8,
+            "min": -489397,
+            "median": -120878.0,
+            "p95": 128572,
+            "p99": 128572,
+            "max": 128572
+          },
+          "10000": {
+            "n": 8,
+            "min": -3869610,
+            "median": -204689.0,
+            "p95": -76635,
+            "p99": -76635,
+            "max": -76635
+          },
+          "16667": {
+            "n": 8,
+            "min": -3692825,
+            "median": -3420497.5,
+            "p95": 5734941,
+            "p99": 5734941,
+            "max": 5734941
+          },
+          "33333": {
+            "n": 8,
+            "min": 2928116,
+            "median": 3398208.0,
+            "p95": 4364296,
+            "p99": 4364296,
+            "max": 4364296
+          },
+          "41667": {
+            "n": 8,
+            "min": 6112394,
+            "median": 6411209.5,
+            "p95": 6568132,
+            "p99": 6568132,
+            "max": 6568132
+          },
+          "100000": {
+            "n": 8,
+            "min": -256004,
+            "median": -158094.5,
+            "p95": 876794,
+            "p99": 876794,
+            "max": 876794
+          },
+          "all": {
+            "n": 88,
+            "min": -3869610,
+            "median": 5843711.5,
+            "p95": 9537833,
+            "p99": 10105392,
+            "max": 10105392
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 22574,
+        "median": 26380,
+        "p95": 305228,
+        "p99": 305228,
+        "max": 305228
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 97463,
+        "median": 287314.0,
+        "p95": 30096337,
+        "p99": 30228493,
+        "max": 30228493
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 98323,
+        "median": 185200,
+        "p95": 282197,
+        "p99": 282197,
+        "max": 282197
+      },
+      "trace_statuses": {
+        "0": 10,
+        "8": 21,
+        "10": 1,
+        "11": 1
+      },
+      "syscalls_per_receive": {
+        "2": 32,
+        "1": 9,
+        "3": 1
+      },
+      "trace_ns": {
+        "entry_to_registration": {
+          "n": 27,
+          "min": 7838,
+          "median": 13958,
+          "p95": 28377,
+          "p99": 577196,
+          "max": 577196
+        },
+        "claim_to_ready": {
+          "n": 33,
+          "min": 0,
+          "median": 1683,
+          "p95": 3110,
+          "p99": 3185,
+          "max": 3185
+        },
+        "ready_to_running": {
+          "n": 33,
+          "min": 0,
+          "median": 73943,
+          "p95": 218672,
+          "p99": 238017,
+          "max": 238017
+        },
+        "running_to_replay": {
+          "n": 33,
+          "min": 0,
+          "median": 13948,
+          "p95": 152454,
+          "p99": 153218,
+          "max": 153218
+        },
+        "replay_to_user": {
+          "n": 27,
+          "min": 6483,
+          "median": 10371,
+          "p95": 15401,
+          "p99": 19124,
+          "max": 19124
+        },
+        "expiration_detection_lateness": {
+          "n": 18,
+          "min": 15933,
+          "median": 37803.0,
+          "p95": 60555,
+          "p99": 60555,
+          "max": 60555
+        }
+      },
+      "timeout_then_enqueue_before_replay": [],
+      "timeout_submit_before_return": 4,
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 8084,
+            "median": 189368.5,
+            "p95": 586932,
+            "p99": 586932,
+            "max": 586932
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 74247,
+            "median": 138502.0,
+            "p95": 283470,
+            "p99": 498855,
+            "max": 792934
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 57824,
+            "median": 105403.0,
+            "p95": 188646,
+            "p99": 188646,
+            "max": 188646
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 50684,
+            "median": 97191.5,
+            "p95": 190665,
+            "p99": 261649,
+            "max": 305138
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 66559,
+            "median": 129736.0,
+            "p95": 262272,
+            "p99": 262272,
+            "max": 262272
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 53108,
+            "median": 91790.0,
+            "p95": 194883,
+            "p99": 274748,
+            "max": 275988
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 59814,
+            "median": 118876.0,
+            "p95": 198290,
+            "p99": 198290,
+            "max": 198290
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 58137,
+            "median": 91225.0,
+            "p95": 180782,
+            "p99": 195646,
+            "max": 344338
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "diag-jump-ovmf2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "ovmf",
+      "firmware_sha256": "8985ccc0468b62b941acc9162a9088f28b9d5679fffb6c4f31e828d6442b0476",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/diagnostic/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-jump-ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-jump-ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-jump-ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/diag-jump-ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "be2691570324816c16f572acf9abc10bb7e2a587e8cf876e00710762eb25e9b5",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/diag-jump-ovmf2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62549200 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "recovery": [
+        "fault=70 before=ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 } after=ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 } baseline=0 final=0 deadline=16986402310"
+      ],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "17339753866"
+        ],
+        [
+          "1",
+          "49",
+          "17379941172"
+        ],
+        [
+          "2",
+          "50",
+          "17420055000"
+        ],
+        [
+          "3",
+          "51",
+          "17479770483"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 66095,
+            "median": 172821.0,
+            "p95": 431718,
+            "p99": 431718,
+            "max": 431718
+          },
+          "250": {
+            "n": 8,
+            "min": 94048,
+            "median": 147359.0,
+            "p95": 269427,
+            "p99": 269427,
+            "max": 269427
+          },
+          "500": {
+            "n": 8,
+            "min": 51898,
+            "median": 103156.0,
+            "p95": 9265676,
+            "p99": 9265676,
+            "max": 9265676
+          },
+          "1000": {
+            "n": 8,
+            "min": 65355,
+            "median": 139756.5,
+            "p95": 222682,
+            "p99": 222682,
+            "max": 222682
+          },
+          "2000": {
+            "n": 8,
+            "min": 64442,
+            "median": 109972.0,
+            "p95": 250478,
+            "p99": 250478,
+            "max": 250478
+          },
+          "5000": {
+            "n": 8,
+            "min": 67110,
+            "median": 96985.0,
+            "p95": 136824,
+            "p99": 136824,
+            "max": 136824
+          },
+          "10000": {
+            "n": 8,
+            "min": 57762,
+            "median": 195616.5,
+            "p95": 430456,
+            "p99": 430456,
+            "max": 430456
+          },
+          "16667": {
+            "n": 8,
+            "min": 61842,
+            "median": 136288.0,
+            "p95": 223869,
+            "p99": 223869,
+            "max": 223869
+          },
+          "33333": {
+            "n": 8,
+            "min": 61362,
+            "median": 88498.0,
+            "p95": 203457,
+            "p99": 203457,
+            "max": 203457
+          },
+          "41667": {
+            "n": 8,
+            "min": 95613,
+            "median": 115219.5,
+            "p95": 194457,
+            "p99": 194457,
+            "max": 194457
+          },
+          "100000": {
+            "n": 8,
+            "min": 59625,
+            "median": 149108.0,
+            "p95": 282312,
+            "p99": 282312,
+            "max": 282312
+          },
+          "all": {
+            "n": 88,
+            "min": 51898,
+            "median": 127723.5,
+            "p95": 347324,
+            "p99": 9265676,
+            "max": 9265676
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4463587,
+            "median": 9525139.0,
+            "p95": 10015244,
+            "p99": 10015244,
+            "max": 10015244
+          },
+          "250": {
+            "n": 8,
+            "min": 9019153,
+            "median": 9361012.0,
+            "p95": 9672459,
+            "p99": 9672459,
+            "max": 9672459
+          },
+          "500": {
+            "n": 8,
+            "min": 8535323,
+            "median": 8912785.0,
+            "p95": 9730304,
+            "p99": 9730304,
+            "max": 9730304
+          },
+          "1000": {
+            "n": 8,
+            "min": 7508608,
+            "median": 7867497.5,
+            "p95": 8338959,
+            "p99": 8338959,
+            "max": 8338959
+          },
+          "2000": {
+            "n": 8,
+            "min": 5268755,
+            "median": 5824237.0,
+            "p95": 15602439,
+            "p99": 15602439,
+            "max": 15602439
+          },
+          "5000": {
+            "n": 8,
+            "min": -534456,
+            "median": -116745.0,
+            "p95": 353433,
+            "p99": 353433,
+            "max": 353433
+          },
+          "10000": {
+            "n": 8,
+            "min": -520935,
+            "median": -176487.0,
+            "p95": 163528,
+            "p99": 163528,
+            "max": 163528
+          },
+          "16667": {
+            "n": 8,
+            "min": -3829032,
+            "median": -3478708.0,
+            "p95": 6582219,
+            "p99": 6582219,
+            "max": 6582219
+          },
+          "33333": {
+            "n": 8,
+            "min": 2665604,
+            "median": 3160377.5,
+            "p95": 3630651,
+            "p99": 3630651,
+            "max": 3630651
+          },
+          "41667": {
+            "n": 8,
+            "min": 5736634,
+            "median": 6526587.5,
+            "p95": 6711499,
+            "p99": 6711499,
+            "max": 6711499
+          },
+          "100000": {
+            "n": 8,
+            "min": -561198,
+            "median": -105289.5,
+            "p95": 291085,
+            "p99": 291085,
+            "max": 291085
+          },
+          "all": {
+            "n": 88,
+            "min": -3829032,
+            "median": 5780754.5,
+            "p95": 9672459,
+            "p99": 15602439,
+            "max": 15602439
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 13212,
+        "median": 15790,
+        "p95": 22595,
+        "p99": 22595,
+        "max": 22595
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 65186,
+        "median": 210557.0,
+        "p95": 30051787,
+        "p99": 44999532,
+        "max": 44999532
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 65370,
+        "median": 102991,
+        "p95": 224137,
+        "p99": 224137,
+        "max": 224137
+      },
+      "trace_statuses": {
+        "0": 10,
+        "8": 21,
+        "10": 1,
+        "11": 1
+      },
+      "syscalls_per_receive": {
+        "2": 31,
+        "1": 9,
+        "3": 2
+      },
+      "trace_ns": {
+        "entry_to_registration": {
+          "n": 27,
+          "min": 5071,
+          "median": 9173,
+          "p95": 18181,
+          "p99": 20455,
+          "max": 20455
+        },
+        "claim_to_ready": {
+          "n": 33,
+          "min": 0,
+          "median": 1149,
+          "p95": 1642,
+          "p99": 2058,
+          "max": 2058
+        },
+        "ready_to_running": {
+          "n": 33,
+          "min": 0,
+          "median": 55692,
+          "p95": 279010,
+          "p99": 9693131,
+          "max": 9693131
+        },
+        "running_to_replay": {
+          "n": 33,
+          "min": 0,
+          "median": 10488,
+          "p95": 18013,
+          "p99": 119121,
+          "max": 119121
+        },
+        "replay_to_user": {
+          "n": 27,
+          "min": 4077,
+          "median": 7669,
+          "p95": 16157,
+          "p99": 120721,
+          "max": 120721
+        },
+        "expiration_detection_lateness": {
+          "n": 18,
+          "min": 12264,
+          "median": 28810.0,
+          "p95": 1914145,
+          "p99": 1914145,
+          "max": 1914145
+        }
+      },
+      "timeout_then_enqueue_before_replay": [],
+      "timeout_submit_before_return": 2,
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 74684,
+            "median": 103950.0,
+            "p95": 338928,
+            "p99": 338928,
+            "max": 338928
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 69658,
+            "median": 137648.0,
+            "p95": 280569,
+            "p99": 373311,
+            "max": 516461
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 80011,
+            "median": 128890.0,
+            "p95": 243447,
+            "p99": 243447,
+            "max": 243447
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 81778,
+            "median": 89205.5,
+            "p95": 93178,
+            "p99": 247268,
+            "max": 423509
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 107562,
+            "median": 166716.5,
+            "p95": 226016,
+            "p99": 226016,
+            "max": 226016
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 76705,
+            "median": 139659.5,
+            "p95": 273015,
+            "p99": 359682,
+            "max": 637194
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 2
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 83674,
+            "median": 187973.0,
+            "p95": 343967,
+            "p99": 343967,
+            "max": 343967
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 77398,
+            "median": 155682.5,
+            "p95": 330706,
+            "p99": 474248,
+            "max": 837501
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        }
+      }
+    },
+    "final-auto-pc2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release-final/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/final-auto-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/final-auto-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/final-auto-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/final-auto-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "c58a5224887e6af3420000569dbcae49b656931ba3762d6388709dd68e245411",
+      "probe_sha256": "176037f50591969cc917401be0c17b2d824d11fd0e1d9ecb035618fcca9a0a9d",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/final-auto-pc2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62551500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "15270936241"
+        ],
+        [
+          "1",
+          "49",
+          "15361123062"
+        ],
+        [
+          "2",
+          "50",
+          "15421041145"
+        ],
+        [
+          "3",
+          "51",
+          "15481063983"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 50469,
+            "median": 120436.0,
+            "p95": 246902,
+            "p99": 246902,
+            "max": 246902
+          },
+          "250": {
+            "n": 8,
+            "min": 40436,
+            "median": 98993.0,
+            "p95": 172183,
+            "p99": 172183,
+            "max": 172183
+          },
+          "500": {
+            "n": 8,
+            "min": 71962,
+            "median": 111882.0,
+            "p95": 180278,
+            "p99": 180278,
+            "max": 180278
+          },
+          "1000": {
+            "n": 8,
+            "min": 48649,
+            "median": 123431.5,
+            "p95": 318637,
+            "p99": 318637,
+            "max": 318637
+          },
+          "2000": {
+            "n": 8,
+            "min": 40026,
+            "median": 94323.0,
+            "p95": 169640,
+            "p99": 169640,
+            "max": 169640
+          },
+          "5000": {
+            "n": 8,
+            "min": 55202,
+            "median": 99323.0,
+            "p95": 144793,
+            "p99": 144793,
+            "max": 144793
+          },
+          "10000": {
+            "n": 8,
+            "min": 47505,
+            "median": 184667.5,
+            "p95": 455080,
+            "p99": 455080,
+            "max": 455080
+          },
+          "16667": {
+            "n": 8,
+            "min": 50027,
+            "median": 70976.5,
+            "p95": 117572,
+            "p99": 117572,
+            "max": 117572
+          },
+          "33333": {
+            "n": 8,
+            "min": 53758,
+            "median": 76944.0,
+            "p95": 122392,
+            "p99": 122392,
+            "max": 122392
+          },
+          "41667": {
+            "n": 8,
+            "min": 44236,
+            "median": 57834.0,
+            "p95": 131185,
+            "p99": 131185,
+            "max": 131185
+          },
+          "100000": {
+            "n": 8,
+            "min": 72583,
+            "median": 162973.5,
+            "p95": 409869,
+            "p99": 409869,
+            "max": 409869
+          },
+          "all": {
+            "n": 88,
+            "min": 40026,
+            "median": 100181.0,
+            "p95": 265434,
+            "p99": 455080,
+            "max": 455080
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 5122051,
+            "median": 9553551.5,
+            "p95": 9887418,
+            "p99": 9887418,
+            "max": 9887418
+          },
+          "250": {
+            "n": 8,
+            "min": 9257494,
+            "median": 9533793.0,
+            "p95": 10020078,
+            "p99": 10020078,
+            "max": 10020078
+          },
+          "500": {
+            "n": 8,
+            "min": 8155259,
+            "median": 8719001.0,
+            "p95": 9138599,
+            "p99": 9138599,
+            "max": 9138599
+          },
+          "1000": {
+            "n": 8,
+            "min": 7393446,
+            "median": 7864592.0,
+            "p95": 8056785,
+            "p99": 8056785,
+            "max": 8056785
+          },
+          "2000": {
+            "n": 8,
+            "min": 5675891,
+            "median": 5944289.0,
+            "p95": 8324984,
+            "p99": 8324984,
+            "max": 8324984
+          },
+          "5000": {
+            "n": 8,
+            "min": -2790102,
+            "median": -45924.5,
+            "p95": 262059,
+            "p99": 262059,
+            "max": 262059
+          },
+          "10000": {
+            "n": 8,
+            "min": -441693,
+            "median": -206070.5,
+            "p95": 174663,
+            "p99": 174663,
+            "max": 174663
+          },
+          "16667": {
+            "n": 8,
+            "min": -3918604,
+            "median": -3481135.0,
+            "p95": -3058655,
+            "p99": -3058655,
+            "max": -3058655
+          },
+          "33333": {
+            "n": 8,
+            "min": 2795032,
+            "median": 3249140.0,
+            "p95": 3568366,
+            "p99": 3568366,
+            "max": 3568366
+          },
+          "41667": {
+            "n": 8,
+            "min": 6268907,
+            "median": 6518127.5,
+            "p95": 6862425,
+            "p99": 6862425,
+            "max": 6862425
+          },
+          "100000": {
+            "n": 8,
+            "min": -458316,
+            "median": -220219.0,
+            "p95": 75673,
+            "p99": 75673,
+            "max": 75673
+          },
+          "all": {
+            "n": 88,
+            "min": -3918604,
+            "median": 5839520.5,
+            "p95": 9689595,
+            "p99": 10020078,
+            "max": 10020078
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 12018,
+        "median": 19514,
+        "p95": 33770,
+        "p99": 33770,
+        "max": 33770
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 64831,
+        "median": 190333.0,
+        "p95": 29921759,
+        "p99": 29980504,
+        "max": 29980504
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 70027,
+        "median": 189491,
+        "p95": 282092,
+        "p99": 282092,
+        "max": 282092
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 96070,
+            "median": 151996.0,
+            "p95": 363395,
+            "p99": 363395,
+            "max": 363395
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 60070,
+            "median": 120200.0,
+            "p95": 239383,
+            "p99": 345918,
+            "max": 455245
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 78627,
+            "median": 105652.5,
+            "p95": 221026,
+            "p99": 221026,
+            "max": 221026
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 50092,
+            "median": 109891.5,
+            "p95": 213094,
+            "p99": 257990,
+            "max": 303716
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 70060,
+            "median": 151841.0,
+            "p95": 228247,
+            "p99": 228247,
+            "max": 228247
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 45480,
+            "median": 116729.5,
+            "p95": 241465,
+            "p99": 476321,
+            "max": 675176
+          },
+          "receive_operations": 139,
+          "messages": 129,
+          "timeout_operations": 10,
+          "frames_during_burst": 2
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 48546,
+            "median": 73591.0,
+            "p95": 320721,
+            "p99": 320721,
+            "max": 320721
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 58138,
+            "median": 85495.0,
+            "p95": 176224,
+            "p99": 351141,
+            "max": 597398
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "load-auto-pc2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-auto-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-auto-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-auto-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-auto-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "6a0c572882da12fd82ca87ff01c3e4d53391ab8a3bedeb0b3e5d5bfcf3b7dac8",
+      "probe_sha256": "176037f50591969cc917401be0c17b2d824d11fd0e1d9ecb035618fcca9a0a9d",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/load-auto-pc2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62549300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [],
+      "forced_reaps": [],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 61561472,
+            "median": 179674476.5,
+            "p95": 189845163,
+            "p99": 189845163,
+            "max": 189845163
+          },
+          "250": {
+            "n": 8,
+            "min": 100164506,
+            "median": 175763675.0,
+            "p95": 218682193,
+            "p99": 218682193,
+            "max": 218682193
+          },
+          "500": {
+            "n": 8,
+            "min": 132106563,
+            "median": 169475034.5,
+            "p95": 189398053,
+            "p99": 189398053,
+            "max": 189398053
+          },
+          "1000": {
+            "n": 8,
+            "min": 158902249,
+            "median": 171726169.5,
+            "p95": 178964395,
+            "p99": 178964395,
+            "max": 178964395
+          },
+          "2000": {
+            "n": 8,
+            "min": 147717882,
+            "median": 177473725.0,
+            "p95": 185837555,
+            "p99": 185837555,
+            "max": 185837555
+          },
+          "5000": {
+            "n": 8,
+            "min": 154734536,
+            "median": 174849844.0,
+            "p95": 195128715,
+            "p99": 195128715,
+            "max": 195128715
+          },
+          "10000": {
+            "n": 8,
+            "min": 119797452,
+            "median": 164965958.5,
+            "p95": 206088485,
+            "p99": 206088485,
+            "max": 206088485
+          },
+          "16667": {
+            "n": 8,
+            "min": 141250646,
+            "median": 163740046.0,
+            "p95": 193341310,
+            "p99": 193341310,
+            "max": 193341310
+          },
+          "33333": {
+            "n": 8,
+            "min": 126580237,
+            "median": 148736467.5,
+            "p95": 166446389,
+            "p99": 166446389,
+            "max": 166446389
+          },
+          "41667": {
+            "n": 8,
+            "min": 108325336,
+            "median": 147274462.5,
+            "p95": 197831926,
+            "p99": 197831926,
+            "max": 197831926
+          },
+          "100000": {
+            "n": 8,
+            "min": 146074953,
+            "median": 165625363.5,
+            "p95": 180070626,
+            "p99": 180070626,
+            "max": 180070626
+          },
+          "all": {
+            "n": 88,
+            "min": 61561472,
+            "median": 169265497.0,
+            "p95": 193341310,
+            "p99": 218682193,
+            "max": 218682193
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 99638839,
+            "median": 150089604.0,
+            "p95": 189852072,
+            "p99": 189852072,
+            "max": 189852072
+          },
+          "250": {
+            "n": 8,
+            "min": 109945333,
+            "median": 135163809.5,
+            "p95": 209725885,
+            "p99": 209725885,
+            "max": 209725885
+          },
+          "500": {
+            "n": 8,
+            "min": 127534292,
+            "median": 178941538.0,
+            "p95": 190068698,
+            "p99": 190068698,
+            "max": 190068698
+          },
+          "1000": {
+            "n": 8,
+            "min": 119360391,
+            "median": 183715761.5,
+            "p95": 199325932,
+            "p99": 199325932,
+            "max": 199325932
+          },
+          "2000": {
+            "n": 8,
+            "min": 148010716,
+            "median": 173549741.0,
+            "p95": 188770327,
+            "p99": 188770327,
+            "max": 188770327
+          },
+          "5000": {
+            "n": 8,
+            "min": 124001512,
+            "median": 168481346.5,
+            "p95": 184989332,
+            "p99": 184989332,
+            "max": 184989332
+          },
+          "10000": {
+            "n": 8,
+            "min": 84985737,
+            "median": 156280323.5,
+            "p95": 170400781,
+            "p99": 170400781,
+            "max": 170400781
+          },
+          "16667": {
+            "n": 8,
+            "min": 90585220,
+            "median": 162681861.0,
+            "p95": 182680882,
+            "p99": 182680882,
+            "max": 182680882
+          },
+          "33333": {
+            "n": 8,
+            "min": 126657225,
+            "median": 146538587.0,
+            "p95": 176665011,
+            "p99": 176665011,
+            "max": 176665011
+          },
+          "41667": {
+            "n": 8,
+            "min": 118485386,
+            "median": 143506223.5,
+            "p95": 178327397,
+            "p99": 178327397,
+            "max": 178327397
+          },
+          "100000": {
+            "n": 8,
+            "min": 100300353,
+            "median": 150030027.5,
+            "p95": 199860582,
+            "p99": 199860582,
+            "max": 199860582
+          },
+          "all": {
+            "n": 88,
+            "min": 84985737,
+            "median": 159525932.0,
+            "p95": 198855003,
+            "p99": 209725885,
+            "max": 209725885
+          }
+        }
+      },
+      "races": {},
+      "queued_receive_ns": {
+        "n": 0
+      },
+      "race_delivery_ns": {
+        "n": 0
+      },
+      "delayed_delivery_ns": {
+        "n": 0
+      },
+      "frames": {},
+      "contention_delivery_ns": {
+        "n": 160,
+        "min": 79861074,
+        "median": 169770077.0,
+        "p95": 189894998,
+        "p99": 190060486,
+        "max": 190065254
+      },
+      "cpu_work": [
+        "[3302847, 3273626, 3352185, 3324417]"
+      ]
+    },
+    "load-periodic-pc2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/periodic.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-periodic-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-periodic-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-periodic-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/load-periodic-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "177e5ba0f9652612b146c510f8978f5fc030fccbb9061bb433f6387a49813a4b",
+      "probe_sha256": "176037f50591969cc917401be0c17b2d824d11fd0e1d9ecb035618fcca9a0a9d",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/load-periodic-pc2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62574100 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "recovery": [],
+      "forced_reaps": [],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 69408916,
+            "median": 159751573.5,
+            "p95": 189886396,
+            "p99": 189886396,
+            "max": 189886396
+          },
+          "250": {
+            "n": 8,
+            "min": 97477543,
+            "median": 170119488.0,
+            "p95": 180163914,
+            "p99": 180163914,
+            "max": 180163914
+          },
+          "500": {
+            "n": 8,
+            "min": 119653152,
+            "median": 169271327.0,
+            "p95": 189851582,
+            "p99": 189851582,
+            "max": 189851582
+          },
+          "1000": {
+            "n": 8,
+            "min": 107619571,
+            "median": 155994371.0,
+            "p95": 181732190,
+            "p99": 181732190,
+            "max": 181732190
+          },
+          "2000": {
+            "n": 8,
+            "min": 128157393,
+            "median": 178129876.5,
+            "p95": 187956172,
+            "p99": 187956172,
+            "max": 187956172
+          },
+          "5000": {
+            "n": 8,
+            "min": 165082934,
+            "median": 170245971.0,
+            "p95": 185279991,
+            "p99": 185279991,
+            "max": 185279991
+          },
+          "10000": {
+            "n": 8,
+            "min": 112595162,
+            "median": 170313091.5,
+            "p95": 180351502,
+            "p99": 180351502,
+            "max": 180351502
+          },
+          "16667": {
+            "n": 8,
+            "min": 96677356,
+            "median": 162373471.0,
+            "p95": 179288015,
+            "p99": 179288015,
+            "max": 179288015
+          },
+          "33333": {
+            "n": 8,
+            "min": 116861841,
+            "median": 137018238.0,
+            "p95": 158602584,
+            "p99": 158602584,
+            "max": 158602584
+          },
+          "41667": {
+            "n": 8,
+            "min": 95503813,
+            "median": 134650381.5,
+            "p95": 178155234,
+            "p99": 178155234,
+            "max": 178155234
+          },
+          "100000": {
+            "n": 8,
+            "min": 112649386,
+            "median": 161644473.5,
+            "p95": 181061997,
+            "p99": 181061997,
+            "max": 181061997
+          },
+          "all": {
+            "n": 88,
+            "min": 69408916,
+            "median": 164954904.5,
+            "p95": 187066023,
+            "p99": 189886396,
+            "max": 189886396
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 87750963,
+            "median": 159930590.5,
+            "p95": 190316788,
+            "p99": 190316788,
+            "max": 190316788
+          },
+          "250": {
+            "n": 8,
+            "min": 90136616,
+            "median": 169894184.5,
+            "p95": 178694599,
+            "p99": 178694599,
+            "max": 178694599
+          },
+          "500": {
+            "n": 8,
+            "min": 117116940,
+            "median": 165603518.5,
+            "p95": 186177648,
+            "p99": 186177648,
+            "max": 186177648
+          },
+          "1000": {
+            "n": 8,
+            "min": 147425639,
+            "median": 169319903.5,
+            "p95": 179384320,
+            "p99": 179384320,
+            "max": 179384320
+          },
+          "2000": {
+            "n": 8,
+            "min": 108335688,
+            "median": 168177842.0,
+            "p95": 178242748,
+            "p99": 178242748,
+            "max": 178242748
+          },
+          "5000": {
+            "n": 8,
+            "min": 95284718,
+            "median": 180158705.5,
+            "p95": 201450291,
+            "p99": 201450291,
+            "max": 201450291
+          },
+          "10000": {
+            "n": 8,
+            "min": 133917442,
+            "median": 170430483.0,
+            "p95": 180196838,
+            "p99": 180196838,
+            "max": 180196838
+          },
+          "16667": {
+            "n": 8,
+            "min": 138058719,
+            "median": 153309575.0,
+            "p95": 175645824,
+            "p99": 175645824,
+            "max": 175645824
+          },
+          "33333": {
+            "n": 8,
+            "min": 109938896,
+            "median": 141932180.5,
+            "p95": 186848788,
+            "p99": 186848788,
+            "max": 186848788
+          },
+          "41667": {
+            "n": 8,
+            "min": 118348897,
+            "median": 133681278.0,
+            "p95": 148774569,
+            "p99": 148774569,
+            "max": 148774569
+          },
+          "100000": {
+            "n": 8,
+            "min": 90778907,
+            "median": 168510825.5,
+            "p95": 170575583,
+            "p99": 170575583,
+            "max": 170575583
+          },
+          "all": {
+            "n": 88,
+            "min": 87750963,
+            "median": 163151593.0,
+            "p95": 185333634,
+            "p99": 201450291,
+            "max": 201450291
+          }
+        }
+      },
+      "races": {},
+      "queued_receive_ns": {
+        "n": 0
+      },
+      "race_delivery_ns": {
+        "n": 0
+      },
+      "delayed_delivery_ns": {
+        "n": 0
+      },
+      "frames": {},
+      "contention_delivery_ns": {
+        "n": 160,
+        "min": 80131138,
+        "median": 170036487.5,
+        "p95": 190168343,
+        "p99": 200274126,
+        "max": 200294712
+      },
+      "cpu_work": [
+        "[3592251, 3583445, 3669037, 3679634]"
+      ]
+    },
+    "pc-auto2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "6a0c572882da12fd82ca87ff01c3e4d53391ab8a3bedeb0b3e5d5bfcf3b7dac8",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/pc-auto2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62634600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "15420888038"
+        ],
+        [
+          "1",
+          "49",
+          "15510801141"
+        ],
+        [
+          "2",
+          "50",
+          "15580637684"
+        ],
+        [
+          "3",
+          "51",
+          "15660454913"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 49484,
+            "median": 117600.5,
+            "p95": 366875,
+            "p99": 366875,
+            "max": 366875
+          },
+          "250": {
+            "n": 8,
+            "min": 41460,
+            "median": 65050.5,
+            "p95": 243375,
+            "p99": 243375,
+            "max": 243375
+          },
+          "500": {
+            "n": 8,
+            "min": 45917,
+            "median": 116319.0,
+            "p95": 6073372,
+            "p99": 6073372,
+            "max": 6073372
+          },
+          "1000": {
+            "n": 8,
+            "min": 51447,
+            "median": 178772.5,
+            "p95": 263705,
+            "p99": 263705,
+            "max": 263705
+          },
+          "2000": {
+            "n": 8,
+            "min": 39353,
+            "median": 84084.5,
+            "p95": 196423,
+            "p99": 196423,
+            "max": 196423
+          },
+          "5000": {
+            "n": 8,
+            "min": 62273,
+            "median": 102115.5,
+            "p95": 269960,
+            "p99": 269960,
+            "max": 269960
+          },
+          "10000": {
+            "n": 8,
+            "min": 46362,
+            "median": 253922.5,
+            "p95": 723667,
+            "p99": 723667,
+            "max": 723667
+          },
+          "16667": {
+            "n": 8,
+            "min": 51203,
+            "median": 134649.5,
+            "p95": 216613,
+            "p99": 216613,
+            "max": 216613
+          },
+          "33333": {
+            "n": 8,
+            "min": 37480,
+            "median": 89253.0,
+            "p95": 229864,
+            "p99": 229864,
+            "max": 229864
+          },
+          "41667": {
+            "n": 8,
+            "min": 52800,
+            "median": 81690.0,
+            "p95": 230545,
+            "p99": 230545,
+            "max": 230545
+          },
+          "100000": {
+            "n": 8,
+            "min": 53779,
+            "median": 120817.0,
+            "p95": 662945,
+            "p99": 662945,
+            "max": 662945
+          },
+          "all": {
+            "n": 88,
+            "min": 37480,
+            "median": 102710.5,
+            "p95": 412279,
+            "p99": 6073372,
+            "max": 6073372
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4126356,
+            "median": 9596372.0,
+            "p95": 9883047,
+            "p99": 9883047,
+            "max": 9883047
+          },
+          "250": {
+            "n": 8,
+            "min": 9144813,
+            "median": 9367816.5,
+            "p95": 9909530,
+            "p99": 9909530,
+            "max": 9909530
+          },
+          "500": {
+            "n": 8,
+            "min": 3180675,
+            "median": 8777828.5,
+            "p95": 9119431,
+            "p99": 9119431,
+            "max": 9119431
+          },
+          "1000": {
+            "n": 8,
+            "min": 7559056,
+            "median": 7846392.0,
+            "p95": 8024228,
+            "p99": 8024228,
+            "max": 8024228
+          },
+          "2000": {
+            "n": 8,
+            "min": 5657005,
+            "median": 5843446.5,
+            "p95": 6144011,
+            "p99": 6144011,
+            "max": 6144011
+          },
+          "5000": {
+            "n": 8,
+            "min": -361680,
+            "median": -198055.5,
+            "p95": 9618,
+            "p99": 9618,
+            "max": 9618
+          },
+          "10000": {
+            "n": 8,
+            "min": -872435,
+            "median": -139871.0,
+            "p95": 204531,
+            "p99": 204531,
+            "max": 204531
+          },
+          "16667": {
+            "n": 8,
+            "min": -3943278,
+            "median": -3562955.0,
+            "p95": -3438763,
+            "p99": -3438763,
+            "max": -3438763
+          },
+          "33333": {
+            "n": 8,
+            "min": 3012635,
+            "median": 3165429.5,
+            "p95": 3568699,
+            "p99": 3568699,
+            "max": 3568699
+          },
+          "41667": {
+            "n": 8,
+            "min": 6024210,
+            "median": 6669292.0,
+            "p95": 6825918,
+            "p99": 6825918,
+            "max": 6825918
+          },
+          "100000": {
+            "n": 8,
+            "min": -618938,
+            "median": -304969.0,
+            "p95": -140635,
+            "p99": -140635,
+            "max": -140635
+          },
+          "all": {
+            "n": 88,
+            "min": -3943278,
+            "median": 5817623.0,
+            "p95": 9632193,
+            "p99": 9909530,
+            "max": 9909530
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 9889,
+        "median": 17317,
+        "p95": 23187,
+        "p99": 23187,
+        "max": 23187
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 44030,
+        "median": 101190.0,
+        "p95": 29982762,
+        "p99": 29994858,
+        "max": 29994858
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 44030,
+        "median": 65610,
+        "p95": 164702,
+        "p99": 164702,
+        "max": 164702
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 45448,
+            "median": 84076.5,
+            "p95": 303508,
+            "p99": 303508,
+            "max": 303508
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 54958,
+            "median": 93197.5,
+            "p95": 176450,
+            "p99": 209494,
+            "max": 392316
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 60871,
+            "median": 185454.5,
+            "p95": 252616,
+            "p99": 252616,
+            "max": 252616
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 44117,
+            "median": 186001.5,
+            "p95": 250913,
+            "p99": 449784,
+            "max": 938086
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 61381,
+            "median": 216307.5,
+            "p95": 414629,
+            "p99": 414629,
+            "max": 414629
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 62656,
+            "median": 221355.5,
+            "p95": 386467,
+            "p99": 430178,
+            "max": 575918
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 2
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 53432,
+            "median": 115796.5,
+            "p95": 261308,
+            "p99": 261308,
+            "max": 261308
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 65612,
+            "median": 231303.0,
+            "p95": 371614,
+            "p99": 546500,
+            "max": 627945
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        }
+      }
+    },
+    "pc-auto4": {
+      "status": "PASS",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-auto4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "6a0c572882da12fd82ca87ff01c3e4d53391ab8a3bedeb0b3e5d5bfcf3b7dac8",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/pc-auto4",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62539500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "16420983974"
+        ],
+        [
+          "1",
+          "49",
+          "16481212953"
+        ],
+        [
+          "2",
+          "50",
+          "16541009547"
+        ],
+        [
+          "3",
+          "51",
+          "16600992159"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 105601,
+            "median": 203354.5,
+            "p95": 501318,
+            "p99": 501318,
+            "max": 501318
+          },
+          "250": {
+            "n": 8,
+            "min": 40898,
+            "median": 182138.0,
+            "p95": 443375,
+            "p99": 443375,
+            "max": 443375
+          },
+          "500": {
+            "n": 8,
+            "min": 43780,
+            "median": 172967.5,
+            "p95": 419794,
+            "p99": 419794,
+            "max": 419794
+          },
+          "1000": {
+            "n": 8,
+            "min": 73186,
+            "median": 119491.0,
+            "p95": 171981,
+            "p99": 171981,
+            "max": 171981
+          },
+          "2000": {
+            "n": 8,
+            "min": 62341,
+            "median": 190951.5,
+            "p95": 900900,
+            "p99": 900900,
+            "max": 900900
+          },
+          "5000": {
+            "n": 8,
+            "min": 66386,
+            "median": 141138.5,
+            "p95": 372269,
+            "p99": 372269,
+            "max": 372269
+          },
+          "10000": {
+            "n": 8,
+            "min": 105026,
+            "median": 284426.0,
+            "p95": 595502,
+            "p99": 595502,
+            "max": 595502
+          },
+          "16667": {
+            "n": 8,
+            "min": 90638,
+            "median": 178442.5,
+            "p95": 346770,
+            "p99": 346770,
+            "max": 346770
+          },
+          "33333": {
+            "n": 8,
+            "min": 62842,
+            "median": 115506.0,
+            "p95": 374088,
+            "p99": 374088,
+            "max": 374088
+          },
+          "41667": {
+            "n": 8,
+            "min": 77359,
+            "median": 196008.0,
+            "p95": 883846,
+            "p99": 883846,
+            "max": 883846
+          },
+          "100000": {
+            "n": 8,
+            "min": 79406,
+            "median": 240634.0,
+            "p95": 429496,
+            "p99": 429496,
+            "max": 429496
+          },
+          "all": {
+            "n": 88,
+            "min": 40898,
+            "median": 172838.5,
+            "p95": 443375,
+            "p99": 900900,
+            "max": 900900
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4315068,
+            "median": 9405766.5,
+            "p95": 9845417,
+            "p99": 9845417,
+            "max": 9845417
+          },
+          "250": {
+            "n": 8,
+            "min": 8920523,
+            "median": 9357423.0,
+            "p95": 9620971,
+            "p99": 9620971,
+            "max": 9620971
+          },
+          "500": {
+            "n": 8,
+            "min": 8410939,
+            "median": 8784412.5,
+            "p95": 9108686,
+            "p99": 9108686,
+            "max": 9108686
+          },
+          "1000": {
+            "n": 8,
+            "min": 7447382,
+            "median": 7732562.5,
+            "p95": 8210972,
+            "p99": 8210972,
+            "max": 8210972
+          },
+          "2000": {
+            "n": 8,
+            "min": 5075382,
+            "median": 5657224.0,
+            "p95": 6160589,
+            "p99": 6160589,
+            "max": 6160589
+          },
+          "5000": {
+            "n": 8,
+            "min": -1084519,
+            "median": -222249.0,
+            "p95": 74120,
+            "p99": 74120,
+            "max": 74120
+          },
+          "10000": {
+            "n": 8,
+            "min": -895365,
+            "median": -479546.5,
+            "p95": 318402,
+            "p99": 318402,
+            "max": 318402
+          },
+          "16667": {
+            "n": 8,
+            "min": -4032427,
+            "median": -3630182.0,
+            "p95": -3238692,
+            "p99": -3238692,
+            "max": -3238692
+          },
+          "33333": {
+            "n": 8,
+            "min": 2813252,
+            "median": 3065665.0,
+            "p95": 3566825,
+            "p99": 3566825,
+            "max": 3566825
+          },
+          "41667": {
+            "n": 8,
+            "min": 5361187,
+            "median": 6260518.5,
+            "p95": 7057321,
+            "p99": 7057321,
+            "max": 7057321
+          },
+          "100000": {
+            "n": 8,
+            "min": -806889,
+            "median": -454393.5,
+            "p95": -4612,
+            "p99": -4612,
+            "max": -4612
+          },
+          "all": {
+            "n": 88,
+            "min": -4032427,
+            "median": 5437606.5,
+            "p95": 9532512,
+            "p99": 9845417,
+            "max": 9845417
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 26573,
+        "median": 55617,
+        "p95": 352331,
+        "p99": 352331,
+        "max": 352331
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 127678,
+        "median": 329635.5,
+        "p95": 30279266,
+        "p99": 37389863,
+        "max": 37389863
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 127678,
+        "median": 421608,
+        "p95": 10121228,
+        "p99": 10121228,
+        "max": 10121228
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 94117,
+            "median": 157773.5,
+            "p95": 444767,
+            "p99": 444767,
+            "max": 444767
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 75873,
+            "median": 246449.0,
+            "p95": 747860,
+            "p99": 926351,
+            "max": 980406
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 123476,
+            "median": 248999.5,
+            "p95": 415090,
+            "p99": 415090,
+            "max": 415090
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 92994,
+            "median": 210147.0,
+            "p95": 619073,
+            "p99": 1092985,
+            "max": 1199765
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 104209,
+            "median": 233657.0,
+            "p95": 766234,
+            "p99": 766234,
+            "max": 766234
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 111437,
+            "median": 239656.0,
+            "p95": 683333,
+            "p99": 914888,
+            "max": 1330583
+          },
+          "receive_operations": 138,
+          "messages": 129,
+          "timeout_operations": 9,
+          "frames_during_burst": 4
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 68592,
+            "median": 138594.5,
+            "p95": 400195,
+            "p99": 400195,
+            "max": 400195
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 89865,
+            "median": 180718.5,
+            "p95": 546248,
+            "p99": 619195,
+            "max": 841198
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        }
+      }
+    },
+    "pc-coarse2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,-invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-coarse2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-coarse2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-coarse2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-coarse2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,-invtsc",
+      "iso_sha256": "6a0c572882da12fd82ca87ff01c3e4d53391ab8a3bedeb0b3e5d5bfcf3b7dac8",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/pc-coarse2",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62557900 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "16150000000"
+        ],
+        [
+          "1",
+          "49",
+          "16210000000"
+        ],
+        [
+          "2",
+          "50",
+          "16260000000"
+        ],
+        [
+          "3",
+          "51",
+          "16310000000"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 9900000,
+            "median": 9900000.0,
+            "p95": 9900000,
+            "p99": 9900000,
+            "max": 9900000
+          },
+          "250": {
+            "n": 8,
+            "min": 9750000,
+            "median": 9750000.0,
+            "p95": 9750000,
+            "p99": 9750000,
+            "max": 9750000
+          },
+          "500": {
+            "n": 8,
+            "min": 9500000,
+            "median": 9500000.0,
+            "p95": 9500000,
+            "p99": 9500000,
+            "max": 9500000
+          },
+          "1000": {
+            "n": 8,
+            "min": 9000000,
+            "median": 9000000.0,
+            "p95": 9000000,
+            "p99": 9000000,
+            "max": 9000000
+          },
+          "2000": {
+            "n": 8,
+            "min": 8000000,
+            "median": 8000000.0,
+            "p95": 8000000,
+            "p99": 8000000,
+            "max": 8000000
+          },
+          "5000": {
+            "n": 8,
+            "min": 5000000,
+            "median": 5000000.0,
+            "p95": 5000000,
+            "p99": 5000000,
+            "max": 5000000
+          },
+          "10000": {
+            "n": 8,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          },
+          "16667": {
+            "n": 8,
+            "min": 3333000,
+            "median": 3333000.0,
+            "p95": 3333000,
+            "p99": 3333000,
+            "max": 3333000
+          },
+          "33333": {
+            "n": 8,
+            "min": 6667000,
+            "median": 6667000.0,
+            "p95": 6667000,
+            "p99": 6667000,
+            "max": 6667000
+          },
+          "41667": {
+            "n": 8,
+            "min": 8333000,
+            "median": 8333000.0,
+            "p95": 8333000,
+            "p99": 8333000,
+            "max": 8333000
+          },
+          "100000": {
+            "n": 8,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          },
+          "all": {
+            "n": 88,
+            "min": 0,
+            "median": 8000000.0,
+            "p95": 9900000,
+            "p99": 9900000,
+            "max": 9900000
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 9900000,
+            "median": 9900000.0,
+            "p95": 9900000,
+            "p99": 9900000,
+            "max": 9900000
+          },
+          "250": {
+            "n": 8,
+            "min": 9750000,
+            "median": 9750000.0,
+            "p95": 9750000,
+            "p99": 9750000,
+            "max": 9750000
+          },
+          "500": {
+            "n": 8,
+            "min": 9500000,
+            "median": 9500000.0,
+            "p95": 9500000,
+            "p99": 9500000,
+            "max": 9500000
+          },
+          "1000": {
+            "n": 8,
+            "min": 9000000,
+            "median": 9000000.0,
+            "p95": 9000000,
+            "p99": 9000000,
+            "max": 9000000
+          },
+          "2000": {
+            "n": 8,
+            "min": 8000000,
+            "median": 8000000.0,
+            "p95": 8000000,
+            "p99": 8000000,
+            "max": 8000000
+          },
+          "5000": {
+            "n": 8,
+            "min": 5000000,
+            "median": 5000000.0,
+            "p95": 5000000,
+            "p99": 5000000,
+            "max": 5000000
+          },
+          "10000": {
+            "n": 8,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          },
+          "16667": {
+            "n": 8,
+            "min": 3333000,
+            "median": 3333000.0,
+            "p95": 3333000,
+            "p99": 3333000,
+            "max": 3333000
+          },
+          "33333": {
+            "n": 8,
+            "min": 6667000,
+            "median": 6667000.0,
+            "p95": 6667000,
+            "p99": 6667000,
+            "max": 6667000
+          },
+          "41667": {
+            "n": 8,
+            "min": 8333000,
+            "median": 8333000.0,
+            "p95": 8333000,
+            "p99": 8333000,
+            "max": 8333000
+          },
+          "100000": {
+            "n": 8,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          },
+          "all": {
+            "n": 88,
+            "min": 0,
+            "median": 8000000.0,
+            "p95": 9900000,
+            "p99": 9900000,
+            "max": 9900000
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 0,
+        "median": 0.0,
+        "p95": 30000000,
+        "p99": 40000000,
+        "max": 40000000
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 0,
+            "median": 4166667.0,
+            "p95": 8333334,
+            "p99": 8333334,
+            "max": 8333334
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 10000000,
+            "max": 10000000
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 0,
+            "median": 3333334.0,
+            "p95": 6666667,
+            "p99": 6666667,
+            "max": 6666667
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 10000000
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 0,
+            "median": 3333334.0,
+            "p95": 6666667,
+            "p99": 6666667,
+            "max": 6666667
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 10000000,
+            "max": 10000000
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 1208334,
+            "median": 5604167.0,
+            "p95": 9750000,
+            "p99": 9750000,
+            "max": 9750000
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 10000000,
+            "max": 10000000
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "pc-periodic2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/periodic.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-periodic2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-periodic2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-periodic2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-periodic2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "177e5ba0f9652612b146c510f8978f5fc030fccbb9061bb433f6387a49813a4b",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/pc-periodic2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62554600 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "18103616637"
+        ],
+        [
+          "1",
+          "49",
+          "18242242120"
+        ],
+        [
+          "2",
+          "50",
+          "18337374787"
+        ],
+        [
+          "3",
+          "51",
+          "18432809334"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 2732804,
+            "median": 9741399.0,
+            "p95": 10309728,
+            "p99": 10309728,
+            "max": 10309728
+          },
+          "250": {
+            "n": 8,
+            "min": 5692426,
+            "median": 9707077.5,
+            "p95": 10354026,
+            "p99": 10354026,
+            "max": 10354026
+          },
+          "500": {
+            "n": 8,
+            "min": 7650021,
+            "median": 9389139.5,
+            "p95": 9831468,
+            "p99": 9831468,
+            "max": 9831468
+          },
+          "1000": {
+            "n": 8,
+            "min": 8314725,
+            "median": 9004983.5,
+            "p95": 9352849,
+            "p99": 9352849,
+            "max": 9352849
+          },
+          "2000": {
+            "n": 8,
+            "min": 4564903,
+            "median": 8072898.0,
+            "p95": 8608897,
+            "p99": 8608897,
+            "max": 8608897
+          },
+          "5000": {
+            "n": 8,
+            "min": 4325396,
+            "median": 4789829.0,
+            "p95": 5264421,
+            "p99": 5264421,
+            "max": 5264421
+          },
+          "10000": {
+            "n": 8,
+            "min": 7947309,
+            "median": 10064876.0,
+            "p95": 10518554,
+            "p99": 10518554,
+            "max": 10518554
+          },
+          "16667": {
+            "n": 8,
+            "min": 2970693,
+            "median": 3368860.0,
+            "p95": 3491015,
+            "p99": 3491015,
+            "max": 3491015
+          },
+          "33333": {
+            "n": 8,
+            "min": 6487190,
+            "median": 6817622.5,
+            "p95": 7105829,
+            "p99": 7105829,
+            "max": 7105829
+          },
+          "41667": {
+            "n": 8,
+            "min": 8192863,
+            "median": 8327169.0,
+            "p95": 8981459,
+            "p99": 8981459,
+            "max": 8981459
+          },
+          "100000": {
+            "n": 8,
+            "min": 7661608,
+            "median": 10112664.5,
+            "p95": 10749095,
+            "p99": 10749095,
+            "max": 10749095
+          },
+          "all": {
+            "n": 88,
+            "min": 2732804,
+            "median": 8476765.5,
+            "p95": 10309728,
+            "p99": 10749095,
+            "max": 10749095
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 9587247,
+            "median": 10082388.0,
+            "p95": 28952038,
+            "p99": 28952038,
+            "max": 28952038
+          },
+          "250": {
+            "n": 8,
+            "min": 9467017,
+            "median": 9987092.0,
+            "p95": 11558018,
+            "p99": 11558018,
+            "max": 11558018
+          },
+          "500": {
+            "n": 8,
+            "min": 9283261,
+            "median": 9551517.5,
+            "p95": 10082497,
+            "p99": 10082497,
+            "max": 10082497
+          },
+          "1000": {
+            "n": 8,
+            "min": 8543546,
+            "median": 9018191.0,
+            "p95": 11812540,
+            "p99": 11812540,
+            "max": 11812540
+          },
+          "2000": {
+            "n": 8,
+            "min": 7580123,
+            "median": 8053381.5,
+            "p95": 8885594,
+            "p99": 8885594,
+            "max": 8885594
+          },
+          "5000": {
+            "n": 8,
+            "min": 4650129,
+            "median": 4940865.0,
+            "p95": 7077736,
+            "p99": 7077736,
+            "max": 7077736
+          },
+          "10000": {
+            "n": 8,
+            "min": -837881,
+            "median": -26639.0,
+            "p95": 607063,
+            "p99": 607063,
+            "max": 607063
+          },
+          "16667": {
+            "n": 8,
+            "min": 2744575,
+            "median": 3231734.5,
+            "p95": 3633305,
+            "p99": 3633305,
+            "max": 3633305
+          },
+          "33333": {
+            "n": 8,
+            "min": 6202419,
+            "median": 6705124.0,
+            "p95": 8467695,
+            "p99": 8467695,
+            "max": 8467695
+          },
+          "41667": {
+            "n": 8,
+            "min": 7134824,
+            "median": 8250169.0,
+            "p95": 10823980,
+            "p99": 10823980,
+            "max": 10823980
+          },
+          "100000": {
+            "n": 8,
+            "min": -195661,
+            "median": 178562.5,
+            "p95": 10144111,
+            "p99": 10144111,
+            "max": 10144111
+          },
+          "all": {
+            "n": 88,
+            "min": -837881,
+            "median": 8009794.0,
+            "p95": 11058266,
+            "p99": 28952038,
+            "max": 28952038
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 21205,
+        "median": 32956,
+        "p95": 43606,
+        "p99": 43606,
+        "max": 43606
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 108510,
+        "median": 390632.0,
+        "p95": 36932542,
+        "p99": 37408618,
+        "max": 37408618
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 116532,
+        "median": 311147,
+        "p95": 630467,
+        "p99": 630467,
+        "max": 630467
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 28257,
+            "median": 5254519.5,
+            "p95": 34597642,
+            "p99": 34597642,
+            "max": 34597642
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 139760,
+            "median": 262132.0,
+            "p95": 995245,
+            "p99": 10360050,
+            "max": 46780112
+          },
+          "receive_operations": 136,
+          "messages": 129,
+          "timeout_operations": 7,
+          "frames_during_burst": 5
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 206907,
+            "median": 3950610.5,
+            "p95": 11627616,
+            "p99": 11627616,
+            "max": 11627616
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 76141,
+            "median": 277377.5,
+            "p95": 373138,
+            "p99": 1020408,
+            "max": 1072899
+          },
+          "receive_operations": 139,
+          "messages": 129,
+          "timeout_operations": 10,
+          "frames_during_burst": 2
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 77038,
+            "median": 3580977.5,
+            "p95": 14438209,
+            "p99": 14438209,
+            "max": 14438209
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 76985,
+            "median": 115441.0,
+            "p95": 234307,
+            "p99": 268547,
+            "max": 450290
+          },
+          "receive_operations": 139,
+          "messages": 129,
+          "timeout_operations": 10,
+          "frames_during_burst": 2
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 89672,
+            "median": 4523957.0,
+            "p95": 9638939,
+            "p99": 9638939,
+            "max": 9638939
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 85480,
+            "median": 174298.0,
+            "p95": 379942,
+            "p99": 430785,
+            "max": 883114
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        }
+      }
+    },
+    "pc-tcg2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "tcg",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "max",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-tcg2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-tcg2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-tcg2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pc-tcg2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "max",
+      "iso_sha256": "6a0c572882da12fd82ca87ff01c3e4d53391ab8a3bedeb0b3e5d5bfcf3b7dac8",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/pc-tcg2",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62584300 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "34640000000"
+        ],
+        [
+          "1",
+          "49",
+          "35370000000"
+        ],
+        [
+          "2",
+          "50",
+          "36320000000"
+        ],
+        [
+          "3",
+          "51",
+          "37490000000"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 9900000,
+            "median": 9900000.0,
+            "p95": 69900000,
+            "p99": 69900000,
+            "max": 69900000
+          },
+          "250": {
+            "n": 8,
+            "min": 9750000,
+            "median": 24750000.0,
+            "p95": 79750000,
+            "p99": 79750000,
+            "max": 79750000
+          },
+          "500": {
+            "n": 8,
+            "min": 9500000,
+            "median": 9500000.0,
+            "p95": 79500000,
+            "p99": 79500000,
+            "max": 79500000
+          },
+          "1000": {
+            "n": 8,
+            "min": 9000000,
+            "median": 9000000.0,
+            "p95": 79000000,
+            "p99": 79000000,
+            "max": 79000000
+          },
+          "2000": {
+            "n": 8,
+            "min": 8000000,
+            "median": 43000000.0,
+            "p95": 88000000,
+            "p99": 88000000,
+            "max": 88000000
+          },
+          "5000": {
+            "n": 8,
+            "min": 5000000,
+            "median": 55000000.0,
+            "p95": 85000000,
+            "p99": 85000000,
+            "max": 85000000
+          },
+          "10000": {
+            "n": 8,
+            "min": 0,
+            "median": 20000000.0,
+            "p95": 80000000,
+            "p99": 80000000,
+            "max": 80000000
+          },
+          "16667": {
+            "n": 8,
+            "min": 3333000,
+            "median": 8333000.0,
+            "p95": 63333000,
+            "p99": 63333000,
+            "max": 63333000
+          },
+          "33333": {
+            "n": 8,
+            "min": 6667000,
+            "median": 6667000.0,
+            "p95": 56667000,
+            "p99": 56667000,
+            "max": 56667000
+          },
+          "41667": {
+            "n": 8,
+            "min": 8333000,
+            "median": 8333000.0,
+            "p95": 58333000,
+            "p99": 58333000,
+            "max": 58333000
+          },
+          "100000": {
+            "n": 8,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          },
+          "all": {
+            "n": 88,
+            "min": 0,
+            "median": 9750000.0,
+            "p95": 79750000,
+            "p99": 88000000,
+            "max": 88000000
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 9900000,
+            "median": 39900000.0,
+            "p95": 79900000,
+            "p99": 79900000,
+            "max": 79900000
+          },
+          "250": {
+            "n": 8,
+            "min": 9750000,
+            "median": 9750000.0,
+            "p95": 79750000,
+            "p99": 79750000,
+            "max": 79750000
+          },
+          "500": {
+            "n": 8,
+            "min": 9500000,
+            "median": 9500000.0,
+            "p95": 89500000,
+            "p99": 89500000,
+            "max": 89500000
+          },
+          "1000": {
+            "n": 8,
+            "min": 9000000,
+            "median": 24000000.0,
+            "p95": 79000000,
+            "p99": 79000000,
+            "max": 79000000
+          },
+          "2000": {
+            "n": 8,
+            "min": 8000000,
+            "median": 8000000.0,
+            "p95": 78000000,
+            "p99": 78000000,
+            "max": 78000000
+          },
+          "5000": {
+            "n": 8,
+            "min": 5000000,
+            "median": 65000000.0,
+            "p95": 85000000,
+            "p99": 85000000,
+            "max": 85000000
+          },
+          "10000": {
+            "n": 8,
+            "min": 0,
+            "median": 0.0,
+            "p95": 60000000,
+            "p99": 60000000,
+            "max": 60000000
+          },
+          "16667": {
+            "n": 8,
+            "min": 3333000,
+            "median": 3333000.0,
+            "p95": 73333000,
+            "p99": 73333000,
+            "max": 73333000
+          },
+          "33333": {
+            "n": 8,
+            "min": 6667000,
+            "median": 6667000.0,
+            "p95": 76667000,
+            "p99": 76667000,
+            "max": 76667000
+          },
+          "41667": {
+            "n": 8,
+            "min": 8333000,
+            "median": 8333000.0,
+            "p95": 68333000,
+            "p99": 68333000,
+            "max": 68333000
+          },
+          "100000": {
+            "n": 8,
+            "min": 0,
+            "median": 15000000.0,
+            "p95": 70000000,
+            "p99": 70000000,
+            "max": 70000000
+          },
+          "all": {
+            "n": 88,
+            "min": 0,
+            "median": 9500000.0,
+            "p95": 79750000,
+            "p99": 89500000,
+            "max": 89500000
+          }
+        }
+      },
+      "races": {
+        "delivery": 17,
+        "timeout": 19
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 0,
+        "median": 0.0,
+        "p95": 70000000,
+        "p99": 80000000,
+        "max": 80000000
+      },
+      "delayed_delivery_ns": {
+        "n": 8,
+        "min": 0,
+        "median": 0.0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 0,
+            "median": 5000000.0,
+            "p95": 46666667,
+            "p99": 46666667,
+            "max": 46666667
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 10000000
+          },
+          "receive_operations": 138,
+          "messages": 129,
+          "timeout_operations": 9,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 0,
+            "median": 3333334.0,
+            "p95": 36666667,
+            "p99": 36666667,
+            "max": 36666667
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 10000000
+          },
+          "receive_operations": 139,
+          "messages": 129,
+          "timeout_operations": 10,
+          "frames_during_burst": 5
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 0,
+            "median": 28333333.5,
+            "p95": 76666667,
+            "p99": 76666667,
+            "max": 76666667
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 10000000,
+            "max": 80000000
+          },
+          "receive_operations": 132,
+          "messages": 129,
+          "timeout_operations": 3,
+          "frames_during_burst": 6
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 1458334,
+            "median": 15479167.0,
+            "p95": 78291667,
+            "p99": 78291667,
+            "max": 78291667
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 0,
+            "median": 0.0,
+            "p95": 0,
+            "p99": 0,
+            "max": 70000000
+          },
+          "receive_operations": 137,
+          "messages": 129,
+          "timeout_operations": 8,
+          "frames_during_burst": 2
+        }
+      }
+    },
+    "pilot-pc2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/pilot/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pilot-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pilot-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pilot-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/pilot-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "6bcc73b58650b5eff11b3e8ea22e1b74c0b572e649623ccb74b6ec62553e6474",
+      "probe_sha256": "c9a08e4be6c03d73691410a5bf5157cbf201606156879d9f1a81de9d58de379a",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/pilot-pc2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62527400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "47",
+          "15029459431"
+        ],
+        [
+          "1",
+          "48",
+          "15089670699"
+        ],
+        [
+          "2",
+          "49",
+          "15140026814"
+        ],
+        [
+          "3",
+          "50",
+          "15189671340"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 46276,
+            "median": 99204.0,
+            "p95": 144632,
+            "p99": 144632,
+            "max": 144632
+          },
+          "250": {
+            "n": 8,
+            "min": 45818,
+            "median": 52917.0,
+            "p95": 112141,
+            "p99": 112141,
+            "max": 112141
+          },
+          "500": {
+            "n": 8,
+            "min": 37926,
+            "median": 69970.5,
+            "p95": 129560,
+            "p99": 129560,
+            "max": 129560
+          },
+          "1000": {
+            "n": 8,
+            "min": 41756,
+            "median": 103417.0,
+            "p95": 135428,
+            "p99": 135428,
+            "max": 135428
+          },
+          "2000": {
+            "n": 8,
+            "min": 42956,
+            "median": 80813.0,
+            "p95": 124544,
+            "p99": 124544,
+            "max": 124544
+          },
+          "5000": {
+            "n": 8,
+            "min": 54587,
+            "median": 81444.0,
+            "p95": 150910,
+            "p99": 150910,
+            "max": 150910
+          },
+          "10000": {
+            "n": 8,
+            "min": 30678,
+            "median": 111876.0,
+            "p95": 310983,
+            "p99": 310983,
+            "max": 310983
+          },
+          "16667": {
+            "n": 8,
+            "min": 35042,
+            "median": 69747.0,
+            "p95": 138778,
+            "p99": 138778,
+            "max": 138778
+          },
+          "33333": {
+            "n": 8,
+            "min": 43993,
+            "median": 66292.5,
+            "p95": 99612,
+            "p99": 99612,
+            "max": 99612
+          },
+          "41667": {
+            "n": 8,
+            "min": 36026,
+            "median": 57631.5,
+            "p95": 130330,
+            "p99": 130330,
+            "max": 130330
+          },
+          "100000": {
+            "n": 8,
+            "min": 66403,
+            "median": 100030.0,
+            "p95": 246151,
+            "p99": 246151,
+            "max": 246151
+          },
+          "all": {
+            "n": 88,
+            "min": 30678,
+            "median": 83735.0,
+            "p95": 198323,
+            "p99": 310983,
+            "max": 310983
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 5369869,
+            "median": 9582893.5,
+            "p95": 9907628,
+            "p99": 9907628,
+            "max": 9907628
+          },
+          "250": {
+            "n": 8,
+            "min": 9251688,
+            "median": 9447791.5,
+            "p95": 9583053,
+            "p99": 9583053,
+            "max": 9583053
+          },
+          "500": {
+            "n": 8,
+            "min": 8771152,
+            "median": 8940470.0,
+            "p95": 9145158,
+            "p99": 9145158,
+            "max": 9145158
+          },
+          "1000": {
+            "n": 8,
+            "min": 7706311,
+            "median": 7946869.5,
+            "p95": 13536020,
+            "p99": 13536020,
+            "max": 13536020
+          },
+          "2000": {
+            "n": 8,
+            "min": 54075,
+            "median": 5884718.0,
+            "p95": 6102986,
+            "p99": 6102986,
+            "max": 6102986
+          },
+          "5000": {
+            "n": 8,
+            "min": -287431,
+            "median": -97553.5,
+            "p95": -1262,
+            "p99": -1262,
+            "max": -1262
+          },
+          "10000": {
+            "n": 8,
+            "min": -354656,
+            "median": -208550.5,
+            "p95": 105457,
+            "p99": 105457,
+            "max": 105457
+          },
+          "16667": {
+            "n": 8,
+            "min": -3651387,
+            "median": -3426690.5,
+            "p95": -1674166,
+            "p99": -1674166,
+            "max": -1674166
+          },
+          "33333": {
+            "n": 8,
+            "min": 1534404,
+            "median": 3251071.5,
+            "p95": 3334310,
+            "p99": 3334310,
+            "max": 3334310
+          },
+          "41667": {
+            "n": 8,
+            "min": 6451434,
+            "median": 6571660.5,
+            "p95": 6857577,
+            "p99": 6857577,
+            "max": 6857577
+          },
+          "100000": {
+            "n": 8,
+            "min": -408548,
+            "median": -130507.0,
+            "p95": -50657,
+            "p99": -50657,
+            "max": -50657
+          },
+          "all": {
+            "n": 88,
+            "min": -3651387,
+            "median": 5857232.0,
+            "p95": 9630012,
+            "p99": 13536020,
+            "max": 13536020
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 9337,
+        "median": 12243,
+        "p95": 17763,
+        "p99": 17763,
+        "max": 17763
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 43434,
+        "median": 93662.5,
+        "p95": 30022125,
+        "p99": 30055839,
+        "max": 30055839
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 59149,
+        "median": 92342,
+        "p95": 153170,
+        "p99": 153170,
+        "max": 153170
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 42664,
+            "median": 75795.0,
+            "p95": 109636,
+            "p99": 109636,
+            "max": 109636
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 28881,
+            "median": 77900.0,
+            "p95": 165885,
+            "p99": 197247,
+            "max": 286780
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 44238,
+            "median": 63863.5,
+            "p95": 124000,
+            "p99": 124000,
+            "max": 124000
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 56275,
+            "median": 88029.0,
+            "p95": 165907,
+            "p99": 222815,
+            "max": 516426
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 38388,
+            "median": 65736.0,
+            "p95": 100642,
+            "p99": 100642,
+            "max": 100642
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 25899,
+            "median": 83254.0,
+            "p95": 128378,
+            "p99": 218040,
+            "max": 235376
+          },
+          "receive_operations": 140,
+          "messages": 129,
+          "timeout_operations": 11,
+          "frames_during_burst": 1
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 51838,
+            "median": 91073.0,
+            "p95": 227028,
+            "p99": 227028,
+            "max": 227028
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 28945,
+            "median": 75301.5,
+            "p95": 135536,
+            "p99": 154797,
+            "max": 190474
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    },
+    "q35-auto2": {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "ovmf",
+      "firmware_sha256": "8985ccc0468b62b941acc9162a9088f28b9d5679fffb6c4f31e828d6442b0476",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "target/time-hr-06a/release/auto.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/q35-auto2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/q35-auto2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/q35-auto2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-06a/q35-auto2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "6a0c572882da12fd82ca87ff01c3e4d53391ab8a3bedeb0b3e5d5bfcf3b7dac8",
+      "probe_sha256": "4b1625b49a543a121433e90702be51a60cae0e9ce0bf803bd784967f5a5b8509",
+      "desktop": "PASS",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a/q35-auto2",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62547800 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "recovery": [],
+      "forced_reaps": [
+        [
+          "0",
+          "48",
+          "15473287130"
+        ],
+        [
+          "1",
+          "49",
+          "15533405313"
+        ],
+        [
+          "2",
+          "50",
+          "15613435247"
+        ],
+        [
+          "3",
+          "51",
+          "15683300472"
+        ]
+      ],
+      "remote_group_reaps": [],
+      "delivery_reaps": [],
+      "delivery_cut": [],
+      "vfs_settlement": true,
+      "timeout_ns": {
+        "absolute": {
+          "100": {
+            "n": 8,
+            "min": 65304,
+            "median": 158826.0,
+            "p95": 261580,
+            "p99": 261580,
+            "max": 261580
+          },
+          "250": {
+            "n": 8,
+            "min": 43853,
+            "median": 92099.5,
+            "p95": 174151,
+            "p99": 174151,
+            "max": 174151
+          },
+          "500": {
+            "n": 8,
+            "min": 54021,
+            "median": 112067.5,
+            "p95": 10537553,
+            "p99": 10537553,
+            "max": 10537553
+          },
+          "1000": {
+            "n": 8,
+            "min": 50087,
+            "median": 82286.0,
+            "p95": 190409,
+            "p99": 190409,
+            "max": 190409
+          },
+          "2000": {
+            "n": 8,
+            "min": 52457,
+            "median": 72090.5,
+            "p95": 181881,
+            "p99": 181881,
+            "max": 181881
+          },
+          "5000": {
+            "n": 8,
+            "min": 50501,
+            "median": 62451.0,
+            "p95": 90832,
+            "p99": 90832,
+            "max": 90832
+          },
+          "10000": {
+            "n": 8,
+            "min": 54265,
+            "median": 171057.5,
+            "p95": 402929,
+            "p99": 402929,
+            "max": 402929
+          },
+          "16667": {
+            "n": 8,
+            "min": 45825,
+            "median": 59260.0,
+            "p95": 158294,
+            "p99": 158294,
+            "max": 158294
+          },
+          "33333": {
+            "n": 8,
+            "min": 51148,
+            "median": 71533.0,
+            "p95": 101374,
+            "p99": 101374,
+            "max": 101374
+          },
+          "41667": {
+            "n": 8,
+            "min": 45794,
+            "median": 84692.5,
+            "p95": 151089,
+            "p99": 151089,
+            "max": 151089
+          },
+          "100000": {
+            "n": 8,
+            "min": 37067,
+            "median": 112365.5,
+            "p95": 209422,
+            "p99": 209422,
+            "max": 209422
+          },
+          "all": {
+            "n": 88,
+            "min": 37067,
+            "median": 91317.5,
+            "p95": 209422,
+            "p99": 10537553,
+            "max": 10537553
+          }
+        },
+        "legacy": {
+          "100": {
+            "n": 8,
+            "min": 4646218,
+            "median": 9666002.0,
+            "p95": 16479610,
+            "p99": 16479610,
+            "max": 16479610
+          },
+          "250": {
+            "n": 8,
+            "min": 2347065,
+            "median": 9374604.5,
+            "p95": 9498731,
+            "p99": 9498731,
+            "max": 9498731
+          },
+          "500": {
+            "n": 8,
+            "min": 8376210,
+            "median": 8828570.5,
+            "p95": 9123155,
+            "p99": 9123155,
+            "max": 9123155
+          },
+          "1000": {
+            "n": 8,
+            "min": 7605970,
+            "median": 7845226.5,
+            "p95": 8073618,
+            "p99": 8073618,
+            "max": 8073618
+          },
+          "2000": {
+            "n": 8,
+            "min": 5745930,
+            "median": 5833197.5,
+            "p95": 6103433,
+            "p99": 6103433,
+            "max": 6103433
+          },
+          "5000": {
+            "n": 8,
+            "min": -188600,
+            "median": -54418.5,
+            "p95": 143798,
+            "p99": 143798,
+            "max": 143798
+          },
+          "10000": {
+            "n": 8,
+            "min": -315996,
+            "median": -133850.0,
+            "p95": -25989,
+            "p99": -25989,
+            "max": -25989
+          },
+          "16667": {
+            "n": 8,
+            "min": -3617639,
+            "median": -3501325.0,
+            "p95": -3232854,
+            "p99": -3232854,
+            "max": -3232854
+          },
+          "33333": {
+            "n": 8,
+            "min": 3081618,
+            "median": 3315780.0,
+            "p95": 3463993,
+            "p99": 3463993,
+            "max": 3463993
+          },
+          "41667": {
+            "n": 8,
+            "min": 6311376,
+            "median": 6572782.0,
+            "p95": 6878377,
+            "p99": 6878377,
+            "max": 6878377
+          },
+          "100000": {
+            "n": 8,
+            "min": -232608,
+            "median": -68326.0,
+            "p95": 26545,
+            "p99": 26545,
+            "max": 26545
+          },
+          "all": {
+            "n": 88,
+            "min": -3617639,
+            "median": 5795846.5,
+            "p95": 9560801,
+            "p99": 16479610,
+            "max": 16479610
+          }
+        }
+      },
+      "races": {
+        "delivery": 18,
+        "timeout": 18
+      },
+      "queued_receive_ns": {
+        "n": 9,
+        "min": 10145,
+        "median": 14308,
+        "p95": 19080,
+        "p99": 19080,
+        "max": 19080
+      },
+      "race_delivery_ns": {
+        "n": 36,
+        "min": 50077,
+        "median": 99269.5,
+        "p95": 29977324,
+        "p99": 30124706,
+        "max": 30124706
+      },
+      "delayed_delivery_ns": {
+        "n": 9,
+        "min": 76781,
+        "median": 107792,
+        "p95": 175102,
+        "p99": 175102,
+        "max": 175102
+      },
+      "frames": {
+        "24/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 39917,
+            "median": 85078.5,
+            "p95": 127082,
+            "p99": 127082,
+            "max": 127082
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 34861,
+            "median": 77097.0,
+            "p95": 155935,
+            "p99": 164475,
+            "max": 171925
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "30/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 47510,
+            "median": 74719.5,
+            "p95": 126107,
+            "p99": 126107,
+            "max": 126107
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 42783,
+            "median": 77899.0,
+            "p95": 161220,
+            "p99": 166997,
+            "max": 172573
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        },
+        "60/1": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 45888,
+            "median": 95383.5,
+            "p95": 157483,
+            "p99": 157483,
+            "max": 157483
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 39502,
+            "median": 78728.5,
+            "p95": 154006,
+            "p99": 183810,
+            "max": 408045
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 1
+        },
+        "24000/1001": {
+          "lateness_ns": {
+            "n": 12,
+            "min": 48050,
+            "median": 88876.0,
+            "p95": 305879,
+            "p99": 305879,
+            "max": 305879
+          },
+          "delivery_ns": {
+            "n": 128,
+            "min": 42316,
+            "median": 90723.0,
+            "p95": 175861,
+            "p99": 255745,
+            "max": 472605
+          },
+          "receive_operations": 141,
+          "messages": 129,
+          "timeout_operations": 12,
+          "frames_during_burst": 0
+        }
+      }
+    }
+  },
+  "limits": [
+    "Dedicated probe executed no production UI migration.",
+    "Near-deadline user submission time does not by itself establish queue publication order.",
+    "The post-commit termination cut is diagnostic; production release does not expose or use the control.",
+    "Internal isolated registration/cancel/queue cleanup costs and per-process timer/idle CPU census remain unmeasured.",
+    "Legacy absolute milliseconds are sampled before the SDK call; tick changes during entry can move the actual legacy arm by a tick.",
+    "Complete historical guest suite reruns and physical hardware are outside this evidence."
+  ],
+  "retained_setup_failures": [
+    "probe-01.build",
+    "probe-03.build",
+    "vfs-host.log",
+    "queue.build",
+    "boundaries.build",
+    "event-plan.build"
+  ]
+}

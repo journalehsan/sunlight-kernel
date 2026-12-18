@@ -111,7 +111,18 @@ fn wake_control_receivers_runtime(runtime: &Runtime, sched: &mut Scheduler, now_
 pub(in crate::ipc) fn wake_control_receivers(sched: &mut Scheduler, now_tick: u64) {
     super::stat::wake_stat_callers(sched, now_tick);
     super::file::wake_file_callers(sched, now_tick);
-    wake_control_receivers_runtime(&RUNTIME.lock(), sched, now_tick);
+    let mut runtime = RUNTIME.lock();
+    wake_control_receivers_runtime(&runtime, sched, now_tick);
+    if !runtime.remote.iter().flatten().any(|remote| runtime.remote_ready(remote, now_tick)) {
+        return;
+    }
+    for idx in 0..sched.processes.len() {
+        if let Some(endpoint) = sched.pending_absolute_receive_endpoint(idx) {
+            if let Some(hint) = runtime.take_control_wakeup(&sched.processes[idx], endpoint, now_tick) {
+                sched.complete_absolute_receive(idx, Ok(hint));
+            }
+        }
+    }
 }
 
 #[cfg(test)]

@@ -170,6 +170,11 @@ pub struct Process {
     /// One-shot (address, result) receipt, owned by the waiting thread.
     pub native_futex_result: Option<(u64, u64)>,
     pub(crate) sleep_wait: Option<crate::sched::sleep::Wait>,
+    pub(crate) absolute_receive: Option<crate::ipc::absolute_receive::Wait<crate::ipc::IpcMsg>>,
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) absolute_receive_trace: [u64; 10],
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) absolute_receive_kill_ticket: Option<u64>,
     #[cfg(feature = "time_hr_smp_test")]
     pub(crate) sleep_trace: [u64; 4],
     /// Registered WAIT whose userspace return is still pending (address, Linux).
@@ -626,6 +631,11 @@ impl Process {
             native_futex_deadline: None,
             native_futex_result: None,
             sleep_wait: None,
+            absolute_receive: None,
+            #[cfg(feature = "time_hr_smp_test")]
+            absolute_receive_trace: [0; 10],
+            #[cfg(feature = "time_hr_smp_test")]
+            absolute_receive_kill_ticket: None,
             #[cfg(feature = "time_hr_smp_test")]
             sleep_trace: [0; 4],
             futex_return_pending: None,
@@ -891,6 +901,11 @@ impl Process {
             native_futex_deadline: None,
             native_futex_result: None,
             sleep_wait: None,
+            absolute_receive: None,
+            #[cfg(feature = "time_hr_smp_test")]
+            absolute_receive_trace: [0; 10],
+            #[cfg(feature = "time_hr_smp_test")]
+            absolute_receive_kill_ticket: None,
             #[cfg(feature = "time_hr_smp_test")]
             sleep_trace: [0; 4],
             futex_return_pending: None,

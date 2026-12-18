@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast, deterministic source metrics for SunlightOS."""
+"""Fast, deterministic source metrics for Sunlight OS."""
 
 from __future__ import annotations
 
@@ -38,17 +38,21 @@ EXTENSIONS = {
 }
 SUBSYSTEMS = [
     ("Kernel and core", ("kernel/",)),
-    ("IPC and FastLane", ("ipc/", "fastlane-ring/", "fastlane/")),
-    ("Drivers and devices", ("drivers/", "sunlight-virtio/", "sunlight-audio/")),
-    ("Networking and fetch", ("sunlight-net/", "sunlight-tls/", "sunlight-fetch/", "sunlight-api-lab/")),
-    ("Filesystem and storage", ("sunlight-fs/", "sunlight-files/", "sunlight-fat/", "sunlight-block/", "sunlight-kv/")),
-    ("Desktop and UI", ("sunlight-ui/", "sunlight-top/", "sunlight-tty/", "sunlight-tui/", "sunlight-edit/", "sunlight-writer/", "sunlight-docview/", "sunlight-docserv/")),
-    ("Applications", ("melody-mina/", "sunlight-media/", "sunlight-reminders/", "sunlight-voice-recorder/", "sunlight-files/", "sunlight-js/")),
+    ("IPC and FastLane", ("fastlane-doorbell/", "ipc/", "fastlane-ring/", "fastlane/")),
+    ("Drivers and devices", ("sunlight-devices/", "sunlight-sensors/", "sunlight-smbios/", "drivers/", "sunlight-virtio/", "sunlight-audio/")),
+    ("Networking and fetch", ("sunlight-http/", "sunlight-cert/", "sunlight-net-utils/", "sunlight-net/", "sunlight-tls/", "sunlight-fetch/", "sunlight-api-lab/")),
+    ("Filesystem and storage", ("sunlight-sunfs/", "sunlight-sunfs-check/", "sunlight-sunfs-lab/", "sunlight-fs/", "sunlight-files/", "sunlight-fat/", "sunlight-block/", "sunlight-kv/")),
+    ("Desktop and UI", ("sunlight-dialogs/", "sunlight-ui-wayland/", "sunlight-shell-appstate/", "sunlight-wallpaper/", "sunlight-widget-gallery/", "sunlight-welcome/", "sunlight-ui/", "sunlight-top/", "sunlight-tty/", "sunlight-tui/", "sunlight-edit/", "sunlight-writer/", "sunlight-docview/", "sunlight-docserv/")),
+    ("Applications", ("sunlight-calculator/", "sunlight-calendar/", "sunlight-clipman/", "sunlight-emoji-picker/", "sunlight-empires/", "sunlight-game/", "sunlight-hangman/", "sunlight-js-cli/", "sunlight-light-lens/", "sunlight-silicon-echoes/", "melody-mina/", "sunlight-media/", "sunlight-reminders/", "sunlight-voice-recorder/", "sunlight-js/")),
     ("Rappid Rabbit and Golden Fish", ("rappid-rabbit/", "golden-fish/")),
-    ("Helios and Linux compatibility", ("helios-note/", "compat-linux/", "sunlight-libc/")),
+    ("Helios and Linux compatibility", ("hello-linux/", "helios-note/", "compat-linux/", "sunlight-libc/")),
     ("Chronos and DOS compatibility", ("chronos-core/", "sunlight-chronos/", "guest/", "ChronosDosShell.sunapp/", "ChronosMzLab.sunapp/", "ChronosFileLab.sunapp/")),
     ("WiseOwl", ("wiseowl-memory/", "wiseowl-memorydb/", "wiseowl-index/", "wiseowl-brain/", "wiseowl-identity/", "wiseowl-console/")),
-    ("Testing and development tools", ("tools/", "sunlight-bench/", "std-proof/")),
+    ("Testing and development tools", ("docs/", "count-lines.py", "count-lines.sh", "tools/", "sunlight-bench/", "std-proof/")),
+    ("Services and session programs", ("services/",)),
+    ("Shell and system utilities", ("sunshell/", "cpu-utils/", "memoryctl/", "mezzoctl/", "certificatectl/", "sunlight-utils/", "sunlight-kvctl/", "sunlight-top-cli/")),
+    ("System libraries", ("sunlight-elf/", "sunlight-mm/", "sunlight-telemetry/", "sunlight-tz/", "sunlight-locale/", "sunlight-account-broker/")),
+    ("Graphics and fonts", ("sun-img/", "sun-imgc/", "sun-font/")),
     ("Other first-party", ()),
 ]
 SECONDARY_ASSOCIATIONS = {"sunlight-files/": "Applications"}
@@ -161,6 +165,25 @@ def cargo_info(root: Path, paths: list[str]) -> tuple[int, int, list[str]]:
     return len(manifests), len(found), found
 
 
+def rust_components(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Group first-party Rust by source tree, splitting services by program."""
+    groups = {}
+    for row in rows:
+        if row["language"] != "Rust" or row["third_party"]:
+            continue
+        parts = row["path"].split("/")
+        depth = 2 if parts[0] == "services" and len(parts) > 2 else 1
+        name = "/".join(parts[:depth]) if len(parts) > 1 else "."
+        group = groups.setdefault(name, {"files": 0, "lines": 0, "nonblank_lines": 0})
+        group["files"] += 1
+        group["lines"] += row["lines"]
+        group["nonblank_lines"] += row["nonblank_lines"]
+    total = sum(g["lines"] for g in groups.values())
+    for group in groups.values():
+        group["percent"] = round(100 * group["lines"] / total, 2) if total else 0
+    return dict(sorted(groups.items(), key=lambda item: (-item[1]["lines"], item[0])))
+
+
 def collect(root: Path, mode: str = "git", workers: int = 0, include_vendored: bool = False,
             include_evidence: bool = False) -> dict[str, Any]:
     paths = tracked_paths(root) if mode == "git" else filesystem_paths(root, include_evidence)
@@ -222,6 +245,7 @@ def collect(root: Path, mode: str = "git", workers: int = 0, include_vendored: b
     kernel = {"files": len(kernel_rows), "lines": sum(r["lines"] for r in kernel_rows), "nonblank_lines": sum(r["nonblank_lines"] for r in kernel_rows)}
     nonkernel = {k: rust[k] - kernel[k] for k in rust}
     first_party_rust_lines = sum(r["lines"] for r in source_files if r["language"] == "Rust" and not r["third_party"])
+    components = rust_components(source_files)
     test_rows = [r for r in source_files if r["language"] == "Rust" and ("tests/" in r["path"] or r["path"].endswith("_test.rs") or r["test_indicator"])]
     docs_only = by_lang.get("Markdown", {"files": 0, "lines": 0, "nonblank_lines": 0})
     modules: dict[str, int] = collections.defaultdict(int)
@@ -238,8 +262,9 @@ def collect(root: Path, mode: str = "git", workers: int = 0, include_vendored: b
         "configuration": {"files": config_files, "lines": config_lines}, "rust": {"total": rust, "kernel": kernel, "non_kernel": nonkernel,
             "kernel_percent": round(100 * kernel["lines"] / rust["lines"], 2) if rust["lines"] else 0,
             "first_party_lines": first_party_rust_lines,
-            "kernel_percent_of_first_party": round(100 * kernel["lines"] / first_party_rust_lines, 2) if first_party_rust_lines else 0,
+            "kernel_percent_of_first_party": round(100 * components.get("kernel", {}).get("lines", 0) / first_party_rust_lines, 2) if first_party_rust_lines else 0,
             "non_kernel_to_kernel_ratio": round(nonkernel["lines"] / kernel["lines"], 2) if kernel["lines"] else None},
+        "rust_components": components,
         "cargo": {"manifest_count": cargo_count, "workspace_member_count": workspace_crates, "workspace_manifests": workspace_paths},
         "subsystems": {k: by_subsystem.get(k, {"files": 0, "lines": 0, "nonblank_lines": 0}) for k, _ in SUBSYSTEMS} | {"Unclassified": by_subsystem.get("Unclassified", {"files": 0, "lines": 0, "nonblank_lines": 0})},
         "subsystem_secondary_associations": SECONDARY_ASSOCIATIONS,
@@ -291,9 +316,17 @@ def human(data: dict[str, Any], details: bool = False, subsystems: bool = False)
         f"tracked files: {tracked:,}; {excluded:,} excluded as evidence, generated, or vendored"
         if isinstance(tracked, int) else "filesystem mode"
     )
-    out = [f"SunlightOS Code Metrics — project day {data['project_day']['day']} ({data['date']})",
-           f"Source: {data['source']['lines']:,} lines across {data['source']['files']:,} files; {inventory}",
-           f"Rust: {rust['total']['lines']:,} lines / {rust['total']['files']:,} files; kernel {rust['kernel']['lines']:,} ({rust['kernel_percent_of_first_party']:.2f}% of first-party Rust), non-kernel {rust['non_kernel']['lines']:,} ({rust['non_kernel_to_kernel_ratio']}:1 non-kernel:kernel)",
+    components = data["rust_components"]
+    services = [v for k, v in components.items() if k.startswith("services/")]
+    first = rust["first_party_lines"]
+    kernel = components.get("kernel", {}).get("lines", 0)
+    out = [f"Sunlight OS Code Metrics — project day {data['project_day']['day']} ({data['date']})",
+           f"Source: {data['source']['lines']:,} lines ({data['source']['nonblank_lines']:,} nonblank) across {data['source']['files']:,} files; {inventory}",
+           f"Rust: {rust['total']['lines']:,} lines / {rust['total']['files']:,} files",
+           f"First-party Rust: {first:,} lines across {len(components)} components",
+           f"  kernel/    {kernel:>10,} lines ({rust['kernel_percent_of_first_party']:.2f}%)",
+           f"  Outside    {first - kernel:>10,} lines (includes tools and tests)",
+           f"  Of which services/ accounts for {sum(v['lines'] for v in services):,} lines in {len(services)} directories",
            f"Cargo: {data['cargo']['manifest_count']:,} manifests; {data['cargo']['workspace_member_count']:,} workspace members",
            f"Docs: Markdown {data['documentation']['markdown']['lines']:,} lines / {data['documentation']['markdown']['files']:,} files; DOCX {data['documentation']['docx_files']:,} files (line count not estimated)",
            f"Static tests: {data['tests_static_estimate']['rust_files_with_test_indicators']:,} Rust files with indicators; not executed"]
@@ -302,8 +335,15 @@ def human(data: dict[str, Any], details: bool = False, subsystems: bool = False)
             out.append("Languages, configuration, and documentation:")
             out.extend(f"  {name}: {values['lines']:,} lines / {values['files']:,} files" for name, values in data["languages"].items())
         out.append("Subsystem source lines:")
-        out.extend(f"  {name}: {v['lines']:,} lines / {v['files']:,} files" for name, v in data["subsystems"].items() if v["files"])
+        out.append(f"  {'Subsystem':<32} {'Files':>7} {'Lines':>11} {'Nonblank':>11} {'Share':>8}")
+        total = data["source"]["lines"] or 1
+        for name, v in sorted(data["subsystems"].items(), key=lambda item: -item[1]["lines"]):
+            if v["files"]:
+                out.append(f"  {name:<32} {v['files']:>7,} {v['lines']:>11,} {v['nonblank_lines']:>11,} {v['lines']/total:>8.1%}")
     if details:
+        out.append("Largest first-party Rust components (share of first-party Rust):")
+        for name, values in list(components.items())[:15]:
+            out.append(f"  {name:<40} {values['lines']:>10,} lines {values['percent']:>6.2f}%")
         out.append("Largest Rust modules:")
         out.extend(f"  {row['module']}: {row['lines']:,}" for row in data["distribution"]["largest_rust_modules"])
         out.append("Largest Rust files:")
@@ -352,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.benchmark:
                 print(f"Scan: {elapsed:.3f}s; peak RSS: {data['benchmark']['peak_rss_kib']} KiB")
         if args.markdown:
-            Path(args.markdown).write_text("# SunlightOS Code Metrics\n\n```text\n" + human(data, True, True) + "\n```\n", encoding="utf-8")
+            Path(args.markdown).write_text("# Sunlight OS Code Metrics\n\n```text\n" + human(data, True, True) + "\n```\n", encoding="utf-8")
         return 0
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
         print(f"count-lines: {exc}", file=sys.stderr)

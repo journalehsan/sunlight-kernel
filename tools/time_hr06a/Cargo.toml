@@ -1,0 +1,17 @@
+[workspace]
+
+[package]
+name = "time-hr06a"
+edition = "2021"
+version = "0.1.0"
+
+[dependencies]
+sunlight-ipc = { path = "../../ipc" }
+sunlight-libc = { path = "../../sunlight-libc", features = ["dynamic-heap-16m"] }
+
+[profile.release]
+panic = "abort"
+
+[[bin]]
+name = "hr06a"
+path = "probe.rs"

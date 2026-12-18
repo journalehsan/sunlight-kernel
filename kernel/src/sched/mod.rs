@@ -90,7 +90,7 @@ mod handoff;
 #[cfg(feature = "scheduler_perf_diag")]
 pub mod perf;
 pub(crate) mod quantum;
-mod deadline;
+pub(crate) mod deadline;
 pub(crate) mod sleep;
 mod requests;
 #[cfg(all(debug_assertions, feature = "thread_admission_test"))]
@@ -1340,7 +1340,7 @@ impl Scheduler {
             crate::ipc::expire_deadlines(self, self.global_tick);
             self.expire_linux_poll_timeouts();
             self.expire_native_futex_timeouts();
-            self.expire_sleeps();
+            self.expire_absolute_deadlines();
             crate::ipc::trace_pty_stall(self);
         }
         // Reaping must also progress when the final task left a CPU idle.
@@ -2821,7 +2821,7 @@ impl Scheduler {
             return;
         };
         if self.processes[idx].state == ProcessState::BlockedOnDeadline {
-            self.interrupt_sleep(idx);
+            self.interrupt_absolute_deadline(idx);
             return;
         }
         #[cfg(all(debug_assertions, feature = "native_doorbell_test"))]
@@ -3150,6 +3150,7 @@ impl Scheduler {
         #[cfg(feature = "scheduler_timer_trace")]
         crate::scheduler_timer_trace::checkpoint(self, 22, pid);
         // Clear per-process kernel structures (idempotent clears).
+        self.retire_absolute_deadline(idx);
         self.processes[idx].clear_futex_wait();
         let ipc_q_len = self.processes[idx].ipc_queue.len();
         self.processes[idx].ipc_queue.clear();
@@ -3529,7 +3530,7 @@ impl Scheduler {
         #[cfg(all(debug_assertions, feature = "fastlane_mediated_accounting_test"))]
         self.processes[idx].measurement.abort();
         self.processes[idx].clear_futex_wait();
-        self.retire_sleep(idx);
+        self.retire_absolute_deadline(idx);
         self.processes[idx].state = ProcessState::Finished;
         #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
         crate::memory::quota_lifecycle::process(&self.processes[idx], "termination-committed");
@@ -3615,7 +3616,7 @@ impl Scheduler {
         #[cfg(all(debug_assertions, feature = "fastlane_mediated_accounting_test"))]
         self.processes[idx].measurement.abort();
         self.processes[idx].clear_futex_wait();
-        self.retire_sleep(idx);
+        self.retire_absolute_deadline(idx);
         self.processes[idx].state = ProcessState::Finished;
         #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
         crate::memory::quota_lifecycle::process(&self.processes[idx], "termination-committed");
@@ -4821,7 +4822,7 @@ fn finish_current_process_scoped(code: i32, reason: &str, group_exit: bool) -> u
     sched.stop_execution_clock(cur, false);
     sched.increment_context_switches(cpu_id); // exiting task -> idle
     let is_borrower = sched.processes[cur].native_thread;
-    sched.retire_sleep(cur);
+    sched.retire_absolute_deadline(cur);
     {
         let process = &mut sched.processes[cur];
         process.exit_code = if process.native_group_owner() {

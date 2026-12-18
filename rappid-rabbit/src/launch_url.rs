@@ -29,9 +29,9 @@ mod tests {
         assert_eq!(
             initial_url_from_values(&[
                 b"--sunlight-launch=1:2:3",
-                b"https://github.com/journalehsan/sunlight-kernel",
+                b"https://github.com/journalehsan/sunlight-os",
             ]),
-            Some("https://github.com/journalehsan/sunlight-kernel")
+            Some("https://github.com/journalehsan/sunlight-os")
         );
     }
 

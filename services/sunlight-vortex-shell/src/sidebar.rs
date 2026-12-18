@@ -86,7 +86,7 @@ pub(crate) const NEWS_PREVIEW: [NewsArticleViewData; 3] = [
         category: "Project source",
         title: "SunlightOS kernel repository",
         summary: "Browse the project source and issue tracker.",
-        url: "https://github.com/journalehsan/sunlight-kernel",
+        url: "https://github.com/journalehsan/sunlight-os",
     },
     NewsArticleViewData {
         category: "Boot stack",

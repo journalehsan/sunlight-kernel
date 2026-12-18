@@ -179,6 +179,10 @@ pub mod sched {
             Self { global_tick: 0, processes: Vec::new(), pending_children: crate::process::pending_state::Pending::new() }
         }
         pub fn current_process_index(&self) -> Option<usize> { Some(0) }
+        pub fn pending_absolute_receive_endpoint(&self, _: usize) -> Option<u32> { None }
+        pub fn complete_absolute_receive(&mut self, _: usize, _: Result<sunlight_ipc::IpcMsg, sunlight_ipc::IpcReceiveError>) {
+            unreachable!("the host VFS adapter does not park absolute IPC receivers")
+        }
         pub fn process_index_by_pid(&self, pid: usize) -> Option<usize> {
             self.processes.iter().position(|p| p.pid == pid)
         }

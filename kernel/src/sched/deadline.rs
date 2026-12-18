@@ -25,10 +25,17 @@ pub struct Owner {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Sleep,
+    IpcReceive(u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub deadline: Deadline,
     pub generation: u64,
     pub owner: Owner,
+    pub kind: Kind,
 }
 
 impl Entry {
@@ -92,6 +99,14 @@ impl<const N: usize> Queue<N> {
         self.put(index, entry);
     }
     pub fn insert(&mut self, owner: Owner, deadline: Deadline) -> Option<(u64, bool)> {
+        self.insert_kind(owner, deadline, Kind::Sleep)
+    }
+    pub fn insert_kind(
+        &mut self,
+        owner: Owner,
+        deadline: Deadline,
+        kind: Kind,
+    ) -> Option<(u64, bool)> {
         if self.len == N || self.positions.get(owner.slot)?.is_some() {
             return None;
         }
@@ -105,6 +120,7 @@ impl<const N: usize> Queue<N> {
                 owner,
                 deadline,
                 generation: self.serial,
+                kind,
             },
         );
         Some((self.serial, earlier))

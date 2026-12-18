@@ -97,7 +97,7 @@ pub(super) fn activate_candidate(sched: &Scheduler) {
     };
     let now = shadow_clock::monotonic_now_ns();
     let hz = lapic::timer_frequency_hz();
-    let Some(target) = plan::select(global_ticks(), interrupts::now_ns(), now, sched.first_sleep())
+    let Some(target) = plan::select(global_ticks(), interrupts::now_ns(), now, sched.first_absolute_deadline())
     else {
         return candidate::rejected("invalid-first-event");
     };
@@ -217,7 +217,7 @@ fn service_on_bsp(sched: &Scheduler, arrival: bool, _remote: bool) {
         global_ticks(),
         interrupts::now_ns(),
         now,
-        sched.first_sleep(),
+        sched.first_absolute_deadline(),
     ) else {
         demote("invalid-next-event");
         return;

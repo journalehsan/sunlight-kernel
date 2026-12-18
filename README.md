@@ -1,47 +1,33 @@
-# SunlightOS
+# Sunlight OS
 
 **Version:** 0.1.51 ([versioning policy](RELEASE_NAMING_CHARTER.md))
 
-> SunlightOS is a future-first, open-source microkernel desktop: minimal like
-> UNIX, modern in experience, and intelligent by design.
+**Sunlight OS** is an experimental x86_64 desktop operating system written
+in Rust. This repository builds the bootable system, from the kernel and
+device drivers through the system services, Vortex Shell desktop, and apps.
 
-**SunlightOS** is an independent, experimental operating system written in
-Rust. It is built around a microkernel-oriented architecture, small
-UNIX-like tools, clean service boundaries, a compact modern desktop, and
-local-first intelligence.
+Explore the [file manager](sunlight-files/), [editor](sunlight-edit/),
+[calendar](sunlight-calendar/), [Rappid Rabbit browser](rappid-rabbit/),
+and [Melody Mina music player](melody-mina/). The system also includes
+[Helios](compat-linux/) for Linux compatibility and [Chronos](chronos-core/)
+for DOS programs.
 
-The kernel provides scheduling, IPC, memory management, and capability
-brokering. Everything else — drivers, filesystems, networking, services, and
-apps — lives in user space.
-
-`sunlight-docserv` now prefers Hayro 0.8.0 for PDF rendering on the Linux GNU
-host. **Hayro remains host-only:** the full renderer cannot yet build or render
-natively on SunlightOS, and it is not routed through Helios. The existing PDF
-Reader UI and shared Document Canvas are unchanged. MuPDF 0.4 and its Ghostscript
-adapter are disabled by default and retained under `mupdf-legacy` for reference
-and explicit rollback. Normal OS builds include the viewer UI while leaving the rendering service
-disabled; the legacy guest renderer build additionally requires `DOCSERV_BACKEND=mupdf-legacy`.
-See [document viewer build and verification](docs/document-viewer.md).
-
-SunlightOS exists to prove that a modern system can be small, understandable,
-fast, open, and intelligent without becoming heavy or chaotic. It is not only
-a research artifact: it aims to be a real daily-driver desktop seed with
-files, an editor, calendar, settings, notifications, tasks, and eventually
-WiseOwl working together.
+[Build and run in QEMU](#build-instructions) · [Architecture](#architecture) ·
+[Project metrics](#project-metrics) · [Documentation](docs/README.md)
 
 <p align="center">
-  <img src="docs/images/SunlightOS-Logo.png" alt="SunlightOS logo" width="900">
+  <img src="docs/images/SunlightOS-Logo.png" alt="Sunlight OS logo" width="900">
 </p>
 
 <table>
   <tr>
-    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-1.jpeg" alt="SunlightOS on ThinkPad, overview 1" width="100%"></td>
-    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-2.jpeg" alt="SunlightOS on ThinkPad, overview 2" width="100%"></td>
-    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-3.jpeg" alt="SunlightOS on ThinkPad, terminal" width="100%"></td>
+    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-1.jpeg" alt="Sunlight OS on ThinkPad, overview 1" width="100%"></td>
+    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-2.jpeg" alt="Sunlight OS on ThinkPad, overview 2" width="100%"></td>
+    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-3.jpeg" alt="Sunlight OS on ThinkPad, terminal" width="100%"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-4.jpeg" alt="SunlightOS on ThinkPad, file manager" width="100%"></td>
-    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-1.jpeg" alt="SunlightOS on ThinkPad, overview 3" width="100%"></td>
+    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-4.jpeg" alt="Sunlight OS on ThinkPad, file manager" width="100%"></td>
+    <td><img src="docs/images/Levobo-Thinkpad-Sunligt)S-VortexShell-1.jpeg" alt="Sunlight OS on ThinkPad, overview 3" width="100%"></td>
   </tr>
 </table>
 
@@ -58,7 +44,7 @@ WiseOwl working together.
 - **Local intelligence.** WiseOwl is planned as an assistant woven into the
   workflow — not a chatbot overlay — for reminders, automation, and awareness
   that respects the user and the system.
-- **Future-first.** SunlightOS is not recreating the past. It aims to start
+- **Future-first.** Sunlight OS is not recreating the past. It aims to start
   the future early: minimal, modern, efficient, open-source, local-first, and
   intelligent by design.
 - **Visible daily workflows.** Strong architecture ideas must translate into
@@ -78,7 +64,7 @@ the current split and the build profiles that affect VFS ownership.
 
 ## Kernel Minimalism and Ownership Boundaries
 
-SunlightOS is a service-oriented microkernel operating system. Keeping the kernel small is an architectural requirement, not an optional optimization.
+Sunlight OS is a service-oriented microkernel operating system. Keeping the kernel small is an architectural requirement, not an optional optimization.
 
 - Read [`docs/architecture/ownership-boundaries.md`](docs/architecture/ownership-boundaries.md) before implementing subsystem changes.
 - Keep mechanisms in Ring 0 and policies in Ring 3 whenever possible.
@@ -96,27 +82,20 @@ Ring 3 and retiring legacy kernel paths once their replacements are verified.
 
 When in doubt, preserve the microkernel architecture rather than choosing the shortest implementation path.
 
-## Milestone
+## Project metrics
 
-SunlightOS has reached the point where the kernel core is stable. The remaining work is primarily in Ring 3: drivers, services, userland tools, and polish.
+Run these commands from the repository root to measure your checkout.
 
-Latest code metrics from Day 25:
+```bash
+python3 count-lines.py
+python3 count-lines.py --subsystems
+python3 count-lines.py --details
+```
 
-- Rust code: 100,362 total lines / 90,640 non-blank
-- Documentation: 38,845 total lines / 30,760 non-blank
-- All tracked files: 152,228 total lines / 124,879 non-blank
-- Rust files: 305
-- Cargo manifests: 69
-- All tracked files: 529
-
-Microkernel split:
-
-- Kernel Rust: 17,717 lines / 15,954 non-blank
-- Non-kernel Rust: 82,645 lines / 74,686 non-blank
-- Non-kernel to kernel ratio: 4.66:1 by lines, 4.68:1 by non-blank lines
-- Cargo crate ratio: 68 non-kernel manifests to 1 kernel manifest
-
-This is the point where SunlightOS is growing mostly through user-space services, apps, UI, shell, filesystem, networking, and libraries while the kernel stays compact.
+The summary separates kernel Rust from the rest of the tree and highlights
+programs under `services/`. The subsystem table covers all counted source
+languages. See [how to read and compare reports](docs/README.md#project-metrics)
+for JSON, Markdown, and snapshots.
 
 ## Prerequisites
 
@@ -140,6 +119,11 @@ sources; the first build requires network access. Later builds reuse the artifac
 under `target/`.
 
 ## Build Instructions
+
+```bash
+git clone https://github.com/journalehsan/sunlight-os.git
+cd sunlight-os
+```
 
 The first time, the toolchain will be automatically installed by rustup when you run cargo commands.
 
@@ -173,10 +157,10 @@ Creates a 64MB FAT32 disk image at `target/sunlightos_disk.img`.
 ## Workspace Structure
 
 ```
-sunlightos/
+sunlight-os/
 ├── kernel/                  # sunlight-kernel — Ring 0 microkernel (no_std)
 ├── ipc/                     # sunlight-ipc — IPC message types and ABI
-├── drivers/                 # sunlight-drivers — user-space driver framework
+├── drivers/                 # Driver crate stub
 ├── compat-linux/            # sunlight-compat-linux — Helios Linux compatibility
 ├── sunshell/                # Interactive shell and builtins
 ├── sunlight-tui/            # Graphical boot splash TUI
@@ -193,7 +177,12 @@ sunlightos/
 ├── sunlight-utils/          # User/group and system utilities
 ├── sunlight-tz/             # Timezone database and tzctl
 ├── sunlight-top/            # Process telemetry TUI
+├── sunlight-ui/             # Shared desktop UI
+├── sunlight-media/          # Playback and video timing
+├── wiseowl-brain/           # Local intelligence
 ├── services/
+│   ├── sunlight-vortex-shell/ # Desktop shell
+│   ├── sunlight-display/     # Display service
 │   ├── init/                # PID 1 nameserver bootstrap
 │   ├── timer_server/        # Kernel timer IPC service
 │   ├── timed/               # Localtime and clock daemon
@@ -211,7 +200,7 @@ sunlightos/
 
 ## Current Status
 
-SunlightOS has completed its initial six foundation phases. Work is now organized by
+Sunlight OS has completed its initial six foundation phases. Work is now organized by
 subsystems and milestones rather than numbered phases.
 
 **Foundation status:** Foundation Complete
@@ -220,6 +209,17 @@ subsystems and milestones rather than numbered phases.
 reliability, SMP scheduler stabilization, desktop shell polish, core userland apps,
 services, Ring 3 expansion, telemetry, capability/security hardening, and
 power-aware scheduling.
+
+### PDF rendering
+
+`sunlight-docserv` now prefers Hayro 0.8.0 for PDF rendering on the Linux GNU
+host. **Hayro remains host-only:** the full renderer cannot yet build or render
+natively on Sunlight OS, and it is not routed through Helios. The existing PDF
+Reader UI and shared Document Canvas are unchanged. MuPDF 0.4 and its Ghostscript
+adapter are disabled by default and retained under `mupdf-legacy` for reference
+and explicit rollback. Normal OS builds include the viewer UI while leaving the rendering service
+disabled; the legacy guest renderer build additionally requires `DOCSERV_BACKEND=mupdf-legacy`.
+See [document viewer build and verification](docs/document-viewer.md).
 
 ## What's Working
 

@@ -1,11 +1,13 @@
 use super::{
-    deadline::{Deadline, Owner, BUDGET},
+    deadline::{Deadline, Kind, Owner, BUDGET},
     request_reschedule_on, ProcessState, Scheduler, CORE_STATES,
 };
+use crate::ipc::{absolute_receive, IpcMsg};
 use crate::{
     arch::x86_64::shadow_clock::monotonic_now_ns as now,
     process::thread_admission::MAX_THREAD_TASK_SLOTS,
 };
+use sunlight_ipc::IpcReceiveError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Wait {
@@ -24,18 +26,27 @@ fn cycles() -> u64 {
 
 impl Scheduler {
     #[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
-    pub(crate) fn first_sleep(&self) -> Option<u64> {
-        self.deadlines.first().map(|entry| entry.deadline.remaining(0))
+    pub(crate) fn first_absolute_deadline(&self) -> Option<u64> {
+        self.deadlines
+            .first()
+            .map(|entry| entry.deadline.remaining(0))
     }
     #[cfg(feature = "time_hr_smp_test")]
     pub(super) fn trace_sleep_dispatch(&mut self, slot: usize) {
         let task = &mut self.processes[slot];
+        if task
+            .absolute_receive
+            .is_some_and(|wait| wait.result.is_some())
+            && task.absolute_receive_trace[5] == 0
+        {
+            task.absolute_receive_trace[5] = now();
+        }
         if task.sleep_wait == Some(Wait::Expired) && task.sleep_trace[3] == 0 {
             task.sleep_trace[3] = now();
             self.hr_event(slot, 4, 0, 0);
         }
     }
-    fn sleep_owner(&self, slot: usize) -> Owner {
+    fn deadline_owner(&self, slot: usize) -> Owner {
         let task = &self.processes[slot];
         Owner {
             slot,
@@ -81,14 +92,10 @@ impl Scheduler {
         if deadline.due(start) {
             return Some(0);
         }
-        for state in &CORE_STATES[..self.online_cores] {
-            let mut core = state.lock();
-            let extra = MAX_THREAD_TASK_SLOTS.saturating_sub(core.rr_queue.len());
-            if core.rr_queue.try_reserve_exact(extra).is_err() {
-                return Some(3);
-            }
+        if !self.reserve_deadline_wakes() {
+            return Some(3);
         }
-        let owner = self.sleep_owner(slot);
+        let owner = self.deadline_owner(slot);
         #[cfg(feature = "time_hr_smp_test")]
         let begin = cycles();
         let Some((generation, _earlier)) = self.deadlines.insert(owner, deadline) else {
@@ -102,21 +109,130 @@ impl Scheduler {
             self.sleep_stats[12] |= 1 << super::current_cpu_id();
         }
         self.processes[slot].sleep_wait = Some(Wait::Pending(generation));
+        self.block_on_absolute_deadline(slot, deadline, _earlier);
+        #[cfg(feature = "time_hr_smp_test")]
+        self.hr_event(slot, 1, generation, deadline.remaining(0));
+        None
+    }
+
+    fn reserve_deadline_wakes(&mut self) -> bool {
+        for state in &CORE_STATES[..self.online_cores] {
+            let mut core = state.lock();
+            let extra = MAX_THREAD_TASK_SLOTS.saturating_sub(core.rr_queue.len());
+            if core.rr_queue.try_reserve_exact(extra).is_err() {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn block_on_absolute_deadline(&mut self, slot: usize, _deadline: Deadline, _earlier: bool) {
         self.processes[slot].block_start_tick = self.global_tick;
         self.set_state(slot, ProcessState::BlockedOnDeadline);
         #[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
         if _earlier {
-            crate::arch::x86_64::clock_event::inserted(self, deadline.remaining(0));
+            crate::arch::x86_64::clock_event::inserted(self, _deadline.remaining(0));
         }
+    }
+
+    pub(crate) fn register_absolute_receive(
+        &mut self,
+        slot: usize,
+        token: u64,
+        endpoint: u32,
+        deadline: Deadline,
+    ) -> Result<(), IpcReceiveError> {
+        if !self.reserve_deadline_wakes() {
+            return Err(IpcReceiveError::Capacity);
+        }
+        let (generation, earlier) = self
+            .deadlines
+            .insert_kind(
+                self.deadline_owner(slot),
+                deadline,
+                Kind::IpcReceive(endpoint),
+            )
+            .ok_or(IpcReceiveError::Capacity)?;
+        self.processes[slot].absolute_receive = Some(absolute_receive::Wait {
+            token,
+            endpoint,
+            deadline,
+            generation,
+            result: None,
+        });
         #[cfg(feature = "time_hr_smp_test")]
-        self.hr_event(slot, 1, generation, deadline.remaining(0));
-        None
+        {
+            let trace = &mut self.processes[slot].absolute_receive_trace;
+            trace[1] = now();
+            trace[2] = generation;
+        }
+        self.processes[slot].ipc_endpoint = Some(endpoint);
+        self.block_on_absolute_deadline(slot, deadline, earlier);
+        Ok(())
+    }
+
+    pub(crate) fn absolute_receive_pending(&self, slot: usize, endpoint: u32) -> bool {
+        let task = &self.processes[slot];
+        task.state == ProcessState::BlockedOnDeadline
+            && !task.is_exiting()
+            && task
+                .absolute_receive
+                .is_some_and(|wait| wait.pending_for(endpoint))
+    }
+
+    pub(crate) fn pending_absolute_receive_endpoint(&self, slot: usize) -> Option<u32> {
+        let endpoint = self.processes[slot].absolute_receive?.endpoint;
+        self.absolute_receive_pending(slot, endpoint)
+            .then_some(endpoint)
+    }
+
+    fn detach_absolute_receive(&mut self, slot: usize) -> bool {
+        self.processes[slot].absolute_receive.is_some_and(|wait| {
+            wait.result.is_none()
+                && self
+                    .deadlines
+                    .remove(self.deadline_owner(slot), wait.generation)
+                    .is_some()
+        })
+    }
+
+    pub(crate) fn complete_absolute_receive(
+        &mut self,
+        slot: usize,
+        result: Result<IpcMsg, IpcReceiveError>,
+    ) {
+        assert!(self.detach_absolute_receive(slot));
+        self.finish_absolute_receive(slot, result);
+    }
+
+    fn finish_absolute_receive(&mut self, slot: usize, result: Result<IpcMsg, IpcReceiveError>) {
+        let wait = self.processes[slot].absolute_receive.as_mut().unwrap();
+        assert!(wait.complete(result));
+        #[cfg(feature = "time_hr_smp_test")]
+        {
+            let trace = &mut self.processes[slot].absolute_receive_trace;
+            trace[3] = now();
+            trace[7] = result.err().map_or(0, |error| error as u64);
+        }
+        self.wake_absolute_deadline(slot, true);
+        #[cfg(feature = "time_hr_smp_test")]
+        {
+            self.processes[slot].absolute_receive_trace[4] = now();
+        }
+    }
+
+    pub(crate) fn close_absolute_receives(&mut self, endpoint: u32) {
+        for slot in 0..self.processes.len() {
+            if self.absolute_receive_pending(slot, endpoint) {
+                self.complete_absolute_receive(slot, Err(IpcReceiveError::PeerClosed));
+            }
+        }
     }
     fn cancel_sleep(&mut self, slot: usize) -> bool {
         let Some(Wait::Pending(generation)) = self.processes[slot].sleep_wait else {
             return false;
         };
-        let owner = self.sleep_owner(slot);
+        let owner = self.deadline_owner(slot);
         #[cfg(feature = "time_hr_smp_test")]
         let begin = cycles();
         if self.deadlines.remove(owner, generation).is_none() {
@@ -131,40 +247,52 @@ impl Scheduler {
         }
         true
     }
-    pub(super) fn retire_sleep(&mut self, slot: usize) {
+    pub(super) fn retire_absolute_deadline(&mut self, slot: usize) {
         #[cfg(feature = "time_hr_smp_test")]
         self.hr_event(slot, 6, 0, 0);
         self.cancel_sleep(slot);
         self.processes[slot].sleep_wait = None;
+        self.detach_absolute_receive(slot);
+        self.processes[slot].absolute_receive = None;
+        #[cfg(feature = "time_hr_smp_test")]
+        {
+            self.processes[slot].absolute_receive_kill_ticket = None;
+        }
     }
-    pub(super) fn interrupt_sleep(&mut self, slot: usize) {
+    pub(super) fn interrupt_absolute_deadline(&mut self, slot: usize) {
         if self.cancel_sleep(slot) {
-            self.finish_sleep(slot, Wait::Interrupted)
+            self.finish_sleep(slot, Wait::Interrupted);
+        } else if self.detach_absolute_receive(slot) {
+            self.finish_absolute_receive(slot, Err(IpcReceiveError::Interrupted));
         }
     }
     fn finish_sleep(&mut self, slot: usize, result: Wait) {
         self.processes[slot].sleep_wait = Some(result);
-        self.record_wakeup(slot, false);
-        self.processes[slot].state = ProcessState::Ready;
-        self.processes[slot].priority_wake_pending = true;
         #[cfg(feature = "time_hr_smp_test")]
         {
             self.processes[slot].sleep_trace[2] = now();
         }
         #[cfg(feature = "time_hr_smp_test")]
         let enqueue = cycles();
+        self.wake_absolute_deadline(slot, false);
+        #[cfg(feature = "time_hr_smp_test")]
+        if result == Wait::Expired {
+            self.sleep_stats[13] = cycles() - enqueue;
+        }
+    }
+
+    fn wake_absolute_deadline(&mut self, slot: usize, ipc: bool) {
+        self.record_wakeup(slot, ipc);
+        self.processes[slot].state = ProcessState::Ready;
+        self.processes[slot].priority_wake_pending = true;
         if let Some(cpu) = self.live_owner_core(slot) {
             request_reschedule_on(cpu)
         } else {
             let target = self.target_core_for_process(slot);
             self.enqueue_process_to_core(slot, target);
         }
-        #[cfg(feature = "time_hr_smp_test")]
-        if result == Wait::Expired {
-            self.sleep_stats[13] = cycles() - enqueue;
-        }
     }
-    pub(crate) fn expire_sleeps(&mut self) {
+    pub(crate) fn expire_absolute_deadlines(&mut self) {
         #[cfg(feature = "time_hr_smp_test")]
         use super::hr_trace::mark;
         #[cfg(feature = "time_hr_smp_test")]
@@ -208,10 +336,21 @@ impl Scheduler {
                 removal += cycles() - pop;
             }
             let slot = entry.owner.slot;
-            if self.sleep_owner(slot) != entry.owner
-                || self.processes[slot].sleep_wait != Some(Wait::Pending(entry.generation))
+            if self.deadline_owner(slot) != entry.owner
                 || self.processes[slot].state != ProcessState::BlockedOnDeadline
             {
+                continue;
+            }
+            if let Kind::IpcReceive(_) = entry.kind {
+                if self.processes[slot]
+                    .absolute_receive
+                    .is_some_and(|wait| wait.matches_entry(entry))
+                {
+                    self.finish_absolute_receive(slot, Err(IpcReceiveError::Timeout));
+                }
+                continue;
+            }
+            if self.processes[slot].sleep_wait != Some(Wait::Pending(entry.generation)) {
                 continue;
             }
             #[cfg(feature = "time_hr_smp_test")]

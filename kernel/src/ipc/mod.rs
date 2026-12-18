@@ -478,6 +478,8 @@ struct QueuedMessage {
     kind: MessageKind,
 }
 
+pub(crate) mod absolute_receive;
+
 struct EndpointQueue {
     messages: VecDeque<QueuedMessage>,
     timer_status: NotificationStatus,
@@ -872,6 +874,47 @@ fn set_reply_target(
         server.ipc_endpoint = Some(endpoint_id);
         server.pending_reply_wait = None;
         server.ipc_reply_target = call.map(|call| IpcReplyTarget { endpoint_id, call });
+    }
+}
+
+pub(crate) fn take_absolute_receive_message(
+    sched: &mut Scheduler,
+    slot: usize,
+    endpoint: u32,
+    bus: &mut IpcBus,
+) -> Option<IpcMsg> {
+    if let Some(message) = bus.pop_pending(endpoint) {
+        let pid = sched.processes[slot].pid;
+        set_reply_target(sched, pid, endpoint, message.call);
+        return Some(message.msg);
+    }
+    vfs_registration::take_control_wakeup(
+        &sched.processes[slot], endpoint, sched.global_tick, true,
+    )
+}
+
+pub(crate) fn deliver_absolute_receive(
+    sched: &mut Scheduler,
+    bus: &mut IpcBus,
+    endpoint: u32,
+    owner_pid: usize,
+) {
+    if let Some(slot) = sched.process_index_by_pid(owner_pid) {
+        #[cfg(feature = "time_hr_smp_test")]
+        if sched.processes[slot].absolute_receive.is_some_and(|wait| {
+            wait.endpoint == endpoint && matches!(wait.result, Some(Err(sunlight_ipc::IpcReceiveError::Timeout)))
+        }) {
+            let trace = &mut sched.processes[slot].absolute_receive_trace;
+            if trace[8] == 0 {
+                trace[8] = crate::arch::x86_64::shadow_clock::monotonic_now_ns();
+                trace[9] = bus.pending_count(endpoint) as u64;
+            }
+        }
+        if sched.absolute_receive_pending(slot, endpoint) {
+            if let Some(message) = take_absolute_receive_message(sched, slot, endpoint, bus) {
+                sched.complete_absolute_receive(slot, Ok(message));
+            }
+        }
     }
 }
 
@@ -1439,6 +1482,7 @@ pub(crate) fn handle_resolved_ipc_call(
             bus.pending_count(endpoint_id),
         );
         sched.set_ipc_call_deadline(idx, deadline.map(|deadline| (generation, deadline)));
+        deliver_absolute_receive(sched, bus, endpoint_id, target_owner);
     }
 
     sched.account_and_apply_churn_penalty();
@@ -2374,6 +2418,7 @@ pub fn finish_peer_closed_calls(
     calls: impl IntoIterator<Item = IpcCallId>,
     sched: &mut Scheduler,
 ) {
+    sched.close_absolute_receives(endpoint_id);
     let mut caps = crate::capability::CAP_BROKER.lock();
     for call in calls {
         let Some(idx) = sched

@@ -240,6 +240,7 @@ pub enum SunlightSyscall {
     BlockPeer = 193,
     MonotonicClock = 194,
     MonotonicSleep = 195,
+    IpcRecvUntil = 196,
     /// Anonymous keymap backing for the authenticated Wayland service.
     NativeMemfdResize = 1063,
     NativeMemfdCreate = 1064,
@@ -5263,6 +5264,55 @@ pub fn ipc_recv_timeout_result(ep: EndpointId, timeout_ms: u64) -> Result<IpcMsg
     ipc_recv_result(ep)
 }
 
+/// Terminal errors from [`ipc_recv_until`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u64)]
+pub enum IpcReceiveError {
+    InvalidCapability = 1,
+    EndpointNotFound = 2,
+    InvalidArgument = 4,
+    Timeout = 8,
+    Cancelled = 9,
+    PeerClosed = 10,
+    Interrupted = 11,
+    Capacity = 12,
+    Unavailable = u64::MAX,
+}
+
+/// Receive using syscall 194's absolute, boot-relative nanosecond domain.
+///
+/// An already queued message wins even when the deadline is zero or due.
+/// With no message, zero or an elapsed deadline returns `Timeout` immediately.
+/// A pending wait can be interrupted by a signal; to retry, pass the original
+/// deadline. Endpoint teardown can complete a pending wait with `PeerClosed`.
+/// Use [`ipc_recv_result`] for an indefinite receive.
+pub fn ipc_recv_until(ep: EndpointId, deadline_ns: u64) -> Result<IpcMsg, IpcReceiveError> {
+    let (status, msg) = unsafe {
+        raw_syscall_ipc(
+            SunlightSyscall::IpcRecvUntil,
+            ep.0,
+            IpcMsg::with_label(deadline_ns),
+        )
+    };
+    decode_absolute_receive(status, msg)
+}
+
+fn decode_absolute_receive(status: u64, msg: IpcMsg) -> Result<IpcMsg, IpcReceiveError> {
+    use IpcReceiveError::*;
+    match status {
+        0 => Ok(msg),
+        1 => Err(InvalidCapability),
+        2 => Err(EndpointNotFound),
+        4 => Err(InvalidArgument),
+        8 => Err(Timeout),
+        9 => Err(Cancelled),
+        10 => Err(PeerClosed),
+        11 => Err(Interrupted),
+        12 => Err(Capacity),
+        _ => Err(Unavailable),
+    }
+}
+
 fn decode_receive_result(ret: u64, msg: IpcMsg) -> Result<IpcMsg, IpcError> {
     match ret {
         0 => Ok(msg),
@@ -5283,6 +5333,20 @@ fn decode_receive_result(ret: u64, msg: IpcMsg) -> Result<IpcMsg, IpcError> {
 #[cfg(test)]
 mod receive_result_tests {
     use super::*;
+
+    #[test]
+    fn absolute_receive_keeps_transport_errors_distinct() {
+        use IpcReceiveError::*;
+        assert_eq!(SunlightSyscall::IpcRecvUntil as u64, 196);
+        for error in [
+            InvalidCapability, EndpointNotFound, InvalidArgument, Timeout, Cancelled,
+            PeerClosed, Interrupted, Capacity, Unavailable,
+        ] {
+            assert_eq!(decode_absolute_receive(error as u64, IpcMsg::empty()).err(), Some(error));
+        }
+        assert_eq!(decode_absolute_receive(3, IpcMsg::empty()).err(), Some(Unavailable));
+        assert_eq!(decode_absolute_receive(0, IpcMsg::with_label(42)).unwrap().label, 42);
+    }
 
     #[test]
     fn failed_receive_cannot_become_a_successful_empty_message() {
