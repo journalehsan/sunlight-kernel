@@ -162,6 +162,7 @@ pub fn start_aps(all_cpus: &[&limine::mp::MpInfo], bsp_lapic_id: u32) {
         ap_idx += 1;
     }
 
+    super::shadow_clock::init(all_cpus.len());
     crate::serial_println!(
         "[SMP] Phase-1 bring-up complete: {} AP(s) online ({} total logical CPUs)",
         ap_idx,
@@ -371,6 +372,7 @@ unsafe extern "C" fn ap_entry_rust(info: &limine::mp::MpInfo) -> ! {
     assert_eq!(lapic::local_apic_id(), info.lapic_id);
     super::cpu_identity::mark_online(logical);
     let seq = AP_ONLINE.fetch_add(1, Ordering::Release) + 1;
+    super::shadow_clock::ap(logical);
     crate::serial_println!(
         "[SMP] AP{} (LAPIC {}) online — TSS loaded, LAPIC timer armed",
         seq,

@@ -36,6 +36,7 @@ const TONE_DEFAULT_FRAMES: u32 = NATIVE_RATE_HZ; // 1 second
 const DMA_FIRST_LOG_FRAMES: u64 = NATIVE_RATE_HZ as u64 / 2;
 const DMA_STEADY_LOG_FRAMES: u64 = NATIVE_RATE_HZ as u64 * 60;
 const IPC_DIAGNOSTICS: bool = option_env!("SUNLIGHT_AUDIO_IPC_DIAGNOSTICS").is_some();
+const MEDIA_SETTLEMENT_TRACE: bool = option_env!("SUNLIGHT_MEDIA_SETTLEMENT_TRACE").is_some();
 const OUTPUT_RETRY_MS: u64 = 250;
 
 #[macro_export]
@@ -798,6 +799,12 @@ fn handle_msg(state: &mut ServiceState, msg: &IpcMsg) -> IpcMsg {
             }
         }
         AudiodMsg::STOP => {
+            if MEDIA_SETTLEMENT_TRACE && state.queue_owner.is_some() {
+                serial_println!(
+                    "[MEDIA-SERVICE] stop-enter ms={} sender={} owner={:?} queue_frames={}",
+                    monotonic_millis(), msg.badge, state.queue_owner, state.queue.len() / 4,
+                );
+            }
             if let Some(device) = state.device.as_mut() {
                 let progress = match device.flush_with_progress() {
                     Ok(progress) => progress,
@@ -809,6 +816,13 @@ fn handle_msg(state: &mut ServiceState, msg: &IpcMsg) -> IpcMsg {
                     progress.current_period as usize,
                     progress.current_period_frames,
                 );
+                if MEDIA_SETTLEMENT_TRACE && state.queue_owner.is_some() {
+                    serial_println!(
+                        "[MEDIA-SERVICE] dma-reset ms={} period={} period_frame={} position_after={}",
+                        monotonic_millis(), progress.current_period, progress.current_period_frames,
+                        device.position_frames(),
+                    );
+                }
             }
             let underruns = state.stream_underruns();
             let stopped = state.stream_progress.status(msg.badge, underruns);
@@ -818,6 +832,13 @@ fn handle_msg(state: &mut ServiceState, msg: &IpcMsg) -> IpcMsg {
             state.system_queue.clear();
             state.active_system_sound = None;
             state.stream_progress.reset();
+            if MEDIA_SETTLEMENT_TRACE {
+                serial_println!(
+                    "[MEDIA-SERVICE] stop-settled ms={} sender={} queue_frames={} owner={:?} capture_owner={:?} capture_bytes={}",
+                    monotonic_millis(), msg.badge, state.queue.len() / 4, state.queue_owner,
+                    state.capture_owner, state.capture.len(),
+                );
+            }
             pack_audio_stream_status(stopped)
         }
         _ => err(AudiodMsg::ERR_BAD_REQUEST),
@@ -915,6 +936,12 @@ fn handle_capture_msg(state: &mut ServiceState, msg: &IpcMsg) -> IpcMsg {
         }
         AudiodMsg::CAPTURE_CLOSE if msg.word_count == 0 && msg.cap_count == 0 => {
             state.close_capture();
+            if MEDIA_SETTLEMENT_TRACE {
+                serial_println!(
+                    "[MEDIA-SERVICE] capture-closed ms={} sender={} owner={:?} bytes={}",
+                    monotonic_millis(), msg.badge, state.capture_owner, state.capture.len(),
+                );
+            }
             capture_status(state)
         }
         AudiodMsg::CAPTURE_STATUS if msg.word_count == 0 && msg.cap_count == 0 => {

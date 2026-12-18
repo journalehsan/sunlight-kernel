@@ -1,0 +1,130 @@
+{
+  "stage": "SUNLIGHT-MEDIA-02A",
+  "date": "2026-12-17",
+  "status": "PARTIAL",
+  "media_02_status": "PARTIAL",
+  "media_02_foundations": "PASS",
+  "media_03a": "BLOCKED",
+  "evidence_directory": "target/media02a",
+  "native_configuration": {
+    "qemu": "11.1.4",
+    "machine": "PC i440FX + PIIX, SeaBIOS and Limine, ordinary framebuffer",
+    "memory_mib": 2048,
+    "build_profile": "MEDIA-02 audio gate ISO: debug kernel, release services and apps, audiod boot tone; separate native release Mina ELF for changes",
+    "iso_sha256": "41b46aaa3d9a95241bd0e14622af6c3cabf7e1b3be6a642c2d1d89be05621642",
+    "devices": ["intel-hda", "hda-micro", "virtio-blk-pci legacy", "virtio-rng-pci legacy"],
+    "physical_hardware": "NOT_RUN"
+  },
+  "host_regressions": {
+    "target": "x86_64-unknown-linux-gnu",
+    "sunlight-media": {"status": "PASS", "lib": 37, "foundations": 11, "log": "sunlight-media-final.log"},
+    "melody-mina": {"status": "PASS", "lib": 27, "log": "melody-mina-lib-final.log", "unfiltered_host_package": {"status": "FAIL", "scope": "Native-only binary host compilation: native imports and duplicate panic handler", "log": "melody-mina-final.log"}},
+    "voice-recorder": {"status": "PASS", "lib": 16, "log": "sunlight-voice-recorder.log"},
+    "sunlight-audio": {"status": "PASS", "lib": 36, "log": "sunlight-audio.log"},
+    "audio-ipc": {"status": "PASS", "lib": 190, "log": "sunlight-ipc.log"},
+    "sunlight-audiod": {"status": "PASS", "lib": 25, "log": "sunlight-audiod.log"},
+    "vfs": {"status": "FAIL", "passed": 108, "failed": 1, "historical": true, "log": "sunlight-vfs-server.log"}
+  },
+  "playback": {
+    "wav": {
+      "kvm_2": "PASS",
+      "tcg_2": "FAIL",
+      "submitted_frames": 288000,
+      "ended_frames": 288000,
+      "kvm_capture": "kvm2b/pcm-WAV-continuous.json",
+      "matched_contiguous_frames": 280000,
+      "correlation": 0.9999999880137965,
+      "tcg_capture": "tcg2/pcm-WAV.json",
+      "tcg_quality": "Matching local windows with delayed content, not continuous",
+      "tcg_first_observation": {"accepted_frames": 48128, "consumed_frames": 47104, "buffered_frames": 1024, "underruns": 122},
+      "tcg_last_submission_observation": {"accepted_frames": 288000, "consumed_frames": 286742, "buffered_frames": 1258, "underruns": 817, "elapsed_ms": 23570},
+      "tcg_max_producer_gap_ms": 250,
+      "tcg_max_submit_ms": 90,
+      "kvm_max_producer_gap_ms": 70,
+      "kvm_max_submit_ms": 30,
+      "kvm_underruns_at_submit_samples": 0,
+      "kvm_trace": {"serial": "kvm2-replace/serial.log", "generated_frames": 288000, "accepted_frames": 288000, "consumed_frames": 288000, "buffered_at_drain": 0, "underruns_at_drain": 0, "steady_buffer_sampled_range_frames": [5629, 9215], "wav_read_transactions": 287, "max_read_ms": 80, "decoder_wall_ms": 2220},
+      "classification": "Real content timing gaps in the failing TCG run. Delayed production or IPC left the device with an empty FIFO. Exact contribution of VFS, scheduler and host not yet isolated. Raw underrun counter also includes intentional silent descriptor deadlines."
+    },
+    "vorbis": {
+      "status": "PASS",
+      "scope": "KVM 2 vCPU; 96000 submitted and consumed at EOF",
+      "capture": "kvm2b/pcm-OGG-continuous.json",
+      "matched_contiguous_frames": 93000,
+      "correlation": 0.9999999577848973
+    },
+    "mp3": {
+      "status": "PASS",
+      "scope": "KVM 2 vCPU; 192 kb/s fixture; excludes reference encoder padding",
+      "capture": "kvm2b/pcm-MP3-continuous.json",
+      "matched_contiguous_frames": 280000,
+      "correlation": 0.9999999803851959
+    },
+    "audible_output": "NOT_RUN",
+    "independent_streams": "OUT_OF_SCOPE"
+  },
+  "transport": {
+    "status": "PARTIAL",
+    "file_path_open": "PASS",
+    "playback_start": "PASS",
+    "playback_progress": "PASS",
+    "pause": {"status": "PASS", "position_ms": 924, "receipt": "kvm2-controls-r4/results.json"},
+    "resume": {"status": "PASS", "position_ms": 924, "receipt": "kvm2-controls-r4/results.json"},
+    "stop": {"status": "PASS", "position_ms": 0, "receipt": "kvm2-controls-r4/results.json"},
+    "restart": {"status": "PASS", "position_ms": 0, "receipt": "kvm2-controls-r4/results.json"},
+    "seek_forward": {"status": "PASS", "seek_epoch": 1, "position_ms": 4560, "receipt": "kvm2-controls-fixed/results.json"},
+    "seek_back": {"status": "PASS", "seek_epoch": 2, "position_ms": 1200, "receipt": "kvm2-controls-ps2/results.json"},
+    "volume": {"status": "PASS", "local_gain_percent": 21, "master_gain_percent": 65, "capture_gain_range": [0.1360, 0.1364], "capture": "kvm2-volume/pcm-volume.json", "receipt": "kvm2-volume/results.json"},
+    "end_of_stream": "PASS",
+    "open_another_track_same_window": {"status": "FAIL", "scope": "Picker displayed Unable to read directory on FAT and tmpfs; replacement did not reach worker", "runs": ["kvm2-replace", "kvm2-replace-r2", "kvm2-replace-r3"]},
+    "close_during_playback": "PASS",
+    "relaunch": "PASS"
+  },
+  "recorder": {
+    "status": "PASS",
+    "environment": "KVM 2 vCPU, hda-micro, QEMU pa, isolated synthetic Pulse-compatible monitor input and output",
+    "startup": "PASS",
+    "device_discovery": "PASS",
+    "start_stop": "PASS",
+    "repeated_recordings": "PASS",
+    "captured_frames": [147456, 151552],
+    "peak_s16": [12231, 12125],
+    "preview": "PASS",
+    "synthetic_preview_capture": "kvm2-rec/pcm-preview.json",
+    "save": {"status": "PASS", "frames": 147456, "receipt": "kvm2-rec-save/results.json"},
+    "saved_reopen_and_play": {"status": "PASS", "scope": "Mina reopens saved WAV and consumes it to EOF"},
+    "close_after_recording": "PASS",
+    "close_during_recording": {"status": "PASS", "scope": "Third session started; cleanup marker, owner exit code 0 and process cleanup", "receipt": "kvm2-rec-close/results.json"},
+    "no_source_kvm": {"status": "NO_SIGNAL", "scope": "Two sessions opened and captured digital silence with QEMU none", "receipt": "kvm2-rec-none/results.json"},
+    "historical_start_error": {"status": "UNRESOLVED", "scope": "Recorder folded multiple device/IPC errors into Capture; no trace identified the exact failing request"}
+  },
+  "lifecycle": {
+    "backend_foundations": {"status": "PASS", "cycles": 120, "fds": [3, 3], "allocations": [1, 1], "heap_backing_bytes": [80, 80], "heap_high_water_bytes": 4880, "final_leases": 0, "receipt": "foundations/results.json"},
+    "mina_active_close": {"status": "PASS", "cycles": 3, "worker_exit_code": 0, "owner_exit_code": 0, "owner_reaper_ipc_entries_cleared": 0, "receipt": "kvm2-close-fixed/results.json"},
+    "mina_before": {"owner_exit_code": 143, "worker_exit_code": 143, "owner_reaper_ipc_entries_cleared": 1, "serial": "kvm2b/serial.log"},
+    "audiod_allocation_and_shm_census": "NOT_RUN",
+    "stale_post_close_pcm": {"status": "UNQUALIFIED", "scope": "Shutdown flush observed a one-period stream after detach; no timestamp-aligned post-close PCM attribution", "serial": "kvm2-volume/serial.log"}
+  },
+  "clock": {
+    "status": "PARTIAL",
+    "monotone_at_steady_progress_samples": true,
+    "ui_resolution_ms": 1,
+    "hda_ring_frames": 12288,
+    "hda_ring_span_ms": 256,
+    "multi_lap_observation": "UNQUALIFIED",
+    "reporting_latency": "UNQUALIFIED",
+    "counter_exhaustion": "NOT_RUN",
+    "future_extension": "Coherent DMA observation timestamp, playback generation, and discontinuity/validity flags"
+  },
+  "native_matrix": [
+    {"accel": "kvm", "cpus": 1, "backend": "wav", "status": "PARTIAL", "runs": ["kvm1", "kvm1b"], "note": "Initial guest login preceded sessiond; rerun WAV audio snapshot failed; Vorbis reached EOF"},
+    {"accel": "kvm", "cpus": 2, "backend": "wav", "status": "PARTIAL", "runs": ["kvm2b", "kvm2-close-fixed", "kvm2-controls", "kvm2-controls-r2", "kvm2-controls-r3", "kvm2-controls-r4", "kvm2-controls-r5", "kvm2-controls-fixed", "kvm2-controls-ps2", "kvm2-replace", "kvm2-replace-r2", "kvm2-replace-r3", "kvm2-volume"], "note": "Three correct captured codecs, active close, keyboard transport and both seek directions; same-window picker failed"},
+    {"accel": "kvm", "cpus": 2, "backend": "pa", "status": "PASS", "runs": ["kvm2-rec", "kvm2-rec-save", "kvm2-rec-close"], "note": "Synthetic capture, preview, save, recorded WAV playback and active capture close"},
+    {"accel": "kvm", "cpus": 4, "backend": "wav", "status": "PARTIAL", "runs": ["kvm4"], "note": "WAV and Ogg both reached EOF with zero sampled underruns; no separate PCM verification"},
+    {"accel": "tcg", "cpus": 1, "backend": "wav", "status": "UNQUALIFIED", "runs": ["tcg1"], "note": "Mina visible; no observed EOF or app error before the harness deadline"},
+    {"accel": "tcg", "cpus": 2, "backend": "wav", "status": "FAIL", "runs": ["tcg2", "tcg2-trace", "tcg2-trace-r2"], "note": "WAV starvation reproduced; separate trace attempts hit startup failures"},
+    {"accel": "tcg", "cpus": 2, "backend": "none", "status": "PASS", "runs": ["foundations"], "note": "Foundations and desktop only"},
+    {"accel": "tcg", "cpus": 2, "backend": "none", "status": "UNQUALIFIED", "runs": ["tcg2-rec-none"], "note": "Recorder rerun blocked by Terminal launch timeout; historical Recorder failure remains separate"},
+    {"accel": "tcg", "cpus": 4, "backend": "wav", "status": "UNQUALIFIED", "runs": ["tcg4"], "note": "Desktop appeared; terminal launch marker timeout"}
+  ]
+}

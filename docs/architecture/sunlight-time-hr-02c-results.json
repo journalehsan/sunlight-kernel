@@ -1,0 +1,4459 @@
+{
+  "milestone": "SUNLIGHT-TIME-HR-02C",
+  "status": "PASS",
+  "hr02": "PASS",
+  "hr03_ready": true,
+  "scope": "Shadow only; qualified Intel KVM with recurring BSP PM samples. No promotion implemented.",
+  "evidence": "target/time-hr-02c/",
+  "historical": {
+    "report": "sunlight-time-hr-02b-results.json",
+    "windows": 738,
+    "kvm8_moves": 20048,
+    "directions": 56,
+    "mps": [
+      13.026,
+      13.511,
+      11.622,
+      10.685
+    ],
+    "p99": [
+      345,
+      856,
+      2167,
+      4999
+    ]
+  },
+  "contract": {
+    "reference": "ACPI PM I/O",
+    "hz": 3579545,
+    "bits": 24,
+    "max_gap_exclusive_seconds": 4.68696887453573,
+    "lead_ns": 20000000,
+    "nominal_period_ns": 10000000,
+    "skew_ns": 500,
+    "publication_attempts": 1,
+    "max_in": 1,
+    "max_reference_cas": 1,
+    "max_retire_or": 1,
+    "generation": [
+      "tsc",
+      "acpi-pm"
+    ],
+    "boot_reject": "ticks"
+  },
+  "unsupported": [
+    "dishonest PM or reset",
+    "hidden full wraps",
+    "common failure",
+    "suspend and live VM migration",
+    "physical admission"
+  ],
+  "host": {
+    "legacy": 28,
+    "clock": 11,
+    "topology": 7,
+    "ipc": 190,
+    "media": 38,
+    "video_clock": 5,
+    "compat": 33,
+    "tz": 59,
+    "libc_time": 12,
+    "detector": 2,
+    "recovery": 12,
+    "distinct": 397,
+    "legacy_repeats": 20
+  },
+  "injections": {
+    "A": "freeze_requires_elapsed_evidence",
+    "B": "backward_and_changed_rate",
+    "CDE": "concurrent_forward_poison",
+    "E": "generation_bit_cannot_roll_over",
+    "F": "backward_and_changed_rate",
+    "G": "isolated_cpu_and_handoff",
+    "H": "interrupted_reference_extension",
+    "IJ": "missing_reference_and_return and stationary_pm_limits_speculation",
+    "KL": "pause_and_long_read_gap",
+    "M": "concurrent_forward_poison",
+    "N": "interrupt_retires_without_changing_value",
+    "O": "isolated_cpu_and_handoff",
+    "P": "nested_reader_retires_during_publication and interrupt_during_slow_publication"
+  },
+  "attempts": 12,
+  "verified_recoveries": 7,
+  "migrations": 1376,
+  "loaded_reads": 957952,
+  "legacy_waits": 810,
+  "stats": [
+    "median",
+    "p95",
+    "p99",
+    "max"
+  ],
+  "points": [
+    "index",
+    "published_ns",
+    "generation",
+    "cached_pm_ns",
+    "raw_primary"
+  ],
+  "performance_run": "jump_retry8",
+  "limitations": [
+    "Two KVM8 frequency rejections and ordinary frequency rejection",
+    "Legacy full-libc secret_store stalls unresolved",
+    "No new full fairness, RTC step or cancellation campaign",
+    "Periodic cost measured by same helper outside IRQ"
+  ],
+  "runs": {
+    "forced_fallback2": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 2,
+      "accelerator": "kvm",
+      "iso_sha256": "c1b350815b1363d6b2c362bb3b4c03096108addcdedd2d774d9046feb4617d2f",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=2 result=Err(\"forced\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 0,
+      "move_errors": 0,
+      "loaded_reads": [],
+      "handoffs": 100000,
+      "back": 0,
+      "points": [],
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 99533363929,
+              "end": 99556250458,
+              "cycles": [
+                96,
+                98,
+                99,
+                751
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 99636813936,
+              "end": 99659704352,
+              "cycles": [
+                96,
+                98,
+                99,
+                410
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 99636813958,
+              "end": 99659714055,
+              "cycles": [
+                96,
+                98,
+                99,
+                1174
+              ],
+              "back": 0
+            }
+          ]
+        }
+      }
+    },
+    "freeze1": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 1,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=1 result=Ok(Epoch { cycles: 42793265051, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=200001250"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 0,
+      "move_errors": 0,
+      "loaded_reads": [],
+      "handoffs": 0,
+      "back": 0,
+      "points": [
+        [
+          0,
+          18337791530,
+          0,
+          18336884843,
+          88564392710
+        ],
+        [
+          10,
+          19368056962,
+          1,
+          19368056962,
+          88564392710
+        ],
+        [
+          20,
+          20369190905,
+          1,
+          20369190905,
+          88564392710
+        ],
+        [
+          30,
+          21370330435,
+          1,
+          21370330435,
+          88564392710
+        ],
+        [
+          40,
+          22381487160,
+          1,
+          22381487160,
+          88564392710
+        ],
+        [
+          50,
+          23382604341,
+          1,
+          23382604341,
+          88564392710
+        ],
+        [
+          60,
+          24383757281,
+          1,
+          24383757281,
+          88564392710
+        ]
+      ],
+      "recovery": {
+        "prior": 18337768562,
+        "generation": 0,
+        "raw": 88564364145,
+        "anchor": 18336884843,
+        "injected": 88564392710,
+        "first": 18337791530,
+        "last": 24383757281,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 129241978,
+        "detected_us": 29131.38,
+        "progress_us": 29136.1
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 43359558628,
+              "end": 43513001855,
+              "cycles": [
+                226,
+                230,
+                270,
+                12411
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 17.057,
+          "fairness": 1,
+          "worst": [
+            226,
+            230,
+            270,
+            12411
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 43532306053,
+              "end": 43803461652,
+              "cycles": [
+                8221,
+                8283,
+                8429,
+                67627
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 404726706
+            }
+          ],
+          "mps": 0.302,
+          "fairness": 1,
+          "worst": [
+            8221,
+            8283,
+            8429,
+            67627
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 43806098490,
+              "end": 44070199629,
+              "cycles": [
+                7936,
+                7979,
+                8129,
+                40255
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 15365,
+              "last": 511595596,
+              "retired": false,
+              "pm": 511595596
+            }
+          ],
+          "mps": 0.31,
+          "fairness": 1,
+          "worst": [
+            7936,
+            7979,
+            8129,
+            40255
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 44072993893,
+              "end": 44079822080,
+              "cycles": [
+                102,
+                104,
+                104,
+                6319
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 515432676
+            }
+          ],
+          "mps": 11.978,
+          "fairness": 1,
+          "worst": [
+            102,
+            104,
+            104,
+            6319
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 44081891898,
+              "end": 44090242196,
+              "cycles": [
+                193,
+                203,
+                234,
+                7896
+              ],
+              "back": 0,
+              "changes": 16448,
+              "max_delta": 23466,
+              "last": 519608346,
+              "retired": true,
+              "pm": 519608346
+            }
+          ],
+          "mps": 9.795,
+          "fairness": 1,
+          "worst": [
+            193,
+            203,
+            234,
+            7896
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 44092768051,
+              "end": 44099279544,
+              "cycles": [
+                91,
+                94,
+                94,
+                187
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 1032533,
+              "last": 523229477,
+              "retired": true,
+              "pm": 523229477
+            }
+          ],
+          "mps": 12.561,
+          "fairness": 1,
+          "worst": [
+            91,
+            94,
+            94,
+            187
+          ]
+        }
+      }
+    },
+    "freeze2": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 2,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=2 result=Ok(Epoch { cycles: 31316844103, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=176987124"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [
+        83
+      ],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 224,
+      "move_errors": 0,
+      "loaded_reads": [
+        "159488"
+      ],
+      "handoffs": 100000,
+      "back": 0,
+      "points": [
+        [
+          0,
+          9802205171,
+          0,
+          9801817771,
+          55783148212
+        ],
+        [
+          10,
+          10832509382,
+          1,
+          10832509382,
+          55783148212
+        ],
+        [
+          20,
+          11833192988,
+          1,
+          11833192988,
+          55783148212
+        ],
+        [
+          30,
+          12833877991,
+          1,
+          12833877991,
+          55783148212
+        ],
+        [
+          40,
+          13834557687,
+          1,
+          13834557687,
+          55783148212
+        ],
+        [
+          50,
+          14835238499,
+          1,
+          14835238499,
+          55783148212
+        ],
+        [
+          60,
+          15845930082,
+          1,
+          15845930082,
+          55783148212
+        ]
+      ],
+      "recovery": {
+        "prior": 9802175323,
+        "generation": 0,
+        "raw": 55783111215,
+        "anchor": 9801817771,
+        "injected": 55783148212,
+        "first": 9802205171,
+        "last": 15845930082,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 129694496,
+        "detected_us": 29607.43,
+        "progress_us": 29619.33
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 31800477885,
+              "end": 31899677070,
+              "cycles": [
+                140,
+                171,
+                175,
+                3495
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 26.384,
+          "fairness": 1,
+          "worst": [
+            140,
+            171,
+            175,
+            3495
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 31966230837,
+              "end": 32173765638,
+              "cycles": [
+                354,
+                370,
+                398,
+                8393
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 31966230778,
+              "end": 32173708586,
+              "cycles": [
+                358,
+                376,
+                405,
+                19837
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 25.222,
+          "fairness": 1,
+          "worst": [
+            358,
+            376,
+            405,
+            19837
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 32197522823,
+              "end": 32387469883,
+              "cycles": [
+                5415,
+                6423,
+                6686,
+                66639
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 428939933
+            },
+            {
+              "cpu": 1,
+              "start": 32197522888,
+              "end": 32386457990,
+              "cycles": [
+                5974,
+                6413,
+                6736,
+                68514
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 428939933
+            }
+          ],
+          "mps": 0.861,
+          "fairness": 0.995,
+          "worst": [
+            5974,
+            6423,
+            6736,
+            68514
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 32390748638,
+              "end": 32570385402,
+              "cycles": [
+                5109,
+                6084,
+                6831,
+                31661
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 15086,
+              "last": 502224946,
+              "retired": false,
+              "pm": 502224946
+            },
+            {
+              "cpu": 1,
+              "start": 32390748678,
+              "end": 32570253493,
+              "cycles": [
+                5106,
+                6098,
+                6756,
+                475054
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 190527,
+              "last": 502171867,
+              "retired": false,
+              "pm": 502224946
+            }
+          ],
+          "mps": 0.911,
+          "fairness": 0.999,
+          "worst": [
+            5109,
+            6098,
+            6831,
+            475054
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 32573921644,
+              "end": 32578636206,
+              "cycles": [
+                67,
+                82,
+                85,
+                8301
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 505518940
+            },
+            {
+              "cpu": 1,
+              "start": 32573921630,
+              "end": 32577964508,
+              "cycles": [
+                67,
+                83,
+                85,
+                6764
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 505518940
+            }
+          ],
+          "mps": 34.696,
+          "fairness": 0.858,
+          "worst": [
+            67,
+            83,
+            85,
+            8301
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 32581298866,
+              "end": 32588562890,
+              "cycles": [
+                71,
+                282,
+                286,
+                6390
+              ],
+              "back": 0,
+              "changes": 14695,
+              "max_delta": 19276,
+              "last": 509496541,
+              "retired": true,
+              "pm": 509496541
+            },
+            {
+              "cpu": 1,
+              "start": 32581298906,
+              "end": 32588008667,
+              "cycles": [
+                130,
+                282,
+                288,
+                6289
+              ],
+              "back": 0,
+              "changes": 16439,
+              "max_delta": 19276,
+              "last": 509281150,
+              "retired": true,
+              "pm": 509496541
+            }
+          ],
+          "mps": 22.519,
+          "fairness": 0.924,
+          "worst": [
+            130,
+            282,
+            288,
+            6390
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 32591776992,
+              "end": 32595570298,
+              "cycles": [
+                61,
+                71,
+                73,
+                3874
+              ],
+              "back": 0,
+              "changes": 109,
+              "max_delta": 1301282,
+              "last": 512305836,
+              "retired": true,
+              "pm": 512560617
+            },
+            {
+              "cpu": 0,
+              "start": 32591776959,
+              "end": 32596210211,
+              "cycles": [
+                61,
+                71,
+                73,
+                4366
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 1301282,
+              "last": 512560617,
+              "retired": true,
+              "pm": 512560617
+            }
+          ],
+          "mps": 36.898,
+          "fairness": 0.856,
+          "worst": [
+            61,
+            71,
+            73,
+            4366
+          ]
+        }
+      }
+    },
+    "freeze4": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 4,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=4 result=Ok(Epoch { cycles: 72998176053, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=245766020"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [
+        139,
+        132,
+        131
+      ],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 240,
+      "move_errors": 0,
+      "loaded_reads": [
+        "168704"
+      ],
+      "handoffs": 400000,
+      "back": 0,
+      "points": [
+        [
+          0,
+          12226876989,
+          0,
+          12225771388,
+          103516461019
+        ],
+        [
+          10,
+          13256621398,
+          1,
+          13256621398,
+          103516461019
+        ],
+        [
+          20,
+          14257452509,
+          1,
+          14257452509,
+          103516461019
+        ],
+        [
+          30,
+          15258247862,
+          1,
+          15258247862,
+          103516461019
+        ],
+        [
+          40,
+          16249070159,
+          1,
+          16249070159,
+          103516461019
+        ],
+        [
+          50,
+          17249872216,
+          1,
+          17249872216,
+          103516461019
+        ],
+        [
+          60,
+          18250678743,
+          1,
+          18250678743,
+          103516461019
+        ]
+      ],
+      "recovery": {
+        "prior": 12226781647,
+        "generation": 0,
+        "raw": 103516367176,
+        "anchor": 12225771388,
+        "injected": 103516461019,
+        "first": 12226876989,
+        "last": 18250678743,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 129008981,
+        "detected_us": 28910.91,
+        "progress_us": 28931.53
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 73747709112,
+              "end": 74030235772,
+              "cycles": [
+                390,
+                444,
+                447,
+                38070
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 9.264,
+          "fairness": 1,
+          "worst": [
+            390,
+            444,
+            447,
+            38070
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 74248081526,
+              "end": 74584955480,
+              "cycles": [
+                477,
+                591,
+                816,
+                22329
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 74248081698,
+              "end": 74736073587,
+              "cycles": [
+                847,
+                953,
+                983,
+                86424
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 10.727,
+          "fairness": 0.69,
+          "worst": [
+            847,
+            953,
+            983,
+            86424
+          ]
+        },
+        "dense4": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 75076171309,
+              "end": 75812862122,
+              "cycles": [
+                1170,
+                1801,
+                2210,
+                28750
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 75076170406,
+              "end": 76012679112,
+              "cycles": [
+                1241,
+                2041,
+                2552,
+                21567
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 75076171248,
+              "end": 75815812175,
+              "cycles": [
+                1203,
+                1808,
+                2204,
+                26400
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 75076171160,
+              "end": 76012653077,
+              "cycles": [
+                981,
+                2066,
+                2684,
+                21289
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 11.179,
+          "fairness": 0.787,
+          "worst": [
+            1241,
+            2066,
+            2684,
+            28750
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 76142344629,
+              "end": 76584042871,
+              "cycles": [
+                13039,
+                13886,
+                17985,
+                47413
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1648898629
+            },
+            {
+              "cpu": 0,
+              "start": 76142344898,
+              "end": 77113772039,
+              "cycles": [
+                28823,
+                32870,
+                54334,
+                127429
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1648898629
+            },
+            {
+              "cpu": 3,
+              "start": 76142344782,
+              "end": 76582772121,
+              "cycles": [
+                13043,
+                13852,
+                14714,
+                55449
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1648898629
+            },
+            {
+              "cpu": 2,
+              "start": 76142344731,
+              "end": 76583147739,
+              "cycles": [
+                13081,
+                13910,
+                15057,
+                135584
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1648898629
+            }
+          ],
+          "mps": 0.337,
+          "fairness": 0.453,
+          "worst": [
+            28823,
+            32870,
+            54334,
+            135584
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 3,
+              "start": 77137478991,
+              "end": 77590341226,
+              "cycles": [
+                13605,
+                14058,
+                15095,
+                59384
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 23188,
+              "last": 1839839377,
+              "retired": false,
+              "pm": 2055765423
+            },
+            {
+              "cpu": 1,
+              "start": 77137479155,
+              "end": 77603415586,
+              "cycles": [
+                13497,
+                14430,
+                29620,
+                516714
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 206451,
+              "last": 1845077752,
+              "retired": false,
+              "pm": 2055765423
+            },
+            {
+              "cpu": 2,
+              "start": 77137479267,
+              "end": 77591042960,
+              "cycles": [
+                13611,
+                14081,
+                15360,
+                775357
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 310933,
+              "last": 1840120418,
+              "retired": false,
+              "pm": 2055765423
+            },
+            {
+              "cpu": 0,
+              "start": 77137479339,
+              "end": 78129288599,
+              "cycles": [
+                29133,
+                33479,
+                56455,
+                135135
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 53638,
+              "last": 2055765423,
+              "retired": false,
+              "pm": 2055765423
+            }
+          ],
+          "mps": 0.33,
+          "fairness": 0.457,
+          "worst": [
+            29133,
+            33479,
+            56455,
+            775357
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 3,
+              "start": 78155846269,
+              "end": 78165920896,
+              "cycles": [
+                175,
+                178,
+                180,
+                13357
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 2073823305
+            },
+            {
+              "cpu": 0,
+              "start": 78155846033,
+              "end": 78174472077,
+              "cycles": [
+                240,
+                243,
+                244,
+                33029
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 2073823305
+            },
+            {
+              "cpu": 2,
+              "start": 78155846471,
+              "end": 78165920327,
+              "cycles": [
+                175,
+                178,
+                180,
+                13203
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 2073823305
+            },
+            {
+              "cpu": 1,
+              "start": 78155846357,
+              "end": 78165938186,
+              "cycles": [
+                175,
+                178,
+                181,
+                15409
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 2073823305
+            }
+          ],
+          "mps": 17.564,
+          "fairness": 0.541,
+          "worst": [
+            240,
+            243,
+            244,
+            33029
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 78195690173,
+              "end": 78220903557,
+              "cycles": [
+                455,
+                1477,
+                1820,
+                22198
+              ],
+              "back": 0,
+              "changes": 16366,
+              "max_delta": 68724,
+              "last": 2092467574,
+              "retired": true,
+              "pm": 2095236082
+            },
+            {
+              "cpu": 1,
+              "start": 78195690049,
+              "end": 78220968447,
+              "cycles": [
+                193,
+                1477,
+                1820,
+                18948
+              ],
+              "back": 0,
+              "changes": 16232,
+              "max_delta": 68724,
+              "last": 2092467574,
+              "retired": true,
+              "pm": 2095236082
+            },
+            {
+              "cpu": 3,
+              "start": 78195690126,
+              "end": 78220986952,
+              "cycles": [
+                552,
+                1460,
+                1781,
+                32433
+              ],
+              "back": 0,
+              "changes": 16419,
+              "max_delta": 68724,
+              "last": 2092467574,
+              "retired": true,
+              "pm": 2095236082
+            },
+            {
+              "cpu": 0,
+              "start": 78195689418,
+              "end": 78227916753,
+              "cycles": [
+                260,
+                1830,
+                2275,
+                38769
+              ],
+              "back": 0,
+              "changes": 11424,
+              "max_delta": 69562,
+              "last": 2095236082,
+              "retired": true,
+              "pm": 2095236082
+            }
+          ],
+          "mps": 10.151,
+          "fairness": 0.782,
+          "worst": [
+            552,
+            1830,
+            2275,
+            38769
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 3,
+              "start": 78254603164,
+              "end": 78264212573,
+              "cycles": [
+                157,
+                162,
+                163,
+                22791
+              ],
+              "back": 0,
+              "changes": 73,
+              "max_delta": 10752205,
+              "last": 2109809443,
+              "retired": true,
+              "pm": 2112706739
+            },
+            {
+              "cpu": 0,
+              "start": 78254603314,
+              "end": 78271510642,
+              "cycles": [
+                216,
+                219,
+                222,
+                33526
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 10752205,
+              "last": 2112706739,
+              "retired": true,
+              "pm": 2112706739
+            },
+            {
+              "cpu": 2,
+              "start": 78254602994,
+              "end": 78264221854,
+              "cycles": [
+                157,
+                162,
+                163,
+                17865
+              ],
+              "back": 0,
+              "changes": 73,
+              "max_delta": 10752205,
+              "last": 2109809443,
+              "retired": true,
+              "pm": 2112706739
+            },
+            {
+              "cpu": 1,
+              "start": 78254603174,
+              "end": 78264230052,
+              "cycles": [
+                157,
+                162,
+                183,
+                18649
+              ],
+              "back": 0,
+              "changes": 73,
+              "max_delta": 10752205,
+              "last": 2109809443,
+              "retired": true,
+              "pm": 2112706739
+            }
+          ],
+          "mps": 19.35,
+          "fairness": 0.568,
+          "worst": [
+            216,
+            219,
+            222,
+            33526
+          ]
+        }
+      }
+    },
+    "freeze8": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 8,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=8 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [],
+      "valid_waits": [
+        0,
+        0,
+        0
+      ],
+      "moves": 0,
+      "move_errors": 0,
+      "loaded_reads": [],
+      "handoffs": 1600000,
+      "back": 0,
+      "points": [],
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 59682106717,
+              "end": 59735088164,
+              "cycles": [
+                220,
+                226,
+                276,
+                19837
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 60033411629,
+              "end": 60082268146,
+              "cycles": [
+                252,
+                257,
+                258,
+                30591
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 60033411606,
+              "end": 60087502934,
+              "cycles": [
+                220,
+                258,
+                307,
+                19855
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense4": {
+          "per_cpu": [
+            {
+              "cpu": 3,
+              "start": 60537469756,
+              "end": 60584483135,
+              "cycles": [
+                173,
+                258,
+                268,
+                23963
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 60537471150,
+              "end": 60582672539,
+              "cycles": [
+                219,
+                236,
+                260,
+                27633
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 60537470223,
+              "end": 60579834954,
+              "cycles": [
+                219,
+                223,
+                235,
+                19803
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 2,
+              "start": 60537469805,
+              "end": 60583158240,
+              "cycles": [
+                173,
+                254,
+                274,
+                17340
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense8": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 61276282484,
+              "end": 61309950093,
+              "cycles": [
+                140,
+                145,
+                187,
+                11353
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 7,
+              "start": 61276282777,
+              "end": 61308720082,
+              "cycles": [
+                134,
+                142,
+                172,
+                13567
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 61276281750,
+              "end": 61309846604,
+              "cycles": [
+                172,
+                175,
+                177,
+                71064
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 2,
+              "start": 61276281036,
+              "end": 61308459633,
+              "cycles": [
+                134,
+                140,
+                152,
+                2172
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 5,
+              "start": 61276281855,
+              "end": 61309794496,
+              "cycles": [
+                173,
+                175,
+                176,
+                14715
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 61276281303,
+              "end": 61309647613,
+              "cycles": [
+                172,
+                175,
+                176,
+                15445
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 4,
+              "start": 61276281238,
+              "end": 61309642033,
+              "cycles": [
+                173,
+                175,
+                176,
+                15953
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 6,
+              "start": 61276282341,
+              "end": 61309611140,
+              "cycles": [
+                172,
+                175,
+                176,
+                15990
+              ],
+              "back": 0
+            }
+          ]
+        }
+      }
+    },
+    "freeze_repeat8": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 8,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=8 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [],
+      "valid_waits": [
+        0,
+        0,
+        0
+      ],
+      "moves": 0,
+      "move_errors": 0,
+      "loaded_reads": [],
+      "handoffs": 1600000,
+      "back": 0,
+      "points": [],
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 37152908355,
+              "end": 37184816841,
+              "cycles": [
+                134,
+                138,
+                139,
+                9792
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 37302169766,
+              "end": 37335585610,
+              "cycles": [
+                140,
+                144,
+                145,
+                8743
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 37302169732,
+              "end": 37335597044,
+              "cycles": [
+                140,
+                144,
+                145,
+                14235
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense4": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 37606068913,
+              "end": 37641251014,
+              "cycles": [
+                182,
+                185,
+                187,
+                11759
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 37606068769,
+              "end": 37641168340,
+              "cycles": [
+                181,
+                185,
+                186,
+                11826
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 37606069288,
+              "end": 37641063331,
+              "cycles": [
+                147,
+                151,
+                152,
+                14574
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 37606068542,
+              "end": 37641036592,
+              "cycles": [
+                147,
+                151,
+                152,
+                11749
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense8": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 38319627284,
+              "end": 38359250790,
+              "cycles": [
+                205,
+                209,
+                209,
+                20043
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 38319626854,
+              "end": 38358389176,
+              "cycles": [
+                162,
+                166,
+                169,
+                13246
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 6,
+              "start": 38319628585,
+              "end": 38358387628,
+              "cycles": [
+                162,
+                166,
+                168,
+                14310
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 7,
+              "start": 38319628619,
+              "end": 38358356917,
+              "cycles": [
+                162,
+                166,
+                168,
+                14197
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 38319626776,
+              "end": 38359183272,
+              "cycles": [
+                205,
+                209,
+                209,
+                16237
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 5,
+              "start": 38319626953,
+              "end": 38359432415,
+              "cycles": [
+                205,
+                209,
+                209,
+                16476
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 38319628123,
+              "end": 38359376242,
+              "cycles": [
+                205,
+                209,
+                209,
+                27729
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 4,
+              "start": 38319626914,
+              "end": 38359206288,
+              "cycles": [
+                205,
+                209,
+                209,
+                18596
+              ],
+              "back": 0
+            }
+          ]
+        }
+      }
+    },
+    "jump2": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 2,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "58167a8e33e9c0f74f5a98b2dce7e7ec5015b3a1333a931b06cd6c93ddfa0d3f",
+      "error": null,
+      "clock": [
+        "[HR2] online=2 result=Ok(Epoch { cycles: 42438260148, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=221956060"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [
+        158
+      ],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 224,
+      "move_errors": 0,
+      "loaded_reads": [
+        "131328"
+      ],
+      "handoffs": 100000,
+      "back": 0,
+      "points": [
+        [
+          0,
+          11348603471,
+          1,
+          11348603471,
+          9056363969596
+        ],
+        [
+          10,
+          12450724550,
+          1,
+          12450724550,
+          9059124428385
+        ],
+        [
+          20,
+          13451670201,
+          1,
+          13451670201,
+          9061619018636
+        ],
+        [
+          30,
+          14506976951,
+          1,
+          14506976951,
+          9064249367390
+        ],
+        [
+          40,
+          15503228709,
+          1,
+          15503228709,
+          9066737033970
+        ],
+        [
+          50,
+          16504205929,
+          1,
+          16504205929,
+          9069233661993
+        ],
+        [
+          60,
+          17505265281,
+          1,
+          17505265281,
+          9071733038749
+        ]
+      ],
+      "recovery": {
+        "prior": 11348260451,
+        "generation": 0,
+        "raw": 70763613510,
+        "anchor": 11338810885,
+        "injected": 9056363686848,
+        "first": 11348603471,
+        "last": 17505265281,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 154436667,
+        "detected_us": 92.36,
+        "progress_us": 2820.75
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 43079078246,
+              "end": 43285709216,
+              "cycles": [
+                301,
+                315,
+                363,
+                12772
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 12.666,
+          "fairness": 1,
+          "worst": [
+            301,
+            315,
+            363,
+            12772
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 43431287451,
+              "end": 43806129254,
+              "cycles": [
+                605,
+                679,
+                705,
+                29455
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 43431287522,
+              "end": 43877749260,
+              "cycles": [
+                648,
+                690,
+                739,
+                16179
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 11.724,
+          "fairness": 0.84,
+          "worst": [
+            648,
+            690,
+            739,
+            29455
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 43929604148,
+              "end": 44341404483,
+              "cycles": [
+                12206,
+                12923,
+                13776,
+                41133
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 762484844
+            },
+            {
+              "cpu": 1,
+              "start": 43929604294,
+              "end": 44339906648,
+              "cycles": [
+                12204,
+                12929,
+                13730,
+                45986
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 762484844
+            }
+          ],
+          "mps": 0.397,
+          "fairness": 0.996,
+          "worst": [
+            12206,
+            12929,
+            13776,
+            45986
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 44349596151,
+              "end": 44773701815,
+              "cycles": [
+                12634,
+                13336,
+                14280,
+                57764
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 20952,
+              "last": 935682275,
+              "retired": false,
+              "pm": 936477069
+            },
+            {
+              "cpu": 0,
+              "start": 44349596212,
+              "end": 44775678841,
+              "cycles": [
+                12639,
+                13341,
+                14444,
+                39719
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 19835,
+              "last": 936477069,
+              "retired": false,
+              "pm": 936477069
+            }
+          ],
+          "mps": 0.384,
+          "fairness": 0.995,
+          "worst": [
+            12639,
+            13341,
+            14444,
+            57764
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 44785194943,
+              "end": 44795277670,
+              "cycles": [
+                175,
+                178,
+                180,
+                10835
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 944982899
+            },
+            {
+              "cpu": 0,
+              "start": 44785195300,
+              "end": 44796988413,
+              "cycles": [
+                175,
+                178,
+                180,
+                13435
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 944982899
+            }
+          ],
+          "mps": 13.87,
+          "fairness": 0.855,
+          "worst": [
+            175,
+            178,
+            180,
+            13435
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 44804217276,
+              "end": 44823762608,
+              "cycles": [
+                162,
+                719,
+                752,
+                15454
+              ],
+              "back": 0,
+              "changes": 14793,
+              "max_delta": 40508,
+              "last": 955712195,
+              "retired": true,
+              "pm": 955712195
+            },
+            {
+              "cpu": 1,
+              "start": 44804217351,
+              "end": 44822420473,
+              "cycles": [
+                339,
+                720,
+                748,
+                25078
+              ],
+              "back": 0,
+              "changes": 16440,
+              "max_delta": 40508,
+              "last": 955184195,
+              "retired": true,
+              "pm": 955712195
+            }
+          ],
+          "mps": 8.369,
+          "fairness": 0.931,
+          "worst": [
+            339,
+            720,
+            752,
+            25078
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 44832320898,
+              "end": 44841923248,
+              "cycles": [
+                157,
+                162,
+                163,
+                13857
+              ],
+              "back": 0,
+              "changes": 108,
+              "max_delta": 3464966,
+              "last": 962994126,
+              "retired": true,
+              "pm": 963705669
+            },
+            {
+              "cpu": 0,
+              "start": 44832320715,
+              "end": 44843714544,
+              "cycles": [
+                157,
+                162,
+                163,
+                13042
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 3464966,
+              "last": 963705669,
+              "retired": true,
+              "pm": 963705669
+            }
+          ],
+          "mps": 14.357,
+          "fairness": 0.843,
+          "worst": [
+            157,
+            162,
+            163,
+            13857
+          ]
+        }
+      }
+    },
+    "jump4": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 4,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "58167a8e33e9c0f74f5a98b2dce7e7ec5015b3a1333a931b06cd6c93ddfa0d3f",
+      "error": null,
+      "clock": [
+        "[HR2] online=4 result=Ok(Epoch { cycles: 40272761019, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=219933903"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [
+        130,
+        126,
+        109
+      ],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 240,
+      "move_errors": 0,
+      "loaded_reads": [
+        "157440"
+      ],
+      "handoffs": 400000,
+      "back": 0,
+      "points": [
+        [
+          0,
+          11255578776,
+          1,
+          11255578776,
+          9053966316444
+        ],
+        [
+          10,
+          12264280720,
+          1,
+          12264280720,
+          9056486081238
+        ],
+        [
+          20,
+          13264979412,
+          1,
+          13264979412,
+          9058982656783
+        ],
+        [
+          30,
+          14265653520,
+          1,
+          14265653520,
+          9061481461240
+        ],
+        [
+          40,
+          15266387412,
+          1,
+          15266387412,
+          9063979316042
+        ],
+        [
+          50,
+          16267142536,
+          1,
+          16267142536,
+          9066477671145
+        ],
+        [
+          60,
+          17267741774,
+          1,
+          17267741774,
+          9068972811742
+        ]
+      ],
+      "recovery": {
+        "prior": 11255251775,
+        "generation": 0,
+        "raw": 68365972840,
+        "anchor": 11253606458,
+        "injected": 9053966048451,
+        "first": 11255578776,
+        "last": 17267741774,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 108109830,
+        "detected_us": 68.31,
+        "progress_us": 8065.07
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 40889108297,
+              "end": 41051969762,
+              "cycles": [
+                241,
+                246,
+                283,
+                9614
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 16.07,
+          "fairness": 1,
+          "worst": [
+            241,
+            246,
+            283,
+            9614
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 41168097173,
+              "end": 41511846149,
+              "cycles": [
+                569,
+                613,
+                646,
+                12285
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 41168096716,
+              "end": 41512654093,
+              "cycles": [
+                589,
+                634,
+                650,
+                26937
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 15.192,
+          "fairness": 0.998,
+          "worst": [
+            589,
+            634,
+            650,
+            26937
+          ]
+        },
+        "dense4": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 41728432706,
+              "end": 42386896362,
+              "cycles": [
+                1050,
+                1623,
+                1989,
+                35835
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 41728432596,
+              "end": 42404632607,
+              "cycles": [
+                1060,
+                1617,
+                1966,
+                16514
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 41728432661,
+              "end": 42513202737,
+              "cycles": [
+                859,
+                1763,
+                2216,
+                5974716
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 2,
+              "start": 41728432527,
+              "end": 42415264503,
+              "cycles": [
+                1091,
+                1700,
+                2092,
+                29462
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 13.34,
+          "fairness": 0.839,
+          "worst": [
+            1091,
+            1763,
+            2216,
+            5974716
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 42624278456,
+              "end": 42947125500,
+              "cycles": [
+                9674,
+                10435,
+                12772,
+                35953
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1076521103
+            },
+            {
+              "cpu": 2,
+              "start": 42624278607,
+              "end": 42958144818,
+              "cycles": [
+                10058,
+                10717,
+                11247,
+                34477
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1076521103
+            },
+            {
+              "cpu": 0,
+              "start": 42624278700,
+              "end": 42959718590,
+              "cycles": [
+                10065,
+                10733,
+                11324,
+                47397
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1076521103
+            },
+            {
+              "cpu": 3,
+              "start": 42624278672,
+              "end": 42957379286,
+              "cycles": [
+                10020,
+                10710,
+                11253,
+                31090
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 1076521103
+            }
+          ],
+          "mps": 0.975,
+          "fairness": 0.962,
+          "worst": [
+            10065,
+            10733,
+            12772,
+            47397
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 42970898874,
+              "end": 43262540943,
+              "cycles": [
+                8609,
+                9173,
+                11995,
+                528395
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 209245,
+              "last": 1197847137,
+              "retired": false,
+              "pm": 1201310706
+            },
+            {
+              "cpu": 0,
+              "start": 42970898693,
+              "end": 43271186032,
+              "cycles": [
+                8931,
+                9535,
+                10142,
+                34797
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 17041,
+              "last": 1201310706,
+              "retired": false,
+              "pm": 1201310706
+            },
+            {
+              "cpu": 2,
+              "start": 42970898809,
+              "end": 43269872874,
+              "cycles": [
+                8935,
+                9508,
+                10029,
+                48375
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 21511,
+              "last": 1200784661,
+              "retired": false,
+              "pm": 1201310706
+            },
+            {
+              "cpu": 3,
+              "start": 42970898888,
+              "end": 43269571892,
+              "cycles": [
+                8919,
+                9482,
+                10085,
+                94807
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 34921,
+              "last": 1200663975,
+              "retired": false,
+              "pm": 1201310706
+            }
+          ],
+          "mps": 1.089,
+          "fairness": 0.971,
+          "worst": [
+            8935,
+            9535,
+            11995,
+            528395
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 43282879526,
+              "end": 43289344607,
+              "cycles": [
+                112,
+                116,
+                116,
+                8265
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 1209009729
+            },
+            {
+              "cpu": 3,
+              "start": 43282879530,
+              "end": 43289337634,
+              "cycles": [
+                112,
+                116,
+                116,
+                8460
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 1209009729
+            },
+            {
+              "cpu": 0,
+              "start": 43282879425,
+              "end": 43290452179,
+              "cycles": [
+                112,
+                116,
+                116,
+                8643
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 1209009729
+            },
+            {
+              "cpu": 1,
+              "start": 43282879447,
+              "end": 43289350575,
+              "cycles": [
+                112,
+                116,
+                116,
+                9193
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 1209009729
+            }
+          ],
+          "mps": 43.202,
+          "fairness": 0.853,
+          "worst": [
+            112,
+            116,
+            116,
+            9193
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 43299221061,
+              "end": 43314931229,
+              "cycles": [
+                392,
+                873,
+                1070,
+                8787
+              ],
+              "back": 0,
+              "changes": 16413,
+              "max_delta": 27098,
+              "last": 1218817400,
+              "retired": true,
+              "pm": 1219141464
+            },
+            {
+              "cpu": 0,
+              "start": 43299221195,
+              "end": 43315739314,
+              "cycles": [
+                104,
+                869,
+                1052,
+                10501
+              ],
+              "back": 0,
+              "changes": 15465,
+              "max_delta": 27098,
+              "last": 1219141464,
+              "retired": true,
+              "pm": 1219141464
+            },
+            {
+              "cpu": 3,
+              "start": 43299221221,
+              "end": 43315023503,
+              "cycles": [
+                394,
+                870,
+                1060,
+                14251
+              ],
+              "back": 0,
+              "changes": 16439,
+              "max_delta": 27098,
+              "last": 1218863216,
+              "retired": true,
+              "pm": 1219141464
+            },
+            {
+              "cpu": 1,
+              "start": 43299221160,
+              "end": 43315011931,
+              "cycles": [
+                106,
+                971,
+                1245,
+                10809
+              ],
+              "back": 0,
+              "changes": 16050,
+              "max_delta": 27098,
+              "last": 1218863216,
+              "retired": true,
+              "pm": 1219141464
+            }
+          ],
+          "mps": 19.806,
+          "fairness": 0.951,
+          "worst": [
+            394,
+            971,
+            1245,
+            14251
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 3,
+              "start": 43326981519,
+              "end": 43333172787,
+              "cycles": [
+                101,
+                104,
+                106,
+                10044
+              ],
+              "back": 0,
+              "changes": 109,
+              "max_delta": 4529625,
+              "last": 1226143191,
+              "retired": true,
+              "pm": 1226575369
+            },
+            {
+              "cpu": 1,
+              "start": 43326981559,
+              "end": 43333183026,
+              "cycles": [
+                101,
+                104,
+                132,
+                10487
+              ],
+              "back": 0,
+              "changes": 109,
+              "max_delta": 4529625,
+              "last": 1226143191,
+              "retired": true,
+              "pm": 1226575369
+            },
+            {
+              "cpu": 0,
+              "start": 43326981454,
+              "end": 43334293289,
+              "cycles": [
+                101,
+                104,
+                123,
+                10286
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 4529625,
+              "last": 1226575369,
+              "retired": true,
+              "pm": 1226575369
+            },
+            {
+              "cpu": 2,
+              "start": 43326981590,
+              "end": 43333171204,
+              "cycles": [
+                101,
+                104,
+                106,
+                10150
+              ],
+              "back": 0,
+              "changes": 109,
+              "max_delta": 4529625,
+              "last": 1226143191,
+              "retired": true,
+              "pm": 1226575369
+            }
+          ],
+          "mps": 44.743,
+          "fairness": 0.847,
+          "worst": [
+            101,
+            104,
+            132,
+            10487
+          ]
+        }
+      }
+    },
+    "jump_ovmf2": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 2,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "58167a8e33e9c0f74f5a98b2dce7e7ec5015b3a1333a931b06cd6c93ddfa0d3f",
+      "error": null,
+      "clock": [
+        "[HR2] online=2 result=Ok(Epoch { cycles: 6867484234, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=212514626"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [
+        136
+      ],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 224,
+      "move_errors": 0,
+      "loaded_reads": [
+        "159232"
+      ],
+      "handoffs": 100000,
+      "back": 0,
+      "points": [
+        [
+          0,
+          11090948965,
+          1,
+          11090948965,
+          9020149988379
+        ],
+        [
+          10,
+          12096402452,
+          1,
+          12096402452,
+          9022660829876
+        ],
+        [
+          20,
+          13097263455,
+          1,
+          13097263455,
+          9025159899877
+        ],
+        [
+          30,
+          14088089105,
+          1,
+          14088089105,
+          9027632526876
+        ],
+        [
+          40,
+          15088896470,
+          1,
+          15088896470,
+          9030129894551
+        ],
+        [
+          50,
+          16089756356,
+          1,
+          16089756356,
+          9032628353000
+        ],
+        [
+          60,
+          17090594172,
+          1,
+          17090594172,
+          9035126831109
+        ]
+      ],
+      "recovery": {
+        "prior": 11090656572,
+        "generation": 0,
+        "raw": 34549801098,
+        "anchor": 11085563085,
+        "injected": 9020149844075,
+        "first": 11090948965,
+        "last": 17090594172,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 104718896,
+        "detected_us": 46.86,
+        "progress_us": 4940.8
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 7475593550,
+              "end": 7667830479,
+              "cycles": [
+                284,
+                289,
+                329,
+                18102
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 13.615,
+          "fairness": 1,
+          "worst": [
+            284,
+            289,
+            329,
+            18102
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 7806635865,
+              "end": 8252895577,
+              "cycles": [
+                621,
+                699,
+                786,
+                17049
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 7806635790,
+              "end": 8180114866,
+              "cycles": [
+                617,
+                689,
+                733,
+                24510
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 11.73,
+          "fairness": 0.837,
+          "worst": [
+            621,
+            699,
+            786,
+            24510
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 8304593611,
+              "end": 8722082991,
+              "cycles": [
+                12677,
+                13002,
+                14063,
+                138789
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 744299321
+            },
+            {
+              "cpu": 0,
+              "start": 8304593465,
+              "end": 8725236096,
+              "cycles": [
+                12686,
+                13085,
+                17146,
+                42748
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 744299321
+            }
+          ],
+          "mps": 0.389,
+          "fairness": 0.993,
+          "worst": [
+            12686,
+            13085,
+            17146,
+            138789
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 8733328893,
+              "end": 9170827431,
+              "cycles": [
+                13281,
+                13812,
+                14954,
+                125239
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 49727,
+              "last": 922825642,
+              "retired": false,
+              "pm": 924529770
+            },
+            {
+              "cpu": 0,
+              "start": 8733329189,
+              "end": 9175080365,
+              "cycles": [
+                13305,
+                13918,
+                18053,
+                43944
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 17041,
+              "last": 924529770,
+              "retired": false,
+              "pm": 924529770
+            }
+          ],
+          "mps": 0.37,
+          "fairness": 0.99,
+          "worst": [
+            13305,
+            13918,
+            18053,
+            125239
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 9184772064,
+              "end": 9194866109,
+              "cycles": [
+                175,
+                178,
+                180,
+                12336
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 933177796
+            },
+            {
+              "cpu": 0,
+              "start": 9184772300,
+              "end": 9196744465,
+              "cycles": [
+                175,
+                179,
+                203,
+                13575
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 933177796
+            }
+          ],
+          "mps": 13.663,
+          "fairness": 0.843,
+          "worst": [
+            175,
+            179,
+            203,
+            13575
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 9203694178,
+              "end": 9222321372,
+              "cycles": [
+                340,
+                754,
+                772,
+                19681
+              ],
+              "back": 0,
+              "changes": 16440,
+              "max_delta": 44419,
+              "last": 943445582,
+              "retired": true,
+              "pm": 943985594
+            },
+            {
+              "cpu": 0,
+              "start": 9203694027,
+              "end": 9223715872,
+              "cycles": [
+                163,
+                754,
+                766,
+                16914
+              ],
+              "back": 0,
+              "changes": 14802,
+              "max_delta": 44978,
+              "last": 943985594,
+              "retired": true,
+              "pm": 943985594
+            }
+          ],
+          "mps": 8.17,
+          "fairness": 0.93,
+          "worst": [
+            340,
+            754,
+            772,
+            19681
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 9232344423,
+              "end": 9241959980,
+              "cycles": [
+                157,
+                162,
+                163,
+                13979
+              ],
+              "back": 0,
+              "changes": 108,
+              "max_delta": 3493182,
+              "last": 951323398,
+              "retired": true,
+              "pm": 952043043
+            },
+            {
+              "cpu": 0,
+              "start": 9232344264,
+              "end": 9243827495,
+              "cycles": [
+                157,
+                162,
+                195,
+                15726
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 3493182,
+              "last": 952043043,
+              "retired": true,
+              "pm": 952043043
+            }
+          ],
+          "mps": 14.245,
+          "fairness": 0.837,
+          "worst": [
+            157,
+            162,
+            195,
+            15726
+          ]
+        }
+      }
+    },
+    "jump_retry8": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 8,
+      "accelerator": "kvm",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "58167a8e33e9c0f74f5a98b2dce7e7ec5015b3a1333a931b06cd6c93ddfa0d3f",
+      "error": null,
+      "clock": [
+        "[HR2] online=8 result=Ok(Epoch { cycles: 72632648946, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=312176921"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [
+        154,
+        146,
+        137,
+        136,
+        156,
+        138,
+        131
+      ],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 224,
+      "move_errors": 0,
+      "loaded_reads": [
+        "181760"
+      ],
+      "handoffs": 1600000,
+      "back": 0,
+      "points": [
+        [
+          0,
+          13843827172,
+          1,
+          13843827172,
+          9092786524212
+        ],
+        [
+          10,
+          14847586030,
+          1,
+          14847586030,
+          9095296182233
+        ],
+        [
+          20,
+          15858294654,
+          1,
+          15858294654,
+          9097817227326
+        ],
+        [
+          30,
+          16848983973,
+          1,
+          16848983973,
+          9100292026398
+        ],
+        [
+          40,
+          17849677637,
+          1,
+          17849677637,
+          9102793158161
+        ],
+        [
+          50,
+          18850419910,
+          1,
+          18850419910,
+          9105284885615
+        ],
+        [
+          60,
+          19851086754,
+          1,
+          19851086754,
+          9107787180241
+        ]
+      ],
+      "recovery": {
+        "prior": 13843340074,
+        "generation": 0,
+        "raw": 107185745313,
+        "anchor": 13836900873,
+        "injected": 9092785856487,
+        "first": 13843827172,
+        "last": 19851086754,
+        "back": 0,
+        "changes": 60,
+        "max_delta_ns": 107693297,
+        "detected_us": 176.72,
+        "progress_us": 3187.68
+      },
+      "verified": true,
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 73480108097,
+              "end": 73641632500,
+              "cycles": [
+                236,
+                246,
+                288,
+                8861
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 16.203,
+          "fairness": 1,
+          "worst": [
+            236,
+            246,
+            288,
+            8861
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 73807953504,
+              "end": 74213939983,
+              "cycles": [
+                670,
+                784,
+                795,
+                53609
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 73807953809,
+              "end": 74174810517,
+              "cycles": [
+                438,
+                672,
+                707,
+                11771
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 12.893,
+          "fairness": 0.904,
+          "worst": [
+            670,
+            784,
+            795,
+            53609
+          ]
+        },
+        "dense4": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 74518771436,
+              "end": 75322945556,
+              "cycles": [
+                849,
+                1011,
+                1138,
+                13989
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 2,
+              "start": 74518771518,
+              "end": 74989807065,
+              "cycles": [
+                681,
+                987,
+                1146,
+                10998
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 74518771570,
+              "end": 75304585010,
+              "cycles": [
+                796,
+                1229,
+                1495,
+                23108
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 74518771615,
+              "end": 75305187399,
+              "cycles": [
+                793,
+                1227,
+                1495,
+                16270
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 13.018,
+          "fairness": 0.586,
+          "worst": [
+            849,
+            1229,
+            1495,
+            23108
+          ]
+        },
+        "dense8": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 76022678853,
+              "end": 77688824309,
+              "cycles": [
+                1629,
+                3340,
+                4372,
+                50333
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 4,
+              "start": 76022678916,
+              "end": 77620918366,
+              "cycles": [
+                1661,
+                3211,
+                4095,
+                271916
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 2,
+              "start": 76022678950,
+              "end": 77061955677,
+              "cycles": [
+                1328,
+                2586,
+                3774,
+                61884
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 3,
+              "start": 76022679056,
+              "end": 78220484096,
+              "cycles": [
+                1716,
+                4111,
+                5273,
+                56548
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 6,
+              "start": 76022678863,
+              "end": 77901985377,
+              "cycles": [
+                1637,
+                3655,
+                4733,
+                51343
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 1,
+              "start": 76022679085,
+              "end": 78220842441,
+              "cycles": [
+                1718,
+                4130,
+                5300,
+                47383
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 7,
+              "start": 76022678970,
+              "end": 77470278160,
+              "cycles": [
+                1499,
+                3391,
+                4603,
+                41870
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 5,
+              "start": 76022679101,
+              "end": 78218679267,
+              "cycles": [
+                1702,
+                4101,
+                5267,
+                60420
+              ],
+              "back": 0
+            }
+          ],
+          "mps": 9.525,
+          "fairness": 0.473,
+          "worst": [
+            1718,
+            4130,
+            5300,
+            271916
+          ]
+        },
+        "validation": {
+          "per_cpu": [
+            {
+              "cpu": 4,
+              "start": 78592884597,
+              "end": 79103267104,
+              "cycles": [
+                15309,
+                15850,
+                19849,
+                72815
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 7,
+              "start": 78592882421,
+              "end": 79658359955,
+              "cycles": [
+                31493,
+                35854,
+                62635,
+                378619
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 2,
+              "start": 78592883069,
+              "end": 79399020189,
+              "cycles": [
+                29991,
+                33839,
+                43659,
+                392644
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 6,
+              "start": 78592883032,
+              "end": 79379420644,
+              "cycles": [
+                16236,
+                33496,
+                41346,
+                397629
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 3,
+              "start": 78592882932,
+              "end": 79653349744,
+              "cycles": [
+                31366,
+                35405,
+                61965,
+                120173
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 0,
+              "start": 78592882643,
+              "end": 79111617715,
+              "cycles": [
+                15397,
+                16193,
+                21784,
+                73555
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 1,
+              "start": 78592882890,
+              "end": 79658575749,
+              "cycles": [
+                31446,
+                35956,
+                65680,
+                127945
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            },
+            {
+              "cpu": 5,
+              "start": 78592882851,
+              "end": 79656180023,
+              "cycles": [
+                31440,
+                35565,
+                63229,
+                126569
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 0,
+              "retired": false,
+              "pm": 2814925175
+            }
+          ],
+          "mps": 0.614,
+          "fairness": 0.479,
+          "worst": [
+            31493,
+            35956,
+            65680,
+            397629
+          ]
+        },
+        "detect": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 79722998247,
+              "end": 80202051637,
+              "cycles": [
+                14387,
+                15015,
+                15878,
+                47921
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 18996,
+              "last": 3032670447,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 7,
+              "start": 79722998861,
+              "end": 80733935627,
+              "cycles": [
+                29378,
+                33900,
+                58124,
+                5805264
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 2320966,
+              "last": 3245763731,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 6,
+              "start": 79722998420,
+              "end": 80203012908,
+              "cycles": [
+                14408,
+                15039,
+                16171,
+                126144
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 50286,
+              "last": 3033058206,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 4,
+              "start": 79722998633,
+              "end": 80202609621,
+              "cycles": [
+                14406,
+                15041,
+                15901,
+                44795
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 18996,
+              "last": 3032896174,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 0,
+              "start": 79722998600,
+              "end": 80207609251,
+              "cycles": [
+                14424,
+                15147,
+                19518,
+                46317
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 24863,
+              "last": 3034899781,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 1,
+              "start": 79722998607,
+              "end": 80723198187,
+              "cycles": [
+                29083,
+                33197,
+                60216,
+                5799856
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 2320966,
+              "last": 3241467375,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 3,
+              "start": 79722998565,
+              "end": 80726246722,
+              "cycles": [
+                29232,
+                33241,
+                57421,
+                5784880
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 2320966,
+              "last": 3242686804,
+              "retired": false,
+              "pm": 3245836366
+            },
+            {
+              "cpu": 5,
+              "start": 79722998593,
+              "end": 80734103325,
+              "cycles": [
+                29447,
+                33625,
+                57744,
+                5769235
+              ],
+              "back": 0,
+              "changes": 32767,
+              "max_delta": 2333537,
+              "last": 3245836366,
+              "retired": false,
+              "pm": 3245836366
+            }
+          ],
+          "mps": 0.647,
+          "fairness": 0.474,
+          "worst": [
+            29447,
+            33900,
+            60216,
+            5805264
+          ]
+        },
+        "replace": {
+          "per_cpu": [
+            {
+              "cpu": 2,
+              "start": 80813143781,
+              "end": 80822696837,
+              "cycles": [
+                166,
+                170,
+                171,
+                15683
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 6,
+              "start": 80813143441,
+              "end": 80822705884,
+              "cycles": [
+                166,
+                170,
+                171,
+                13542
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 7,
+              "start": 80813144655,
+              "end": 80826708227,
+              "cycles": [
+                224,
+                227,
+                229,
+                18795
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 4,
+              "start": 80813143645,
+              "end": 80822729530,
+              "cycles": [
+                166,
+                170,
+                181,
+                14722
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 0,
+              "start": 80813143665,
+              "end": 80824545045,
+              "cycles": [
+                166,
+                173,
+                213,
+                17077
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 5,
+              "start": 80813143418,
+              "end": 80826818014,
+              "cycles": [
+                224,
+                227,
+                229,
+                18901
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 3,
+              "start": 80813143828,
+              "end": 80826711226,
+              "cycles": [
+                224,
+                227,
+                229,
+                15952
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            },
+            {
+              "cpu": 1,
+              "start": 80813143910,
+              "end": 80826717786,
+              "cycles": [
+                224,
+                227,
+                229,
+                18048
+              ],
+              "back": 0,
+              "changes": 0,
+              "max_delta": 0,
+              "last": 1,
+              "retired": false,
+              "pm": 3282045996
+            }
+          ],
+          "mps": 47.849,
+          "fairness": 0.699,
+          "worst": [
+            224,
+            227,
+            229,
+            18901
+          ]
+        },
+        "transition": {
+          "per_cpu": [
+            {
+              "cpu": 5,
+              "start": 80875165384,
+              "end": 80913278644,
+              "cycles": [
+                195,
+                4479,
+                6171,
+                38068
+              ],
+              "back": 0,
+              "changes": 7749,
+              "max_delta": 66518,
+              "last": 3316157035,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 6,
+              "start": 80875165186,
+              "end": 80908552424,
+              "cycles": [
+                609,
+                2602,
+                3569,
+                27241
+              ],
+              "back": 0,
+              "changes": 16381,
+              "max_delta": 65915,
+              "last": 3315704464,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 7,
+              "start": 80875165372,
+              "end": 80911039337,
+              "cycles": [
+                195,
+                2793,
+                3835,
+                50486
+              ],
+              "back": 0,
+              "changes": 13839,
+              "max_delta": 65483,
+              "last": 3316157035,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 4,
+              "start": 80875165418,
+              "end": 80908616587,
+              "cycles": [
+                140,
+                2620,
+                3587,
+                27453
+              ],
+              "back": 0,
+              "changes": 16135,
+              "max_delta": 65483,
+              "last": 3315735474,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 2,
+              "start": 80875165176,
+              "end": 80908649855,
+              "cycles": [
+                642,
+                2612,
+                3563,
+                27300
+              ],
+              "back": 0,
+              "changes": 16441,
+              "max_delta": 65483,
+              "last": 3315766483,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 0,
+              "start": 80875165011,
+              "end": 80909674856,
+              "cycles": [
+                140,
+                2612,
+                3583,
+                27662
+              ],
+              "back": 0,
+              "changes": 15363,
+              "max_delta": 65483,
+              "last": 3316157035,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 3,
+              "start": 80875165352,
+              "end": 80913165843,
+              "cycles": [
+                195,
+                4501,
+                6041,
+                37014
+              ],
+              "back": 0,
+              "changes": 7778,
+              "max_delta": 65915,
+              "last": 3316157035,
+              "retired": true,
+              "pm": 3316157035
+            },
+            {
+              "cpu": 1,
+              "start": 80875165325,
+              "end": 80913170965,
+              "cycles": [
+                195,
+                4473,
+                6102,
+                33012
+              ],
+              "back": 0,
+              "changes": 7764,
+              "max_delta": 66518,
+              "last": 3316157035,
+              "retired": true,
+              "pm": 3316157035
+            }
+          ],
+          "mps": 17.167,
+          "fairness": 0.876,
+          "worst": [
+            642,
+            4501,
+            6171,
+            50486
+          ]
+        },
+        "fallback": {
+          "per_cpu": [
+            {
+              "cpu": 6,
+              "start": 80969550900,
+              "end": 80977536729,
+              "cycles": [
+                130,
+                132,
+                345,
+                11844
+              ],
+              "back": 0,
+              "changes": 102,
+              "max_delta": 24022327,
+              "last": 3343347921,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 2,
+              "start": 80969550819,
+              "end": 80977536018,
+              "cycles": [
+                128,
+                132,
+                329,
+                12098
+              ],
+              "back": 0,
+              "changes": 102,
+              "max_delta": 24022327,
+              "last": 3343347921,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 0,
+              "start": 80969550971,
+              "end": 80979525908,
+              "cycles": [
+                135,
+                162,
+                337,
+                13770
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 24022327,
+              "last": 3344143274,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 7,
+              "start": 80969551116,
+              "end": 80980398507,
+              "cycles": [
+                181,
+                183,
+                377,
+                17060
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 24022327,
+              "last": 3344143274,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 4,
+              "start": 80969550953,
+              "end": 80977531151,
+              "cycles": [
+                128,
+                132,
+                334,
+                12370
+              ],
+              "back": 0,
+              "changes": 102,
+              "max_delta": 24022327,
+              "last": 3343347921,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 3,
+              "start": 80969551096,
+              "end": 80980413864,
+              "cycles": [
+                181,
+                183,
+                184,
+                13276
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 24022327,
+              "last": 3344143274,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 5,
+              "start": 80969551064,
+              "end": 80980547601,
+              "cycles": [
+                181,
+                183,
+                184,
+                15738
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 24022327,
+              "last": 3344143274,
+              "retired": true,
+              "pm": 3344143274
+            },
+            {
+              "cpu": 1,
+              "start": 80969550590,
+              "end": 80980434509,
+              "cycles": [
+                181,
+                183,
+                184,
+                18787
+              ],
+              "back": 0,
+              "changes": 128,
+              "max_delta": 24022327,
+              "last": 3344143274,
+              "retired": true,
+              "pm": 3344143274
+            }
+          ],
+          "mps": 59.499,
+          "fairness": 0.726,
+          "worst": [
+            181,
+            183,
+            377,
+            18787
+          ]
+        }
+      }
+    },
+    "ordinary2": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 2,
+      "accelerator": "kvm",
+      "iso_sha256": "a6555d37301840ff7e0eb72f085d4cf6b460609cc7071a6dde5da21a34cb3e81",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [],
+      "valid_waits": [
+        0,
+        0,
+        0
+      ],
+      "moves": 0,
+      "move_errors": 0,
+      "loaded_reads": [],
+      "handoffs": 0,
+      "back": 0,
+      "points": [],
+      "bench": {}
+    },
+    "tcg_fallback2": {
+      "status": "PASS",
+      "desktop": "PASS",
+      "cpus": 2,
+      "accelerator": "tcg",
+      "iso_sha256": "40ac8cec900b64dfa243622ceedd50684bc1d2e3256b1133666ba5ce0f3427f3",
+      "probe_sha256": "c33e3baaa2cc6ace41ba22e16b589e5e04479a5f06cbc1b53589c4ce040d4a68",
+      "error": null,
+      "clock": [
+        "[HR2] online=2 result=Err(\"capability\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "lapic": true,
+      "faults": [],
+      "bounds_ns": [],
+      "valid_waits": [
+        30,
+        30,
+        30
+      ],
+      "moves": 0,
+      "move_errors": 0,
+      "loaded_reads": [],
+      "handoffs": 100000,
+      "back": 0,
+      "points": [],
+      "bench": {
+        "dense1": {
+          "per_cpu": [
+            {
+              "cpu": 0,
+              "start": 73885069563,
+              "end": 74129237193,
+              "cycles": [
+                536,
+                573,
+                737,
+                128127
+              ],
+              "back": 0
+            }
+          ]
+        },
+        "dense2": {
+          "per_cpu": [
+            {
+              "cpu": 1,
+              "start": 74489684778,
+              "end": 74729197097,
+              "cycles": [
+                681,
+                1103,
+                1373,
+                14799
+              ],
+              "back": 0
+            },
+            {
+              "cpu": 0,
+              "start": 74489680022,
+              "end": 74684021830,
+              "cycles": [
+                482,
+                1016,
+                1138,
+                459913
+              ],
+              "back": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

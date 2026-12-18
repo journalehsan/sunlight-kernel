@@ -143,6 +143,8 @@ pub fn advance_global_tick(cpu_id: usize, calibrated_monotonic_ns: Option<u64>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    extern crate std;
+    static FIXTURE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn reset() {
         GLOBAL_TIMEKEEPER_TICKS.store(0, Ordering::Relaxed);
@@ -153,6 +155,7 @@ mod tests {
 
     #[test]
     fn calibrated_progression_matches_elapsed_time() {
+        let _fixture = FIXTURE.lock().unwrap();
         for elapsed_secs in [1, 60, 86_400, 132 * 3_600 + 17 * 60] {
             reset();
             let elapsed_ns = elapsed_secs * 1_000_000_000;
@@ -166,6 +169,7 @@ mod tests {
 
     #[test]
     fn many_small_steps_equal_one_large_step() {
+        let _fixture = FIXTURE.lock().unwrap();
         let elapsed_secs = 132 * 3_600 + 17 * 60;
         let target_ns = elapsed_secs * 1_000_000_000;
 
@@ -183,6 +187,7 @@ mod tests {
 
     #[test]
     fn duplicate_callbacks_and_aps_cannot_multiply_global_time() {
+        let _fixture = FIXTURE.lock().unwrap();
         reset();
         let timestamp = 10 * NS_PER_TICK;
         assert_eq!(advance_global_tick(TIMEKEEPER_CORE_ID, Some(timestamp)), 10);
@@ -193,6 +198,7 @@ mod tests {
 
     #[test]
     fn uncalibrated_fallback_counts_only_bsp_interrupts() {
+        let _fixture = FIXTURE.lock().unwrap();
         reset();
         assert_eq!(advance_global_tick(TIMEKEEPER_CORE_ID, None), 1);
         assert_eq!(advance_global_tick(3, None), 1);

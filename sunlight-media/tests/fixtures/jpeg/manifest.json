@@ -1,0 +1,86 @@
+{
+  "pillow": "13.0.0",
+  "jpeg": "8.0",
+  "ffmpeg": "ffmpeg version n9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "source_photo_sha256": "e8e4ec2621f492baaf7df7a3dce4067fa05b14660cac7045201bf7f92da2e2f2",
+  "source_avi_sha256": "ac74bf0ee6ffd1104989e5a2c30a6876dd85dc11e34ed66ba188e1aab685c4e7",
+  "fixtures": {
+    "SOLID.JPG": {
+      "dimensions": [
+        16,
+        16
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "4:4:4",
+      "bytes": 637,
+      "sha256": "eefb5bf9c4c0aba960c143ae905d2c34f65d2cfd9e5f2e99985c1eea5198a9bd",
+      "provenance": "generated solid RGB"
+    },
+    "CHECK.JPG": {
+      "dimensions": [
+        64,
+        64
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "4:2:2",
+      "bytes": 828,
+      "sha256": "af2d040929c5297473b4090c0045faffb842679d5724d744e70d9efd936f956a",
+      "provenance": "generated asymmetric-color checkerboard"
+    },
+    "GRAY.JPG": {
+      "dimensions": [
+        31,
+        17
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "grayscale",
+      "bytes": 427,
+      "sha256": "dd1fbc8bcb3011120d6724dc60349896eb1e8ceefad8b0dc204d34df205e7904",
+      "provenance": "generated odd-size grayscale ramp"
+    },
+    "ODD.JPG": {
+      "dimensions": [
+        37,
+        19
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "4:2:0",
+      "bytes": 872,
+      "sha256": "02e1cb164db9d34e5baf55c418b0448659fae6a63ca9a80a1a7ea5a5aa4e7992",
+      "provenance": "generated odd-size color bars"
+    },
+    "BARS.JPG": {
+      "dimensions": [
+        320,
+        240
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "4:2:0",
+      "bytes": 4191,
+      "sha256": "ab1fe0f0969e31aaaafb9991a0fe4895772898c4c49c2d6aa590b0e309755e81",
+      "provenance": "generated vertical color bars with top-to-bottom gradient"
+    },
+    "PHOTO.JPG": {
+      "dimensions": [
+        640,
+        360
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "4:2:0",
+      "bytes": 61385,
+      "sha256": "ac9c5c0e921e004ef2cd31c45a5d8b7010585fa52e5e3f63164f83d14fbfc1ff",
+      "provenance": "docs/images/Levobo-Thinkpad-SunligtOS-Devices.jpeg"
+    },
+    "AVI.JPG": {
+      "dimensions": [
+        320,
+        240
+      ],
+      "mode": "SOF0 baseline",
+      "subsampling": "4:2:0",
+      "bytes": 2776,
+      "sha256": "a0f2c9d5d4f232ebad9337540d5b41ec23582bfade50a1a09327ab7ec0809a6a",
+      "provenance": "encoded MJPG AVI video from BARS.JPG; stream copied packet 0"
+    }
+  }
+}

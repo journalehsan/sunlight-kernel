@@ -33,6 +33,8 @@ const COMMAND_SEEK: u8 = 5;
 const COMMAND_CLOSE: u8 = 7;
 #[cfg(target_os = "none")]
 const COMMAND_SHUTDOWN: u8 = 6;
+#[cfg(target_os = "none")]
+pub(crate) const NATIVE_AUDIO_TRACE: bool = option_env!("SUNLIGHT_MEDIA_AUDIO_TRACE").is_some();
 
 #[cfg(any(target_os = "none", test))]
 fn validate_output_contract(info: AudioStreamInfo) -> Result<(), MediaError> {
@@ -90,6 +92,8 @@ struct Shared {
     visualization: [AtomicU8; MAX_VISUALIZATION_BINS],
     #[cfg(target_os = "none")]
     done: AtomicBool,
+    #[cfg(target_os = "none")]
+    closing: alloc::sync::Arc<AtomicBool>,
 }
 
 // SAFETY: `path` is accessed only while `path_locked` is held. Every other
@@ -123,6 +127,8 @@ impl Shared {
             visualization: core::array::from_fn(|_| AtomicU8::new(0)),
             #[cfg(target_os = "none")]
             done: AtomicBool::new(false),
+            #[cfg(target_os = "none")]
+            closing: alloc::sync::Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -396,13 +402,16 @@ impl Drop for MediaPlayer {
     fn drop(&mut self) {
         #[cfg(target_os = "none")]
         if self._worker.is_some() {
-            // Stop the shared application stream immediately; worker command
-            // delivery is still required for decoder/source teardown, but
-            // window close must not leave queued or DMA-resident sound behind.
-            let _ = sunlight_audiod::AudioClient::new().stop_stream();
+            self.shared().closing.store(true, Ordering::Release);
             self.shared()
                 .state
                 .store(PlaybackState::Idle as u8, Ordering::Release);
+            if NATIVE_AUDIO_TRACE {
+                sunlight_ipc::debug_log(&alloc::format!(
+                    "[MEDIA][cancel] at_ms={}\n",
+                    sunlight_ipc::monotonic_millis()
+                ));
+            }
             let deadline = sunlight_ipc::monotonic_millis().saturating_add(2_000);
             while self.command(COMMAND_SHUTDOWN).is_err()
                 && sunlight_ipc::monotonic_millis() < deadline
@@ -480,7 +489,9 @@ impl LoadedMedia {
         let mut file = NativeWavSource::open(&path[..len])?;
         let mut magic = [0u8; 4];
         file.read_at(0, &mut magic)?;
-        if &magic == b"RIFF" {
+        if &magic == b"RIFF"
+            && option_env!("SUNLIGHT_MEDIA_DIAG_PRELOADED_WAV") != Some("1")
+        {
             let decoder = WavDecoder::open(file)?;
             let info = decoder.stream_info();
             return Ok(Self {
@@ -491,6 +502,9 @@ impl LoadedMedia {
         }
         drop(file);
         let source = read_source(path)?;
+        if &magic == b"RIFF" {
+            sunlight_ipc::debug_log("[MEDIA][diagnostic] preloaded WAV\n");
+        }
         let slice = unsafe { core::slice::from_raw_parts(source.as_ptr(), source.len()) };
         let decoder = ProbeDecoder::open(slice)?;
         let info = decoder.stream_info();
@@ -506,6 +520,12 @@ impl LoadedMedia {
 extern "C" fn worker_entry(arg: *mut u8) -> *mut u8 {
     let shared = unsafe { &*(arg.cast::<Shared>()) };
     run_worker(shared);
+    if NATIVE_AUDIO_TRACE {
+        sunlight_ipc::debug_log(&alloc::format!(
+            "[MEDIA][worker-exit] at_ms={}\n",
+            sunlight_ipc::monotonic_millis()
+        ));
+    }
     shared.done.store(true, Ordering::Release);
     core::ptr::null_mut()
 }
@@ -525,14 +545,24 @@ fn run_worker(shared: &Shared) {
         sunlight_audio::NATIVE_RATE_HZ,
     );
     let mut packetizer = PcmPacketizer::new();
+    let mut decoded_frames = 0u64;
+    let mut decoded_ms = 0u64;
+    let mut decode_max_ms = 0u64;
+    let mut next_trace_frame = 48_000u64;
     loop {
         // Keep the slot occupied through command completion. Clearing it at
         // dispatch let Open race an in-flight Play/Seek and observe the old
         // source's state after publishing the new generation.
         let command = shared.command.load(Ordering::Acquire);
         if command != COMMAND_NONE {
+            let started = if NATIVE_AUDIO_TRACE {
+                sunlight_ipc::monotonic_millis()
+            } else {
+                0
+            };
             if command == COMMAND_SHUTDOWN {
                 if let Some(output) = sink.as_mut() {
+                    output.trace_close();
                     let _ = output.flush();
                 }
                 shared.command.store(COMMAND_NONE, Ordering::Release);
@@ -560,6 +590,22 @@ fn run_worker(shared: &Shared) {
                     resampler.reset();
                 }
             }
+            if NATIVE_AUDIO_TRACE {
+                sunlight_ipc::debug_log(&alloc::format!(
+                    "[MEDIA][action] command={} state={:?} generation={} seek_epoch={} position_ms={} command_ms={} duration_ms={}\n",
+                    command,
+                    PlaybackState::from_u8(shared.state.load(Ordering::Acquire)),
+                    shared.generation.load(Ordering::Acquire),
+                    shared.seek_epoch.load(Ordering::Acquire),
+                    shared.position_ms.load(Ordering::Acquire),
+                    sunlight_ipc::monotonic_millis().saturating_sub(started),
+                    shared.duration_ms.load(Ordering::Acquire),
+                ));
+                decoded_frames = 0;
+                decoded_ms = 0;
+                decode_max_ms = 0;
+                next_trace_frame = 48_000;
+            }
             shared.command.store(COMMAND_NONE, Ordering::Release);
         }
         if PlaybackState::from_u8(shared.state.load(Ordering::Acquire)) != PlaybackState::Playing {
@@ -578,6 +624,11 @@ fn run_worker(shared: &Shared) {
         let mut decoded = [0i16; 2048];
         let channels = media.info.channels as usize;
         let capacity = 1024usize.saturating_mul(channels).min(decoded.len());
+        let decode_started = if NATIVE_AUDIO_TRACE {
+            sunlight_ipc::monotonic_millis()
+        } else {
+            0
+        };
         let result = match media.decoder.decode(&mut decoded[..capacity]) {
             Ok(result) => result,
             Err(error) => {
@@ -590,6 +641,25 @@ fn run_worker(shared: &Shared) {
                 continue;
             }
         };
+        if shared.closing.load(Ordering::Acquire) {
+            continue;
+        }
+        if NATIVE_AUDIO_TRACE {
+            let elapsed = sunlight_ipc::monotonic_millis().saturating_sub(decode_started);
+            decoded_frames += result.frames as u64;
+            decoded_ms += elapsed;
+            decode_max_ms = decode_max_ms.max(elapsed);
+            if decoded_frames >= next_trace_frame || result.end_of_stream {
+                let (read_count, read_max_ms) = match &media.decoder {
+                    LoadedDecoder::Wav(decoder) => decoder.native_read_trace(),
+                    LoadedDecoder::Buffered(_) => (0, 0),
+                };
+                sunlight_ipc::debug_log(&alloc::format!(
+                    "[MEDIA][decode] generated_frames={decoded_frames} decode_ms={decoded_ms} decode_max_ms={decode_max_ms} wav_reads={read_count} wav_read_max_ms={read_max_ms}\n"
+                ));
+                next_trace_frame += 48_000;
+            }
+        }
         if result.frames != 0 {
             let mut visual_pcm = [0u8; sunlight_ipc::SHM_PAGE];
             for (index, frame) in decoded[..result.frames * channels]
@@ -613,6 +683,9 @@ fn run_worker(shared: &Shared) {
                     Ok(())
                 });
             if let Err(error) = converted {
+                if shared.closing.load(Ordering::Acquire) {
+                    continue;
+                }
                 let _ = output.flush();
                 packetizer.clear();
                 if PlaybackState::from_u8(shared.state.load(Ordering::Acquire))
@@ -646,6 +719,9 @@ fn run_worker(shared: &Shared) {
                 })
                 .and_then(|_| packetizer.finish(output).map(|_| ()));
             if let Err(error) = completed {
+                if shared.closing.load(Ordering::Acquire) {
+                    continue;
+                }
                 let _ = output.flush();
                 shared.publish_error(error);
                 continue;
@@ -674,6 +750,9 @@ fn run_worker(shared: &Shared) {
                     }
                 }
                 Err(error) => {
+                    if shared.closing.load(Ordering::Acquire) {
+                        continue;
+                    }
                     let _ = output.flush();
                     shared.publish_error(error);
                 }
@@ -727,7 +806,8 @@ fn handle_command(
             let media = LoadedMedia::open(&path)?;
             validate_output_contract(media.info)?;
             log_opened_media(&media);
-            let output = SunlightAudioSink::open(shared.volume.load(Ordering::Acquire))?;
+            let mut output = SunlightAudioSink::open(shared.volume.load(Ordering::Acquire))?;
+            output.cancel_on_close(alloc::sync::Arc::clone(&shared.closing));
             log_output_contract(media.info);
             shared.publish_stream(media.info);
             *loaded = Some(media);

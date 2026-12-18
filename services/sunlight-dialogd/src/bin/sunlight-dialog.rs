@@ -8,14 +8,11 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use sunlight_dialogs::{
-    decode_result, encode_request, AlertRequest, ColorPickerRequest, ConfirmRequest, ConfirmStyle,
-    DialogButton, DialogCommonOptions, DialogError, DialogMsg, DialogRequest, DialogResult,
+    AlertRequest, ColorPickerRequest, ConfirmRequest, ConfirmStyle, DialogButton, DialogClient,
+    DialogCommonOptions, DialogError, DialogRequest, DialogResult,
     DialogSeverity, OpenFileRequest, OpenFolderRequest, SaveFileRequest, TextInputRequest,
 };
-use sunlight_ipc::{
-    ipc_call, nameserver_lookup, nameserver_lookup_timeout, process_yield, shm_alloc, shm_free,
-    shm_map, CapabilityToken, IpcMsg, ProcessExit, SHM_PAGE,
-};
+use sunlight_ipc::ProcessExit;
 
 const MAX_ARGS: usize = 32;
 
@@ -34,13 +31,8 @@ fn application_main(argc: u64, argv: *const *const u8) -> ! {
     let count = unsafe { collect_args(argc, argv, &mut storage) };
     let args = &storage[..count];
 
-    let Some(cap) = ensure_dialog_service() else {
-        println!("dialog host unavailable");
-        ProcessExit::exit(1);
-    };
-
     let code = match parse_request(args) {
-        Ok(request) => run_request(cap, request),
+        Ok(request) => run_request(request),
         Err(message) => {
             println!("{}", message);
             print_usage();
@@ -154,23 +146,8 @@ fn dialog_common(
     common
 }
 
-fn run_request(cap: CapabilityToken, request: DialogRequest) -> i32 {
-    if let Err(err) = sunlight_dialogs::validate_request(&request) {
-        return print_error(err);
-    }
-    let body = encode_request(&request);
-    let reply = match call_with_page(cap, DialogMsg::SHOW_DIALOG, &body) {
-        Ok(reply) => reply,
-        Err(err) => return print_error(err),
-    };
-    if reply.label == DialogMsg::ERROR {
-        return print_error(DialogError::from_code(reply.words[0]));
-    }
-    let bytes = match take_reply_bytes(&reply) {
-        Ok(bytes) => bytes,
-        Err(err) => return print_error(err),
-    };
-    let result = match decode_result(&bytes) {
+fn run_request(request: DialogRequest) -> i32 {
+    let result = match DialogClient::new().show_native(&request) {
         Ok(result) => result,
         Err(err) => return print_error(err),
     };
@@ -194,54 +171,6 @@ fn run_request(cap: CapabilityToken, request: DialogRequest) -> i32 {
         DialogResult::Error(message) => println!("error: {}", message),
     }
     0
-}
-
-fn call_with_page(cap: CapabilityToken, label: u64, body: &[u8]) -> Result<IpcMsg, DialogError> {
-    if body.len() > SHM_PAGE {
-        return Err(DialogError::TooLarge);
-    }
-    let (ptr, token) = shm_alloc().map_err(|_| DialogError::Internal)?;
-    unsafe {
-        core::ptr::copy_nonoverlapping(body.as_ptr(), ptr, body.len());
-    }
-    let reply = ipc_call(
-        cap,
-        IpcMsg::with_label(label)
-            .word(0, body.len() as u64)
-            .with_cap(0, token),
-    );
-    let _ = shm_free(token);
-    Ok(reply)
-}
-
-fn take_reply_bytes(reply: &IpcMsg) -> Result<Vec<u8>, DialogError> {
-    let len = reply.words[1] as usize;
-    let token = reply.caps[0];
-    if len == 0 || len > SHM_PAGE || token == CapabilityToken::INVALID {
-        return Err(DialogError::Corrupt);
-    }
-    let ptr = shm_map(token).map_err(|_| DialogError::Corrupt)?;
-    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) }.to_vec();
-    let _ = shm_free(token);
-    Ok(bytes)
-}
-
-fn ensure_dialog_service() -> Option<CapabilityToken> {
-    if let Some(cap) = nameserver_lookup("dialogd") {
-        return Some(cap);
-    }
-    if let Some(cap) = nameserver_lookup_timeout("dialogd", 50) {
-        return Some(cap);
-    }
-    // SunlightD owns this resident service, including crash recovery.
-    // Wait for its registration without starting a competing process.
-    for _ in 0..8 {
-        if let Some(cap) = nameserver_lookup_timeout("dialogd", 75) {
-            return Some(cap);
-        }
-        process_yield();
-    }
-    None
 }
 
 fn read_flag<'a>(args: &'a [&str], flag: &str) -> Option<&'a str> {

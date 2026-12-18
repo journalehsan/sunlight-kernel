@@ -1,0 +1,1135 @@
+{
+  "stage": "SUNLIGHT-MEDIA-03B",
+  "status": "PASS",
+  "date": "2026-12-18",
+  "base": "db9f02fb0",
+  "scope": "Classic AVI self-contained MJPG; no timed playback",
+  "artifact_root": "target/media03b",
+  "host": {
+    "reference_frames": 154,
+    "extra_cycles": 100,
+    "frames_per_cycle": 10,
+    "memory_test_frames": [
+      1,
+      1000
+    ],
+    "memory_test_peak_bytes": 4349,
+    "memory_test_live_after": 0,
+    "regressions": {
+      "sun_img": 31,
+      "media": 59,
+      "audio": 36,
+      "ipc": 199,
+      "mina": 27,
+      "audiod": 25,
+      "display": 115,
+      "ui": 292,
+      "recorder": 16
+    },
+    "passed": 800,
+    "failed": 0
+  },
+  "native_release": [
+    "native_avi",
+    "melody-mina",
+    "sunlight-voice-recorder"
+  ],
+  "limits": {
+    "width": 640,
+    "height": 360,
+    "pixels": 230400,
+    "packet": 1048576,
+    "scratch": 131072,
+    "slots": 2
+  },
+  "reference": "target/media03b/verified.json",
+  "timing_columns": [
+    "n",
+    "min_us",
+    "median_us",
+    "p95_us",
+    "max_us"
+  ],
+  "io_columns": "mode clip bytes reads seeks refills frames",
+  "native": {
+    "kvm2-final": {
+      "status": "PASS",
+      "decode": "PASS",
+      "visual": "PASS",
+      "accelerator": "kvm",
+      "cpus": 2,
+      "iso_sha256": "7421dc2125fbdf02d0bd044c6242f6a3a4a1ffd6f9fa7de586675270a035ec0c",
+      "probe_sha256": "75f5f3745b85347705a750dc5b65f6a74901b9bd76846e92569e04023b1dc555",
+      "desktop": "PASS",
+      "shots": {
+        "step-0.png": {
+          "index": 0,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "129550b2c17b2f8dac53205639ed9dbe263944c4fe87e2f46e3b89ef8210b7c3"
+        },
+        "step-59.png": {
+          "index": 59,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "3dfd602391ee2c9dab573c14779e1e73934eb3e6614314a07bd5ba64db187dbf"
+        },
+        "step-119.png": {
+          "index": 119,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "e3a469e4265b09ae38c67b7f809f3b75e34f089b8c9289729645662cb5d19c77"
+        },
+        "step-120.png": {
+          "index": 0,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "129550b2c17b2f8dac53205639ed9dbe263944c4fe87e2f46e3b89ef8210b7c3"
+        }
+      },
+      "resources": [
+        "bench fds=3 leases=0 live=1 user=24 backing=80 high=1030304 capacity=8388608 allocs=9104 frees=9104 failed=0",
+        "visual fds=3 leases=0 live=1 user=24 backing=80 high=1030304 capacity=8388608 allocs=11423 frees=11423 failed=0"
+      ],
+      "io": [
+        "buffer MAIN 432008 106 6 106 120",
+        "buffer PCM 84768 22 12 22 16",
+        "buffer FRAC 34726 10 5 10 6",
+        "buffer ODD 34726 10 5 10 6",
+        "buffer ONE 16444 6 5 6 1",
+        "buffer WIDE 28964 9 5 9 5",
+        "direct MAIN 413082 325 6 0 120",
+        "memory MAIN 0 0 0 0 120"
+      ],
+      "mhz": [
+        2494.170452380952,
+        2499.4369428571426,
+        2499.7186318181816
+      ],
+      "stable": true,
+      "timing_us": {
+        "buffer": {
+          "read": [
+            120,
+            0,
+            1354.066,
+            2232.184,
+            11141.786
+          ],
+          "traversal": [
+            120,
+            0.083,
+            0.151,
+            0.479,
+            1658.94
+          ],
+          "packet": [
+            120,
+            1.255,
+            1341.14,
+            2235.642,
+            11144.983
+          ],
+          "inspect": [
+            120,
+            2.161,
+            3.668,
+            4.515,
+            111.78
+          ],
+          "decode": [
+            120,
+            659.871,
+            804.043,
+            1428.212,
+            3559.382
+          ],
+          "publish": [
+            120,
+            0.047,
+            0.065,
+            0.111,
+            0.256
+          ],
+          "total": [
+            120,
+            681.005,
+            2228.916,
+            3193.539,
+            12058.203
+          ]
+        },
+        "direct": {
+          "read": [
+            120,
+            888.433,
+            1680.181,
+            3490.076,
+            17154.58
+          ],
+          "traversal": [
+            120,
+            321.482,
+            625.056,
+            1573.443,
+            8238.503
+          ],
+          "packet": [
+            120,
+            544.898,
+            1072.584,
+            2013.047,
+            16438.83
+          ],
+          "inspect": [
+            120,
+            1.84,
+            3.042,
+            3.746,
+            4.213
+          ],
+          "decode": [
+            120,
+            614.345,
+            645.165,
+            1112.93,
+            1248.999
+          ],
+          "publish": [
+            120,
+            0.041,
+            0.05,
+            0.109,
+            0.186
+          ],
+          "total": [
+            120,
+            1524.22,
+            2454.053,
+            4124.084,
+            17829.537
+          ]
+        },
+        "memory": {
+          "read": [
+            120,
+            0,
+            0,
+            0,
+            0
+          ],
+          "traversal": [
+            120,
+            0.074,
+            0.083,
+            0.202,
+            0.41
+          ],
+          "packet": [
+            120,
+            0.916,
+            1.286,
+            2.111,
+            4.595
+          ],
+          "inspect": [
+            120,
+            1.804,
+            2.961,
+            3.46,
+            3.686
+          ],
+          "decode": [
+            120,
+            597.54,
+            626.995,
+            650.659,
+            1668.992
+          ],
+          "publish": [
+            120,
+            0.038,
+            0.052,
+            0.057,
+            0.312
+          ],
+          "total": [
+            120,
+            598.66,
+            628.428,
+            652.08,
+            1670.441
+          ]
+        },
+        "window": {
+          "shm": [
+            121,
+            53.186,
+            73.367,
+            143.908,
+            204.34
+          ],
+          "commit": [
+            121,
+            93.493,
+            500.748,
+            13970.48,
+            16226.354
+          ]
+        }
+      },
+      "buffer_decode_allocations": [
+        18
+      ],
+      "direct_decode_allocations": [
+        18
+      ],
+      "memory_decode_allocations": [
+        18
+      ]
+    },
+    "kvm4-final": {
+      "status": "PASS",
+      "decode": "PASS",
+      "visual": "PASS",
+      "accelerator": "kvm",
+      "cpus": 4,
+      "iso_sha256": "7421dc2125fbdf02d0bd044c6242f6a3a4a1ffd6f9fa7de586675270a035ec0c",
+      "probe_sha256": "75f5f3745b85347705a750dc5b65f6a74901b9bd76846e92569e04023b1dc555",
+      "desktop": "PASS",
+      "shots": {
+        "step-0.png": {
+          "index": 0,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "872972b863d81b884fe737ba473e44df8980c63df7be7fb8cd4a2bd9b70ecf79"
+        },
+        "step-59.png": {
+          "index": 59,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "025b85b8cc375ce892d2e49b01f66f6d751903cffc6fa4439628c5a307ee9087"
+        },
+        "step-119.png": {
+          "index": 119,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "9a15e060f4ea1522807e6c839d5023fdf94ddae0d1f3cdf32b2f81f7a130c5e7"
+        },
+        "step-120.png": {
+          "index": 0,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "0ad23e2edc6ec6b563e3877bd74c162ac6226cbcced6e0fc3329ae4930d9b442"
+        }
+      },
+      "resources": [
+        "bench fds=3 leases=0 live=1 user=24 backing=80 high=1030304 capacity=8388608 allocs=9104 frees=9104 failed=0",
+        "visual fds=3 leases=0 live=1 user=24 backing=80 high=1030304 capacity=8388608 allocs=11423 frees=11423 failed=0"
+      ],
+      "io": [
+        "buffer MAIN 432008 106 6 106 120",
+        "buffer PCM 84768 22 12 22 16",
+        "buffer FRAC 34726 10 5 10 6",
+        "buffer ODD 34726 10 5 10 6",
+        "buffer ONE 16444 6 5 6 1",
+        "buffer WIDE 28964 9 5 9 5",
+        "direct MAIN 413082 325 6 0 120",
+        "memory MAIN 0 0 0 0 120"
+      ],
+      "mhz": [
+        2498.4123523809526,
+        2498.291004761905,
+        2497.711195238095
+      ],
+      "stable": true,
+      "timing_us": {
+        "buffer": {
+          "read": [
+            120,
+            0,
+            1421.954,
+            3221.898,
+            11752.014
+          ],
+          "traversal": [
+            120,
+            0.086,
+            0.177,
+            0.556,
+            1224.851
+          ],
+          "packet": [
+            120,
+            1.171,
+            1423.802,
+            3223.924,
+            11754.049
+          ],
+          "inspect": [
+            120,
+            2.081,
+            3.452,
+            4.291,
+            139.96
+          ],
+          "decode": [
+            120,
+            688.243,
+            721.529,
+            1715.501,
+            7819.669
+          ],
+          "publish": [
+            120,
+            0.052,
+            0.063,
+            0.154,
+            0.421
+          ],
+          "total": [
+            120,
+            690.226,
+            2203.7,
+            4375.853,
+            12475.534
+          ]
+        },
+        "direct": {
+          "read": [
+            120,
+            2076.718,
+            4281.264,
+            6919.425,
+            30233.971
+          ],
+          "traversal": [
+            120,
+            684.206,
+            1404.747,
+            2059.681,
+            12099.191
+          ],
+          "packet": [
+            120,
+            1205.704,
+            2817.619,
+            4818.301,
+            18140.567
+          ],
+          "inspect": [
+            120,
+            2.724,
+            5.144,
+            6.782,
+            8.276
+          ],
+          "decode": [
+            120,
+            898.444,
+            1089.501,
+            3752.709,
+            4692.58
+          ],
+          "publish": [
+            120,
+            0.062,
+            0.096,
+            0.206,
+            0.255
+          ],
+          "total": [
+            120,
+            3007.1,
+            5760.425,
+            9576.017,
+            32250.841
+          ]
+        },
+        "memory": {
+          "read": [
+            120,
+            0,
+            0,
+            0,
+            0
+          ],
+          "traversal": [
+            120,
+            0.123,
+            0.177,
+            0.696,
+            2.074
+          ],
+          "packet": [
+            120,
+            1.675,
+            2.293,
+            3.852,
+            6.778
+          ],
+          "inspect": [
+            120,
+            3.293,
+            5.344,
+            6.386,
+            219.691
+          ],
+          "decode": [
+            120,
+            1008.299,
+            1122.098,
+            1283.176,
+            3635.538
+          ],
+          "publish": [
+            120,
+            0.072,
+            0.083,
+            0.134,
+            0.243
+          ],
+          "total": [
+            120,
+            1010.468,
+            1125.207,
+            1286.056,
+            3638.117
+          ]
+        },
+        "window": {
+          "shm": [
+            121,
+            62.109,
+            92.672,
+            232.283,
+            527.342
+          ],
+          "commit": [
+            121,
+            109.657,
+            446.203,
+            15665.542,
+            23320.095
+          ]
+        }
+      },
+      "buffer_decode_allocations": [
+        18
+      ],
+      "direct_decode_allocations": [
+        18
+      ],
+      "memory_decode_allocations": [
+        18
+      ]
+    },
+    "tcg2-final": {
+      "status": "PASS",
+      "decode": "PASS",
+      "visual": "PASS",
+      "accelerator": "tcg",
+      "cpus": 2,
+      "iso_sha256": "7421dc2125fbdf02d0bd044c6242f6a3a4a1ffd6f9fa7de586675270a035ec0c",
+      "probe_sha256": "75f5f3745b85347705a750dc5b65f6a74901b9bd76846e92569e04023b1dc555",
+      "desktop": "PASS",
+      "shots": {
+        "step-0.png": {
+          "index": 0,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "119e0299992d609e83c10d6aebdf0bffb611f24d3ca735624a0dc83051665b90"
+        },
+        "step-59.png": {
+          "index": 59,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "d395d6e936ca4ff25b4f4a4280b3229a1a31e496880a21994eb698dbe8a8069f"
+        },
+        "step-119.png": {
+          "index": 119,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "4fec9dfff6ee38d6fbb0a3176f74ae40c4a697a2602bde6975039342759a0094"
+        },
+        "step-120.png": {
+          "index": 0,
+          "region": {
+            "frame": [
+              537,
+              168,
+              320,
+              240
+            ],
+            "inset": 12,
+            "matched_pixels": 63936
+          },
+          "sha256": "8618be996071193741b727ffd2217c486b32df6652b1b3c2b8401621f052945a"
+        }
+      },
+      "resources": [
+        "bench fds=3 leases=0 live=1 user=24 backing=80 high=1030304 capacity=8388608 allocs=9104 frees=9104 failed=0",
+        "visual fds=3 leases=0 live=1 user=24 backing=80 high=1030304 capacity=8388608 allocs=11423 frees=11423 failed=0"
+      ],
+      "io": [
+        "buffer MAIN 432008 106 6 106 120",
+        "buffer PCM 84768 22 12 22 16",
+        "buffer FRAC 34726 10 5 10 6",
+        "buffer ODD 34726 10 5 10 6",
+        "buffer ONE 16444 6 5 6 1",
+        "buffer WIDE 28964 9 5 9 5",
+        "direct MAIN 413082 325 6 0 120",
+        "memory MAIN 0 0 0 0 120"
+      ],
+      "mhz": [
+        2516.8915523809524,
+        2512.389114285714,
+        2508.3830428571428
+      ],
+      "stable": true,
+      "timing_us": {
+        "buffer": {
+          "read": [
+            120,
+            0,
+            29954.107,
+            74525.567,
+            82771.651
+          ],
+          "traversal": [
+            120,
+            1.459,
+            4.635,
+            7.718,
+            30803.544
+          ],
+          "packet": [
+            120,
+            8.482,
+            32103.81,
+            74543.854,
+            82792.059
+          ],
+          "inspect": [
+            120,
+            12.355,
+            18.25,
+            29.009,
+            1704.855
+          ],
+          "decode": [
+            120,
+            4234.799,
+            4677.938,
+            6485.782,
+            67987.235
+          ],
+          "publish": [
+            120,
+            0.369,
+            0.956,
+            1.392,
+            66.712
+          ],
+          "total": [
+            120,
+            4276.789,
+            46018.365,
+            79415.4,
+            88822.554
+          ]
+        },
+        "direct": {
+          "read": [
+            120,
+            2221.627,
+            114016.4,
+            235796.006,
+            342295.525
+          ],
+          "traversal": [
+            120,
+            993.802,
+            61697.057,
+            83307.79,
+            167416.493
+          ],
+          "packet": [
+            120,
+            1061.81,
+            69925.921,
+            160791.296,
+            228321.201
+          ],
+          "inspect": [
+            120,
+            12.25,
+            19.043,
+            30.813,
+            93.727
+          ],
+          "decode": [
+            120,
+            4291.45,
+            4791.985,
+            7796.807,
+            14265.171
+          ],
+          "publish": [
+            120,
+            0.481,
+            1.045,
+            1.425,
+            4.375
+          ],
+          "total": [
+            120,
+            6686.723,
+            133296.747,
+            240363.229,
+            346630.172
+          ]
+        },
+        "memory": {
+          "read": [
+            120,
+            0,
+            0,
+            0,
+            0
+          ],
+          "traversal": [
+            120,
+            0.859,
+            1.355,
+            3.85,
+            393.453
+          ],
+          "packet": [
+            120,
+            6.688,
+            10.145,
+            18.833,
+            244.242
+          ],
+          "inspect": [
+            120,
+            12.374,
+            16.742,
+            23.465,
+            64.06
+          ],
+          "decode": [
+            120,
+            4156.255,
+            4716.12,
+            6674.809,
+            16509.476
+          ],
+          "publish": [
+            120,
+            0.425,
+            0.548,
+            0.979,
+            62.538
+          ],
+          "total": [
+            120,
+            4168.637,
+            4744.903,
+            6685.511,
+            16526.383
+          ]
+        },
+        "window": {
+          "shm": [
+            121,
+            524.705,
+            671.419,
+            1093.524,
+            1874.602
+          ],
+          "commit": [
+            121,
+            296.755,
+            3716.25,
+            398327.442,
+            594904.214
+          ]
+        }
+      },
+      "buffer_decode_allocations": [
+        18
+      ],
+      "direct_decode_allocations": [
+        18
+      ],
+      "memory_decode_allocations": [
+        18
+      ]
+    }
+  },
+  "fixtures": {
+    "MAIN": {
+      "sha256": "6572a2e4dbf4b23f5e3e44cdbcebf1c8c601602c8797830177485289c592d8a3",
+      "bytes": 420398,
+      "frames": 120,
+      "selected": 0,
+      "size": [
+        320,
+        240
+      ],
+      "time_base": "1/24",
+      "tables": [
+        {
+          "DQT": [
+            0,
+            1
+          ],
+          "SOF0": 8,
+          "quant": [
+            0,
+            1,
+            1
+          ],
+          "DHT": [
+            0,
+            16,
+            1,
+            17
+          ],
+          "huffman": [
+            0,
+            17,
+            17
+          ]
+        }
+      ],
+      "packet_range": [
+        2442,
+        3933
+      ],
+      "worst_mae_p95_max": [
+        0.032031,
+        0,
+        4
+      ]
+    },
+    "WIDE": {
+      "sha256": "c14a42053fa29562154029596152515854994ed7a934ebc06d070a6615e1bc1d",
+      "bytes": 18212,
+      "frames": 5,
+      "selected": 0,
+      "size": [
+        640,
+        360
+      ],
+      "time_base": "1/30",
+      "tables": [
+        {
+          "DQT": [
+            0
+          ],
+          "DHT": [
+            0,
+            1,
+            16,
+            17
+          ],
+          "SOF0": 8,
+          "quant": [
+            0,
+            0,
+            0
+          ],
+          "huffman": [
+            0,
+            17,
+            17
+          ]
+        }
+      ],
+      "packet_range": [
+        2058,
+        2677
+      ],
+      "worst_mae_p95_max": [
+        0.008411,
+        0,
+        2
+      ]
+    },
+    "FRAC": {
+      "sha256": "fbf0675bcf219dd5ad232df5482908b1e539713b2dce20ee6e2851a6b841d9c2",
+      "bytes": 23958,
+      "frames": 6,
+      "selected": 0,
+      "size": [
+        320,
+        240
+      ],
+      "time_base": "1001/24000",
+      "tables": [
+        {
+          "DQT": [
+            0,
+            1
+          ],
+          "SOF0": 8,
+          "quant": [
+            0,
+            1,
+            1
+          ],
+          "DHT": [
+            0,
+            16,
+            1,
+            17
+          ],
+          "huffman": [
+            0,
+            17,
+            17
+          ]
+        }
+      ],
+      "packet_range": [
+        2442,
+        3240
+      ],
+      "worst_mae_p95_max": [
+        0.0227,
+        0,
+        4
+      ]
+    },
+    "PCM": {
+      "sha256": "59cf57e4fa133cb0475579790db56f22fe258983f54c1bf271719cafc4820fc6",
+      "bytes": 71362,
+      "frames": 16,
+      "selected": 1,
+      "size": [
+        320,
+        240
+      ],
+      "time_base": "1/25",
+      "tables": [
+        {
+          "DQT": [
+            0,
+            1
+          ],
+          "SOF0": 8,
+          "quant": [
+            0,
+            1,
+            1
+          ],
+          "DHT": [
+            0,
+            16,
+            1,
+            17
+          ],
+          "huffman": [
+            0,
+            17,
+            17
+          ]
+        }
+      ],
+      "packet_range": [
+        2442,
+        3586
+      ],
+      "worst_mae_p95_max": [
+        0.026997,
+        0,
+        4
+      ]
+    },
+    "ONE": {
+      "sha256": "1555c2adbb09467051eece8dfb2c59634e97d70d579c21edef049c189cff437c",
+      "bytes": 8194,
+      "frames": 1,
+      "selected": 0,
+      "size": [
+        320,
+        240
+      ],
+      "time_base": "1/24",
+      "tables": [
+        {
+          "DQT": [
+            0,
+            1
+          ],
+          "SOF0": 8,
+          "quant": [
+            0,
+            1,
+            1
+          ],
+          "DHT": [
+            0,
+            16,
+            1,
+            17
+          ],
+          "huffman": [
+            0,
+            17,
+            17
+          ]
+        }
+      ],
+      "packet_range": [
+        2442,
+        2442
+      ],
+      "worst_mae_p95_max": [
+        0.013247,
+        0,
+        2
+      ]
+    },
+    "ODD": {
+      "sha256": "c0a1a6ee2617688cb5e41604cc90d49bb104b0f391103356a1b0385769d9a904",
+      "bytes": 23958,
+      "frames": 6,
+      "selected": 0,
+      "size": [
+        320,
+        240
+      ],
+      "time_base": "1001/30000",
+      "tables": [
+        {
+          "DQT": [
+            0,
+            1
+          ],
+          "SOF0": 8,
+          "quant": [
+            0,
+            1,
+            1
+          ],
+          "DHT": [
+            0,
+            16,
+            1,
+            17
+          ],
+          "huffman": [
+            0,
+            17,
+            17
+          ]
+        }
+      ],
+      "packet_range": [
+        2442,
+        3240
+      ],
+      "worst_mae_p95_max": [
+        0.0227,
+        0,
+        4
+      ]
+    }
+  },
+  "initial_attempt": "kvm2: harness compared different clip order; kvm2b: 6 steps passed; final runs cover all 120 steps",
+  "readiness": "Ready for MEDIA-04A experiments; no scanout or sustained rate qualification",
+  "ffmpeg": "ffmpeg version n9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "pillow": "13.0.0"
+}

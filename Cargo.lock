@@ -3152,10 +3152,12 @@ version = "0.3.10566-alpha.3"
 dependencies = [
  "lewton",
  "nanomp3",
+ "sun-img",
  "sunlight-audio",
  "sunlight-audiod",
  "sunlight-ipc",
  "sunlight-libc",
+ "sunlight-ui",
 ]
 
 [[package]]

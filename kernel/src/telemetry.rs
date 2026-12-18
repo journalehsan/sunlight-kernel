@@ -299,7 +299,8 @@ pub fn capture_telemetry_snapshot(
             crate::process::ProcessState::Finished => 3,
             crate::process::ProcessState::Reaped => 7,
             crate::process::ProcessState::Suspended => 4,
-            crate::process::ProcessState::BlockedOnTimer => 5,
+            crate::process::ProcessState::BlockedOnTimer
+            | crate::process::ProcessState::BlockedOnDeadline => 5,
             crate::process::ProcessState::BlockedOnIo => 6,
         };
         let is_finished_or_cleanup = proc_state == 3 || proc.exit_cleanup_pending;

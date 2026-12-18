@@ -1,0 +1,4759 @@
+{
+  "milestone": "SUNLIGHT-TIME-HR-02",
+  "status": "PARTIAL",
+  "profile": "release",
+  "stats_order": [
+    "minimum",
+    "lower_median",
+    "p95",
+    "p99",
+    "maximum"
+  ],
+  "evidence": "target/time-hr-02",
+  "host_pass": {
+    "clock": 6,
+    "legacy_serial": 28,
+    "compat_linux": 33,
+    "ipc": 190,
+    "libc_time": 12,
+    "media": 38,
+    "tz": 59
+  },
+  "exceptions": [
+    "legacy parallel shared-state failure",
+    "full libc interrupted after secret_store stalls",
+    "probe relative linker path failed; rebuilt with absolute path"
+  ],
+  "runs": {
+    "kvm1": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "1",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm1/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm1/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm1/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm1/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "kvm",
+      "cpus": 1,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11921 end_count=7921 elapsed_counts=4000 tsc_delta=8366254 tsc_hz=2495615920",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71600 cycles=49910203..49933234 hz=2495158134..2496379253",
+        "[HR2] pm=1544 counts=71605 cycles=49915204..49934325 hz=2495233903..2496259475",
+        "[HR2] pm=1544 counts=71602 cycles=49913362..49932001 hz=2495246363..2496247881",
+        "[HR2] pm=1544 counts=71623 cycles=49925886..49948271 hz=2495140673..2496329113",
+        "[HR2] pm=1544 counts=71607 cycles=49916165..49934999 hz=2495212250..2496223445",
+        "[HR2] online=1 result=Ok(Epoch { cycles: 71596139069, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=312495868"
+      ],
+      "ring": [],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 52,
+          "brackets": 1024,
+          "cycles": [
+            202,
+            214,
+            232,
+            268,
+            495
+          ],
+          "estimated_ns": [
+            80.93,
+            85.74,
+            92.95,
+            107.37,
+            198.32
+          ]
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 52,
+          "brackets": 1024,
+          "cycles": [
+            201,
+            214,
+            231,
+            236,
+            463
+          ],
+          "estimated_ns": [
+            80.53,
+            85.74,
+            92.55,
+            94.55,
+            185.5
+          ]
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            20269005,
+            21823724,
+            30982376,
+            30982376,
+            30982376
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8130852,
+            8754257,
+            12423874,
+            12423874,
+            12423874
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            19511688,
+            22603925,
+            71175681,
+            71175681,
+            71175681
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            7827558,
+            9066238,
+            28524810,
+            28524810,
+            28524810
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            16766198,
+            22551088,
+            48767901,
+            48767901,
+            48767901
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            6725934,
+            9045165,
+            19549947,
+            19549947,
+            19549947
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            28725833,
+            45465575,
+            68447984,
+            68447984,
+            68447984
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            11518293,
+            18225999,
+            27434542,
+            27434542,
+            27434542
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            96138325,
+            97439473,
+            99298008,
+            99298008,
+            99298008
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            38526886,
+            39051207,
+            39796369,
+            39796369,
+            39796369
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            11537453,
+            17664081,
+            70879212,
+            70879212,
+            70879212
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            4637171,
+            7090030,
+            28412910,
+            28412910,
+            28412910
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            8342578,
+            14736335,
+            23166146,
+            23166146,
+            23166146
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            3357542,
+            5917831,
+            9292542,
+            9292542,
+            9292542
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            12487049,
+            15224855,
+            19272721,
+            19272721,
+            19272721
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            5018056,
+            6113333,
+            7732554,
+            7732554,
+            7732554
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            37894986,
+            38823760,
+            46005046,
+            46005046,
+            46005046
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            15197807,
+            15569932,
+            18443042,
+            18443042,
+            18443042
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            89310880,
+            90308566,
+            140068712,
+            140068712,
+            140068712
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            60,
+            60,
+            60
+          ],
+          "shadow_ns": [
+            35796853,
+            36196081,
+            56132614,
+            56132614,
+            56132614
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            11096244,
+            13120408,
+            60019080,
+            60019080,
+            60019080
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            4461002,
+            5271291,
+            24061315,
+            24061315,
+            24061315
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            12172841,
+            14081795,
+            107500815,
+            107500815,
+            107500815
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            4892340,
+            5657065,
+            43084526,
+            43084526,
+            43084526
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            6543973,
+            14828986,
+            20485254,
+            20485254,
+            20485254
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            2636793,
+            5955922,
+            8222714,
+            8222714,
+            8222714
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            37305870,
+            38214383,
+            63392912,
+            63392912,
+            63392912
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            14961481,
+            15324315,
+            25412937,
+            25412937,
+            25412937
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            87863151,
+            89221604,
+            154562558,
+            154562558,
+            154562558
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            60,
+            60,
+            60
+          ],
+          "shadow_ns": [
+            35216792,
+            35760358,
+            61939495,
+            61939495,
+            61939495
+          ],
+          "migrated": 0,
+          "back": 0
+        }
+      },
+      "reference": {
+        "1000": {
+          "guest_ns": 1000652630,
+          "host_ns": 1000450299,
+          "difference_ns": 202331
+        }
+      }
+    },
+    "kvm2": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "kvm",
+      "cpus": 2,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11921 end_count=7917 elapsed_counts=4004 tsc_delta=8374525 tsc_hz=2495587534",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71627 cycles=49904168..49982162 hz=2493915997..2497883424",
+        "[HR2] pm=1544 counts=71632 cycles=49906075..49983135 hz=2493837215..2497757689",
+        "[HR2] pm=1544 counts=71638 cycles=49911122..49986930 hz=2493880528..2497738116",
+        "[HR2] pm=1544 counts=71602 cycles=49888747..49959514 hz=2494015821..2497623337",
+        "[HR2] pm=1544 counts=71607 cycles=49890258..49965236 hz=2493917209..2497734977",
+        "[HR2] online=2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "ring": [
+        [
+          "0",
+          "10000",
+          "0"
+        ],
+        [
+          "1",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            295,
+            302,
+            307,
+            333,
+            369
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            295,
+            605,
+            660,
+            886,
+            1613
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            171,
+            483,
+            558,
+            589,
+            929
+          ],
+          "estimated_ns": null
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21534851,
+            23007010,
+            24017231,
+            24017231,
+            24017231
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            19440575,
+            20111273,
+            35793203,
+            35793203,
+            35793203
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            11793505,
+            22594542,
+            24174634,
+            24174634,
+            24174634
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            45074126,
+            47815135,
+            70002555,
+            70002555,
+            70002555
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            30000000,
+            30000000,
+            30000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            92820801,
+            95524777,
+            99116644,
+            99116644,
+            99116644
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            19016358,
+            22542632,
+            26238191,
+            26238191,
+            26238191
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            19667857,
+            23028097,
+            23972881,
+            23972881,
+            23972881
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22745531,
+            23410664,
+            43115050,
+            43115050,
+            43115050
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            27689167,
+            47796633,
+            48592868,
+            48592868,
+            48592868
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            95540189,
+            98258006,
+            98864492,
+            98864492,
+            98864492
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22324011,
+            22888053,
+            41135011,
+            41135011,
+            41135011
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            1339910,
+            21866942,
+            23602152,
+            23602152,
+            23602152
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21790112,
+            22716988,
+            23414568,
+            23414568,
+            23414568
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            46921017,
+            47474210,
+            49358690,
+            49358690,
+            49358690
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            96047276,
+            97756453,
+            98991541,
+            98991541,
+            98991541
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 1,
+          "back": 0
+        }
+      },
+      "reference": {
+        "10": {
+          "guest_ns": 10000000,
+          "host_ns": 9189408,
+          "difference_ns": 810592
+        },
+        "100": {
+          "guest_ns": 100000000,
+          "host_ns": 99695904,
+          "difference_ns": 304096
+        }
+      }
+    },
+    "kvm4": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "kvm",
+      "cpus": 4,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11909 end_count=7904 elapsed_counts=4005 tsc_delta=8377562 tsc_hz=2495869209",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=2 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=3 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71609 cycles=49912951..49943385 hz=2494981904..2496572926",
+        "[HR2] pm=1544 counts=71612 cycles=49915966..49946380 hz=2495028088..2496618045",
+        "[HR2] pm=1544 counts=71606 cycles=49910520..49943465 hz=2494964910..2496681523",
+        "[HR2] pm=1544 counts=71602 cycles=49910274..49936921 hz=2495091989..2496493847",
+        "[HR2] pm=1544 counts=71610 cycles=49914648..49941015 hz=2495031890..2496419592",
+        "[HR2] ap=1 cycles=(-527, 450) bound_ns=Some(212)",
+        "[HR2] ap=2 cycles=(-483, 490) bound_ns=Some(197)",
+        "[HR2] ap=3 cycles=(-465, 463) bound_ns=Some(187)",
+        "[HR2] online=4 result=Ok(Epoch { cycles: 121262333305, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=329350806"
+      ],
+      "ring": [
+        [
+          "0",
+          "10000",
+          "0"
+        ],
+        [
+          "2",
+          "10000",
+          "0"
+        ],
+        [
+          "1",
+          "10000",
+          "0"
+        ],
+        [
+          "3",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 66,
+          "brackets": 1024,
+          "cycles": [
+            254,
+            310,
+            371,
+            411,
+            820
+          ],
+          "estimated_ns": [
+            101.76,
+            124.2,
+            148.64,
+            164.66,
+            328.53
+          ]
+        },
+        {
+          "cpu": 2,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 63,
+          "brackets": 1024,
+          "cycles": [
+            305,
+            955,
+            3872,
+            8621,
+            89105
+          ],
+          "estimated_ns": [
+            122.2,
+            382.61,
+            1551.28,
+            3453.93,
+            35699.12
+          ]
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 64,
+          "brackets": 1024,
+          "cycles": [
+            410,
+            784,
+            4028,
+            9005,
+            134993
+          ],
+          "estimated_ns": [
+            164.26,
+            314.1,
+            1613.78,
+            3607.77,
+            54083.73
+          ]
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 100,
+          "brackets": 1024,
+          "cycles": [
+            409,
+            26095,
+            573363,
+            583879,
+            1717336
+          ],
+          "estimated_ns": [
+            163.86,
+            10454.73,
+            229712.74,
+            233925.88,
+            688035.26
+          ]
+        },
+        {
+          "cpu": 3,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 67,
+          "brackets": 1024,
+          "cycles": [
+            443,
+            18708,
+            573517,
+            586838,
+            1401321
+          ],
+          "estimated_ns": [
+            177.48,
+            7495.19,
+            229774.44,
+            235111.38,
+            561426.68
+          ]
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            18926517,
+            22197018,
+            27164737,
+            27164737,
+            27164737
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            7663144,
+            8953068,
+            10945799,
+            10945799,
+            10945799
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            4903030,
+            19000667,
+            22764951,
+            22764951,
+            22764951
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            1985113,
+            7626866,
+            9139934,
+            9139934,
+            9139934
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            10739805,
+            15185999,
+            24224334,
+            24224334,
+            24224334
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            4439168,
+            6095969,
+            9722482,
+            9722482,
+            9722482
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            38892423,
+            45342884,
+            48833003,
+            48833003,
+            48833003
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            15599918,
+            18477872,
+            19585414,
+            19585414,
+            19585414
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            88913978,
+            94357660,
+            98136865,
+            98136865,
+            98136865
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            35667635,
+            37846478,
+            39508095,
+            39508095,
+            39508095
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            13993624,
+            20420449,
+            25320809,
+            25320809,
+            25320809
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            5619097,
+            8198861,
+            10160803,
+            10160803,
+            10160803
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            14485558,
+            22261034,
+            24341060,
+            24341060,
+            24341060
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            5814807,
+            8941106,
+            9767418,
+            9767418,
+            9767418
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            14209107,
+            21720073,
+            30177253,
+            30177253,
+            30177253
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            5707565,
+            8715639,
+            12100270,
+            12100270,
+            12100270
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            32629564,
+            42012016,
+            48150635,
+            48150635,
+            48150635
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            13088302,
+            16877432,
+            19314369,
+            19314369,
+            19314369
+          ],
+          "migrated": 6,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            95924441,
+            99246631,
+            102718253,
+            102718253,
+            102718253
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            38442485,
+            39819733,
+            41175884,
+            41175884,
+            41175884
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            18647678,
+            20834159,
+            23108805,
+            23108805,
+            23108805
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            7523718,
+            8382853,
+            9287313,
+            9287313,
+            9287313
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            18449902,
+            20229192,
+            22565451,
+            22565451,
+            22565451
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            7429235,
+            8129030,
+            9066705,
+            9066705,
+            9066705
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            16978022,
+            21900826,
+            22526264,
+            22526264,
+            22526264
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            6811332,
+            8789985,
+            9044952,
+            9044952,
+            9044952
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            41265387,
+            46093066,
+            48870791,
+            48870791,
+            48870791
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            16556953,
+            18494474,
+            19595730,
+            19595730,
+            19595730
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            94599349,
+            96069272,
+            97023922,
+            97023922,
+            97023922
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            37910625,
+            38543818,
+            38929883,
+            38929883,
+            38929883
+          ],
+          "migrated": 4,
+          "back": 0
+        }
+      },
+      "reference": {
+        "60000": {
+          "guest_ns": 59994949872,
+          "host_ns": 60000664346,
+          "difference_ns": -5714474
+        }
+      }
+    },
+    "kvm8": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "8",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm8/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm8/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm8/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/kvm8/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "kvm",
+      "cpus": 8,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11920 end_count=7920 elapsed_counts=4000 tsc_delta=8365823 tsc_hz=2495487354",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=2 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=3 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=4 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=5 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=6 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=7 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71625 cycles=49909072..49981224 hz=2494230714..2497906295",
+        "[HR2] pm=1544 counts=71602 cycles=49897727..49952396 hz=2494464745..2497267488",
+        "[HR2] pm=1544 counts=71608 cycles=49902647..49954915 hz=2494501676..2497184161",
+        "[HR2] pm=1544 counts=71602 cycles=49895854..49949069 hz=2494371111..2497101161",
+        "[HR2] pm=1544 counts=71633 cycles=49917577..49974367 hz=2494377155..2497284671",
+        "[HR2] online=8 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "ring": [
+        [
+          "0",
+          "10000",
+          "0"
+        ],
+        [
+          "2",
+          "10000",
+          "0"
+        ],
+        [
+          "5",
+          "10000",
+          "0"
+        ],
+        [
+          "6",
+          "10000",
+          "0"
+        ],
+        [
+          "4",
+          "10000",
+          "0"
+        ],
+        [
+          "3",
+          "10000",
+          "0"
+        ],
+        [
+          "1",
+          "10000",
+          "0"
+        ],
+        [
+          "7",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            223,
+            307,
+            404,
+            434,
+            26104
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 3,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            316,
+            2015,
+            5586,
+            7921,
+            61852
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            260,
+            2421,
+            6651,
+            9411,
+            23435
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 2,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            573,
+            2441,
+            6451,
+            8336,
+            13597
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 6,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            445,
+            3077,
+            7978,
+            10421,
+            64685
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            388,
+            3122,
+            7968,
+            10778,
+            406806
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 4,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            295,
+            2773,
+            6855,
+            9053,
+            13707
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 7,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            270,
+            1836,
+            8763,
+            13065,
+            219310
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 5,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            488,
+            2315,
+            8645,
+            11839,
+            31703
+          ],
+          "estimated_ns": null
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            11555986,
+            18611258,
+            22426241,
+            22426241,
+            22426241
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            14897264,
+            20925174,
+            44845604,
+            44845604,
+            44845604
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            16512287,
+            20588390,
+            47056678,
+            47056678,
+            47056678
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            33141377,
+            43119764,
+            48694209,
+            48694209,
+            48694209
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            90476581,
+            92221696,
+            98368694,
+            98368694,
+            98368694
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            6604415,
+            14383230,
+            24437600,
+            24437600,
+            24437600
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            12359843,
+            19464332,
+            59790892,
+            59790892,
+            59790892
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            30000000,
+            30000000,
+            30000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            4295879,
+            13007476,
+            35789260,
+            35789260,
+            35789260
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            31630316,
+            43469944,
+            53702007,
+            53702007,
+            53702007
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            84662585,
+            93955079,
+            100119325,
+            100119325,
+            100119325
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            7459020,
+            26711648,
+            30041943,
+            30041943,
+            30041943
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            9419056,
+            13194205,
+            77562461,
+            77562461,
+            77562461
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            30000000,
+            30000000,
+            30000000
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            4903785,
+            12066382,
+            30426963,
+            30426963,
+            30426963
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            33431085,
+            39802802,
+            50927351,
+            50927351,
+            50927351
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 6,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            79574982,
+            84453178,
+            100443940,
+            100443940,
+            100443940
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 6,
+          "back": 0
+        }
+      },
+      "reference": {
+        "10": {
+          "guest_ns": 10000000,
+          "host_ns": 10877242,
+          "difference_ns": -877242
+        }
+      }
+    },
+    "masked2": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,-invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/masked2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/masked2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/masked2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/masked2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "kvm",
+      "cpus": 2,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11923 end_count=7918 elapsed_counts=4005 tsc_delta=8375010 tsc_hz=2495108909",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: false, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 0, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: false, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 0, crystal: None, base_mhz: 0 }",
+        "[HR2] online=2 result=Err(\"capability\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "ring": [
+        [
+          "0",
+          "10000",
+          "0"
+        ],
+        [
+          "1",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            137,
+            154,
+            165,
+            169,
+            191
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            142,
+            325,
+            549,
+            597,
+            16355
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            154,
+            396,
+            610,
+            646,
+            13303
+          ],
+          "estimated_ns": null
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            14335185,
+            15147956,
+            69813727,
+            69813727,
+            69813727
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            30000000,
+            30000000,
+            30000000
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            13876820,
+            15904968,
+            26841197,
+            26841197,
+            26841197
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            8061178,
+            13659043,
+            83977400,
+            83977400,
+            83977400
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            36992558,
+            39463739,
+            115347287,
+            115347287,
+            115347287
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            50,
+            50,
+            50
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            50000000,
+            50000000,
+            50000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            86646365,
+            89100523,
+            132661865,
+            132661865,
+            132661865
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            50,
+            50,
+            50
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            50000000,
+            50000000,
+            50000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            4628784,
+            20489137,
+            25980990,
+            25980990,
+            25980990
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            13862057,
+            17787427,
+            24225197,
+            24225197,
+            24225197
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            15871954,
+            19222957,
+            40039722,
+            40039722,
+            40039722
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            30366608,
+            37387746,
+            61378948,
+            61378948,
+            61378948
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            80654623,
+            87782568,
+            97705945,
+            97705945,
+            97705945
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            18205652,
+            22000893,
+            23312755,
+            23312755,
+            23312755
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            19981853,
+            21459492,
+            47200666,
+            47200666,
+            47200666
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            20000000,
+            20000000,
+            20000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            20558582,
+            22208115,
+            24040309,
+            24040309,
+            24040309
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            45726647,
+            46684440,
+            89091720,
+            89091720,
+            89091720
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            30,
+            30,
+            30
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            30000000,
+            30000000,
+            30000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            79570948,
+            96985334,
+            98218549,
+            98218549,
+            98218549
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 5,
+          "back": 0
+        }
+      },
+      "reference": {}
+    },
+    "ordinary2": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ordinary.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ordinary2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ordinary2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ordinary2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ordinary2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "kvm",
+      "cpus": 2,
+      "iso_sha256": "192fa667d41ec0f801c3f9e5a281a5979972d6fde429e3ab5351ec8a624e260e",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11925 end_count=7924 elapsed_counts=4001 tsc_delta=8366756 tsc_hz=2495141878",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71611 cycles=49917695..49944788 hz=2495149354..2496573331",
+        "[HR2] pm=1544 counts=71611 cycles=49918761..49940808 hz=2495202638..2496374384",
+        "[HR2] pm=1544 counts=71608 cycles=49916539..49938517 hz=2495196100..2496364446",
+        "[HR2] pm=1544 counts=71613 cycles=49920411..49942486 hz=2495215427..2496388539",
+        "[HR2] pm=1544 counts=71609 cycles=49917634..49939565 hz=2495215992..2496381972",
+        "[HR2] ap=1 cycles=(-360, 408) bound_ns=Some(164)",
+        "[HR2] online=2 result=Ok(Epoch { cycles: 37478578917, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=237399259"
+      ],
+      "ring": [],
+      "reads": [],
+      "waits": {},
+      "reference": {}
+    },
+    "ovmf2": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "accelerator": "kvm",
+      "cpus": 2,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "OVMF Q35",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11927 end_count=7925 elapsed_counts=4002 tsc_delta=8370066 tsc_hz=2495505269",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71602 cycles=49916474..49930516 hz=2495401937..2496173642",
+        "[HR2] pm=1544 counts=71601 cycles=49915397..49927558 hz=2495382946..2496060623",
+        "[HR2] pm=1544 counts=71600 cycles=49915330..49927984 hz=2495414448..2496116783",
+        "[HR2] pm=1544 counts=71602 cycles=49916517..49928617 hz=2495404087..2496078705",
+        "[HR2] pm=1544 counts=71608 cycles=49920331..49932466 hz=2495385653..2496061964",
+        "[HR2] ap=1 cycles=(-207, 215) bound_ns=Some(87)",
+        "[HR2] online=2 result=Ok(Epoch { cycles: 5429386478, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=185966157"
+      ],
+      "ring": [
+        [
+          "0",
+          "10000",
+          "0"
+        ],
+        [
+          "1",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 34,
+          "brackets": 1024,
+          "cycles": [
+            132,
+            141,
+            147,
+            154,
+            342
+          ],
+          "estimated_ns": [
+            52.88,
+            56.49,
+            58.89,
+            61.7,
+            137.02
+          ]
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 34,
+          "brackets": 1024,
+          "cycles": [
+            136,
+            485,
+            679,
+            994,
+            168458
+          ],
+          "estimated_ns": [
+            54.49,
+            194.31,
+            272.04,
+            398.24,
+            67491.19
+          ]
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 34,
+          "brackets": 1024,
+          "cycles": [
+            136,
+            486,
+            703,
+            167698,
+            168413
+          ],
+          "estimated_ns": [
+            54.49,
+            194.71,
+            281.65,
+            67186.7,
+            67473.16
+          ]
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            20760372,
+            23147922,
+            23961610,
+            23961610,
+            23961610
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8326263,
+            9278902,
+            9605069,
+            9605069,
+            9605069
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22571660,
+            23597527,
+            24721982,
+            24721982,
+            24721982
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9050043,
+            9459065,
+            9911234,
+            9911234,
+            9911234
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22514972,
+            23330641,
+            24463853,
+            24463853,
+            24463853
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9033924,
+            9355307,
+            9812915,
+            9812915,
+            9812915
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            47315072,
+            48156948,
+            49067009,
+            49067009,
+            49067009
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            18968706,
+            19303604,
+            19662475,
+            19662475,
+            19662475
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            98177178,
+            98717015,
+            99277645,
+            99277645,
+            99277645
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            39348993,
+            39554335,
+            39780239,
+            39780239,
+            39780239
+          ],
+          "migrated": 6,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            20960706,
+            21844361,
+            48511824,
+            48511824,
+            48511824
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            8407111,
+            8769488,
+            19452419,
+            19452419,
+            19452419
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            20693827,
+            21893483,
+            22659039,
+            22659039,
+            22659039
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8302237,
+            8792908,
+            9091400,
+            9091400,
+            9091400
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22673609,
+            23428606,
+            46528424,
+            46528424,
+            46528424
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            9096711,
+            9394043,
+            18655273,
+            18655273,
+            18655273
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            46532050,
+            47170483,
+            49089671,
+            49089671,
+            49089671
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            18665797,
+            18906986,
+            19681729,
+            19681729,
+            19681729
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            96975941,
+            97245381,
+            98188005,
+            98188005,
+            98188005
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            38865734,
+            38970105,
+            39359329,
+            39359329,
+            39359329
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21345798,
+            21687608,
+            22906491,
+            22906491,
+            22906491
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8564933,
+            8701972,
+            9189884,
+            9189884,
+            9189884
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21518090,
+            21765422,
+            23033327,
+            23033327,
+            23033327
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8643798,
+            8736398,
+            9240678,
+            9240678,
+            9240678
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21300710,
+            21686173,
+            22808862,
+            22808862,
+            22808862
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8554305,
+            8711186,
+            9164547,
+            9164547,
+            9164547
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            46091933,
+            46854738,
+            48818138,
+            48818138,
+            48818138
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            18478740,
+            18781820,
+            19579052,
+            19579052,
+            19579052
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            95543080,
+            96950779,
+            120212404,
+            120212404,
+            120212404
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            50,
+            50,
+            50
+          ],
+          "shadow_ns": [
+            38291681,
+            38856160,
+            48171400,
+            48171400,
+            48171400
+          ],
+          "migrated": 3,
+          "back": 0
+        }
+      },
+      "reference": {
+        "10": {
+          "guest_ns": 9147655,
+          "host_ns": 8929693,
+          "difference_ns": 217962
+        },
+        "100": {
+          "guest_ns": 99265953,
+          "host_ns": 99253520,
+          "difference_ns": 12433
+        }
+      }
+    },
+    "ovmf_repeat2": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf_repeat2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf_repeat2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf_repeat2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/ovmf_repeat2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "accelerator": "kvm",
+      "cpus": 2,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "OVMF Q35",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11923 end_count=7923 elapsed_counts=4000 tsc_delta=8367392 tsc_hz=2495955380",
+        "[HR2] cpu=1 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=0 signature=906a3 Caps { tsc: true, invariant: true, rdtscp: true, deadline: true, intel: true, hypervisor: true, kvm: true, hz: 2496000000, crystal: None, base_mhz: 0 }",
+        "[HR2] pm=1544 counts=71606 cycles=49916380..49936811 hz=2495257844..2496348889",
+        "[HR2] pm=1544 counts=71603 cycles=49915212..49933738 hz=2495303998..2496299855",
+        "[HR2] pm=1544 counts=71604 cycles=49915294..49933717 hz=2495273249..2496263942",
+        "[HR2] pm=1544 counts=71609 cycles=49918777..49937656 hz=2495273126..2496286545",
+        "[HR2] pm=1544 counts=71608 cycles=49918826..49937686 hz=2495310422..2496322905",
+        "[HR2] ap=1 cycles=(-376, 388) bound_ns=Some(156)",
+        "[HR2] online=2 result=Ok(Epoch { cycles: 6304279509, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=202538663"
+      ],
+      "ring": [
+        [
+          "0",
+          "10000",
+          "0"
+        ],
+        [
+          "1",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 53,
+          "brackets": 1024,
+          "cycles": [
+            209,
+            223,
+            239,
+            244,
+            477
+          ],
+          "estimated_ns": [
+            83.73,
+            89.34,
+            95.75,
+            97.76,
+            191.11
+          ]
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 55,
+          "brackets": 1024,
+          "cycles": [
+            514,
+            898,
+            1832,
+            305075,
+            321638
+          ],
+          "estimated_ns": [
+            205.93,
+            359.78,
+            733.97,
+            122225.56,
+            128861.38
+          ]
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 0,
+          "back": 0,
+          "step_ns": 55,
+          "brackets": 1024,
+          "cycles": [
+            217,
+            959,
+            314120,
+            323883,
+            333637
+          ],
+          "estimated_ns": [
+            86.94,
+            384.21,
+            125849.36,
+            129760.82,
+            133668.67
+          ]
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21737193,
+            22959604,
+            24041558,
+            24041558,
+            24041558
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8713886,
+            9207328,
+            9644073,
+            9644073,
+            9644073
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            23013065,
+            23510782,
+            24270669,
+            24270669,
+            24270669
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9231569,
+            9428819,
+            9737104,
+            9737104,
+            9737104
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22752671,
+            23130510,
+            26284587,
+            26284587,
+            26284587
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9123029,
+            9278906,
+            10542286,
+            10542286,
+            10542286
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            44813767,
+            48133723,
+            48574428,
+            48574428,
+            48574428
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            17963656,
+            19293516,
+            19465821,
+            19465821,
+            19465821
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            97901689,
+            97981382,
+            98583107,
+            98583107,
+            98583107
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            39232261,
+            39267691,
+            39503387,
+            39503387,
+            39503387
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22669612,
+            23525354,
+            24744580,
+            24744580,
+            24744580
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9091267,
+            9436664,
+            9922406,
+            9922406,
+            9922406
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22425291,
+            23174373,
+            23804077,
+            23804077,
+            23804077
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            8991748,
+            9293544,
+            9543617,
+            9543617,
+            9543617
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            23008091,
+            23313701,
+            24969254,
+            24969254,
+            24969254
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9230366,
+            9347832,
+            10010835,
+            10010835,
+            10010835
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            46593093,
+            47937784,
+            48679911,
+            48679911,
+            48679911
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            18674904,
+            19214594,
+            19509565,
+            19509565,
+            19509565
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            98078128,
+            98307797,
+            98994659,
+            98994659,
+            98994659
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            39301475,
+            39394637,
+            39674597,
+            39674597,
+            39674597
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            23238366,
+            23809961,
+            24183528,
+            24183528,
+            24183528
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9319950,
+            9546288,
+            9693760,
+            9693760,
+            9693760
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            23459907,
+            23605416,
+            24163019,
+            24163019,
+            24163019
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9404424,
+            9461368,
+            9685349,
+            9685349,
+            9685349
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            23384865,
+            23807303,
+            24130128,
+            24130128,
+            24130128
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            9377740,
+            9543040,
+            9677407,
+            9677407,
+            9677407
+          ],
+          "migrated": 4,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            48623215,
+            48739602,
+            49031842,
+            49031842,
+            49031842
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "shadow_ns": [
+            19484631,
+            19536201,
+            19653234,
+            19653234,
+            19653234
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            98268125,
+            98389271,
+            99140058,
+            99140058,
+            99140058
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            39374927,
+            39425607,
+            39727430,
+            39727430,
+            39727430
+          ],
+          "migrated": 5,
+          "back": 0
+        }
+      },
+      "reference": {
+        "10": {
+          "guest_ns": 16169093,
+          "host_ns": 16443112,
+          "difference_ns": -274019
+        },
+        "100": {
+          "guest_ns": 93205578,
+          "host_ns": 92884875,
+          "difference_ns": 320703
+        },
+        "1000": {
+          "guest_ns": 1000712002,
+          "host_ns": 1000727934,
+          "difference_ns": -15932
+        },
+        "10000": {
+          "guest_ns": 9998122159,
+          "host_ns": 9999141828,
+          "difference_ns": -1019669
+        },
+        "60000": {
+          "guest_ns": 60000251107,
+          "host_ns": 60005382054,
+          "difference_ns": -5130947
+        }
+      }
+    },
+    "tcg2": {
+      "status": "PASS",
+      "case": "timing",
+      "fixture": "unused",
+      "sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "max",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/diag.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/tcg2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/tcg2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/tcg2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-02/tcg2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "accelerator": "tcg",
+      "cpus": 2,
+      "iso_sha256": "95edfd7b68e53c6a51e3499932e07abdad810718b713ffe5e980932cd0f58b7c",
+      "probe_sha256": "d82b047a739e7468f76af9ed399cc38b3fa39e39b7096c906a78e5c1413413ec",
+      "desktop": "PASS",
+      "firmware": "pc default BIOS",
+      "boot": [
+        "[TIME] PIT calibration mode=2 input_hz=1193182 reload=11932 start_count=11865 end_count=7865 elapsed_counts=4000 tsc_delta=8155886 tsc_hz=2432864092",
+        "[HR2] cpu=0 signature=663 Caps { tsc: true, invariant: false, rdtscp: true, deadline: false, intel: false, hypervisor: true, kvm: false, hz: 0, crystal: None, base_mhz: 0 }",
+        "[HR2] cpu=1 signature=663 Caps { tsc: true, invariant: false, rdtscp: true, deadline: false, intel: false, hypervisor: true, kvm: false, hz: 0, crystal: None, base_mhz: 0 }",
+        "[HR2] online=2 result=Err(\"capability\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "ring": [
+        [
+          "1",
+          "10000",
+          "0"
+        ],
+        [
+          "0",
+          "10000",
+          "0"
+        ]
+      ],
+      "reads": [
+        {
+          "cpu": 0,
+          "solo": true,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            225,
+            254,
+            369,
+            998,
+            255604
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 1,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            310,
+            612,
+            1036,
+            1395,
+            2470
+          ],
+          "estimated_ns": null
+        },
+        {
+          "cpu": 0,
+          "solo": false,
+          "comparisons": 1000000,
+          "equal": 1000000,
+          "back": 0,
+          "step_ns": null,
+          "brackets": 1024,
+          "cycles": [
+            244,
+            558,
+            999,
+            1601,
+            3380
+          ],
+          "estimated_ns": null
+        }
+      ],
+      "waits": {
+        "sleep_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            7625871,
+            22833740,
+            212919996,
+            212919996,
+            212919996
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            90,
+            90,
+            90
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            90000000,
+            90000000,
+            90000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "sleep_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            5571367,
+            14587810,
+            237377109,
+            237377109,
+            237377109
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            90,
+            90,
+            90
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            90000000,
+            90000000,
+            90000000
+          ],
+          "migrated": 5,
+          "back": 0
+        },
+        "sleep_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21155835,
+            24408024,
+            222851606,
+            222851606,
+            222851606
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            90,
+            90,
+            90
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            90000000,
+            90000000,
+            90000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "sleep_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            46645692,
+            48633493,
+            222309632,
+            222309632,
+            222309632
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            90,
+            90,
+            90
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            90000000,
+            90000000,
+            90000000
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "sleep_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            95968917,
+            98537621,
+            261367720,
+            261367720,
+            261367720
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            100,
+            100,
+            100
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            100000000,
+            100000000,
+            100000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "poll_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            20819768,
+            21502784,
+            197400555,
+            197400555,
+            197400555
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            80,
+            80,
+            80
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            80000000,
+            80000000,
+            80000000
+          ],
+          "migrated": 0,
+          "back": 0
+        },
+        "poll_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            21210558,
+            33674520,
+            192201522,
+            192201522,
+            192201522
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            80,
+            80,
+            80
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            80000000,
+            80000000,
+            80000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "poll_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            13142183,
+            19744432,
+            22391070,
+            22391070,
+            22391070
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            10000000,
+            10000000,
+            10000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "poll_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            46636238,
+            47269525,
+            196594241,
+            196594241,
+            196594241
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            80,
+            80,
+            80
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            80000000,
+            80000000,
+            80000000
+          ],
+          "migrated": 2,
+          "back": 0
+        },
+        "poll_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            89969115,
+            96880235,
+            267393013,
+            267393013,
+            267393013
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            110,
+            110,
+            110
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            110000000,
+            110000000,
+            110000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_1000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            19584642,
+            23164625,
+            105375060,
+            105375060,
+            105375060
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "receive_5000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            15588734,
+            23689408,
+            191790404,
+            191790404,
+            191790404
+          ],
+          "legacy_ms": [
+            10,
+            10,
+            80,
+            80,
+            80
+          ],
+          "shadow_ns": [
+            10000000,
+            10000000,
+            80000000,
+            80000000,
+            80000000
+          ],
+          "migrated": 1,
+          "back": 0
+        },
+        "receive_10000us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            22001664,
+            154966166,
+            208014696,
+            208014696,
+            208014696
+          ],
+          "legacy_ms": [
+            10,
+            60,
+            80,
+            80,
+            80
+          ],
+          "shadow_ns": [
+            10000000,
+            60000000,
+            80000000,
+            80000000,
+            80000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_16667us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            34177592,
+            48298136,
+            195238134,
+            195238134,
+            195238134
+          ],
+          "legacy_ms": [
+            20,
+            20,
+            80,
+            80,
+            80
+          ],
+          "shadow_ns": [
+            20000000,
+            20000000,
+            80000000,
+            80000000,
+            80000000
+          ],
+          "migrated": 3,
+          "back": 0
+        },
+        "receive_33333us": {
+          "n": 6,
+          "ok": 6,
+          "cycles": [
+            96718960,
+            96960253,
+            98109745,
+            98109745,
+            98109745
+          ],
+          "legacy_ms": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "shadow_ns": [
+            40000000,
+            40000000,
+            40000000,
+            40000000,
+            40000000
+          ],
+          "migrated": 2,
+          "back": 0
+        }
+      },
+      "reference": {
+        "10": {
+          "guest_ns": 10000000,
+          "host_ns": 9713077,
+          "difference_ns": 286923
+        },
+        "100": {
+          "guest_ns": 100000000,
+          "host_ns": 100450263,
+          "difference_ns": -450263
+        },
+        "1000": {
+          "guest_ns": 1000000000,
+          "host_ns": 966012235,
+          "difference_ns": 33987765
+        },
+        "10000": {
+          "guest_ns": 10000000000,
+          "host_ns": 9750246716,
+          "difference_ns": 249753284
+        },
+        "60000": {
+          "guest_ns": 60070000000,
+          "host_ns": 58565210270,
+          "difference_ns": 1504789730
+        }
+      }
+    }
+  },
+  "summary": {
+    "comparisons": 31000000,
+    "tsc_comparisons": 13000000,
+    "back": 0,
+    "ring": 220000,
+    "ring_back": 0,
+    "wait_ok": 720,
+    "wait_back": 0,
+    "migrated": 335
+  }
+}

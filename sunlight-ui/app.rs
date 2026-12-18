@@ -554,12 +554,18 @@ impl Window {
     /// a short client deadline is correct. Idle `Event::Tick` cadence is
     /// implemented with a post-reply timed block when the snapshot is empty.
     pub fn poll_event_timeout(&mut self, timeout_ms: u64) -> Event {
+        self.poll_event_observed(timeout_ms, || {})
+    }
+
+    pub fn poll_event_observed(&mut self, timeout_ms: u64, snapshot_done: impl FnOnce()) -> Event {
         if let Some(event) = self.pending_event.take() {
             return event;
         }
         let idle_ms = timeout_ms.clamp(1, POLL_TIMEOUT_MS);
         let poll_started = monotonic_millis();
-        let Some(words) = self.poll_window_snapshot() else {
+        let snapshot = self.poll_window_snapshot();
+        snapshot_done();
+        let Some(words) = snapshot else {
             if self.pending_window_event.is_none() {
                 idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
             }
@@ -762,14 +768,32 @@ impl Window {
     /// compositor dequeues it, leaving a newly created window permanently
     /// non-visible. The display server always acknowledges accepted commits.
     pub fn commit(&mut self) {
-        self.commit_with_desktop_overlay([None; MAX_DESKTOP_OVERLAYS], false);
+        self.commit_reply();
+    }
+
+    /// A protocol reply does not certify window ownership or scanout.
+    pub fn commit_reply(&mut self) -> bool {
+        self.commit_with_desktop_overlay([None; MAX_DESKTOP_OVERLAYS], false)
     }
 
     fn commit_with_desktop_overlay(
         &mut self,
         overlays: [Option<Rect>; MAX_DESKTOP_OVERLAYS],
         keep_focus: bool,
-    ) {
+    ) -> bool {
+        self.commit_observed_internal(overlays, keep_focus, || {})
+    }
+
+    pub fn commit_observed(&mut self, copied: impl FnOnce()) -> bool {
+        self.commit_observed_internal([None; MAX_DESKTOP_OVERLAYS], false, copied)
+    }
+
+    fn commit_observed_internal(
+        &mut self,
+        overlays: [Option<Rect>; MAX_DESKTOP_OVERLAYS],
+        keep_focus: bool,
+        copied: impl FnOnce(),
+    ) -> bool {
         let frame_len = self.frame_len();
         let draw_offset = self.draw_buffer_offset();
         if draw_offset != 0 {
@@ -779,6 +803,7 @@ impl Window {
                 ptr::copy_nonoverlapping(self.buffer.add(draw_offset), self.buffer, frame_len);
             }
         }
+        copied();
         let mut msg = IpcMsg::with_label(if keep_focus {
             SgpMsg::COMMIT_DESKTOP_OVERVIEW
         } else {
@@ -799,7 +824,7 @@ impl Window {
                 )
                 .word(2 + index * 2, rect.w as u64 | ((rect.h as u64) << 32));
         }
-        let _ = ipc_call(self.display_ep, msg);
+        ipc_call(self.display_ep, msg).label == SgpMsg::REPLY
     }
 
     /// Tell the compositor to remove this window.

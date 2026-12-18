@@ -867,6 +867,11 @@ pub extern "C" fn _start() -> ! {
             thermal_hw::set_logical_cpu_count(1);
         }
     }
+    arch::x86_64::clock_event::configure(
+        EXECUTABLE_FILE_REQ
+            .response()
+            .map_or("", |response| response.executable_file().cmdline()),
+    );
     // Intel DTS probe after SMP count is known (strict allowlist; no speculative MSR).
     thermal_hw::init();
     #[cfg(all(

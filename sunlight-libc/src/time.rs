@@ -16,6 +16,7 @@ use core::convert::TryFrom;
 
 use crate::errno::{set_errno, EFAULT, EINVAL};
 use crate::sys::{check, syscall2, SYS_CLOCK_GETTIME};
+pub use sunlight_ipc::monotonic::*;
 
 /// POSIX clock IDs supported in Phase 1.
 pub const CLOCK_REALTIME: i32 = 0;

@@ -39,7 +39,12 @@ impl Scheduler {
                 }
             }
         }
-        check_counts(global, vm, self.processes.len())?;
+        let counts = check_counts(global, vm, self.processes.len());
+        #[cfg(feature = "time_hr_smp_test")]
+        if counts.is_err() {
+            crate::serial_println!("HRA check_counts pid={} global={} vm={} live={} slots={} heap={} pages={}", parent.pid, global, vm, self.hr_resources(101), self.processes.len(), self.hr_resources(104), self.hr_resources(105));
+        }
+        counts?;
         // Select precisely one safe slot. Do not invoke the general reaper:
         // reaping may allocate and is not part of construction's transaction.
         let index = self
@@ -130,6 +135,8 @@ impl Scheduler {
             .checked_sub(required)
             .is_none_or(|free| free < THREAD_HEAP_HEADROOM)
         {
+            #[cfg(feature = "time_hr_smp_test")]
+            crate::serial_println!("HRA heap pid={} global={} vm={} live={} slots={} heap={} pages={} required={}", parent.pid, global, vm, self.hr_resources(101), self.processes.len(), self.hr_resources(104), self.hr_resources(105), required);
             return Err(Error::NoMemory);
         }
         let mut foreground = parent.foreground;

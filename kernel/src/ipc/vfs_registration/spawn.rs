@@ -331,13 +331,16 @@ impl Runtime {
         let pin = capture.then(|| source.clone());
         let request_id = self
             .stage_inheritance(source, identity, &process.cwd, worker.then_some(sched.global_tick))
-            .map_err(|error| match error {
+            .map_err(|error| {
+                #[cfg(all(feature = "time_hr_smp_test", not(test)))]
+                crate::serial_println!("HRA inheritance {:?}", error);
+                match error {
                 NamespaceRetentionError::Ownership(OwnershipError::Capacity)
                 | NamespaceRetentionError::Resource(
                     ResourceError::NamespaceCapacity | ResourceError::Allocation,
                 ) => Error::Capacity,
                 _ => Error::Identity,
-            })?;
+            }})?;
         let claim = RemoteClaim {
             child,
             registration,

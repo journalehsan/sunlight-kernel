@@ -127,6 +127,15 @@ impl<S: WavSource> AudioDecoder for WavDecoder<S> {
 pub(crate) struct NativeWavSource {
     fd: sunlight_libc::Fd,
     size: usize,
+    read_count: u64,
+    read_max_ms: u64,
+}
+
+#[cfg(target_os = "none")]
+impl WavDecoder<NativeWavSource> {
+    pub(crate) fn native_read_trace(&self) -> (u64, u64) {
+        (self.source.read_count, self.source.read_max_ms)
+    }
 }
 
 #[cfg(target_os = "none")]
@@ -141,7 +150,12 @@ impl NativeWavSource {
                 return Err(MediaError::new(MediaErrorKind::FileRead, 1));
             }
         };
-        Ok(Self { fd, size })
+        Ok(Self {
+            fd,
+            size,
+            read_count: 0,
+            read_max_ms: 0,
+        })
     }
 }
 
@@ -157,6 +171,11 @@ impl WavSource for NativeWavSource {
         {
             return Err(MediaError::new(MediaErrorKind::FileRead, 4));
         }
+        let started = if crate::player::NATIVE_AUDIO_TRACE {
+            sunlight_ipc::monotonic_millis()
+        } else {
+            0
+        };
         sunlight_libc::lseek(self.fd, offset as i64, sunlight_libc::SEEK_SET)
             .map_err(|_| MediaError::new(MediaErrorKind::FileRead, 2))?;
         let mut position = 0;
@@ -167,6 +186,12 @@ impl WavSource for NativeWavSource {
                 return Err(MediaError::new(MediaErrorKind::FileRead, 4));
             }
             position += count;
+        }
+        if crate::player::NATIVE_AUDIO_TRACE {
+            self.read_count += 1;
+            self.read_max_ms = self
+                .read_max_ms
+                .max(sunlight_ipc::monotonic_millis().saturating_sub(started));
         }
         Ok(())
     }
@@ -997,12 +1022,12 @@ mod tests {
     }
 
     #[test]
-    fn mp3_converted_repository_wav_is_valid_but_exceeds_loader_limit() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../docs/songs/onaldin_music-catch-the-sunlight-333176.wav"
-        );
-        let bytes = std::fs::read(path).unwrap();
+    fn long_44100_stereo_wav_is_valid_but_exceeds_loader_limit() {
+        let mut bytes = wav_with_format(&pcm_format(44_100), &[]);
+        let data_len = 8_586_460u32 * 4;
+        bytes[4..8].copy_from_slice(&(36 + data_len).to_le_bytes());
+        bytes[40..44].copy_from_slice(&data_len.to_le_bytes());
+        bytes.resize(44 + data_len as usize, 0);
         let info = probe(&bytes).unwrap();
         assert_eq!(info.sample_rate_hz, 44_100);
         assert_eq!(info.channels, 2);

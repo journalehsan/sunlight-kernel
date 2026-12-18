@@ -12,6 +12,8 @@ pub mod lapic;
 pub mod measurement_clock;
 pub mod mouse;
 mod pit;
+pub mod shadow_clock;
+pub(crate) mod clock_event;
 pub mod rtc;
 mod rtc_codec;
 pub mod serial;

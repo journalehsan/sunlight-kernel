@@ -90,6 +90,8 @@ mod handoff;
 #[cfg(feature = "scheduler_perf_diag")]
 pub mod perf;
 pub(crate) mod quantum;
+mod deadline;
+pub(crate) mod sleep;
 mod requests;
 #[cfg(all(debug_assertions, feature = "thread_admission_test"))]
 pub(crate) mod t2_fixture;
@@ -101,6 +103,8 @@ pub(crate) mod t3r_fixture;
 #[cfg_attr(feature = "futex_lifecycle_test", path = "t4b_fixture.rs")]
 pub(crate) mod t4a_fixture;
 mod thread_admission;
+#[cfg(feature = "time_hr_smp_test")]
+pub(crate) mod hr_trace;
 #[cfg(feature = "vfs_c2e_candidate")]
 pub(crate) use thread_admission::ThreadSlot;
 mod native_group;
@@ -405,6 +409,9 @@ pub static CORE_STATES: [spin::Mutex<CoreState>; MAX_CORES] =
 // ─── Scheduler ───────────────────────────────────────────────────────────────
 
 pub struct Scheduler {
+    deadlines: deadline::Queue<{ crate::process::thread_admission::MAX_THREAD_TASK_SLOTS }>,
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) sleep_stats: [u64; 16],
     #[cfg(all(debug_assertions, feature = "native_doorbell_test"))]
     pub(crate) doorbells: doorbell_state::Table,
     pub supervision: sunlight_ipc::supervision::Supervisor,
@@ -450,6 +457,9 @@ impl Scheduler {
             supervision: sunlight_ipc::supervision::Supervisor::new(),
             processes: Vec::new(),
             ipc_call_deadline_slots: Vec::new(),
+            deadlines: deadline::Queue::new(),
+            #[cfg(feature = "time_hr_smp_test")]
+            sleep_stats: [0; 16],
             ipc_recv_deadline_slots: Vec::new(),
             pending_children: crate::process::pending_state::Pending::new(),
             cores: [const { CoreState::new() }; MAX_CORES],
@@ -501,7 +511,10 @@ impl Scheduler {
         }
     }
 
-    #[cfg(all(debug_assertions, feature = "fastlane_shared_ring_test"))]
+    #[cfg(any(
+        all(debug_assertions, feature = "fastlane_shared_ring_test"),
+        all(feature = "time_hr_smp_test", feature = "time_hr_auto_qualification")
+    ))]
     pub(crate) fn fastlane_context_switches(&self) -> u64 {
         (0..self.online_cores).map(|cpu| match SCHEDULER_MODE {
             SchedulerMode::RoundRobin => CORE_STATES[cpu].lock().context_switches,
@@ -1327,6 +1340,7 @@ impl Scheduler {
             crate::ipc::expire_deadlines(self, self.global_tick);
             self.expire_linux_poll_timeouts();
             self.expire_native_futex_timeouts();
+            self.expire_sleeps();
             crate::ipc::trace_pty_stall(self);
         }
         // Reaping must also progress when the final task left a CPU idle.
@@ -1933,6 +1947,8 @@ impl Scheduler {
                 self.set_core_current_task(cpu_id, Some(next));
                 self.increment_context_switches(cpu_id);
                 self.processes[next].state = ProcessState::Running;
+                #[cfg(feature = "time_hr_smp_test")]
+                self.trace_sleep_dispatch(next);
                 self.processes[next].priority_wake_pending = false;
                 self.processes[next].last_run_tick = self.global_tick;
                 self.processes[next].owning_core = cpu_id as u8;
@@ -1999,6 +2015,7 @@ impl Scheduler {
             ProcessState::Ready
                 | ProcessState::BlockedOnIpc
                 | ProcessState::BlockedOnTimer
+                | ProcessState::BlockedOnDeadline
                 | ProcessState::BlockedOnIo
         ) {
             self.account_and_apply_churn_penalty();
@@ -2078,6 +2095,8 @@ impl Scheduler {
             }
             self.set_core_current_task(cpu_id, Some(next));
             self.processes[next].state = ProcessState::Running;
+            #[cfg(feature = "time_hr_smp_test")]
+            self.trace_sleep_dispatch(next);
             self.processes[next].priority_wake_pending = false;
             self.processes[next].last_run_tick = self.global_tick;
             self.processes[next].owning_core = cpu_id as u8;
@@ -2801,6 +2820,10 @@ impl Scheduler {
         let Some(idx) = self.process_index_by_pid(pid) else {
             return;
         };
+        if self.processes[idx].state == ProcessState::BlockedOnDeadline {
+            self.interrupt_sleep(idx);
+            return;
+        }
         #[cfg(all(debug_assertions, feature = "native_doorbell_test"))]
         self.doorbell_spurious_wake(idx);
         #[cfg(all(debug_assertions, feature = "fastlane_doorbell_test"))]
@@ -3241,6 +3264,8 @@ impl Scheduler {
         self.processes[idx].native_signal = crate::process::native_signal::State::default();
 
         // Mark as fully reaped: slot is now safe for add_process reuse.
+        #[cfg(feature = "time_hr_smp_test")]
+        self.hr_event(idx, 7, 0, 0);
         self.processes[idx].state = ProcessState::Reaped;
         if let Some(proof) = PrivateImageRetired::after_exit_cleanup(
             retired_image,
@@ -3504,6 +3529,7 @@ impl Scheduler {
         #[cfg(all(debug_assertions, feature = "fastlane_mediated_accounting_test"))]
         self.processes[idx].measurement.abort();
         self.processes[idx].clear_futex_wait();
+        self.retire_sleep(idx);
         self.processes[idx].state = ProcessState::Finished;
         #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
         crate::memory::quota_lifecycle::process(&self.processes[idx], "termination-committed");
@@ -3589,6 +3615,7 @@ impl Scheduler {
         #[cfg(all(debug_assertions, feature = "fastlane_mediated_accounting_test"))]
         self.processes[idx].measurement.abort();
         self.processes[idx].clear_futex_wait();
+        self.retire_sleep(idx);
         self.processes[idx].state = ProcessState::Finished;
         #[cfg(all(debug_assertions, feature = "quota_lifecycle_test"))]
         crate::memory::quota_lifecycle::process(&self.processes[idx], "termination-committed");
@@ -4794,6 +4821,7 @@ fn finish_current_process_scoped(code: i32, reason: &str, group_exit: bool) -> u
     sched.stop_execution_clock(cur, false);
     sched.increment_context_switches(cpu_id); // exiting task -> idle
     let is_borrower = sched.processes[cur].native_thread;
+    sched.retire_sleep(cur);
     {
         let process = &mut sched.processes[cur];
         process.exit_code = if process.native_group_owner() {

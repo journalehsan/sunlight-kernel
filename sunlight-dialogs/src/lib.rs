@@ -64,21 +64,30 @@ impl DialogClient {
             cap,
             IpcMsg::with_label(DialogMsg::SHOW_DIALOG)
                 .word(0, body.len() as u64)
+                .word(1, DialogMsg::REPLY_IN_REQUEST_PAGE)
                 .with_cap(0, token),
         );
+        let decoded = (|| {
+            if reply.label == DialogMsg::ERROR {
+                return Err(DialogError::from_code(reply.words[0]));
+            }
+            let len = reply.words[1] as usize;
+            let result_token = reply.caps[0];
+            if len == 0 || len > SHM_PAGE || result_token == CapabilityToken::INVALID {
+                return Err(DialogError::Corrupt);
+            }
+            let result_ptr = if result_token == token {
+                ptr
+            } else {
+                shm_map(result_token).map_err(|_| DialogError::Corrupt)?
+            };
+            let decoded = decode_result(unsafe { core::slice::from_raw_parts(result_ptr, len) });
+            if result_token != token {
+                let _ = shm_free(result_token);
+            }
+            decoded
+        })();
         let _ = shm_free(token);
-        if reply.label == DialogMsg::ERROR {
-            return Err(DialogError::from_code(reply.words[0]));
-        }
-        let len = reply.words[1] as usize;
-        let result_token = reply.caps[0];
-        if len == 0 || len > SHM_PAGE || result_token == CapabilityToken::INVALID {
-            return Err(DialogError::Corrupt);
-        }
-        let result_ptr = shm_map(result_token).map_err(|_| DialogError::Corrupt)?;
-        let bytes = unsafe { core::slice::from_raw_parts(result_ptr, len) };
-        let decoded = decode_result(bytes);
-        let _ = shm_free(result_token);
         decoded
     }
 
@@ -413,6 +422,7 @@ pub mod DialogMsg {
     pub const SHOW_DIALOG: u64 = 0xD201;
     pub const REPLY: u64 = 0xD2FF;
     pub const ERROR: u64 = 0xD2FE;
+    pub const REPLY_IN_REQUEST_PAGE: u64 = 1;
 }
 
 pub fn encode_request(request: &DialogRequest) -> Vec<u8> {

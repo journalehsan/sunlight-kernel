@@ -1229,6 +1229,111 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
         80 => sys_powerctl(frame),
         81 => sys_get_time_utc(),
         86 => sys_monotonic_ms(),
+        ::sunlight_ipc::monotonic::SLEEP_SYSCALL if !linux_compat => {
+            #[cfg(feature = "time_hr_smp_test")]
+            let before = unsafe { core::arch::x86_64::_rdtsc() };
+            let mut scheduler = sched::SCHEDULER.lock();
+            #[cfg(feature = "time_hr_smp_test")]
+            {
+                scheduler.sleep_stats[10] += unsafe { core::arch::x86_64::_rdtsc() } - before;
+                scheduler.sleep_stats[11] += 1;
+            }
+            match scheduler.sleep_monotonic(frame.rdi, frame.rsi) {
+                Some(result) => result,
+                None => {
+                    frame.rcx = frame.rcx.saturating_sub(2);
+                    sched::request_park_after_sysret();
+                    #[cfg(feature = "time_hr_oneshot")]
+                    {
+                        drop(scheduler);
+                        super::clock_event::notify();
+                    }
+                    ::sunlight_ipc::monotonic::SLEEP_SYSCALL
+                }
+            }
+        }
+        ::sunlight_ipc::monotonic::SYSCALL if !linux_compat => match frame.rdi {
+            0 => super::shadow_clock::monotonic_now_ns(),
+            1 => super::shadow_clock::info_v1(),
+            _ => u64::MAX,
+        },
+        #[cfg(feature = "time_hr_test")]
+        0x485202 => super::shadow_clock::monotonic_now_ns(),
+        #[cfg(feature = "time_hr_smp_test")]
+        0x48520a if !linux_compat => {
+            let mut scheduler = sched::SCHEDULER.lock();
+            let online = scheduler.online_cores;
+            let process = scheduler.current_process_mut();
+            if process.uid != 0 {
+                return u64::MAX;
+            }
+            match frame.rdi {
+                64 => online as u64,
+                op @ 71..=86 => scheduler.sleep_stats[(op - 71) as usize],
+                op @ 87..=90 => process.sleep_trace[(op - 87) as usize],
+                91 => scheduler.sleep_count(),
+                114 => super::clock_event::trace::read(
+                    frame.rsi, scheduler.current_process_index().unwrap(),
+                ),
+                #[cfg(feature = "time_hr_oneshot")]
+                115 => {
+                    super::clock_event::stop();
+                    0
+                }
+                #[cfg(feature = "time_hr_tsc_deadline")]
+                116 => super::clock_event::request(frame.rsi),
+                #[cfg(feature = "time_hr_tsc_deadline")]
+                117 => super::clock_event::mode(),
+                #[cfg(feature = "time_hr_supervision")]
+                118 => super::clock_event::stat(frame.rsi),
+                #[cfg(feature = "time_hr_supervision_inject")]
+                119 => super::clock_event::inject(frame.rsi),
+                #[cfg(feature = "time_hr_auto_qualification")]
+                op @ 120..=121 => scheduler
+                    .processes
+                    .iter()
+                    .position(|task| task.pid as u64 == frame.rsi)
+                    .map_or(u64::MAX, |index| {
+                        if op == 120 {
+                            scheduler.effective_runtime_at(index, now_ns())
+                        } else {
+                            scheduler.processes[index].timeslice_used as u64
+                        }
+                    }),
+                #[cfg(feature = "time_hr_auto_qualification")]
+                122 => scheduler.fastlane_context_switches(),
+                op @ (92..=100 | 109..=111) => sched::hr_trace::read(op, frame.rsi),
+                // Start injection and interrupt one pending wait in the caller's VM.
+                // Clock readers on other CPUs remain concurrent throughout.
+                op @ 112..=113 => {
+                    let vm = process.address_space.identity().generation;
+                    let tid = frame.rsi as usize;
+                    if !scheduler.processes.iter().any(|p| {
+                        p.pid == tid && p.address_space.identity().generation == vm
+                            && p.state == crate::process::ProcessState::BlockedOnDeadline
+                    }) || super::shadow_clock::diagnostic(op - 43) == u64::MAX {
+                        return u64::MAX;
+                    }
+                    scheduler.wake_for_signal(tid);
+                    scheduler.sleep_stats[14]
+                }
+                op @ 101..=108 => scheduler.hr_resources(op),
+                op @ 66..=70 => {
+                    drop(scheduler);
+                    super::shadow_clock::diagnostic(op)
+                }
+                65 => {
+                    drop(scheduler);
+                    super::shadow_clock::reference()
+                }
+                cpu if cpu < online.min(64) as u64 => {
+                    process.cpu_mask = 1 << cpu;
+                    sched::request_park_after_sysret();
+                    0
+                }
+                _ => u64::MAX,
+            }
+        }
         #[cfg(all(debug_assertions, feature = "fastlane_measurement_test"))]
         167 => sys_measurement_stamp(frame),
         168 => sys_storage_ctl(frame),
@@ -14297,6 +14402,18 @@ fn consume_success_log_budget(budget: &core::sync::atomic::AtomicU64) -> bool {
     false
 }
 
+fn trace_dialog_shm(process: &crate::process::Process, caps: &crate::capability::CapabilityBroker, event: &str) {
+    if option_env!("SUNLIGHT_MEDIA_SETTLEMENT_TRACE") == Some("1") {
+        static BUDGET: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(96);
+        if process.name_str() == "sunlight-dialogd" && consume_success_log_budget(&BUDGET) {
+            crate::serial_println!(
+                "[MEDIA-DIALOG] {} pid={} views={} regions={}",
+                event, process.pid, process.mapped_shared.len(), caps.shared_region_count(),
+            );
+        }
+    }
+}
+
 fn sys_shm_alloc(frame: &mut SyscallFrame) -> u64 {
     let size = frame.rdi as usize; // 0 => 4KiB (compat); >0 for multi-page regions
     let Some(hhdm) = crate::HHDM_REQ.response() else {
@@ -14315,6 +14432,7 @@ fn sys_shm_alloc(frame: &mut SyscallFrame) -> u64 {
         size,
     ) {
         Ok((virt, token)) => {
+            trace_dialog_shm(process, &caps, "alloc");
             if consume_success_log_budget(&SHM_ALLOC_SUCCESS_LOGS) {
                 // Preserve legacy message for test expectations when using the 1-page path.
                 if size == 0 || size == 4096 {
@@ -14379,6 +14497,7 @@ fn sys_shm_free(frame: &mut SyscallFrame) -> u64 {
         hhdm_offset,
     ) {
         Ok(()) => {
+            trace_dialog_shm(process, &caps, "free");
             if consume_success_log_budget(&SHM_FREE_SUCCESS_LOGS) {
                 crate::serial_println!("[SHM]  shm_free: page unmapped OK");
             }

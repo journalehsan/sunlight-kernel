@@ -1,6 +1,8 @@
 //! PCM output boundary. Decoder code never imports audiod or hardware types.
 
 use crate::error::{MediaError, MediaErrorKind};
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 pub const PERIOD_FRAMES: usize = sunlight_audio::hda::PERIOD_FRAME_COUNT;
 pub const STARTUP_PERIODS: usize = 5;
@@ -79,14 +81,19 @@ pub struct SunlightAudioSink {
     producer_gap_max_ms: u64,
     low_water_events: u64,
     buffer_was_low: bool,
+    trace_buffer_range: Option<(u32, u32)>,
+    closing: Option<Arc<AtomicBool>>,
 }
 
 impl SunlightAudioSink {
     pub fn open(volume: u8) -> Result<Self, MediaError> {
         let client = sunlight_audiod::AudioClient::new();
-        let snapshot = client
-            .snapshot()
-            .map_err(|_| MediaError::new(MediaErrorKind::AudioOutput, 1))?;
+        let snapshot = client.snapshot().map_err(|error| {
+            if audio_trace_enabled() {
+                sunlight_ipc::debug_log(&alloc::format!("[MEDIA][output-open] error={error:?}\n"));
+            }
+            MediaError::new(MediaErrorKind::AudioOutput, 1)
+        })?;
         if !snapshot.available()
             || snapshot.sample_rate_hz != sunlight_audio::NATIVE_RATE_HZ
             || snapshot.channels != 2
@@ -110,11 +117,27 @@ impl SunlightAudioSink {
             producer_gap_max_ms: 0,
             low_water_events: 0,
             buffer_was_low: false,
+            trace_buffer_range: None,
+            closing: None,
         })
+    }
+
+    #[cfg(target_os = "none")]
+    pub(crate) fn cancel_on_close(&mut self, flag: Arc<AtomicBool>) {
+        self.closing = Some(flag);
+    }
+
+    fn check_open(&self) -> Result<(), MediaError> {
+        if self.closing.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            Err(MediaError::new(MediaErrorKind::InvalidState, 34))
+        } else {
+            Ok(())
+        }
     }
 
     fn consumed_session_frames(&self) -> Result<u64, MediaError> {
         for _ in 0..8 {
+            self.check_open()?;
             match self.client.stream_status() {
                 Ok(status) => {
                     return Ok(status.consumed_frames.min(self.submitted_frames));
@@ -152,6 +175,7 @@ impl SunlightAudioSink {
         sunlight_audio::pcm::apply_gain_s16le(&mut gained[..pcm.len()], self.volume);
         let deadline = started_ms.saturating_add(OUTPUT_PROGRESS_TIMEOUT_MS);
         let status = loop {
+            self.check_open()?;
             match self.client.submit_pcm_chunk(&gained[..pcm.len()]) {
                 Ok(status) => break status,
                 Err(sunlight_audiod::AudioClientError::Overflow) => {
@@ -169,6 +193,11 @@ impl SunlightAudioSink {
             }
         };
         let finished_ms = sunlight_ipc::monotonic_millis();
+        if audio_trace_enabled() && self.submitted_frames == 0 {
+            sunlight_ipc::debug_log(&alloc::format!(
+                "[MEDIA][first-submit] request_ms={started_ms} reply_ms={finished_ms}\n"
+            ));
+        }
         self.last_submit_finished_ms = Some(finished_ms);
         self.submit_max_ms = self
             .submit_max_ms
@@ -179,6 +208,12 @@ impl SunlightAudioSink {
             self.low_water_events = self.low_water_events.saturating_add(1);
         }
         self.buffer_was_low = low;
+        if audio_trace_enabled() && self.started {
+            let count = status.buffered_frames;
+            let (low, high) = self.trace_buffer_range.get_or_insert((count, count));
+            *low = (*low).min(count);
+            *high = (*high).max(count);
+        }
         if self.submitted_frames >= self.next_progress_log_frames {
             log_playback_progress(
                 self.submitted_frames,
@@ -238,6 +273,7 @@ impl SunlightAudioSink {
 
 impl AudioSink for SunlightAudioSink {
     fn write(&mut self, pcm: &[u8]) -> Result<u64, MediaError> {
+        self.check_open()?;
         if pcm.is_empty() || pcm.len() > sunlight_ipc::SHM_PAGE || pcm.len() % 4 != 0 {
             return Err(MediaError::new(MediaErrorKind::AudioOutput, 4));
         }
@@ -269,6 +305,7 @@ impl AudioSink for SunlightAudioSink {
                 let status = self.client.stop_stream().map_err(|error| {
                     MediaError::new(MediaErrorKind::AudioOutput, stop_error_detail(error))
                 })?;
+                self.trace_boundary("drain", &status);
                 let consumed = status.consumed_frames.min(self.submitted_frames);
                 self.timeline_frames = self.timeline_frames.saturating_add(consumed);
                 self.submitted_frames = 0;
@@ -290,6 +327,7 @@ impl AudioSink for SunlightAudioSink {
         let status = self.client.stop_stream().map_err(|error| {
             MediaError::new(MediaErrorKind::AudioOutput, stop_error_detail(error))
         })?;
+        self.trace_boundary("flush", &status);
         let consumed = status.consumed_frames.min(self.submitted_frames);
         self.timeline_frames = self.timeline_frames.saturating_add(consumed);
         self.submitted_frames = 0;
@@ -308,7 +346,39 @@ impl AudioSink for SunlightAudioSink {
     }
 
     fn set_volume(&mut self, volume: u8) {
-        self.volume = volume.min(100);
+        let volume = volume.min(100);
+        if audio_trace_enabled() && volume != self.volume {
+            sunlight_ipc::debug_log(&alloc::format!("[MEDIA][volume] local={volume}\n"));
+        }
+        self.volume = volume;
+    }
+}
+
+const fn audio_trace_enabled() -> bool {
+    cfg!(target_os = "none") && option_env!("SUNLIGHT_MEDIA_AUDIO_TRACE").is_some()
+}
+
+impl SunlightAudioSink {
+    #[cfg(target_os = "none")]
+    pub(crate) fn trace_close(&self) {
+        if audio_trace_enabled() {
+            sunlight_ipc::debug_log(&alloc::format!(
+                "[MEDIA][worker-stop-request] at_ms={} last_submit_reply_ms={:?} accepted={}\n",
+                sunlight_ipc::monotonic_millis(),
+                self.last_submit_finished_ms,
+                self.submitted_frames
+            ));
+        }
+    }
+
+    fn trace_boundary(&mut self, kind: &str, status: &sunlight_ipc::AudioStreamStatus) {
+        if audio_trace_enabled() && self.submitted_frames != 0 {
+            let (low, high) = self.trace_buffer_range.take().unwrap_or_default();
+            sunlight_ipc::debug_log(&alloc::format!(
+                "[MEDIA][{kind}] accepted={} consumed={} buffered={} underruns={} steady_low={} steady_high={}\n",
+                status.submitted_frames, status.consumed_frames, status.buffered_frames, status.underruns, low, high
+            ));
+        }
     }
 }
 

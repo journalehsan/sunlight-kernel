@@ -169,6 +169,9 @@ pub struct Process {
     pub native_futex_deadline: Option<u64>,
     /// One-shot (address, result) receipt, owned by the waiting thread.
     pub native_futex_result: Option<(u64, u64)>,
+    pub(crate) sleep_wait: Option<crate::sched::sleep::Wait>,
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) sleep_trace: [u64; 4],
     /// Registered WAIT whose userspace return is still pending (address, Linux).
     /// Completion detaches the waiter; syscall replay then retires this scalar.
     pub futex_return_pending: Option<(u64, bool)>,
@@ -421,6 +424,7 @@ pub enum ProcessState {
     BlockedOnIpc,
     /// Blocked waiting for a timer/sleep to expire. [FEAT-2]
     BlockedOnTimer,
+    BlockedOnDeadline,
     /// Blocked waiting for I/O completion. [FEAT-2]
     BlockedOnIo,
 }
@@ -621,6 +625,9 @@ impl Process {
             native_futex_wait: None,
             native_futex_deadline: None,
             native_futex_result: None,
+            sleep_wait: None,
+            #[cfg(feature = "time_hr_smp_test")]
+            sleep_trace: [0; 4],
             futex_return_pending: None,
             native_pipe_wait: None,
             native_pipe_poll_wait: false,
@@ -883,6 +890,9 @@ impl Process {
             native_futex_wait: None,
             native_futex_deadline: None,
             native_futex_result: None,
+            sleep_wait: None,
+            #[cfg(feature = "time_hr_smp_test")]
+            sleep_trace: [0; 4],
             futex_return_pending: None,
             native_pipe_wait: None,
             native_pipe_poll_wait: false,

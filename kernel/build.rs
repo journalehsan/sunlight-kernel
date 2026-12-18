@@ -12,6 +12,13 @@ struct EmbeddedBinary<'a> {
 }
 
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(time_hr_production)");
+    if env::var("PROFILE").as_deref() == Ok("release")
+        && env::var_os("CARGO_FEATURE_TIME_HR_ONESHOT").is_none()
+        && env::var_os("CARGO_FEATURE_TIME_HR_TEST").is_none()
+    {
+        println!("cargo:rustc-cfg=time_hr_production");
+    }
     println!("cargo:rerun-if-env-changed=SUNLIGHT_COMPATBENCH_ELF");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_INPUT_DIAGNOSTICS");
     println!("cargo:rerun-if-env-changed=SUNLIGHT_USB_RUNTIME");

@@ -1,0 +1,88 @@
+{
+  "stage": "SUNLIGHT-MEDIA-02",
+  "status": "PARTIAL",
+  "base_commit": "db9f02fb0",
+  "date": "2026-12-17",
+  "evidence_directory": "target/media02",
+  "baseline": {
+    "sunlight-media": {"status": "FAIL", "passed": 36, "failed": 1, "reason": "Missing historical 44.1 kHz WAV; replaced by deterministic PCM fixture with original assertions"},
+    "sunlight-vfs-server": {"status": "FAIL", "passed": 108, "failed": 1, "reason": "boot_root_seed_precedes_registration_and_writable_service_publication unwraps None at file_channel.rs:111; unchanged"}
+  },
+  "host": {
+    "target": "x86_64-unknown-linux-gnu",
+    "sunlight-media": {"status": "PASS", "library_tests": 37, "foundation_tests": 11, "log": "target/media02/sunlight-media-final.log"},
+    "melody-mina": {"status": "PASS", "passed": 27},
+    "sunlight-voice-recorder": {"status": "PASS", "passed": 16},
+    "sunlight-audio": {"status": "PASS", "passed": 36},
+    "sunlight-ipc": {"status": "PASS", "passed": 190},
+    "sunlight-audiod": {"status": "PASS", "passed": 25},
+    "sunlight-vfs-server": {"status": "FAIL", "passed": 108, "failed": 1, "same_as_baseline": true},
+    "sunlight-ui": {"status": "PASS", "passed": 278},
+    "sunlight-display": {"status": "PASS", "library_tests": 2, "binary_tests": 113},
+    "sun-img": {"status": "PASS", "library_tests": 23, "integration_tests": 8},
+    "sunlight-gpu-comp": {"status": "PASS", "passed": 14, "host_only": true},
+    "gpu_collectors": {"status": "PASS", "passed": 10, "host_only": true},
+    "synthetic_sources": {
+      "status": "PASS",
+      "logical_sizes_bytes": [1048576, 16777216, 268435456, 4296015872],
+      "sampled_bytes_per_size": 24576,
+      "per_size": {"input_allocations": 1, "owned_input_bytes": 4096, "peak_prefetched_bytes": 4096, "reads": 6, "seeks": 2, "refills": 6, "max_request_bytes": 4096, "live_sources_after_drop": 0}
+    },
+    "timing": {"status": "PASS", "sampled_timeline_hours": 8, "all_fractional_frames_through_hours": 1, "absolute_error_bound_ns": 0.5, "monotonic_audio_round_trip_hours": 12},
+    "lifecycle": {"status": "PASS", "cycles": 120, "live_sources": 0, "occupied_slots": 0, "synchronized_cancel_during_io": true}
+  },
+  "native": {
+    "build": {"status": "PASS", "target": "x86_64-unknown-none", "binaries": ["sunlight-kernel", "melody-mina", "voice-recorder", "audiod", "native_foundations"], "probe_build_log": "target/media02/native-probe-final.log"},
+    "iso_sha256": "41b46aaa3d9a95241bd0e14622af6c3cabf7e1b3be6a642c2d1d89be05621642",
+    "guest": {"status": "PASS", "qemu": "11.1.4", "accel": "tcg", "cpus": 2, "memory_mib": 2048, "video": "ordinary Limine framebuffer", "receipt": "target/media02/guest-r6/results.json", "serial": "target/media02/guest-r6/serial.log"},
+    "desktop": {"status": "PASS", "screenshot": "target/media02/guest-r6/desktop.ppm"},
+    "hda_tone": {"status": "PASS", "gate": "target/media02/audio-gate.log", "guest_frames_at_observation": 24890, "guest_lpib": 366, "audible_output": "NOT_RUN"},
+    "file_windows": {
+      "status": "PASS",
+      "files": [
+        {"size": 9437184, "sha256": "e2e6c74f5c10b8e28788ef87954b886b87d8d2aabf7adb4d68265ba072e9a649", "fnv64_first": "0e14e710fbbd6b16", "fnv64_last": "0b0150958badd012", "fnv64_backward": "6403e8d67ae7f6e8"},
+        {"size": 17825792, "sha256": "998cda729441f48110cfe1f7246d5119d34d4ab44726482a05fb2bdf35b4b214", "fnv64_first": "bd5de8543f9ce47c", "fnv64_last": "98c78570f89c597f", "fnv64_backward": "7ae510071af357bd"}
+      ],
+      "per_file": {"input_allocations": 1, "owned_input_bytes": 4096, "peak_prefetched_bytes": 4096, "reads": 131, "seeks": 2, "refills": 131, "max_request_bytes": 4096},
+      "above_4_gib": "NOT_RUN"
+    },
+    "cleanup": {"status": "PASS", "cycles": 120, "fd_baseline": 3, "fd_final": 3, "live_allocation_baseline": 1, "live_allocation_final": 1, "backing_baseline_bytes": 80, "backing_final_bytes": 80, "heap_high_water_backing_bytes": 4880, "occupied_slots_final": 0, "worker_threads_created": 0},
+    "initial_attempts": [
+      {"run": "guest-r1", "status": "FAIL", "reason": "Runner omitted entropy device; guest refused user authority"},
+      {"run": "guest-r2", "status": "FAIL", "reason": "Desktop booted; probe did not launch with primary disk mounted at /boot and no /mnt fixture"},
+      {"run": "guest-r3", "status": "FAIL", "reason": "Both full-file and backward digests match; probe's directory check expected only its own metadata rejection, while native OPEN can reject a directory first"},
+      {"run": "guest-r4", "status": "FAIL", "reason": "QMP Terminal launch marker timed out"},
+      {"run": "guest-r5", "status": "PARTIAL", "reason": "Source checks and cleanup passed, runner waited for desktop switch marker before entering the desktop login password"}
+    ],
+    "application_audio": {
+      "melody_mina_wav": {
+        "status": "PASS",
+        "scope": "Application playback samples captured from /mnt/SAMPLE.WAV; uninterrupted playback and audible output unqualified",
+        "serial": "target/media02/app-r3/serial.log",
+        "capture": "target/media02/app-r3/output.wav",
+        "capture_sha256": "2d120725321de2d796d68c18b9bc8a805b8b2e7af8c13ed0e493e83faa412669",
+        "source_sha256": "3eb4eb7cefb25447a983cc36a8f0f4eb52c9adf320fbc217e58242553ec6eda4",
+        "verified_512_frame_offsets": [[384, 2226560], [48384, 2445568]],
+        "minimum_normalized_correlation": 0.99999,
+        "submitted_frames_at_observation": 48128,
+        "consumed_frames_at_observation": 47104,
+        "position_ms_at_observation": 981,
+        "underruns_at_observation": 165
+      },
+      "initial_wav_attempts": [
+        {"run": "app-r1", "status": "FAIL", "reason": "Timed out after app main and before a visible window"},
+        {"run": "app-r2", "status": "FAIL", "reason": "Visible window, RAMFS path attempt rejected by the unchanged audio worker with FileOpen detail 3"}
+      ],
+      "melody_mina_ogg": {"status": "PARTIAL", "reason": "Window reached; no proved Ogg playback"},
+      "melody_mina_transport_controls": "NOT_RUN",
+      "voice_recorder": {
+        "startup": "PASS",
+        "record": "FAIL",
+        "preview": "BLOCKED",
+        "reason": "Direct launch produced a window; Record displayed Microphone unavailable or capture service failed and timer stayed at zero",
+        "serial": "target/media02/recorder-r1/serial.log",
+        "screenshot": "target/media02/recorder-r1/recording.ppm"
+      }
+    }
+  }
+}

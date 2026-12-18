@@ -83,6 +83,8 @@ pub(crate) fn stage(
     ) {
         Ok(claim) => claim,
         Err(error) => {
+            #[cfg(feature = "time_hr_smp_test")]
+            rejection(sched, &runtime, "stage", error);
             drop(runtime);
             owner.rollback_unstaged_worker(sched);
             return Err(error);
@@ -130,7 +132,13 @@ pub(crate) fn resume(
             return Some(Ok(None));
         }
         Ok(Some(Terminal::Retained(_))) => {}
-        _ => {
+        other => {
+            #[cfg(feature = "time_hr_smp_test")]
+            {
+                crate::serial_println!("HRA terminal {:?}", other);
+                rejection(sched, &runtime, "resume", Error::Identity);
+            }
+            let _ = other;
             ordinary::abandon(&mut runtime, row, claim);
             return Some(Err(Error::Identity));
         }
@@ -211,7 +219,17 @@ pub(crate) fn resume(
         },
     );
     if result.is_err() {
+        #[cfg(feature = "time_hr_smp_test")]
+        rejection(sched, &runtime, "publish", result.unwrap_err());
         ordinary::abandon(&mut runtime, row, claim);
     }
     Some(result.map(Some))
+}
+
+#[cfg(feature = "time_hr_smp_test")]
+fn rejection(sched: &Scheduler, runtime: &Runtime, step: &str, error: Error) {
+    let vm = sched.current_process().address_space.identity();
+    let workers = sched.processes.iter().filter(|task| !task.owns_address_space && task.state != crate::process::ProcessState::Reaped && task.address_space.identity() == vm).count();
+    let leases: usize = runtime.remote.iter().flatten().map(|remote| remote.local.iter().flatten().count()).sum();
+    crate::serial_println!("HRA vfs {} {:?} pid={} vm={} global={} live={} slots={} heap={} pages={} leases={}",step,error,sched.current_process().pid,workers,sched.hr_resources(102),sched.hr_resources(101),sched.hr_resources(103),sched.hr_resources(104),sched.hr_resources(105),leases);
 }

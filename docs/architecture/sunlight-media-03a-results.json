@@ -1,0 +1,635 @@
+{
+  "stage": "SUNLIGHT-MEDIA-03A",
+  "date": "2026-12-17",
+  "status": "PASS",
+  "base_commit": "db9f02fb0",
+  "objective": "First bounded JPEG-to-pixel video frame foundation",
+  "artifact_root": "target/media03a",
+  "historical_reports": [
+    "sunlight-media-02-results.json",
+    "sunlight-media-02a-results.json",
+    "sunlight-media-02b-results.json"
+  ],
+  "decoder": {
+    "codec": "zune-jpeg 0.4.21",
+    "baseline_sof0_8bit": "supported",
+    "progressive": "rejected_unsupported",
+    "components": "1_grayscale_or_3_ycbcr",
+    "subsampling": "444_422_420_grayscale",
+    "restart_markers": "rejected",
+    "cmyk": "rejected",
+    "huffman_tables": "required_embedded_dht",
+    "tableless_mjpeg": "rejected_as_MissingTables",
+    "output_format": "BGRA8_alpha_255_top_down_stride_width_times_4",
+    "full_frame_copy_count": 0,
+    "scratch_policy": {
+      "max_heap_scratch_bytes": 131072,
+      "measured_peak_bytes": 100048,
+      "measured_fixture": "PHOTO_640x360_420",
+      "measured_allocs_per_decode": 18
+    }
+  },
+  "limits": {
+    "max_input_bytes": 1048576,
+    "max_width": 640,
+    "max_height": 360,
+    "max_pixels": 230400,
+    "max_stride": 2560,
+    "max_output_bytes": 921600,
+    "pool_slots": 2,
+    "pool_capacity_bytes": 1843200
+  },
+  "fixtures": {
+    "generator": "tools/generate_media03a_jpeg.py",
+    "validator": "tools/test_media03a_video.py",
+    "reference_codec": "Pillow_13.0.0_libjpeg_8.0_and_ffmpeg_n9.1",
+    "manifest": "sunlight-media/tests/fixtures/jpeg/manifest.json",
+    "list": [
+      {
+        "name": "SOLID",
+        "size": "16x16",
+        "mode": "444",
+        "bytes": 637
+      },
+      {
+        "name": "CHECK",
+        "size": "64x64",
+        "mode": "422",
+        "bytes": 828
+      },
+      {
+        "name": "GRAY",
+        "size": "31x17",
+        "mode": "grayscale",
+        "bytes": 427
+      },
+      {
+        "name": "ODD",
+        "size": "37x19",
+        "mode": "420",
+        "bytes": 872
+      },
+      {
+        "name": "BARS",
+        "size": "320x240",
+        "mode": "420",
+        "bytes": 4191
+      },
+      {
+        "name": "PHOTO",
+        "size": "640x360",
+        "mode": "420",
+        "bytes": 61385,
+        "source": "docs/images/Levobo-Thinkpad-SunligtOS-Devices.jpeg"
+      },
+      {
+        "name": "AVI",
+        "size": "320x240",
+        "mode": "420",
+        "bytes": 2776,
+        "source": "extracted_from_MJPG_AVI"
+      }
+    ],
+    "pixels": {
+      "SOLID": {
+        "width": 16,
+        "height": 16,
+        "stride": 64,
+        "compressed": 637,
+        "payload": 1024,
+        "fnv": "83d2cdb2aeabe125",
+        "mae": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "CHECK": {
+        "width": 64,
+        "height": 64,
+        "stride": 256,
+        "compressed": 828,
+        "payload": 16384,
+        "fnv": "4448d2ac0fc82325",
+        "mae": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "GRAY": {
+        "width": 31,
+        "height": 17,
+        "stride": 124,
+        "compressed": 427,
+        "payload": 2108,
+        "fnv": "c8c98ca8a397602d",
+        "mae": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "ODD": {
+        "width": 37,
+        "height": 19,
+        "stride": 148,
+        "compressed": 872,
+        "payload": 2812,
+        "fnv": "4825eb64c2730e55",
+        "mae": 0.25225225225225223,
+        "p95": 2,
+        "max": 2
+      },
+      "BARS": {
+        "width": 320,
+        "height": 240,
+        "stride": 1280,
+        "compressed": 4191,
+        "payload": 307200,
+        "fnv": "c97c144998f93d90",
+        "mae": 0.004166666666666667,
+        "p95": 0,
+        "max": 2
+      },
+      "PHOTO": {
+        "width": 640,
+        "height": 360,
+        "stride": 2560,
+        "compressed": 61385,
+        "payload": 921600,
+        "fnv": "a1f8c224acddf4cf",
+        "mae": 0.16849537037037038,
+        "p95": 1,
+        "max": 55
+      },
+      "AVI": {
+        "width": 320,
+        "height": 240,
+        "stride": 1280,
+        "compressed": 2776,
+        "payload": 307200,
+        "fnv": "b0864a5bc10fb81a",
+        "mae": 0.017000868055555556,
+        "p95": 0,
+        "max": 2
+      }
+    }
+  },
+  "host": {
+    "target": "x86_64-unknown-linux-gnu",
+    "tests": {
+      "sun_img": {
+        "lib": 23,
+        "other": 8,
+        "failed": 0
+      },
+      "sunlight_media_lib": {
+        "passed": 38,
+        "failed": 0
+      },
+      "sunlight_media_integration": {
+        "foundations": 11,
+        "scratch_bound": 1,
+        "video_frames": 4,
+        "failed": 0
+      },
+      "sunlight_audio": {
+        "passed": 36,
+        "failed": 0
+      },
+      "sunlight_audiod": {
+        "passed": 25,
+        "failed": 0
+      },
+      "sunlight_voice_recorder": {
+        "passed": 16,
+        "failed": 0
+      },
+      "sunlight_ipc": {
+        "passed": 199,
+        "failed": 0
+      },
+      "sunlight_display": {
+        "passed": 2,
+        "failed": 0
+      },
+      "sunlight_ui_lib": {
+        "passed": 278,
+        "failed": 0
+      }
+    },
+    "melody_mina_hosted_test_note": "E0152_duplicate_panic_impl_preexisting_limitation"
+  },
+  "native": {
+    "qemu": "11.1.4",
+    "memory_mib": 2048,
+    "iso": "target/media02b/reply.iso",
+    "iso_sha256": "7421dc2125fbdf02d0bd044c6242f6a3a4a1ffd6f9fa7de586675270a035ec0c",
+    "probe": "target/x86_64-unknown-none/release/examples/native_video_frame",
+    "probe_sha256": "8f08ad2f7df12c06b3be56cdf3498abdda2efc5c1255699aecdd11ace5c691fe",
+    "profile": "release",
+    "build_logs": [
+      "probe-rebuild2.log",
+      "native-apps-release.log"
+    ],
+    "kvm_2vcpu": {
+      "receipt": "kvm2-final5/results.json",
+      "status": "PASS",
+      "decode": "PASS",
+      "visual": "PASS",
+      "desktop": "PASS",
+      "cleanup": "fds=3 leases=0 live=1 user=24 backing=80 high=2006000 capacity=8388608 allocs=5111 frees=5111 failed=0",
+      "clock_status": "calibrated",
+      "tsc_mhz_calibrations": [
+        2496.9178476190477,
+        2497.7721142857145,
+        2497.1554523809523
+      ],
+      "timing": {
+        "BARS": {
+          "file": {
+            "n": 60,
+            "min_us": 2078.621895585595,
+            "median_us": 4972.444542113246,
+            "p95_us": 12088.225813582614,
+            "max_us": 15598.213144024094
+          },
+          "preflight": {
+            "n": 60,
+            "min_us": 2.340262795585251,
+            "median_us": 3.638339772294627,
+            "p95_us": 4.128297255251258,
+            "max_us": 4.974860491025937
+          },
+          "allocation": {
+            "n": 60,
+            "min_us": 47.16566599316066,
+            "median_us": 77.52641102716025,
+            "p95_us": 209.00260714741438,
+            "max_us": 488.7689305991201
+          },
+          "codec": {
+            "n": 60,
+            "min_us": 590.1346664641633,
+            "median_us": 1019.1017533864651,
+            "p95_us": 1837.4835237530124,
+            "max_us": 3396.0637059715823
+          },
+          "total_decode": {
+            "n": 60,
+            "min_us": 685.7258319129951,
+            "median_us": 1134.4634140813687,
+            "p95_us": 1845.0573413869795,
+            "max_us": 2076.030547099929
+          },
+          "release": {
+            "n": 60,
+            "min_us": 0.11052575831306115,
+            "median_us": 0.1671902322308081,
+            "p95_us": 0.2210515166261223,
+            "max_us": 0.24067384328315125
+          },
+          "allocs": [
+            18
+          ]
+        },
+        "PHOTO": {
+          "file": {
+            "n": 60,
+            "min_us": 12827.10652613127,
+            "median_us": 20615.04499085812,
+            "p95_us": 36607.335723869204,
+            "max_us": 41825.117415263994
+          },
+          "preflight": {
+            "n": 60,
+            "min_us": 32.60950371445972,
+            "median_us": 49.71096207952956,
+            "p95_us": 57.63437749250865,
+            "max_us": 177.84355378299057
+          },
+          "allocation": {
+            "n": 60,
+            "min_us": 147.95234299399846,
+            "median_us": 239.73497502095933,
+            "p95_us": 369.7010528999144,
+            "max_us": 530.0899464380085
+          },
+          "codec": {
+            "n": 60,
+            "min_us": 2349.796843606691,
+            "median_us": 3771.4524304125125,
+            "p95_us": 5656.019126295597,
+            "max_us": 6981.61341272411
+          },
+          "total_decode": {
+            "n": 60,
+            "min_us": 2537.198072294239,
+            "median_us": 4318.291033791411,
+            "p95_us": 7365.310390453885,
+            "max_us": 8448.423977724216
+          },
+          "release": {
+            "n": 60,
+            "min_us": 0.11773395994217382,
+            "median_us": 0.1954223552781661,
+            "p95_us": 0.2691061941535402,
+            "max_us": 0.33918593221435794
+          },
+          "allocs": [
+            18
+          ]
+        }
+      },
+      "visual_region": {
+        "frame": [
+          537,
+          168,
+          320,
+          240
+        ],
+        "inset": 12,
+        "matched_pixels": 63936
+      },
+      "screenshot": "kvm2-final5/jpeg-window.png"
+    },
+    "kvm_4vcpu": {
+      "receipt": "kvm4-final5/results.json",
+      "status": "PASS",
+      "decode": "PASS",
+      "visual": "PASS",
+      "desktop": "PASS",
+      "cleanup": "fds=3 leases=0 live=1 user=24 backing=80 high=2006000 capacity=8388608 allocs=5111 frees=5111 failed=0",
+      "clock_status": "calibrated",
+      "tsc_mhz_calibrations": [
+        2496.756447619048,
+        2498.458719047619,
+        2492.079861904762
+      ],
+      "timing": {
+        "BARS": {
+          "file": {
+            "n": 60,
+            "min_us": 3175.2844806149196,
+            "median_us": 5945.82503798347,
+            "p95_us": 11459.567482957613,
+            "max_us": 23179.333352754085
+          },
+          "preflight": {
+            "n": 60,
+            "min_us": 2.7695933284138583,
+            "median_us": 3.0585682505325282,
+            "p95_us": 4.443765434382033,
+            "max_us": 6.606170984650496
+          },
+          "allocation": {
+            "n": 60,
+            "min_us": 57.502204565010736,
+            "median_us": 62.59100688376161,
+            "p95_us": 306.93742704892315,
+            "max_us": 680.4796685796845
+          },
+          "codec": {
+            "n": 60,
+            "min_us": 715.8059015745407,
+            "median_us": 807.5230973860802,
+            "p95_us": 2859.6898214917137,
+            "max_us": 6166.537394819679
+          },
+          "total_decode": {
+            "n": 60,
+            "min_us": 793.3761428308278,
+            "median_us": 955.992724991728,
+            "p95_us": 3523.7894382489626,
+            "max_us": 9527.432290275794
+          },
+          "release": {
+            "n": 60,
+            "min_us": 0.09772679278857288,
+            "median_us": 0.17642890255478014,
+            "p95_us": 0.2423143837585516,
+            "max_us": 398.4020952258184
+          },
+          "allocs": [
+            18
+          ]
+        },
+        "PHOTO": {
+          "file": {
+            "n": 60,
+            "min_us": 16295.755654821445,
+            "median_us": 26428.661499172405,
+            "p95_us": 41519.60840988564,
+            "max_us": 51484.643254884744
+          },
+          "preflight": {
+            "n": 60,
+            "min_us": 37.520279596888194,
+            "median_us": 40.293077082442665,
+            "p95_us": 60.39676002190834,
+            "max_us": 63.834820633781746
+          },
+          "allocation": {
+            "n": 60,
+            "min_us": 172.08807066854015,
+            "median_us": 186.42226815669687,
+            "p95_us": 269.3554674270782,
+            "max_us": 734.1669235491577
+          },
+          "codec": {
+            "n": 60,
+            "min_us": 2783.1232824597223,
+            "median_us": 3111.783493103225,
+            "p95_us": 4861.493803921077,
+            "max_us": 9854.99087164239
+          },
+          "total_decode": {
+            "n": 60,
+            "min_us": 3030.315995464851,
+            "median_us": 3809.2656210299083,
+            "p95_us": 8801.2168831907,
+            "max_us": 10982.534169942322
+          },
+          "release": {
+            "n": 60,
+            "min_us": 0.13417408026299965,
+            "median_us": 0.18263695701470997,
+            "p95_us": 0.30880064442618727,
+            "max_us": 0.32602298905696037
+          },
+          "allocs": [
+            18
+          ]
+        }
+      },
+      "visual_region": {
+        "frame": [
+          537,
+          168,
+          320,
+          240
+        ],
+        "inset": 12,
+        "matched_pixels": 63936
+      },
+      "screenshot": "kvm4-final5/jpeg-window.png"
+    },
+    "tcg_2vcpu_diagnostic": {
+      "receipt": "tcg2-final5/results.json",
+      "status": "PASS",
+      "decode": "PASS",
+      "visual": "PASS",
+      "desktop": "PASS",
+      "cleanup": "fds=3 leases=0 live=1 user=24 backing=80 high=2006000 capacity=8388608 allocs=5111 frees=5111 failed=0",
+      "clock_status": "calibrated",
+      "tsc_mhz_calibrations": [
+        2498.926723809524,
+        2499.9244416666666,
+        2500.8116185185186
+      ],
+      "timing": {
+        "BARS": {
+          "file": {
+            "n": 60,
+            "min_us": 6081.955816977976,
+            "median_us": 194062.6442199838,
+            "p95_us": 453573.1284918535,
+            "max_us": 485521.5896808455
+          },
+          "preflight": {
+            "n": 60,
+            "min_us": 18.38495565464307,
+            "median_us": 25.961984657716307,
+            "p95_us": 35.525073686143706,
+            "max_us": 80.58563556652561
+          },
+          "allocation": {
+            "n": 60,
+            "min_us": 224.48438466638592,
+            "median_us": 256.3979492006847,
+            "p95_us": 384.23561288100666,
+            "max_us": 558.9980947857514
+          },
+          "codec": {
+            "n": 60,
+            "min_us": 4786.9534776906075,
+            "median_us": 5725.4034407766585,
+            "p95_us": 8058.231146606021,
+            "max_us": 9286.471068110583
+          },
+          "total_decode": {
+            "n": 60,
+            "min_us": 5177.022066863601,
+            "median_us": 6036.116631564995,
+            "p95_us": 8650.097434778138,
+            "max_us": 9173.838463977843
+          },
+          "release": {
+            "n": 60,
+            "min_us": 1.117233766528537,
+            "median_us": 1.5990483285706505,
+            "p95_us": 2.335270579661153,
+            "max_us": 61.84466915205068
+          },
+          "allocs": [
+            18
+          ]
+        },
+        "PHOTO": {
+          "file": {
+            "n": 60,
+            "min_us": 23282.232066660497,
+            "median_us": 647576.7699285764,
+            "p95_us": 1087084.877328609,
+            "max_us": 1272874.8557210562
+          },
+          "preflight": {
+            "n": 60,
+            "min_us": 237.67558334838074,
+            "median_us": 333.71088585534017,
+            "p95_us": 468.6721648350619,
+            "max_us": 4391.575928063133
+          },
+          "allocation": {
+            "n": 60,
+            "min_us": 673.7179620025383,
+            "median_us": 834.7192279974676,
+            "p95_us": 1160.7042803523666,
+            "max_us": 1754.3526223840906
+          },
+          "codec": {
+            "n": 60,
+            "min_us": 16825.031308529582,
+            "median_us": 23291.872158016187,
+            "p95_us": 103402.39036491147,
+            "max_us": 114262.23458560329
+          },
+          "total_decode": {
+            "n": 60,
+            "min_us": 17915.12745486878,
+            "median_us": 24540.12228429584,
+            "p95_us": 104583.74486938244,
+            "max_us": 108679.76146465733
+          },
+          "release": {
+            "n": 60,
+            "min_us": 1.2080365108901476,
+            "median_us": 1.7300522879469828,
+            "p95_us": 2.452474121942879,
+            "max_us": 74.21344297762494
+          },
+          "allocs": [
+            18
+          ]
+        }
+      },
+      "visual_region": {
+        "frame": [
+          537,
+          168,
+          320,
+          240
+        ],
+        "inset": 12,
+        "matched_pixels": 63936
+      },
+      "screenshot": "tcg2-final5/jpeg-window.png",
+      "note": "diagnostic_only_clock_unstable_in_prior_run"
+    },
+    "harness_note": "kvm2-final4_kvm4-final4_tcg2-final4_failed_SegmentOutOfRange_due_to_kernel_link_harness_mistake"
+  },
+  "api": {
+    "sun_img": [
+      "jpeg_frame::JpegFrame",
+      "inspect",
+      "layout",
+      "decode_into",
+      "BgraLayout",
+      "JpegFrameError"
+    ],
+    "sunlight_media_video": [
+      "PixelFormat::Bgra8",
+      "VideoError",
+      "PendingFrame",
+      "DecodedFrame",
+      "VideoFramePool::decode_jpeg"
+    ]
+  },
+  "cancellation": {
+    "check_points": [
+      "before_input",
+      "after_inspect",
+      "before_acquire",
+      "after_acquire",
+      "after_decode",
+      "at_publish"
+    ],
+    "immediate_interruption": "NOT_SUPPORTED_zune_cannot_be_interrupted_mid_decode",
+    "observed_latency": "up_to_one_full_decode"
+  },
+  "limitations": [
+    "No default Huffman table support; tableless MJPEG frames rejected as MissingTables",
+    "No restart markers, progressive, 12-bit or CMYK",
+    "Maximum 640x360; larger resolutions outside policy",
+    "Decoding not interruptible; cancellation observed at boundaries",
+    "Scratch bound mirrors zune-jpeg 0.4.21 and must be re-audited on dependency change",
+    "Timing measured on loaded desktop host with powersave governor",
+    "Physical hardware, AVI demux, presentation cost and A/V sync unmeasured"
+  ],
+  "readiness_for_media_03b": "READY_owned_frame_backpressure_generation_safety_zero_copies_native_decode_and_presentation_probe"
+}

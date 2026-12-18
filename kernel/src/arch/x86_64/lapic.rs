@@ -357,6 +357,105 @@ pub fn timer_initial_count() -> u32 {
     LAPIC_TIMER_INIT_COUNT.load(Ordering::Acquire)
 }
 
+#[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
+pub(super) fn periodic_ready() -> bool {
+    unsafe {
+        lapic_read(LAPIC_TIMER_DCR) & 0xb == TIMER_DIVISOR
+            && lapic_read(LAPIC_LVT_TIMER) & 0x7_00ff == 0x2_0000 | TIMER_VECTOR
+            && lapic_read(LAPIC_TIMER_INITIAL) == timer_initial_count()
+    }
+}
+
+#[cfg(any(time_hr_production, feature = "time_hr_auto_qualification"))]
+pub(super) fn bsp_xapic_ready() -> bool {
+    let caps = core::arch::x86_64::__cpuid(1);
+    if caps.edx & ((1 << 5) | (1 << 9)) != (1 << 5) | (1 << 9) {
+        return false;
+    }
+    let base = unsafe { x86_64::registers::model_specific::Msr::new(0x1b).read() };
+    crate::sched::current_cpu_id() == 0
+        && base & 0xd00 == 0x900
+        && unsafe { lapic_read(LAPIC_SVR) & 0x100 != 0 }
+}
+
+#[cfg(any(time_hr_production, feature = "time_hr_auto_qualification"))]
+pub(super) fn oneshot_ready(count: core::num::NonZeroU32) -> bool {
+    unsafe {
+        lapic_read(LAPIC_TIMER_DCR) & 0xb == TIMER_DIVISOR
+            && lapic_read(LAPIC_LVT_TIMER) & 0x7_00ff == TIMER_VECTOR
+            && lapic_read(LAPIC_TIMER_INITIAL) == count.get()
+    }
+}
+
+#[cfg(any(time_hr_production, feature = "time_hr_auto_qualification"))]
+pub(super) fn oneshot_running() -> bool {
+    unsafe { lapic_read(LAPIC_TIMER_CURRENT) != 0 }
+}
+
+#[cfg(feature = "time_hr_smp_test")]
+pub(super) fn current_count() -> u32 {
+    unsafe { lapic_read(LAPIC_TIMER_CURRENT) }
+}
+
+#[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
+pub(super) unsafe fn program_once(count: core::num::NonZeroU32, activate: bool) {
+    if activate {
+        lapic_write(LAPIC_LVT_TIMER, TIMER_VECTOR);
+    }
+    lapic_write(LAPIC_TIMER_INITIAL, count.get());
+}
+
+#[cfg(feature = "time_hr_tsc_deadline")]
+const IA32_TSC_DEADLINE: u32 = 0x6e0;
+
+#[cfg(feature = "time_hr_tsc_deadline")]
+pub(super) fn deadline_supported() -> bool {
+    let caps = core::arch::x86_64::__cpuid(1);
+    let edx_required = (1 << 4) | (1 << 5) | (1 << 9);
+    if caps.edx & edx_required != edx_required || caps.ecx & (1 << 24) == 0 {
+        return false;
+    }
+    let base = unsafe { x86_64::registers::model_specific::Msr::new(0x1b).read() };
+    base & 0xd00 == 0x900 && unsafe { lapic_read(LAPIC_SVR) & 0x100 != 0 }
+}
+
+#[cfg(feature = "time_hr_tsc_deadline")]
+pub(super) unsafe fn program_deadline(target: core::num::NonZeroU64, activate: bool) {
+    if activate {
+        lapic_write(LAPIC_LVT_TIMER, (2 << 17) | TIMER_VECTOR);
+        core::arch::asm!("mfence", options(nostack, preserves_flags));
+    }
+    x86_64::registers::model_specific::Msr::new(IA32_TSC_DEADLINE).write(target.get());
+}
+
+#[cfg(feature = "time_hr_tsc_deadline")]
+pub(super) unsafe fn disarm_deadline() {
+    lapic_write(LAPIC_LVT_TIMER, (2 << 17) | (1 << 16) | TIMER_VECTOR);
+    core::arch::asm!("mfence", options(nostack, preserves_flags));
+    x86_64::registers::model_specific::Msr::new(IA32_TSC_DEADLINE).write(0);
+    core::arch::asm!("mfence", options(nostack, preserves_flags));
+}
+
+#[cfg(feature = "time_hr_tsc_deadline")]
+pub(super) unsafe fn armed_deadline() -> u64 {
+    x86_64::registers::model_specific::Msr::new(IA32_TSC_DEADLINE).read()
+}
+
+#[cfg(feature = "time_hr_supervision")]
+pub(super) fn timer_pending() -> bool {
+    let vector = TIMER_VECTOR as usize;
+    let irr = unsafe { lapic_read(0x200 + vector / 32 * 0x10) };
+    irr & (1 << (vector % 32)) != 0
+}
+
+#[cfg(feature = "time_hr_supervision_inject")]
+pub(super) unsafe fn diagnostic_deadline(target: core::num::NonZeroU64, mask: bool) {
+    lapic_write(LAPIC_LVT_TIMER, (2 << 17) | (u32::from(mask) << 16) | TIMER_VECTOR);
+    core::arch::asm!("mfence", options(nostack, preserves_flags));
+    x86_64::registers::model_specific::Msr::new(IA32_TSC_DEADLINE)
+        .write(if mask { target.get() } else { 0 });
+}
+
 /// Arm the LAPIC timer in periodic mode at the previously calibrated rate.
 ///
 /// Uses the count stored by `calibrate_lapic_timer()`. If called before

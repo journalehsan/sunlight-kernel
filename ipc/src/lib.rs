@@ -238,6 +238,8 @@ pub enum SunlightSyscall {
     NativeUnixSendFd = 188,
     UsbStorageClient = 192,
     BlockPeer = 193,
+    MonotonicClock = 194,
+    MonotonicSleep = 195,
     /// Anonymous keymap backing for the authenticated Wayland service.
     NativeMemfdResize = 1063,
     NativeMemfdCreate = 1064,
@@ -6040,6 +6042,10 @@ pub fn set_time_utc(unix_secs: u64) -> u64 {
     let (ret, _) = unsafe { raw_syscall(SunlightSyscall::SetTimeUtc, unix_secs, 0, 0, 0, 0, 0, 0) };
     ret
 }
+
+pub mod monotonic;
+pub use monotonic::{monotonic_clock_info, monotonic_now_ns, monotonic_now_us, monotonic_resolution_ns};
+pub use monotonic::{sleep_for_ns, sleep_until_ns, SleepError};
 
 /// Milliseconds since boot (~10 ms resolution, kernel timekeeper-derived).
 /// Suitable for RTT/elapsed measurement where `get_time_utc`'s 1 s resolution

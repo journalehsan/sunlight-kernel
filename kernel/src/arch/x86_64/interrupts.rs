@@ -175,6 +175,8 @@ pub fn init() {
 
     // MM-2B synchronous remote TLB shootdown IPI.
     idt[crate::memory::tlb::SHOOTDOWN_VECTOR].set_handler_fn(tlb_shootdown_ipi_entry);
+    #[cfg(feature = "time_hr_supervision")]
+    idt[super::clock_event::RECOVERY_VECTOR].set_handler_fn(super::clock_event::recovery_irq);
     #[cfg(any(feature = "mm2b_smp_test", feature = "fastlane_hybrid_lifecycle_test", feature = "shared_quota_test"))]
     idt[crate::memory::tlb::TEST_VECTOR].set_handler_fn(tlb_test_ipi_entry);
 
@@ -418,6 +420,9 @@ pub(super) fn read_pit_count() -> u16 {
 /// Computes fixed-point multiplier for cheap now_ns() in hot paths.
 /// Safe to call with interrupts disabled; spins briefly (~1-2 ms).
 pub fn calibrate_tsc_from_pit() {
+    if core::arch::x86_64::__cpuid(1).edx & 16 == 0 {
+        return;
+    }
     let start_count = read_pit_count();
     let tsc0 = unsafe { core::arch::x86_64::_rdtsc() };
     let mut spins: u32 = 0;
@@ -924,6 +929,10 @@ fn handle_cow_page_fault(vaddr: u64) -> bool {
 // === Monotonic kernel clock (TSC calibrated) ===
 // These are initialized during calibrate_tsc_from_pit().
 static TSC_ORIGIN: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn tsc_origin() -> u64 {
+    TSC_ORIGIN.load(Ordering::Acquire)
+}
 static TSC_TO_NS_MUL: AtomicU64 = AtomicU64::new(0); // (dt * mul) >> 32 == nanoseconds
 static TSC_HZ_APPROX: AtomicU64 = AtomicU64::new(0);
 
@@ -1101,6 +1110,10 @@ extern "C" fn reschedule_rust(saved_rsp: u64) -> u64 {
     let cpu_id = crate::sched::current_cpu_id();
     crate::sched::accounting::interrupt_entry(cpu_id);
     let mut sched = crate::sched::SCHEDULER.lock();
+    #[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
+    if cpu_id == 0 {
+        super::clock_event::doorbell(&sched);
+    }
     #[cfg(all(debug_assertions, feature = "fastlane_doorbell_trace"))]
     if let Some(i) = sched.current_process_index() {
         // SAFETY: naked entry supplied the live 15-GPR plus CPU frame on
@@ -1152,6 +1165,10 @@ const TTY_WAKE_INTERVAL_TICKS: u64 = 3;
 /// Returns 0 to resume the interrupted context, or a new RSP to switch.
 #[no_mangle]
 pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
+    #[cfg(feature = "time_hr_smp_test")]
+    use crate::sched::hr_trace::{mark, stamp, Timer};
+    #[cfg(feature = "time_hr_smp_test")]
+    let start = stamp();
     #[cfg(feature = "scheduler_timer_trace")]
     let timer_entry_ns = now_ns();
     // Send LAPIC EOI. All cores (BSP and APs) now receive their timer
@@ -1165,6 +1182,41 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
     // point). Calling it once and threading the result through eliminates the
     // 2–3 redundant CPUID executions the old code did per tick per core.
     let cpu_id = crate::sched::current_cpu_id();
+    #[cfg(feature = "time_hr_supervision")]
+    super::clock_event::ap_tick(cpu_id);
+    #[cfg(feature = "time_hr_smp_test")]
+    let _timer = Timer(cpu_id);
+    #[cfg(feature = "time_hr_smp_test")]
+    let _cost = (cpu_id == 0).then(|| {
+        super::clock_event::trace::arrival();
+        super::clock_event::trace::Cost(start)
+    });
+    #[cfg(any(time_hr_production, feature = "time_hr_auto_qualification"))]
+    if cpu_id == 0 && super::clock_event::stale_first_arrival() {
+        crate::sched::accounting::interrupt_entry(cpu_id);
+        return 0;
+    }
+    #[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
+    if cpu_id == 0 && !super::clock_event::maintenance() {
+        crate::sched::accounting::interrupt_entry(cpu_id);
+        let mut sched = crate::sched::SCHEDULER.lock();
+        sched.expire_sleeps();
+        super::clock_event::service(&sched, true);
+        let result = if crate::sched::peek_reschedule_on(cpu_id) {
+            sched.schedule_tick(cpu_id, saved_rsp)
+        } else {
+            0
+        };
+        drop(sched);
+        crate::sched::flush_dispatch_notifications();
+        return result;
+    }
+    #[cfg(feature = "time_hr_smp_test")]
+    if cpu_id == 0 {
+        mark(0, start);
+        mark(1, stamp());
+        mark(2, stamp());
+    }
     #[cfg(feature = "sfs5b3-test")]
     crate::sfs5b3_test::on_tick(cpu_id);
     #[cfg(feature = "sfs5b4-test")]
@@ -1188,11 +1240,18 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
     // APs do not touch the centralized global timekeeper or the key-injection
     // buffer. They only drive local preemption/accounting.
     let ticks_total = if cpu_id == 0 {
+        #[cfg(feature = "time_hr_smp_test")]
+        mark(3, stamp());
+        super::shadow_clock::periodic();
+        #[cfg(feature = "time_hr_smp_test")]
+        mark(4, stamp());
         let calibrated_monotonic_ns = if tsc_hz() == 0 { None } else { Some(now_ns()) };
         let ticks = crate::timekeeping::advance_global_tick(cpu_id, calibrated_monotonic_ns);
         crate::arch::x86_64::rtc::diagnostic_checkpoint(cpu_id, ticks);
         // Poll key injection buffer for test automation (no IRQ1 needed)
         keyboard::poll_inject_buffer();
+        #[cfg(feature = "time_hr_smp_test")]
+        mark(5, stamp());
         ticks
     } else {
         crate::timekeeping::global_ticks()
@@ -1226,7 +1285,11 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
     #[cfg(feature = "scheduler_perf_diag")]
     let sched_lock_acquired;
     {
+        #[cfg(feature = "time_hr_smp_test")]
+        if cpu_id == 0 { mark(6, stamp()); }
         let mut sched = crate::sched::SCHEDULER.lock();
+        #[cfg(feature = "time_hr_smp_test")]
+        if cpu_id == 0 { mark(7, stamp()); }
         #[cfg(feature = "zram_pressure_test")]
         {
             pressure_acquired = now_ns();
@@ -1253,6 +1316,18 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
         // SAFETY: timer_entry supplies the live register and hardware frame.
         unsafe { super::linux_signal::timer_boundary(&mut sched, saved_rsp) };
         sched.tick(cpu_id, ticks_total);
+        #[cfg(feature = "time_hr_smp_test")]
+        if cpu_id == 0 {
+            super::clock_event::trace::periodic();
+        }
+        #[cfg(any(time_hr_production, feature = "time_hr_oneshot"))]
+        if cpu_id == 0 {
+            super::clock_event::service(&sched, true);
+            #[cfg(any(time_hr_production, feature = "time_hr_auto_qualification"))]
+            super::clock_event::activate(&sched);
+        }
+        #[cfg(feature = "time_hr_smp_test")]
+        if cpu_id == 0 { mark(16, stamp()); }
         #[cfg(all(debug_assertions, feature = "thread_admission_test"))]
         crate::sched::t2_fixture::on_tick(&sched);
         #[cfg(all(debug_assertions, feature = "remote_wake_test"))]
@@ -1365,6 +1440,13 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
         {
             pressure_released = now_ns();
         }
+        #[cfg(feature = "time_hr_smp_test")]
+        if cpu_id == 0 {
+            use crate::process::ProcessState::{Ready, Running};
+            mark(18, stamp());
+            mark(22, sched.processes.iter().filter(|p| matches!(p.state, Ready | Running)).count() as u64);
+            mark(23, sched.processes.iter().filter(|p| p.state == Running).count() as u64);
+        }
     } // Phase 1 lock released here — other cores can now proceed.
 
     #[cfg(feature = "zram_pressure_test")]
@@ -1382,6 +1464,8 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
 
     if cpu_id == 0 {
         crate::ipc::reap_vfs_spawn();
+        #[cfg(feature = "time_hr_supervision")]
+        super::clock_event::complete_maintenance(ticks_total);
     }
 
     let sched_lock_end = now_ns();
@@ -1451,7 +1535,11 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
     // If our bit is not set, no context switch is needed; skip Phase 2 entirely
     // and return 0 without contending on the global lock.
     if !crate::sched::peek_reschedule_on(cpu_id) {
+        #[cfg(feature = "time_hr_smp_test")]
+        let flush = stamp();
         crate::sched::flush_dispatch_notifications();
+        #[cfg(feature = "time_hr_smp_test")]
+        if cpu_id == 0 { mark(24, stamp() - flush); }
         return 0;
     }
 
@@ -1476,7 +1564,11 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
         crate::sched::peek_reschedule_on(cpu_id) as u64,
     );
     drop(sched);
+    #[cfg(feature = "time_hr_smp_test")]
+    let flush = stamp();
     crate::sched::flush_dispatch_notifications();
+    #[cfg(feature = "time_hr_smp_test")]
+    if cpu_id == 0 { mark(24, stamp() - flush); }
 
     #[cfg(feature = "scheduler_b_test")]
     crate::sched::regression::handoff_delay();

@@ -5,6 +5,12 @@ November 2026 RR revision changed slice sizing, wake-priority admission,
 and optional carry placement. The measurements below apply to the recorded
 builds. [Current RR policy and verification](rr-slice-policy.md)
 
+The [HR-05E release decision](../architecture/sunlight-time-hr-05e.md)
+keeps periodic LAPIC delivery and the logical 100 Hz accounting cadence in
+ordinary builds. The automatic LAPIC one-shot candidate remains behind
+`time_hr_auto_qualification`. Set `clockevent=periodic` on the kernel
+command line for the compatibility override. TSC deadline remains diagnostic.
+
 ## Scope and measurement protocol
 
 This extends [C1.2D](scheduler-phase-c12d-latency.md) with actual guest

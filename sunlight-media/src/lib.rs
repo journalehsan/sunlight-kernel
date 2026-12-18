@@ -11,15 +11,22 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 
+pub mod avi;
+pub mod buffer;
 pub mod decoder;
 pub mod error;
+pub mod generation;
 mod mp3;
 pub mod output;
 pub mod player;
 mod resampler;
+pub mod source;
 #[cfg(any(target_os = "none", test))]
 mod state;
+pub mod timing;
 pub mod types;
+pub mod video;
+pub mod video_clock;
 pub mod visualization;
 
 pub use error::{MediaError, MediaErrorKind};

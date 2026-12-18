@@ -14,6 +14,7 @@ use core::fmt;
 
 mod compressed;
 pub mod crc32;
+pub mod jpeg_frame;
 pub use compressed::{decode_jpeg, decode_jpeg_argb, decode_png};
 pub mod simg_v2;
 

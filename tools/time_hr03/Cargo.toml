@@ -1,0 +1,20 @@
+[workspace]
+[package]
+name = "hr03"
+edition = "2021"
+version = "0.1.0"
+
+[dependencies]
+sunlight-libc = { path = "../../sunlight-libc", features = ["dynamic-heap-16m"] }
+sunlight-ipc = { path = "../../ipc" }
+
+[profile.release]
+panic = "abort"
+
+[[bin]]
+name = "clock"
+path = "clock.rs"
+
+[[bin]]
+name = "life"
+path = "life.rs"

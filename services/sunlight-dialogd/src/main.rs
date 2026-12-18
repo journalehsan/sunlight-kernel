@@ -7,6 +7,7 @@ extern crate alloc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
+use std::sync::mpsc::{sync_channel, SyncSender};
 
 use sun_font::{
     draw_text as sf_draw, line_height as sf_lh, measure_text as sf_measure, FontRole, TextStyle,
@@ -20,7 +21,7 @@ use sunlight_dialogs::{
 };
 use sunlight_ipc::{
     debug_log, endpoint_create, ipc_recv, ipc_reply, nameserver_register, shm_alloc, shm_free,
-    shm_map, CapabilityToken, IpcMsg, ProcessExit, SHM_PAGE,
+    shm_map, CapabilityToken, IpcMsg, SHM_PAGE,
 };
 use sunlight_libc::{self as libc, env, sun_open, DirEntry, FT_DIR, FT_FILE, MAX_PATH};
 use sunlight_ui::image::{mime_icon, IconImage};
@@ -315,10 +316,11 @@ struct FileDialogState {
     default_extension: Option<String>,
     overwrite_confirm: bool,
     pending_overwrite_confirm: bool,
+    directory_reader: Option<DirectoryReader>,
 }
 
 impl FileDialogState {
-    fn from_request(request: &DialogRequest) -> Self {
+    fn from_request(request: &DialogRequest, directory_reader: Option<DirectoryReader>) -> Self {
         let home = detect_home_path();
         let mut current_dir = home;
         let mut title = String::from("Open");
@@ -419,21 +421,21 @@ impl FileDialogState {
             default_extension,
             overwrite_confirm,
             pending_overwrite_confirm: false,
+            directory_reader,
         };
         out.load_directory(current_dir);
         out
     }
 
     fn load_directory(&mut self, path: PathBuf) {
-        let mut entries = [DirEntry::zeroed(); LIST_MAX];
-        match libc::read_dir(path.as_str().as_bytes(), &mut entries) {
-            Ok(count) => {
-                self.row_count = count.min(LIST_MAX);
-                entries[..self.row_count].sort_by(compare_entries);
-                for (idx, entry) in entries[..self.row_count].iter().enumerate() {
+        match self.directory_reader.as_ref().and_then(|reader| reader.read(path)) {
+            Some(mut entries) => {
+                self.row_count = entries.len();
+                entries.sort_by(compare_entries);
+                for (idx, entry) in entries.into_iter().enumerate() {
                     self.rows[idx] = FileRow {
-                        entry: *entry,
-                        selectable: self.is_entry_selectable(*entry),
+                        entry,
+                        selectable: self.is_entry_selectable(entry),
                     };
                 }
                 self.current_dir = path;
@@ -446,7 +448,7 @@ impl FileDialogState {
                 }
                 self.update_details();
             }
-            Err(_) => {
+            None => {
                 self.row_count = 0;
                 self.selected = None;
                 self.status = String::from("Unable to read directory");
@@ -733,7 +735,12 @@ struct DialogApp {
 }
 
 impl DialogApp {
-    fn new(request: DialogRequest, height: u32, recent: RecentColors) -> Self {
+    fn new(
+        request: DialogRequest,
+        height: u32,
+        recent: RecentColors,
+        directory_reader: Option<DirectoryReader>,
+    ) -> Self {
         let mode = match request {
             DialogRequest::ColorPicker(request) => {
                 DialogMode::Color(ColorPicker::new(request, recent))
@@ -744,7 +751,7 @@ impl DialogApp {
             DialogRequest::OpenFile(_)
             | DialogRequest::OpenFolder(_)
             | DialogRequest::SaveFile(_) => {
-                DialogMode::File(FileDialogState::from_request(&request))
+                DialogMode::File(FileDialogState::from_request(&request, directory_reader))
             }
             _ => DialogMode::Simple(SimpleDialogState::new(DialogRequest::Alert(
                 sunlight_dialogs::AlertRequest {
@@ -873,6 +880,7 @@ impl App for DialogApp {
 fn present_dialog(
     request: DialogRequest,
     recent: RecentColors,
+    directory_reader: Option<DirectoryReader>,
 ) -> Result<DialogResult, DialogError> {
     let is_color = matches!(request, DialogRequest::ColorPicker(_));
     let semantic_sound = request.system_sound();
@@ -904,7 +912,7 @@ fn present_dialog(
     }
     let flags = 1 | (1 << 5) | (90 << 6);
     window.configure_flags(flags);
-    let mut app = DialogApp::new(request, height, recent);
+    let mut app = DialogApp::new(request, height, recent, directory_reader);
     window.run(&mut app);
     if is_color {
         // A compositor-side closure is cancellation too, never a selection.
@@ -1493,16 +1501,45 @@ fn draw_file_header(canvas: &mut Canvas, theme: &Theme, body: Rect) {
     canvas.hbar(body.x, body.y + HEADER_H - 1, body.w, 1, theme.border);
 }
 
-fn take_request_page(msg: &IpcMsg) -> Result<Vec<u8>, DialogError> {
-    let len = msg.words[0] as usize;
-    let token = msg.caps[0];
-    if len == 0 || len > SHM_PAGE || token == CapabilityToken::INVALID {
-        return Err(DialogError::BadRequest);
+struct RequestPage {
+    ptr: *mut u8,
+    token: CapabilityToken,
+    len: usize,
+}
+
+impl RequestPage {
+    fn map(msg: &IpcMsg) -> Result<Self, DialogError> {
+        let len = msg.words[0] as usize;
+        let token = msg.caps[0];
+        if len == 0 || len > SHM_PAGE || token == CapabilityToken::INVALID {
+            return Err(DialogError::BadRequest);
+        }
+        let ptr = shm_map(token).map_err(|_| DialogError::BadRequest)?;
+        Ok(Self { ptr, token, len })
     }
-    let ptr = shm_map(token).map_err(|_| DialogError::BadRequest)?;
-    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) }.to_vec();
-    let _ = shm_free(token);
-    Ok(bytes)
+
+    fn copy_request(&self) -> Vec<u8> {
+        unsafe { core::slice::from_raw_parts(self.ptr, self.len) }.to_vec()
+    }
+
+    fn write_reply(&mut self, bytes: &[u8]) -> Result<IpcMsg, DialogError> {
+        if bytes.len() > SHM_PAGE {
+            return Err(DialogError::TooLarge);
+        }
+        unsafe {
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), self.ptr, bytes.len());
+        }
+        Ok(IpcMsg::with_label(DialogMsg::REPLY)
+            .word(0, 0)
+            .word(1, bytes.len() as u64)
+            .with_cap(0, self.token))
+    }
+}
+
+impl Drop for RequestPage {
+    fn drop(&mut self) {
+        let _ = shm_free(self.token);
+    }
 }
 
 fn reply_with_bytes(label: u64, value0: u64, bytes: &[u8]) -> Result<IpcMsg, DialogError> {
@@ -1522,15 +1559,18 @@ fn reply_with_bytes(label: u64, value0: u64, bytes: &[u8]) -> Result<IpcMsg, Dia
 struct DialogServer {
     ep: sunlight_ipc::EndpointId,
     recent_colors: RecentColors,
+    directory_reader: Option<DirectoryReader>,
 }
 
 impl DialogServer {
     fn new() -> Self {
+        let directory_reader = DirectoryReader::start();
         let ep = endpoint_create();
         nameserver_register("dialogd", ep);
         Self {
             ep,
             recent_colors: RecentColors::default(),
+            directory_reader,
         }
     }
 
@@ -1547,10 +1587,14 @@ impl DialogServer {
     fn handle_message(&mut self, msg: IpcMsg) -> IpcMsg {
         match msg.label {
             DialogMsg::SHOW_DIALOG => {
-                let body = match take_request_page(&msg) {
-                    Ok(body) => body,
+                let page = match RequestPage::map(&msg) {
+                    Ok(page) => page,
                     Err(err) => return IpcMsg::with_label(DialogMsg::ERROR).word(0, err.code()),
                 };
+                let body = page.copy_request();
+                let mut result_page = (msg.word_count == 2
+                    && msg.words[1] == DialogMsg::REPLY_IN_REQUEST_PAGE)
+                    .then_some(page);
                 let request = match decode_request(&body).and_then(|req| {
                     validate_request(&req)?;
                     Ok(req)
@@ -1558,14 +1602,20 @@ impl DialogServer {
                     Ok(req) => req,
                     Err(err) => return IpcMsg::with_label(DialogMsg::ERROR).word(0, err.code()),
                 };
-                match present_dialog(request, self.recent_colors.clone()) {
+                match present_dialog(request, self.recent_colors.clone(), self.directory_reader.clone()) {
                     Ok(result) => {
                         if let DialogResult::ColorSelected(hex) = &result {
                             if let Some(color) = Rgba::parse_hex(hex, true) {
                                 self.recent_colors.record(color);
                             }
                         }
-                        match reply_with_bytes(DialogMsg::REPLY, 0, &encode_result(&result)) {
+                        let bytes = encode_result(&result);
+                        let reply = if let Some(page) = result_page.as_mut() {
+                            page.write_reply(&bytes)
+                        } else {
+                            reply_with_bytes(DialogMsg::REPLY, 0, &bytes)
+                        };
+                        match reply {
                             Ok(reply) => reply,
                             Err(err) => IpcMsg::with_label(DialogMsg::ERROR).word(0, err.code()),
                         }
@@ -1591,6 +1641,43 @@ fn directory_is_readable(path: PathBuf) -> bool {
     libc::stat(path.as_str().as_bytes())
         .map(|stat| stat.file_type == FT_DIR)
         .unwrap_or(false)
+}
+
+type DirectoryRequest = (PathBuf, SyncSender<Option<Vec<DirEntry>>>);
+
+#[derive(Clone)]
+struct DirectoryReader(SyncSender<DirectoryRequest>);
+
+impl DirectoryReader {
+    fn start() -> Option<Self> {
+        let (sender, requests) = sync_channel::<DirectoryRequest>(1);
+        std::thread::Builder::new().spawn(move || {
+            while let Ok((path, reply)) = requests.recv() {
+                let _ = reply.send(read_picker_directory(path));
+            }
+        }).ok()?;
+        Some(Self(sender))
+    }
+
+    fn read(&self, path: PathBuf) -> Option<Vec<DirEntry>> {
+        let (reply, result) = sync_channel(1);
+        self.0.send((path, reply)).ok()?;
+        result.recv().ok()?
+    }
+}
+
+fn read_picker_directory(path: PathBuf) -> Option<Vec<DirEntry>> {
+    let mut entries = vec![DirEntry::zeroed(); LIST_MAX];
+    let mut used = 0;
+    while used < entries.len() {
+        let count = libc::read_dir_from(path.as_str().as_bytes(), &mut entries[used..], used).ok()?;
+        if count == 0 {
+            break;
+        }
+        used += count;
+    }
+    entries.truncate(used);
+    Some(entries)
 }
 
 fn compare_entries(a: &DirEntry, b: &DirEntry) -> Ordering {
@@ -1768,7 +1855,7 @@ fn application_main(_argc: u64, _argv: *const *const u8, envp: *const *const u8)
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
     debug_log("[DIALOGD] PANIC\n");
-    ProcessExit::exit(101);
+    sunlight_ipc::ProcessExit::exit(101);
 }
 
 #[cfg(all(not(test), feature = "native-svg", target_os = "sunlightos"))]

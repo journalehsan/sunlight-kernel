@@ -705,10 +705,16 @@ impl MelodyMinaApp {
         });
         match DialogClient::new().show(&request) {
             Ok(DialogResult::FileSelected(path)) => {
+                if option_env!("SUNLIGHT_MEDIA_AUDIO_TRACE").is_some() {
+                    debug_log(&alloc::format!("[MELODY-MINA][picked] path={path}\n"));
+                }
                 self.load_media_path(&path);
                 self.show_now_playing();
             }
             Ok(DialogResult::Cancelled | DialogResult::Cancel | DialogResult::Dismissed) => {
+                if option_env!("SUNLIGHT_MEDIA_AUDIO_TRACE").is_some() {
+                    debug_log("[MELODY-MINA][picker-cancelled]\n");
+                }
                 self.status = "Open cancelled";
             }
             Ok(_) => self.status = "No audio file was selected",
@@ -1677,13 +1683,18 @@ impl App for MelodyMinaApp {
                     .unwrap_or(false);
                 self.playlist_scroll.end_drag();
                 let suppress_seek = core::mem::replace(&mut self.seek_committed_on_release, false);
-                let timeline_changed = if self.media.seek_enabled() && !suppress_seek {
+                let timeline_changed = if suppress_seek {
+                    false
+                } else if self.media.interaction().seek_drag_active {
+                    let _ = self.timeline.update(Event::MouseMove { x, y });
+                    let _ = self.timeline.update(Event::MouseUp { x, y, button: 0 });
+                    true
+                } else if self.media.seek_enabled() {
                     self.timeline.update(event)
                 } else {
                     false
                 };
-                if timeline_changed && !self.media.interaction().seek_drag_active {
-                    let _ = self.media.begin_seek(self.timeline.value);
+                if timeline_changed {
                     match self.media.commit_seek(self.timeline.value) {
                         Ok(()) => self.status = "Seeking...",
                         Err(error) => self.status = error.user_message(),
@@ -1854,7 +1865,14 @@ pub extern "C" fn _start(argc: u64, argv: *const *const u8, envp: *const *const 
         debug_log("[MELODY-MINA] failed to connect window\n");
         ProcessExit::exit(1)
     };
+    if !window.set_close_grace(6000) {
+        debug_log("[MELODY-MINA] close grace unavailable\n");
+        ProcessExit::exit(1);
+    }
     window.run(&mut app);
+    if option_env!("SUNLIGHT_MEDIA_AUDIO_TRACE").is_some() {
+        debug_log(&alloc::format!("[MELODY-MINA][close] at_ms={}\n", monotonic_millis()));
+    }
     drop(app);
     ProcessExit::exit(0);
 }

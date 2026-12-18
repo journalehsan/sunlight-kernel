@@ -727,6 +727,14 @@ sunlight-sensors = { path = "../sunlight-sensors" }
 lz4_flex = { version = "0.11", default-features = false }
 
 [features]
+time_hr_test = []
+time_hr_smp_test = ["time_hr_test"]
+time_hr_oneshot = []
+time_hr_auto_qualification = ["time_hr_oneshot"]
+time_hr_tsc_deadline = ["time_hr_oneshot", "time_hr_smp_test"]
+time_hr_supervision = ["time_hr_tsc_deadline"]
+time_hr_supervision_inject = ["time_hr_supervision"]
+time_hr_force_coarse = ["time_hr_test"]
 gpu-comp-test = []
 gpu-comp-settlement = []
 demand_main_stack = []

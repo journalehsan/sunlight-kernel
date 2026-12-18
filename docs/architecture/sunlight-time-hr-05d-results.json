@@ -1,0 +1,6245 @@
+{
+  "activation_gates_open": [
+    "Repeat candidate-versus-periodic fairness with qualified source in both",
+    "Native multimedia, desktop clock, and wider legacy timeout coverage",
+    "Complete candidate delivery matrix without counting safe periodic fallbacks",
+    "Only after those pass, qualify one-shot in the actual final ordinary configuration"
+  ],
+  "builds": {
+    "candidate": [
+      "4bb2fe97eebad838adabcbc7057149f76f4d3f2bad17657bcdb5921847f2a80e"
+    ],
+    "frequency": [],
+    "frequency-final": [
+      "48cde97cc312098b2d265a53497f052b61c7c8c16324530824c4bdbfee50c02f"
+    ],
+    "instrumented-final": [
+      "6b30176e8803c1b168ed3201456bb4d379ffe23026809f8fc59f6331ff717020"
+    ],
+    "lean": [
+      "ea02a7f38decd94713fa591716395ab9506a72036409d64204363105a0237f2b"
+    ],
+    "ordinary": [
+      "6371bd82ae2b9631cfa44b4fb1136d27dca41e1f1e3f4db181407ee38c0af030"
+    ],
+    "ordinary-exact": [
+      "7cd30fddd95859406e8e9587a90b2e6967828b4ba464cb72a7e055c768210b38"
+    ],
+    "skew-final": [
+      "17b43bb4442d3459ee66dcc60867b7fe4d936e6c77e2e8d942a519e87552f6de"
+    ]
+  },
+  "candidate_envelope": "Intel KVM, xAPIC MMIO BSP, 1/2/4 logical CPUs, admitted TSC/PM and 61.875\u201363.125 MHz divided rate",
+  "candidate_feature": "time_hr_auto_qualification",
+  "evidence": "target/time-hr-05d",
+  "host_passes": 467,
+  "hr05": "ISOLATED_BACKENDS_QUALIFIED_PRODUCTION_ONE_SHOT_NOT_APPROVED",
+  "hr06_ready": false,
+  "milestone": "SUNLIGHT-TIME-HR-05D",
+  "notes": [
+    "Original statuses are retained even when the raw S5 receipt disproves a harness classification.",
+    "A guest PASS establishes probe completion in the backend actually observed."
+  ],
+  "ordinary_default": "lapic-periodic",
+  "production_activation": false,
+  "runs": {
+    "compare-isolated2": {
+      "accelerator": "kvm",
+      "boot_s": 59.924052685004426,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05a/shot.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-isolated2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-isolated2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-isolated2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-isolated2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/compare-isolated2",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "1b7c9428321e6803edf5e1284922b0a044a1712a85f77921fde1eeb803d01667",
+      "load": "4.63 2.41 1.64 9/1439 1775874\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "1b50e343289fde910f5772e8ce7f649f9145cd1835c3764f0614148cea445f6c",
+      "profile_receipts": [
+        "E stats [2276, 2276, 0, 8, 1633899, 0, 19080016, 4494, 74016, 0, 2814194, 4573, 3, 6506, 0, 0] 0 0",
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "bfa66e8348e562fba00126beb01aa6969ad4707485a016f9a9c14bdf47229278",
+      "sha256": "1b50e343289fde910f5772e8ce7f649f9145cd1835c3764f0614148cea445f6c",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169666.824904,
+      "status": "FAIL",
+      "timing": {
+        "duplicates": 0,
+        "early": 0,
+        "metrics": {
+          "0/100": {
+            "detection_ns": [
+              100,
+              9900000.0,
+              9900000,
+              9900000,
+              9900000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              10000000,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -100000.0,
+              -100000,
+              -100000,
+              -100000
+            ],
+            "return_ns": [
+              100,
+              9900000.0,
+              9900000,
+              19900000,
+              19900000
+            ]
+          },
+          "0/1000": {
+            "detection_ns": [
+              100,
+              9000000.0,
+              9000000,
+              9000000,
+              9000000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -1000000.0,
+              -1000000,
+              -1000000,
+              -1000000
+            ],
+            "return_ns": [
+              100,
+              9000000.0,
+              9000000,
+              9000000,
+              9000000
+            ]
+          },
+          "0/10000": {
+            "detection_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -10000000.0,
+              -10000000,
+              -10000000,
+              -10000000
+            ],
+            "return_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ]
+          },
+          "0/100000": {
+            "detection_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -10000000.0,
+              -10000000,
+              -10000000,
+              -10000000
+            ],
+            "return_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ]
+          },
+          "0/16667": {
+            "detection_ns": [
+              10,
+              3333000.0,
+              3333000,
+              3333000,
+              3333000
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -6667000.0,
+              -6667000,
+              -6667000,
+              -6667000
+            ],
+            "return_ns": [
+              10,
+              3333000.0,
+              3333000,
+              3333000,
+              3333000
+            ]
+          },
+          "0/2000": {
+            "detection_ns": [
+              100,
+              8000000.0,
+              8000000,
+              8000000,
+              18000000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -2000000.0,
+              -2000000,
+              -2000000,
+              -2000000
+            ],
+            "return_ns": [
+              100,
+              8000000.0,
+              8000000,
+              18000000,
+              18000000
+            ]
+          },
+          "0/250": {
+            "detection_ns": [
+              100,
+              9750000.0,
+              9750000,
+              9750000,
+              9750000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              10000000,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -250000.0,
+              -250000,
+              -250000,
+              -250000
+            ],
+            "return_ns": [
+              100,
+              9750000.0,
+              9750000,
+              19750000,
+              19750000
+            ]
+          },
+          "0/33333": {
+            "detection_ns": [
+              10,
+              6667000.0,
+              6667000,
+              6667000,
+              6667000
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -3333000.0,
+              -3333000,
+              -3333000,
+              -3333000
+            ],
+            "return_ns": [
+              10,
+              6667000.0,
+              6667000,
+              6667000,
+              6667000
+            ]
+          },
+          "0/41667": {
+            "detection_ns": [
+              10,
+              8333000.0,
+              8333000,
+              8333000,
+              8333000
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -1667000.0,
+              -1667000,
+              -1667000,
+              -1667000
+            ],
+            "return_ns": [
+              10,
+              8333000.0,
+              8333000,
+              8333000,
+              8333000
+            ]
+          },
+          "0/500": {
+            "detection_ns": [
+              100,
+              9500000.0,
+              9500000,
+              9500000,
+              9500000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -500000.0,
+              -500000,
+              -500000,
+              -500000
+            ],
+            "return_ns": [
+              100,
+              9500000.0,
+              9500000,
+              9500000,
+              19500000
+            ]
+          },
+          "0/5000": {
+            "detection_ns": [
+              100,
+              5000000.0,
+              5000000,
+              5000000,
+              5000000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -5000000.0,
+              -5000000,
+              -5000000,
+              -5000000
+            ],
+            "return_ns": [
+              100,
+              5000000.0,
+              5000000,
+              5000000,
+              15000000
+            ]
+          },
+          "1/100": {
+            "detection_ns": [
+              100,
+              9900000.0,
+              9900000,
+              9900000,
+              9900000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -100000.0,
+              -100000,
+              -100000,
+              -100000
+            ],
+            "return_ns": [
+              100,
+              9900000.0,
+              9900000,
+              9900000,
+              19900000
+            ]
+          },
+          "1/1000": {
+            "detection_ns": [
+              100,
+              9000000.0,
+              9000000,
+              9000000,
+              9000000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -1000000.0,
+              -1000000,
+              -1000000,
+              -1000000
+            ],
+            "return_ns": [
+              100,
+              9000000.0,
+              9000000,
+              9000000,
+              19000000
+            ]
+          },
+          "1/10000": {
+            "detection_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -10000000.0,
+              -10000000,
+              -10000000,
+              -10000000
+            ],
+            "return_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ]
+          },
+          "1/100000": {
+            "detection_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -10000000.0,
+              -10000000,
+              -10000000,
+              -10000000
+            ],
+            "return_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ]
+          },
+          "1/16667": {
+            "detection_ns": [
+              10,
+              3333000.0,
+              3333000,
+              3333000,
+              3333000
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -6667000.0,
+              -6667000,
+              -6667000,
+              -6667000
+            ],
+            "return_ns": [
+              10,
+              3333000.0,
+              3333000,
+              3333000,
+              3333000
+            ]
+          },
+          "1/2000": {
+            "detection_ns": [
+              99,
+              8000000,
+              8000000,
+              8000000,
+              8000000
+            ],
+            "dispatch_ns": [
+              99,
+              0,
+              0,
+              10000000,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              99,
+              -2000000,
+              -2000000,
+              -2000000,
+              -2000000
+            ],
+            "return_ns": [
+              100,
+              8000000.0,
+              8000000,
+              18000000,
+              18000000
+            ]
+          },
+          "1/250": {
+            "detection_ns": [
+              100,
+              9750000.0,
+              9750000,
+              9750000,
+              9750000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -250000.0,
+              -250000,
+              -250000,
+              -250000
+            ],
+            "return_ns": [
+              100,
+              9750000.0,
+              9750000,
+              9750000,
+              19750000
+            ]
+          },
+          "1/33333": {
+            "detection_ns": [
+              10,
+              6667000.0,
+              6667000,
+              6667000,
+              6667000
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -3333000.0,
+              -3333000,
+              -3333000,
+              -3333000
+            ],
+            "return_ns": [
+              10,
+              6667000.0,
+              6667000,
+              6667000,
+              6667000
+            ]
+          },
+          "1/41667": {
+            "detection_ns": [
+              10,
+              8333000.0,
+              8333000,
+              8333000,
+              8333000
+            ],
+            "dispatch_ns": [
+              10,
+              0.0,
+              10000000,
+              10000000,
+              10000000
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              -1667000.0,
+              -1667000,
+              -1667000,
+              -1667000
+            ],
+            "return_ns": [
+              10,
+              8333000.0,
+              18333000,
+              18333000,
+              18333000
+            ]
+          },
+          "1/500": {
+            "detection_ns": [
+              100,
+              9500000.0,
+              9500000,
+              9500000,
+              9500000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              0,
+              0
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -500000.0,
+              -500000,
+              -500000,
+              -500000
+            ],
+            "return_ns": [
+              100,
+              9500000.0,
+              9500000,
+              9500000,
+              9500000
+            ]
+          },
+          "1/5000": {
+            "detection_ns": [
+              100,
+              5000000.0,
+              5000000,
+              5000000,
+              5000000
+            ],
+            "dispatch_ns": [
+              100,
+              0.0,
+              0,
+              10000000,
+              20000000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              -5000000.0,
+              -5000000,
+              -5000000,
+              -5000000
+            ],
+            "return_ns": [
+              100,
+              5000000.0,
+              5000000,
+              15000000,
+              25000000
+            ]
+          }
+        },
+        "missing": 0,
+        "phases": {
+          "phase0": {
+            "bracketed_bsp_percent": 0.6676037342419443,
+            "bsp_irqs": 100,
+            "elapsed_ns": 1000000000,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 100,
+            "mean_irq_ns": 66760,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 100
+          },
+          "phase1000": {
+            "bracketed_bsp_percent": 0.7036491391129195,
+            "bsp_irqs": 100,
+            "elapsed_ns": 1000000000,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 100,
+            "mean_irq_ns": 70365,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 100
+          },
+          "phase16667": {
+            "bracketed_bsp_percent": 0.7060655583750497,
+            "bsp_irqs": 100,
+            "elapsed_ns": 1000000000,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 100,
+            "mean_irq_ns": 70607,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 100
+          },
+          "phase500": {
+            "bracketed_bsp_percent": 0.6787280547813118,
+            "bsp_irqs": 99,
+            "elapsed_ns": 1000000000,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 99,
+            "mean_irq_ns": 68558,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 100
+          }
+        },
+        "samples": 1300,
+        "snapshots": {
+          "after": [
+            62670000000,
+            2495469265,
+            [
+              6120,
+              6120,
+              0,
+              0,
+              1690613627,
+              0,
+              0,
+              0,
+              0,
+              6267,
+              62600900,
+              626009
+            ]
+          ],
+          "finish": [
+            62570000000,
+            2495469265,
+            [
+              6110,
+              6110,
+              0,
+              0,
+              1687981754,
+              0,
+              0,
+              0,
+              0,
+              6257,
+              62600900,
+              626009
+            ]
+          ],
+          "idle": [
+            21730000000,
+            2495469265,
+            [
+              2052,
+              2052,
+              0,
+              0,
+              555944824,
+              0,
+              0,
+              0,
+              0,
+              2173,
+              62600900,
+              626009
+            ]
+          ],
+          "phase0": [
+            22730000000,
+            2495469265,
+            [
+              2152,
+              2152,
+              0,
+              0,
+              572604670,
+              0,
+              0,
+              0,
+              0,
+              2273,
+              62600900,
+              626009
+            ]
+          ],
+          "phase1000": [
+            24730000000,
+            2495469265,
+            [
+              2351,
+              2351,
+              0,
+              0,
+              607101468,
+              0,
+              0,
+              0,
+              0,
+              2473,
+              62600900,
+              626009
+            ]
+          ],
+          "phase16667": [
+            25730000000,
+            2495469265,
+            [
+              2451,
+              2451,
+              0,
+              0,
+              624721117,
+              0,
+              0,
+              0,
+              0,
+              2573,
+              62600900,
+              626009
+            ]
+          ],
+          "phase500": [
+            23730000000,
+            2495469265,
+            [
+              2251,
+              2251,
+              0,
+              0,
+              589542120,
+              0,
+              0,
+              0,
+              0,
+              2373,
+              62600900,
+              626009
+            ]
+          ],
+          "restored": [
+            62640000000,
+            2495469265,
+            [
+              6117,
+              6117,
+              0,
+              0,
+              1689860648,
+              0,
+              0,
+              0,
+              0,
+              6264,
+              62600900,
+              626009
+            ]
+          ],
+          "start": [
+            10290000000,
+            2495469265,
+            [
+              910,
+              910,
+              0,
+              0,
+              334568201,
+              0,
+              0,
+              0,
+              0,
+              1029,
+              62600900,
+              626009
+            ]
+          ]
+        },
+        "unexpected": 0
+      },
+      "vfs_settlement": true
+    },
+    "compare-override2": {
+      "accelerator": "kvm",
+      "boot_s": 44.15057758099283,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62589500 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 95654445428, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=297348338"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/override.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-override2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-override2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-override2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-override2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/compare-override2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "40578b04164f0c6e1de13f68df94900d5733bbd8b0e4abbbfaf07325071dba5d",
+      "load": "2.54 1.56 1.32 5/1402 1775038\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "1b50e343289fde910f5772e8ce7f649f9145cd1835c3764f0614148cea445f6c",
+      "profile_receipts": [
+        "E stats [2278, 2278, 0, 8, 2150196, 0, 24690220, 4549, 78475, 0, 3223638, 4576, 3, 6585, 0, 0] 0 0"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "653794b79744ed2977836e420c91f1a6219d9f78859e78687d9ef4eeece5e617",
+      "sha256": "1b50e343289fde910f5772e8ce7f649f9145cd1835c3764f0614148cea445f6c",
+      "shutdown_verified": false,
+      "start": 169587.146178243,
+      "status": "PASS",
+      "timing": {
+        "duplicates": 0,
+        "early": 0,
+        "metrics": {
+          "0/100": {
+            "detection_ns": [
+              99,
+              8940174,
+              9331517,
+              13554389,
+              13554389
+            ],
+            "dispatch_ns": [
+              99,
+              767355,
+              3219128,
+              25989490,
+              25989490
+            ],
+            "irq_minus_deadline_ns": [
+              99,
+              8880765,
+              9289831,
+              13449660,
+              13449660
+            ],
+            "return_ns": [
+              100,
+              9756684.5,
+              11035614,
+              19747026,
+              35235303
+            ]
+          },
+          "0/1000": {
+            "detection_ns": [
+              100,
+              8086569.5,
+              8543459,
+              8635622,
+              9872834
+            ],
+            "dispatch_ns": [
+              100,
+              784204.5,
+              2041343,
+              10998168,
+              20656128
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              8018440.0,
+              8449379,
+              8582422,
+              9762482
+            ],
+            "return_ns": [
+              100,
+              8863528.5,
+              10558974,
+              19104481,
+              28898980
+            ]
+          },
+          "0/10000": {
+            "detection_ns": [
+              10,
+              9365992.5,
+              9534163,
+              9534163,
+              9534163
+            ],
+            "dispatch_ns": [
+              10,
+              443026.0,
+              673572,
+              673572,
+              673572
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              9332573.0,
+              9509088,
+              9509088,
+              9509088
+            ],
+            "return_ns": [
+              10,
+              9924914.0,
+              10149392,
+              10149392,
+              10149392
+            ]
+          },
+          "0/100000": {
+            "detection_ns": [
+              10,
+              9419463.5,
+              9638709,
+              9638709,
+              9638709
+            ],
+            "dispatch_ns": [
+              10,
+              559057.5,
+              1275639,
+              1275639,
+              1275639
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              9378303.5,
+              9605294,
+              9605294,
+              9605294
+            ],
+            "return_ns": [
+              10,
+              10049617.5,
+              10624812,
+              10624812,
+              10624812
+            ]
+          },
+          "0/16667": {
+            "detection_ns": [
+              10,
+              2509139.0,
+              6654026,
+              6654026,
+              6654026
+            ],
+            "dispatch_ns": [
+              10,
+              683061.5,
+              829435,
+              829435,
+              829435
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              2478080.0,
+              6611117,
+              6611117,
+              6611117
+            ],
+            "return_ns": [
+              10,
+              3288019.0,
+              7510916,
+              7510916,
+              7510916
+            ]
+          },
+          "0/2000": {
+            "detection_ns": [
+              100,
+              7194066.5,
+              7487883,
+              7560788,
+              7578036
+            ],
+            "dispatch_ns": [
+              100,
+              635604.0,
+              1041388,
+              10649277,
+              10900106
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              7158169.5,
+              7446375,
+              7522942,
+              7542615
+            ],
+            "return_ns": [
+              100,
+              7828451.0,
+              8489028,
+              17907966,
+              18060258
+            ]
+          },
+          "0/250": {
+            "detection_ns": [
+              100,
+              8968361.5,
+              9303109,
+              9344878,
+              9383634
+            ],
+            "dispatch_ns": [
+              100,
+              622390.5,
+              1209422,
+              10563341,
+              10565022
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              8934815.5,
+              9260090,
+              9302664,
+              9343292
+            ],
+            "return_ns": [
+              100,
+              9598817.0,
+              10459707,
+              19394063,
+              19877212
+            ]
+          },
+          "0/33333": {
+            "detection_ns": [
+              10,
+              6092565.0,
+              10012000,
+              10012000,
+              10012000
+            ],
+            "dispatch_ns": [
+              10,
+              502380.5,
+              10462329,
+              10462329,
+              10462329
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              6060137.0,
+              9977994,
+              9977994,
+              9977994
+            ],
+            "return_ns": [
+              10,
+              6559695.0,
+              16761496,
+              16761496,
+              16761496
+            ]
+          },
+          "0/41667": {
+            "detection_ns": [
+              10,
+              7652364.0,
+              7935619,
+              7935619,
+              7935619
+            ],
+            "dispatch_ns": [
+              10,
+              494613.0,
+              736775,
+              736775,
+              736775
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              7619962.0,
+              7908992,
+              7908992,
+              7908992
+            ],
+            "return_ns": [
+              10,
+              8292221.5,
+              8660795,
+              8660795,
+              8660795
+            ]
+          },
+          "0/500": {
+            "detection_ns": [
+              100,
+              8730670.0,
+              9057307,
+              9101141,
+              9150410
+            ],
+            "dispatch_ns": [
+              100,
+              576313.5,
+              1562064,
+              9203076,
+              10609364
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              8691273.0,
+              9018060,
+              9062908,
+              9111305
+            ],
+            "return_ns": [
+              100,
+              9355906.0,
+              10401198,
+              18126208,
+              19158073
+            ]
+          },
+          "0/5000": {
+            "detection_ns": [
+              100,
+              4217818.0,
+              4561429,
+              5138110,
+              7348303
+            ],
+            "dispatch_ns": [
+              100,
+              593422.5,
+              1062611,
+              7501213,
+              10571894
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              4179804.5,
+              4526659,
+              5108544,
+              7313263
+            ],
+            "return_ns": [
+              100,
+              4924326.0,
+              5796086,
+              11740021,
+              14743575
+            ]
+          },
+          "1/100": {
+            "detection_ns": [
+              99,
+              8865351,
+              9258371,
+              9342677,
+              9342677
+            ],
+            "dispatch_ns": [
+              99,
+              849589,
+              1569921,
+              7173317,
+              7173317
+            ],
+            "irq_minus_deadline_ns": [
+              99,
+              8783371,
+              9185533,
+              9263661,
+              9263661
+            ],
+            "return_ns": [
+              100,
+              9737395.0,
+              10496252,
+              13434422,
+              16150767
+            ]
+          },
+          "1/1000": {
+            "detection_ns": [
+              100,
+              7984568.0,
+              8394856,
+              8554326,
+              9258579
+            ],
+            "dispatch_ns": [
+              100,
+              858926.0,
+              1682812,
+              20662075,
+              31200000
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              7911086.5,
+              8316456,
+              8465533,
+              9190117
+            ],
+            "return_ns": [
+              100,
+              8906582.5,
+              10015231,
+              28707603,
+              39610770
+            ]
+          },
+          "1/10000": {
+            "detection_ns": [
+              10,
+              8691672.0,
+              10763662,
+              10763662,
+              10763662
+            ],
+            "dispatch_ns": [
+              10,
+              1113210.5,
+              1595938,
+              1595938,
+              1595938
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              8364850.5,
+              8994463,
+              8994463,
+              8994463
+            ],
+            "return_ns": [
+              10,
+              9676288.0,
+              12078463,
+              12078463,
+              12078463
+            ]
+          },
+          "1/100000": {
+            "detection_ns": [
+              10,
+              8760138.0,
+              9580975,
+              9580975,
+              9580975
+            ],
+            "dispatch_ns": [
+              10,
+              964140.0,
+              1371835,
+              1371835,
+              1371835
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              8688520.0,
+              9504354,
+              9504354,
+              9504354
+            ],
+            "return_ns": [
+              10,
+              9926339.0,
+              11009207,
+              11009207,
+              11009207
+            ]
+          },
+          "1/16667": {
+            "detection_ns": [
+              10,
+              2297413.0,
+              2853388,
+              2853388,
+              2853388
+            ],
+            "dispatch_ns": [
+              10,
+              869685.5,
+              36924050,
+              36924050,
+              36924050
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              2225463.5,
+              2771242,
+              2771242,
+              2771242
+            ],
+            "return_ns": [
+              10,
+              3308352.0,
+              39601266,
+              39601266,
+              39601266
+            ]
+          },
+          "1/2000": {
+            "detection_ns": [
+              100,
+              6841073.0,
+              7338516,
+              7371353,
+              7404751
+            ],
+            "dispatch_ns": [
+              100,
+              931105.5,
+              3130446,
+              10855020,
+              23311326
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              6764365.5,
+              7259984,
+              7300555,
+              7334851
+            ],
+            "return_ns": [
+              100,
+              7799668.5,
+              9525747,
+              18136695,
+              30308922
+            ]
+          },
+          "1/250": {
+            "detection_ns": [
+              100,
+              8794579.0,
+              9175770,
+              9234731,
+              9254517
+            ],
+            "dispatch_ns": [
+              100,
+              803350.0,
+              2289460,
+              6671148,
+              10895647
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              8715798.5,
+              9089709,
+              9164553,
+              9182928
+            ],
+            "return_ns": [
+              100,
+              9674522.5,
+              10786306,
+              15644117,
+              19776289
+            ]
+          },
+          "1/33333": {
+            "detection_ns": [
+              10,
+              5578953.5,
+              9486759,
+              9486759,
+              9486759
+            ],
+            "dispatch_ns": [
+              10,
+              1049527.0,
+              27051719,
+              27051719,
+              27051719
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              5510974.5,
+              9412461,
+              9412461,
+              9412461
+            ],
+            "return_ns": [
+              10,
+              6610804.0,
+              33078244,
+              33078244,
+              33078244
+            ]
+          },
+          "1/41667": {
+            "detection_ns": [
+              10,
+              7536130.5,
+              9765394,
+              9765394,
+              9765394
+            ],
+            "dispatch_ns": [
+              10,
+              761879.0,
+              2027571,
+              2027571,
+              2027571
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              7473631.0,
+              9694873,
+              9694873,
+              9694873
+            ],
+            "return_ns": [
+              10,
+              8576558.0,
+              10402162,
+              10402162,
+              10402162
+            ]
+          },
+          "1/500": {
+            "detection_ns": [
+              100,
+              8296163.5,
+              8816670,
+              8912429,
+              8963668
+            ],
+            "dispatch_ns": [
+              100,
+              984445.0,
+              1739751,
+              11926915,
+              21412998
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              8217146.0,
+              8734279,
+              8840710,
+              8891841
+            ],
+            "return_ns": [
+              100,
+              9306804.0,
+              10332778,
+              20114146,
+              29986998
+            ]
+          },
+          "1/5000": {
+            "detection_ns": [
+              100,
+              3981825.5,
+              4388233,
+              4765517,
+              8678157
+            ],
+            "dispatch_ns": [
+              100,
+              862413.0,
+              1533089,
+              2300835,
+              6126950
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              3903309.0,
+              4307941,
+              4656089,
+              8604973
+            ],
+            "return_ns": [
+              100,
+              4903894.0,
+              5959272,
+              9222616,
+              10460980
+            ]
+          }
+        },
+        "missing": 0,
+        "phases": {
+          "phase0": {
+            "bracketed_bsp_percent": 0.7560299412794537,
+            "bsp_irqs": 150,
+            "elapsed_ns": 1495368274,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 150,
+            "mean_irq_ns": 75370,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 151
+          },
+          "phase1000": {
+            "bracketed_bsp_percent": 0.881431207896829,
+            "bsp_irqs": 101,
+            "elapsed_ns": 1011321210,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 101,
+            "mean_irq_ns": 88258,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 101
+          },
+          "phase16667": {
+            "bracketed_bsp_percent": 0.7511092345901426,
+            "bsp_irqs": 102,
+            "elapsed_ns": 1021472925,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 102,
+            "mean_irq_ns": 75219,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 102
+          },
+          "phase500": {
+            "bracketed_bsp_percent": 0.7910799793347579,
+            "bsp_irqs": 101,
+            "elapsed_ns": 1011289037,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 101,
+            "mean_irq_ns": 79209,
+            "mean_program_ns": null,
+            "programming": 0,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 101
+          }
+        },
+        "samples": 1300,
+        "snapshots": {
+          "after": [
+            64220147876,
+            2495791960,
+            [
+              6198,
+              6198,
+              0,
+              0,
+              1824818710,
+              0,
+              0,
+              0,
+              0,
+              6422,
+              62589500,
+              625895
+            ]
+          ],
+          "finish": [
+            64098783435,
+            2495791960,
+            [
+              6186,
+              6186,
+              0,
+              0,
+              1821060732,
+              0,
+              0,
+              0,
+              0,
+              6410,
+              62589500,
+              625895
+            ]
+          ],
+          "idle": [
+            21305362312,
+            2495791960,
+            [
+              1925,
+              1925,
+              0,
+              0,
+              458569224,
+              0,
+              0,
+              0,
+              0,
+              2129,
+              62589500,
+              625895
+            ]
+          ],
+          "phase0": [
+            22800730586,
+            2495791960,
+            [
+              2075,
+              2075,
+              0,
+              0,
+              486785230,
+              0,
+              0,
+              0,
+              0,
+              2280,
+              62589500,
+              625895
+            ]
+          ],
+          "phase1000": [
+            24823340833,
+            2495791960,
+            [
+              2277,
+              2277,
+              0,
+              0,
+              528999569,
+              0,
+              0,
+              0,
+              0,
+              2482,
+              62589500,
+              625895
+            ]
+          ],
+          "phase16667": [
+            25844813758,
+            2495791960,
+            [
+              2379,
+              2379,
+              0,
+              0,
+              548148227,
+              0,
+              0,
+              0,
+              0,
+              2584,
+              62589500,
+              625895
+            ]
+          ],
+          "phase500": [
+            23812019623,
+            2495791960,
+            [
+              2176,
+              2176,
+              0,
+              0,
+              506751828,
+              0,
+              0,
+              0,
+              0,
+              2381,
+              62589500,
+              625895
+            ]
+          ],
+          "restored": [
+            64178941850,
+            2495791960,
+            [
+              6194,
+              6194,
+              0,
+              0,
+              1823512916,
+              0,
+              0,
+              0,
+              0,
+              6418,
+              62589500,
+              625895
+            ]
+          ],
+          "start": [
+            10554222245,
+            2495791960,
+            [
+              859,
+              859,
+              0,
+              0,
+              214754737,
+              0,
+              0,
+              0,
+              0,
+              1055,
+              62589500,
+              625895
+            ]
+          ]
+        },
+        "unexpected": 0
+      },
+      "vfs_settlement": false
+    },
+    "compare-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 42.009483283996815,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62593700 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=tsc reason=explicit-restoration periodic_readback=true"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 91721244193, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=272666942"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/compare-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/compare-pc2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "1.92 1.26 1.22 1/1389 1773869\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "1b50e343289fde910f5772e8ce7f649f9145cd1835c3764f0614148cea445f6c",
+      "profile_receipts": [
+        "E stats [4252, 4252, 0, 8, 1637877, 0, 35433738, 7567, 95024, 0, 4231859, 8589, 3, 5877, 0, 0] 0 0"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "9a310637317710bcaf62cdb103a59fc2dd2f6b5e79c6322328c78ed358f91219",
+      "sha256": "1b50e343289fde910f5772e8ce7f649f9145cd1835c3764f0614148cea445f6c",
+      "shutdown_verified": false,
+      "start": 169503.059716743,
+      "status": "PASS",
+      "timing": {
+        "duplicates": 0,
+        "early": 0,
+        "metrics": {
+          "0/100": {
+            "detection_ns": [
+              99,
+              28878,
+              71874,
+              90528,
+              90528
+            ],
+            "dispatch_ns": [
+              99,
+              77684,
+              316113,
+              943931,
+              943931
+            ],
+            "irq_minus_deadline_ns": [
+              99,
+              21737,
+              60083,
+              73197,
+              73197
+            ],
+            "irq_minus_programmed_target_ns": [
+              99,
+              21737,
+              60083,
+              73197,
+              73197
+            ],
+            "program_ns": [
+              99,
+              2485,
+              2729,
+              10896,
+              10896
+            ],
+            "return_ns": [
+              100,
+              268170.0,
+              456685,
+              844892,
+              1152719
+            ]
+          },
+          "0/1000": {
+            "detection_ns": [
+              100,
+              43181.5,
+              68998,
+              73963,
+              79370
+            ],
+            "dispatch_ns": [
+              100,
+              49815.5,
+              495024,
+              703597,
+              813587
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              32413.0,
+              58920,
+              61980,
+              64201
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              32413.0,
+              58920,
+              61980,
+              64201
+            ],
+            "program_ns": [
+              100,
+              2454.5,
+              2690,
+              3507,
+              3697
+            ],
+            "return_ns": [
+              100,
+              147625.0,
+              575449,
+              784920,
+              868074
+            ]
+          },
+          "0/10000": {
+            "detection_ns": [
+              10,
+              52230.5,
+              704908,
+              704908,
+              704908
+            ],
+            "dispatch_ns": [
+              10,
+              151211.0,
+              11419934,
+              11419934,
+              11419934
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              35092.5,
+              686036,
+              686036,
+              686036
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              35092.5,
+              686036,
+              686036,
+              686036
+            ],
+            "program_ns": [
+              10,
+              2506.0,
+              3095,
+              3095,
+              3095
+            ],
+            "return_ns": [
+              10,
+              219727.0,
+              11526027,
+              11526027,
+              11526027
+            ]
+          },
+          "0/100000": {
+            "detection_ns": [
+              10,
+              45579.5,
+              65467,
+              65467,
+              65467
+            ],
+            "dispatch_ns": [
+              10,
+              59485.5,
+              182223,
+              182223,
+              182223
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              34779.0,
+              57215,
+              57215,
+              57215
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              34779.0,
+              57215,
+              57215,
+              57215
+            ],
+            "program_ns": [
+              10,
+              2539.0,
+              3062,
+              3062,
+              3062
+            ],
+            "return_ns": [
+              10,
+              174364.0,
+              352125,
+              352125,
+              352125
+            ]
+          },
+          "0/16667": {
+            "detection_ns": [
+              10,
+              43729.0,
+              64938,
+              64938,
+              64938
+            ],
+            "dispatch_ns": [
+              10,
+              119326.5,
+              687860,
+              687860,
+              687860
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              35663.0,
+              52627,
+              52627,
+              52627
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              35663.0,
+              52627,
+              52627,
+              52627
+            ],
+            "program_ns": [
+              10,
+              2477.0,
+              2642,
+              2642,
+              2642
+            ],
+            "return_ns": [
+              10,
+              201296.5,
+              741925,
+              741925,
+              741925
+            ]
+          },
+          "0/2000": {
+            "detection_ns": [
+              100,
+              40925.5,
+              72771,
+              78965,
+              82686
+            ],
+            "dispatch_ns": [
+              100,
+              82471.5,
+              280471,
+              668526,
+              801461
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              31625.5,
+              63408,
+              68058,
+              70807
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              31625.5,
+              63408,
+              68058,
+              70807
+            ],
+            "program_ns": [
+              100,
+              2453.0,
+              3421,
+              4136,
+              4180
+            ],
+            "return_ns": [
+              100,
+              170403.5,
+              360603,
+              736565,
+              890984
+            ]
+          },
+          "0/250": {
+            "detection_ns": [
+              99,
+              36846,
+              69594,
+              82559,
+              82559
+            ],
+            "dispatch_ns": [
+              99,
+              63483,
+              336789,
+              491273,
+              491273
+            ],
+            "irq_minus_deadline_ns": [
+              99,
+              26105,
+              53906,
+              70744,
+              70744
+            ],
+            "irq_minus_programmed_target_ns": [
+              99,
+              26105,
+              53906,
+              70744,
+              70744
+            ],
+            "program_ns": [
+              99,
+              2426,
+              3028,
+              4305,
+              4305
+            ],
+            "return_ns": [
+              100,
+              160294.0,
+              399062,
+              478800,
+              614639
+            ]
+          },
+          "0/33333": {
+            "detection_ns": [
+              10,
+              36307.5,
+              61408,
+              61408,
+              61408
+            ],
+            "dispatch_ns": [
+              10,
+              175063.5,
+              446359,
+              446359,
+              446359
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              22453.0,
+              49782,
+              49782,
+              49782
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              22453.0,
+              49782,
+              49782,
+              49782
+            ],
+            "program_ns": [
+              10,
+              2416.0,
+              2693,
+              2693,
+              2693
+            ],
+            "return_ns": [
+              10,
+              239221.5,
+              506129,
+              506129,
+              506129
+            ]
+          },
+          "0/41667": {
+            "detection_ns": [
+              10,
+              46090.0,
+              66523,
+              66523,
+              66523
+            ],
+            "dispatch_ns": [
+              10,
+              98241.0,
+              185567,
+              185567,
+              185567
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              32119.5,
+              58959,
+              58959,
+              58959
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              32119.5,
+              58959,
+              58959,
+              58959
+            ],
+            "program_ns": [
+              10,
+              2455.0,
+              2518,
+              2518,
+              2518
+            ],
+            "return_ns": [
+              10,
+              213515.0,
+              340320,
+              340320,
+              340320
+            ]
+          },
+          "0/500": {
+            "detection_ns": [
+              99,
+              40849,
+              67211,
+              73750,
+              73750
+            ],
+            "dispatch_ns": [
+              99,
+              152061,
+              895226,
+              17872670,
+              17872670
+            ],
+            "irq_minus_deadline_ns": [
+              99,
+              30161,
+              55050,
+              66723,
+              66723
+            ],
+            "irq_minus_programmed_target_ns": [
+              99,
+              30536,
+              55050,
+              66723,
+              66723
+            ],
+            "program_ns": [
+              99,
+              2446,
+              2719,
+              4364,
+              4364
+            ],
+            "return_ns": [
+              100,
+              228738.0,
+              851428,
+              11816591,
+              17926669
+            ]
+          },
+          "0/5000": {
+            "detection_ns": [
+              100,
+              44731.5,
+              73370,
+              87133,
+              87744
+            ],
+            "dispatch_ns": [
+              100,
+              112267.0,
+              354445,
+              726695,
+              1002623
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              33608.0,
+              58883,
+              69062,
+              71332
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              33608.0,
+              58883,
+              69062,
+              71332
+            ],
+            "program_ns": [
+              100,
+              2421.5,
+              2553,
+              3042,
+              3403
+            ],
+            "return_ns": [
+              100,
+              204682.5,
+              443049,
+              803041,
+              1076697
+            ]
+          },
+          "1/100": {
+            "detection_ns": [
+              100,
+              31457.5,
+              73451,
+              73728,
+              74816
+            ],
+            "dispatch_ns": [
+              100,
+              123389.0,
+              363221,
+              503631,
+              536946
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              21018.0,
+              58970,
+              61919,
+              62830
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              21220.0,
+              58970,
+              61919,
+              62830
+            ],
+            "program_ns": [
+              100,
+              2499.0,
+              2765,
+              3266,
+              3488
+            ],
+            "return_ns": [
+              100,
+              218985.5,
+              495710,
+              579630,
+              589053
+            ]
+          },
+          "1/1000": {
+            "detection_ns": [
+              100,
+              37428.5,
+              65402,
+              81270,
+              84443
+            ],
+            "dispatch_ns": [
+              100,
+              107628.0,
+              496246,
+              949306,
+              1003144
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              25800.5,
+              53676,
+              65158,
+              66211
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              25800.5,
+              53676,
+              65158,
+              66211
+            ],
+            "program_ns": [
+              100,
+              2477.0,
+              2958,
+              3520,
+              4644
+            ],
+            "return_ns": [
+              100,
+              176142.0,
+              557980,
+              1067845,
+              1115593
+            ]
+          },
+          "1/10000": {
+            "detection_ns": [
+              10,
+              38942.0,
+              77371,
+              77371,
+              77371
+            ],
+            "dispatch_ns": [
+              10,
+              141599.5,
+              10418097,
+              10418097,
+              10418097
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              22595.5,
+              56494,
+              56494,
+              56494
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              22595.5,
+              56494,
+              56494,
+              56494
+            ],
+            "program_ns": [
+              10,
+              2615.0,
+              3346,
+              3346,
+              3346
+            ],
+            "return_ns": [
+              10,
+              247452.0,
+              10525433,
+              10525433,
+              10525433
+            ]
+          },
+          "1/100000": {
+            "detection_ns": [
+              10,
+              33377.0,
+              52755,
+              52755,
+              52755
+            ],
+            "dispatch_ns": [
+              10,
+              103211.5,
+              733730,
+              733730,
+              733730
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              19964.5,
+              41487,
+              41487,
+              41487
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              19964.5,
+              41487,
+              41487,
+              41487
+            ],
+            "program_ns": [
+              10,
+              2527.5,
+              3495,
+              3495,
+              3495
+            ],
+            "return_ns": [
+              10,
+              178885.0,
+              810283,
+              810283,
+              810283
+            ]
+          },
+          "1/16667": {
+            "detection_ns": [
+              10,
+              58098.5,
+              95798,
+              95798,
+              95798
+            ],
+            "dispatch_ns": [
+              10,
+              153635.0,
+              404783,
+              404783,
+              404783
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              44316.0,
+              88513,
+              88513,
+              88513
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              44316.0,
+              88513,
+              88513,
+              88513
+            ],
+            "program_ns": [
+              10,
+              2561.5,
+              2859,
+              2859,
+              2859
+            ],
+            "return_ns": [
+              10,
+              283150.5,
+              536067,
+              536067,
+              536067
+            ]
+          },
+          "1/2000": {
+            "detection_ns": [
+              100,
+              39013.5,
+              68515,
+              73576,
+              77023
+            ],
+            "dispatch_ns": [
+              100,
+              103436.5,
+              597151,
+              853398,
+              1044566
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              27921.0,
+              56586,
+              59733,
+              63687
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              28233.5,
+              56586,
+              59733,
+              63687
+            ],
+            "program_ns": [
+              100,
+              2495.0,
+              3286,
+              4300,
+              6059
+            ],
+            "return_ns": [
+              100,
+              180745.0,
+              662389,
+              899599,
+              1142254
+            ]
+          },
+          "1/250": {
+            "detection_ns": [
+              100,
+              43034.0,
+              73275,
+              81534,
+              81657
+            ],
+            "dispatch_ns": [
+              100,
+              114188.0,
+              289913,
+              2609033,
+              10652361
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              30439.5,
+              55056,
+              67200,
+              74539
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              30439.5,
+              55056,
+              67200,
+              74539
+            ],
+            "program_ns": [
+              100,
+              2478.0,
+              2828,
+              3200,
+              3471
+            ],
+            "return_ns": [
+              100,
+              165374.0,
+              425893,
+              2967006,
+              10707538
+            ]
+          },
+          "1/33333": {
+            "detection_ns": [
+              10,
+              45765.5,
+              81640,
+              81640,
+              81640
+            ],
+            "dispatch_ns": [
+              10,
+              152677.0,
+              557638,
+              557638,
+              557638
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              29177.0,
+              65865,
+              65865,
+              65865
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              29177.0,
+              65865,
+              65865,
+              65865
+            ],
+            "program_ns": [
+              10,
+              2577.0,
+              2638,
+              2638,
+              2638
+            ],
+            "return_ns": [
+              10,
+              219885.5,
+              639297,
+              639297,
+              639297
+            ]
+          },
+          "1/41667": {
+            "detection_ns": [
+              10,
+              47047.5,
+              72948,
+              72948,
+              72948
+            ],
+            "dispatch_ns": [
+              10,
+              49702.0,
+              667008,
+              667008,
+              667008
+            ],
+            "irq_minus_deadline_ns": [
+              10,
+              30562.0,
+              61383,
+              61383,
+              61383
+            ],
+            "irq_minus_programmed_target_ns": [
+              10,
+              30562.0,
+              61383,
+              61383,
+              61383
+            ],
+            "program_ns": [
+              10,
+              2587.5,
+              2813,
+              2813,
+              2813
+            ],
+            "return_ns": [
+              10,
+              145654.0,
+              723123,
+              723123,
+              723123
+            ]
+          },
+          "1/500": {
+            "detection_ns": [
+              100,
+              36095.0,
+              66353,
+              70786,
+              78194
+            ],
+            "dispatch_ns": [
+              100,
+              91199.5,
+              490449,
+              1227532,
+              3729320
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              26341.5,
+              52143,
+              61867,
+              62283
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              26341.5,
+              52143,
+              61867,
+              62283
+            ],
+            "program_ns": [
+              100,
+              2486.5,
+              3191,
+              4219,
+              4593
+            ],
+            "return_ns": [
+              100,
+              214441.0,
+              563544,
+              1277589,
+              3810376
+            ]
+          },
+          "1/5000": {
+            "detection_ns": [
+              100,
+              50014.5,
+              83433,
+              90298,
+              95139
+            ],
+            "dispatch_ns": [
+              100,
+              97896.0,
+              429047,
+              767128,
+              783094
+            ],
+            "irq_minus_deadline_ns": [
+              100,
+              32654.0,
+              66191,
+              73933,
+              74928
+            ],
+            "irq_minus_programmed_target_ns": [
+              100,
+              32654.0,
+              66191,
+              73933,
+              74928
+            ],
+            "program_ns": [
+              100,
+              2553.0,
+              3350,
+              4533,
+              5739
+            ],
+            "return_ns": [
+              100,
+              211362.5,
+              503855,
+              847156,
+              896280
+            ]
+          }
+        },
+        "missing": 0,
+        "phases": {
+          "phase0": {
+            "bracketed_bsp_percent": 0.7791710707481335,
+            "bsp_irqs": 150,
+            "elapsed_ns": 1496304421,
+            "extra_irqs": 0,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 150,
+            "mean_irq_ns": 77725,
+            "mean_program_ns": 2912,
+            "programming": 150,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 150
+          },
+          "phase1000": {
+            "bracketed_bsp_percent": 2.346220534989065,
+            "bsp_irqs": 889,
+            "elapsed_ns": 1004448922,
+            "extra_irqs": 789,
+            "ipi_busy": 0,
+            "ipi_handled": 130,
+            "maintenance": 100,
+            "mean_irq_ns": 26509,
+            "mean_program_ns": 2513,
+            "programming": 1601,
+            "remote_ipis": 145,
+            "restores": 0,
+            "ticks": 100
+          },
+          "phase16667": {
+            "bracketed_bsp_percent": 0.9677278224570263,
+            "bsp_irqs": 160,
+            "elapsed_ns": 1008990109,
+            "extra_irqs": 59,
+            "ipi_busy": 0,
+            "ipi_handled": 0,
+            "maintenance": 101,
+            "mean_irq_ns": 61027,
+            "mean_program_ns": 2738,
+            "programming": 160,
+            "remote_ipis": 0,
+            "restores": 0,
+            "ticks": 101
+          },
+          "phase500": {
+            "bracketed_bsp_percent": 3.6360345816124493,
+            "bsp_irqs": 1446,
+            "elapsed_ns": 1003681392,
+            "extra_irqs": 1346,
+            "ipi_busy": 0,
+            "ipi_handled": 191,
+            "maintenance": 100,
+            "mean_irq_ns": 25238,
+            "mean_program_ns": 2537,
+            "programming": 2736,
+            "remote_ipis": 204,
+            "restores": 0,
+            "ticks": 100
+          }
+        },
+        "samples": 1300,
+        "snapshots": {
+          "after": [
+            50795017622,
+            2495694405,
+            [
+              9089,
+              4914,
+              12101,
+              77354314,
+              1224943547,
+              1,
+              661,
+              0,
+              593,
+              5080,
+              62593700,
+              625937
+            ]
+          ],
+          "finish": [
+            50697955929,
+            2495694405,
+            [
+              9079,
+              4904,
+              12101,
+              77354314,
+              1218632521,
+              0,
+              661,
+              0,
+              593,
+              5070,
+              62593700,
+              625937
+            ]
+          ],
+          "idle": [
+            14792536678,
+            2495694405,
+            [
+              1954,
+              1314,
+              2462,
+              15715322,
+              305216390,
+              0,
+              137,
+              0,
+              118,
+              1479,
+              62593700,
+              625937
+            ]
+          ],
+          "phase0": [
+            16288841099,
+            2495694405,
+            [
+              2104,
+              1464,
+              2612,
+              16805501,
+              334313120,
+              0,
+              137,
+              0,
+              118,
+              1629,
+              62593700,
+              625937
+            ]
+          ],
+          "phase1000": [
+            18296971413,
+            2495694405,
+            [
+              4439,
+              1664,
+              6949,
+              44168182,
+              484206496,
+              0,
+              486,
+              0,
+              439,
+              1829,
+              62593700,
+              625937
+            ]
+          ],
+          "phase16667": [
+            19305961522,
+            2495694405,
+            [
+              4599,
+              1765,
+              7109,
+              45261600,
+              508575150,
+              0,
+              486,
+              0,
+              439,
+              1930,
+              62593700,
+              625937
+            ]
+          ],
+          "phase500": [
+            17292522491,
+            2495694405,
+            [
+              3550,
+              1564,
+              5348,
+              34125729,
+              425391497,
+              0,
+              341,
+              0,
+              309,
+              1729,
+              62593700,
+              625937
+            ]
+          ],
+          "restored": [
+            50754639897,
+            2495694405,
+            [
+              9085,
+              4910,
+              12101,
+              77354314,
+              1224297612,
+              1,
+              661,
+              0,
+              593,
+              5076,
+              62593700,
+              625937
+            ]
+          ],
+          "start": [
+            9818360354,
+            2495694405,
+            [
+              816,
+              816,
+              816,
+              5389270,
+              181571615,
+              0,
+              0,
+              0,
+              0,
+              981,
+              62593700,
+              625937
+            ]
+          ]
+        },
+        "unexpected": 0
+      },
+      "vfs_settlement": false
+    },
+    "exact-ordinary-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 32.25335050400463,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62538500 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 72609092196, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=177096359"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-exact.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/exact-ordinary-pc2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "c02a737d860a38dd5791b9e4d494534c31f1dab03549842e0ff18535cd1963b9",
+      "load": "6.36 7.26 4.75 2/1388 1782013\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "7e157c361433ec8e5d6e50cb5018c8ab3d83b80c207bb362e01f186cd3536307",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170252.048924334,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "exact-ordinary-pc4": {
+      "accelerator": "kvm",
+      "boot_s": 24.969848409993574,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62566000 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "4 result=Ok(Epoch { cycles: 52615548663, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=370899164"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-exact.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/exact-ordinary-pc4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/exact-ordinary-pc4",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "c02a737d860a38dd5791b9e4d494534c31f1dab03549842e0ff18535cd1963b9",
+      "load": "4.03 6.51 4.62 3/1451 1782859\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "536e57eec43c4abfd39683236fcd16973a419d2f7ceee5544a93f4ffd67e8ba6",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170298.456547297,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "fairness-control-final2": {
+      "accelerator": "kvm",
+      "boot_s": 61.87889754702337,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62640000 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/override-final.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-final2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-final2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-final2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-final2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/fairness-control-final2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "6a5e4192ecd1939c501162c4c9ce4bdd98ceb5e9558e142e4016eef0be9bc937",
+      "load": "7.56 6.14 3.53 8/1437 1779527\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "851fa4b00b16848c56aec634be5e8ac62b495b104715d751274c0fe8e145ed4b",
+      "profile_receipts": [
+        "D profile fairness ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }",
+        "D fairness 0 [59773, 46514, 47000, 5075, 8] [313972083, 240379225, 241546616, 27228826, 562502] [6, 6, 6, 0, 0] 55622",
+        "D snapshot fairness 12460000000 [993, 993, 0, 0, 410456129, 0, 0, 0, 0, 1246, 62640000, 626400] 8 7 0 1 1",
+        "D fairness 1 [102503, 85588, 103375, 20094, 18] [534006620, 440836414, 530846987, 104432771, 1215844] [7, 7, 4, 4, 0] 56901",
+        "D snapshot fairness 13260000000 [1072, 1072, 0, 0, 423183327, 0, 0, 0, 0, 1326, 62640000, 626400] 18 18 0 0 1",
+        "D fairness 2 [147226, 128516, 143812, 43434, 34] [763473128, 661041808, 739445344, 224868727, 2309034] [7, 7, 0, 6, 0] 58113",
+        "D snapshot fairness 14060000000 [1152, 1152, 0, 0, 434678905, 0, 0, 0, 0, 1406, 62640000, 626400] 34 34 0 0 1",
+        "D fairness 3 [182974, 156312, 176544, 43434, 37] [1070597669, 885074881, 1009315811, 224868727, 2596809] [7, 1, 7, 6, 0] 59350",
+        "D snapshot fairness 14860000000 [1232, 1232, 0, 0, 455513702, 0, 0, 0, 0, 1486, 62640000, 626400] 37 37 0 0 1",
+        "D fairness 4 [220509, 196219, 222844, 54866, 45] [1290278034, 1161836954, 1248341200, 284008187, 3095218] [6, 7, 7, 5, 0] 60471",
+        "D snapshot fairness 15660000000 [1312, 1312, 0, 0, 471609405, 0, 0, 0, 0, 1566, 62640000, 626400] 45 45 0 0 1",
+        "D snapshot exit 15780000000 [1319, 1319, 0, 0, 473429972, 0, 0, 0, 0, 1578, 62640000, 626400] 45 45 0 0 0",
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "260de526056acf9eeb255ee5e539db59b128110377b1c63131370bfc77bad69e",
+      "sha256": "851fa4b00b16848c56aec634be5e8ac62b495b104715d751274c0fe8e145ed4b",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169969.15369346,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "fairness-control-tsc2": {
+      "accelerator": "kvm",
+      "boot_s": 59.008476217015414,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62589000 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/override-final.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-tsc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-tsc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-tsc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-control-tsc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/fairness-control-tsc2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "6a5e4192ecd1939c501162c4c9ce4bdd98ceb5e9558e142e4016eef0be9bc937",
+      "load": "8.84 7.23 4.35 11/1425 1780802\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "851fa4b00b16848c56aec634be5e8ac62b495b104715d751274c0fe8e145ed4b",
+      "profile_receipts": [
+        "D profile fairness ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }",
+        "D fairness 0 [48237, 42055, 54706, 12545, 12] [249299555, 217314935, 283154477, 65068881, 940943] [6, 6, 0, 3, 0] 44898",
+        "D snapshot fairness 11280000000 [967, 967, 0, 0, 284116025, 0, 0, 0, 0, 1128, 62589000, 625890] 12 12 0 0 1",
+        "D fairness 1 [104378, 80944, 103984, 21986, 20] [538762650, 418476019, 537148600, 113733881, 1503831] [7, 7, 7, 4, 0] 45828",
+        "D snapshot fairness 12080000000 [1046, 1046, 0, 0, 299290550, 0, 0, 0, 0, 1208, 62589000, 625890] 20 20 0 0 1",
+        "D fairness 2 [143491, 120984, 149994, 43939, 36] [740175009, 625182989, 773923745, 227019283, 2734717] [7, 7, 8, 6, 0] 46955",
+        "D snapshot fairness 12890000000 [1127, 1127, 0, 0, 314724765, 0, 0, 0, 0, 1289, 62589000, 625890] 36 36 0 0 1",
+        "D fairness 3 [189760, 175055, 194044, 43939, 40] [978924063, 905646751, 1001735932, 227074317, 3033872] [7, 7, 7, 0, 0] 48204",
+        "D snapshot fairness 13700000000 [1208, 1208, 0, 0, 331827877, 0, 0, 0, 0, 1370, 62589000, 625890] 40 39 0 1 1",
+        "D fairness 4 [249930, 228617, 254819, 56515, 52] [1288999872, 1195776683, 1315140979, 292074668, 3942913] [7, 7, 7, 0, 0] 50552",
+        "D snapshot fairness 14710000000 [1309, 1309, 0, 0, 350943593, 0, 0, 0, 0, 1471, 62589000, 625890] 52 51 0 1 1",
+        "D snapshot exit 14850000000 [1316, 1316, 0, 0, 389938303, 0, 0, 0, 0, 1485, 62589000, 625890] 52 52 0 0 0",
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "00e69c0bc477c1b08eee4f146cf7a98eaf425f6d7e66db7e66dffe027fa4d201",
+      "sha256": "851fa4b00b16848c56aec634be5e8ac62b495b104715d751274c0fe8e145ed4b",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170124.26550935,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "fairness-final2": {
+      "accelerator": "kvm",
+      "boot_s": 60.10788641902036,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62582900 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 131026389070, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=291008324"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/instrumented-final.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-final2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-final2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-final2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-final2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/fairness-final2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "8bc35f3193124e10ad858e5c5bc712af327c483ece9045dde48642d03c0b36c3",
+      "load": "7.43 6.09 3.50 7/1436 1779524\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "851fa4b00b16848c56aec634be5e8ac62b495b104715d751274c0fe8e145ed4b",
+      "profile_receipts": [
+        "D profile fairness ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }",
+        "D fairness 0 [55726, 46194, 39531, 7008, 78] [425321867, 308538105, 305592778, 48377589, 6153311] [7, 6, 6, 2, 0] 41115",
+        "D snapshot fairness 13679051627 [1137, 1059, 1211, 12317657, 466924695, 0, 0, 0, 0, 1367, 62582900, 625829] 78 78 0 0 1",
+        "D fairness 1 [100452, 84390, 75074, 18899, 219] [683918587, 537334350, 523059629, 113926002, 16311664] [7, 7, 7, 2, 0] 42549",
+        "D snapshot fairness 14489019153 [1371, 1140, 1593, 14901868, 499953159, 0, 0, 0, 0, 1448, 62582900, 625829] 233 232 0 1 1",
+        "D fairness 2 [146838, 130879, 130924, 23101, 269] [923498597, 776576662, 810910634, 136623488, 19225546] [7, 7, 7, 4, 0] 44444",
+        "D snapshot fairness 15299143671 [1489, 1221, 1745, 15930403, 518010864, 0, 0, 0, 0, 1529, 62582900, 625829] 269 269 0 0 1",
+        "D fairness 3 [193199, 177670, 180332, 33942, 396] [1162886953, 1017533504, 1065322291, 196093461, 28134361] [8, 7, 7, 5, 0] 47065",
+        "D snapshot fairness 16109662356 [1696, 1302, 2072, 18033643, 543840998, 0, 0, 0, 0, 1610, 62582900, 625829] 396 396 0 0 1",
+        "D fairness 4 [239874, 226077, 224086, 44777, 521] [1402825661, 1267229224, 1290541779, 255186509, 36882938] [7, 8, 7, 5, 0] 49212",
+        "D snapshot fairness 16919646905 [1902, 1383, 2396, 20094937, 568738710, 0, 0, 0, 0, 1691, 62582900, 625829] 521 521 0 0 1",
+        "D snapshot exit 17064183483 [1915, 1396, 2409, 20194578, 609102459, 0, 0, 0, 0, 1706, 62582900, 625829] 521 521 0 0 0",
+        "D profile shutdown ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "f9ee26a6201f868911793fbcfb87e7da740a534ec3e36b8f2a93ad0a34c65179",
+      "sha256": "851fa4b00b16848c56aec634be5e8ac62b495b104715d751274c0fe8e145ed4b",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169969.132191288,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "fairness-override2": {
+      "accelerator": "kvm",
+      "boot_s": 56.31219806399895,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62598000 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 123244435094, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=282986788"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/override.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-override2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-override2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-override2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-override2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "HR FAIL panicked at ../time_hr05d/native.rs:34:72:",
+      "evidence": "target/time-hr-05d/fairness-override2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "40578b04164f0c6e1de13f68df94900d5733bbd8b0e4abbbfaf07325071dba5d",
+      "load": "4.63 2.41 1.64 9/1440 1775881\n",
+      "ordinary_samples": 0,
+      "probe_exit": false,
+      "probe_sha256": "f7e1c101da7a78ccc27eabbc2fec6ddaa2b591fee8269ce3e9ab0a6c35e0fb46",
+      "profile_receipts": [
+        "D profile fairness ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }",
+        "HR FAIL panicked at ../time_hr05d/native.rs:34:72:"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "9ebc1a76ba9b0934028cfafa09d8b0a888865180f0c8b8b735838c1d178b0fef",
+      "sha256": "f7e1c101da7a78ccc27eabbc2fec6ddaa2b591fee8269ce3e9ab0a6c35e0fb46",
+      "shutdown_verified": false,
+      "start": 169666.849032339,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "fairness-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 61.22788043599576,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62604400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 133810800736, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=450068118"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fairness-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "HR FAIL panicked at ../time_hr05d/native.rs:34:72:",
+      "evidence": "target/time-hr-05d/fairness-pc2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.14 3.84 2.19 11/1457 1776799\n",
+      "ordinary_samples": 0,
+      "probe_exit": false,
+      "probe_sha256": "f7e1c101da7a78ccc27eabbc2fec6ddaa2b591fee8269ce3e9ab0a6c35e0fb46",
+      "profile_receipts": [
+        "D profile fairness ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }",
+        "HR FAIL panicked at ../time_hr05d/native.rs:34:72:"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "33c28036b8b78f7aa28a804708aac459989a7290c036774e3ed3a8aefc743104",
+      "sha256": "f7e1c101da7a78ccc27eabbc2fec6ddaa2b591fee8269ce3e9ab0a6c35e0fb46",
+      "shutdown_verified": false,
+      "start": 169730.824570399,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "fallback-tcg2": {
+      "accelerator": "tcg",
+      "boot_s": 69.25937365400023,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=63003400 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"capability\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "max",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fallback-tcg2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fallback-tcg2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fallback-tcg2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/fallback-tcg2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/fallback-tcg2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.94 7.27 4.38 10/1438 1780846\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "8d242cf83f91b79905dd69b33ade1f2fc458141c5b74eb219c5c7313892aab78",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 170131.854842846,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "final-ordinary-ovmf2": {
+      "accelerator": "kvm",
+      "boot_s": 10.187205195979914,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62571200 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/final-ordinary-ovmf2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "9dd5fdd01881af926a125c313304df1a562224dc8c1c827403f0806bf386354d",
+      "load": "8.76 6.80 3.96 6/1437 1780210\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "dd1075e953ba83d12e0e1b0df34375babab4fd0586fbcf609b5f6d89967f248c",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170044.206715998,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "final-ordinary-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 60.50057552399812,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62601100 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/final-ordinary-pc2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "9dd5fdd01881af926a125c313304df1a562224dc8c1c827403f0806bf386354d",
+      "load": "7.43 6.09 3.50 9/1436 1779519\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "b0e0d7ae607b5af3af2f20b9a7e979d8d7120e1bc34f152034a75ca21049fd69",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169969.100817444,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "final-ordinary-pc4": {
+      "accelerator": "kvm",
+      "boot_s": 60.073169238021364,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62618100 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "4 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/final-ordinary-pc4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/final-ordinary-pc4",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "9dd5fdd01881af926a125c313304df1a562224dc8c1c827403f0806bf386354d",
+      "load": "8.84 7.23 4.35 11/1425 1780792\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "c0eeb0cc2a15a4f10c4542d6314b4d02167103d562427cab854085c3aa67e268",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170124.218806261,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "forced-frequency2": {
+      "accelerator": "kvm",
+      "boot_s": 60.18281853600638,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62610800 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/frequency-final.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-frequency2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-frequency2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-frequency2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-frequency2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/forced-frequency2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "9482009ced6b3b802652873f594fa8ae39cdeef9f442e6b7a84aeb2c08905e63",
+      "load": "7.86 6.95 4.20 30/1454 1780621\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "84587503aef700b9b6c015106067cf9dea84a7fc0200f10997c9f9ecbeb377e3",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170108.553150939,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "forced-skew2": {
+      "accelerator": "kvm",
+      "boot_s": 55.873883506981656,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62592800 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"skew\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/skew-final.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-skew2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-skew2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-skew2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/forced-skew2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/forced-skew2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "5f3712a5926dd6fa0638a1809330daa5b6a4cf4fbaac18ca99cba9b6c46f23d3",
+      "load": "8.84 7.23 4.35 12/1426 1780793\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "30ba1c0cc39648db6e6b2e95921d9e0e52a767c4f435473432d8c4d65b8dde71",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170124.223237396,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "lean-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 88.94078958098544,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62578000 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/lean-pc2",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "2a114560ad0f2ffd549d78da059ce36955d77526c62f93da032fe0400e706896",
+      "load": "7.81 4.21 2.37 7/1410 1777016\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "e6f732de7fc2a8aa81289283ef5c15f5a08b3c26e29740d429ead07a8f38458d",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169765.051768875,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "lean-pc4": {
+      "accelerator": "kvm",
+      "boot_s": 56.241897789994255,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62579500 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "4 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-pc4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/lean-pc4",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "2a114560ad0f2ffd549d78da059ce36955d77526c62f93da032fe0400e706896",
+      "load": "8.75 5.54 3.04 11/1437 1778235\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "dc9a9098b1b27eb490f52286eefba7048819745c5177f2501f5b031bedc5ca3f",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169868.418922339,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "lean-recheck2": {
+      "accelerator": "kvm",
+      "boot_s": 23.034508037002524,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62556000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 49066469501, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=229066479"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-recheck2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-recheck2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-recheck2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lean-recheck2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/lean-recheck2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "2a114560ad0f2ffd549d78da059ce36955d77526c62f93da032fe0400e706896",
+      "load": "4.11 6.57 4.63 16/1440 1782753\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "ba8c5b7a309a133ca7a5090bfe6713bcbc087dcd3cea2206d7703f3d3f7ff2fa",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170291.306646547,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "life-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 43.307276986015495,
+      "case": "timing",
+      "child_sha256": "8520098996a77ffc31dc582c8aaa894948cab368a1737258ca3e50b2e70c4dca",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62604000 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/life-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/life-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/life-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/life-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/life-pc2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "2.54 1.56 1.32 7/1403 1775039\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "1e19ec0e1f0e0e9b4f32bb2b10d263c09bead164a1007291c08d07b20d462867",
+      "profile_receipts": [
+        "A resources end [6, 39, 2, 46, 11687192, 291817, 38, 95, 0] [47, 24, 23, 7, 102839, 25736, 576830, 331, 50720, 0, 23762, 68, 3] 0"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "3e786013ee48264b35bde79868e8a48cc3a14901764876966ea443e51e99957f",
+      "sha256": "1e19ec0e1f0e0e9b4f32bb2b10d263c09bead164a1007291c08d07b20d462867",
+      "shutdown_verified": false,
+      "start": 169587.147294579,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "lifecycle-pc4": {
+      "accelerator": "kvm",
+      "boot_s": 64.42179413701524,
+      "case": "timing",
+      "child_sha256": "8520098996a77ffc31dc582c8aaa894948cab368a1737258ca3e50b2e70c4dca",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62566500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "clock_source": [
+        "4 result=Ok(Epoch { cycles: 140665169136, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=346012427"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-pc4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-pc4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-pc4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-pc4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/lifecycle-pc4",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.76 4.77 2.62 7/1433 1777298\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "1e19ec0e1f0e0e9b4f32bb2b10d263c09bead164a1007291c08d07b20d462867",
+      "profile_receipts": [
+        "A resources end [6, 39, 2, 46, 11688720, 291329, 38, 95, 0] [49, 24, 25, 7, 76488, 30256, 873405, 337, 72973, 0, 52864068, 75, 3] 0",
+        "D profile shutdown ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "2e912e292586f2670565dd3f937cc7e12046f6305bf75765712a9310b92e8237",
+      "sha256": "1e19ec0e1f0e0e9b4f32bb2b10d263c09bead164a1007291c08d07b20d462867",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169797.525927949,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "lifecycle-solo2": {
+      "accelerator": "kvm",
+      "boot_s": 57.90252218701062,
+      "case": "timing",
+      "child_sha256": "8520098996a77ffc31dc582c8aaa894948cab368a1737258ca3e50b2e70c4dca",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62592500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 130911959457, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=268147093"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-solo2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-solo2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-solo2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/lifecycle-solo2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/lifecycle-solo2",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.67 5.27 2.88 6/1432 1777985\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "1e19ec0e1f0e0e9b4f32bb2b10d263c09bead164a1007291c08d07b20d462867",
+      "profile_receipts": [
+        "A resources end [6, 39, 2, 46, 11690960, 291817, 38, 95, 0] [46, 24, 22, 7, 83111, 38391, 1145181, 336, 77601, 0, 93770, 67, 3] 0",
+        "D profile shutdown ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "13f7ca3f418739ec3f38ea0f3f491691c8cb532abf4fad7a62cba8d27e668e5c",
+      "sha256": "1e19ec0e1f0e0e9b4f32bb2b10d263c09bead164a1007291c08d07b20d462867",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169840.842181664,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "masked2": {
+      "accelerator": "kvm",
+      "boot_s": 60.41424839600222,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62593500 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"capability\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,-invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/masked2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/masked2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/masked2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/masked2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/masked2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.08 6.45 3.75 7/1431 1779712\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "a387936a4a16b26bd20adbbd8e8f1fdb5154907a840ccfb2a1fcd55a6fe73123",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 170009.233794215,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "nodeadline2": {
+      "accelerator": "kvm",
+      "boot_s": 55.81540713799768,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62593500 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc,-tsc-deadline",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/nodeadline2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/nodeadline2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/nodeadline2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/nodeadline2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/nodeadline2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.90 6.22 3.47 4/1398 1779017\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "910e69a10d7b45a87d6bd6f614b9951993d0a662bb3450d203cf87ecf86a427e",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169941.582487541,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "ordinary-app-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 66.7718807850033,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62574800 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/instrumented-final.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-app-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-app-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-app-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-app-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/ordinary-app-pc2",
+      "fixture": "unused",
+      "guest_s5": true,
+      "guest_s5_serial": true,
+      "iso_sha256": "8bc35f3193124e10ad858e5c5bc712af327c483ece9045dde48642d03c0b36c3",
+      "load": "8.92 6.80 3.95 9/1449 1780185\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [
+        "D profile shutdown ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "428ac8c50b46f59b731220c39f037814c39d4ccf961a8fd8dfc48044910d8292",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 170042.028438168,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "ordinary-ovmf2": {
+      "accelerator": "kvm",
+      "boot_s": 9.514656249986729,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62565300 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/ordinary-ovmf2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "9dd5fdd01881af926a125c313304df1a562224dc8c1c827403f0806bf386354d",
+      "load": "4.10 2.12 1.53 5/1400 1775603\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "e35392c775ddfcf47f45fabfff6d4382e8ea6aec6dfcad096edd176950ef09cc",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169643.128934097,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "ordinary-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 56.698695038008736,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62591700 divider=16 min_event_ns=10000000 eligible=false reason=auto-not-qualified-for-ordinary-release"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ordinary-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/ordinary-pc2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "9dd5fdd01881af926a125c313304df1a562224dc8c1c827403f0806bf386354d",
+      "load": "4.63 2.41 1.64 5/1420 1775843\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "b35094fbf835bf3122ffc33ebfae7992cf9774aa25e425605bc791092c20ecaa",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169664.46732417,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "ovmf2": {
+      "accelerator": "kvm",
+      "boot_s": 12.685987337987171,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62551100 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 13123159175, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=274433146"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/ovmf2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.37 6.96 4.12 5/1410 1780336\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "9ac6ec5b5f271d3780f8349cba2f19deaf3f3f06db18039e171e39b016c4dadb",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 170081.405982213,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "ovmf4": {
+      "accelerator": "kvm",
+      "boot_s": 14.393802033009706,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62543000 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "4 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/ovmf4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb",
+        "-machine",
+        "q35",
+        "-bios",
+        "/usr/share/edk2/x64/OVMF.4m.fd"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/ovmf4",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "7.86 6.95 4.20 6/1415 1780546\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "9ade09b1781539fc52126c9e6f3da8bd77e76029a5db92b5a7252d9b872da9a5",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 170105.710211208,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "pc1": {
+      "accelerator": "kvm",
+      "boot_s": 66.60723267798312,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62589200 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "1 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "1",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc1/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc1/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc1/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc1/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 1,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/pc1",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "4.10 2.12 1.53 4/1400 1775615\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "ea663554cb9ca6a7704128045b13e362a8c5511ca0d2e38cb796fd64e1729377",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169643.816371808,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "pc4": {
+      "accelerator": "kvm",
+      "boot_s": 61.86350926797604,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62672000 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "4 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/pc4",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "7.54 3.58 2.08 12/1446 1776712\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "cedb84a791ec9c88b8a17221cbd18639113a6f7118c689061ea4ef1ddd2bf151",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169722.669133954,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "pc4-repeat4": {
+      "accelerator": "kvm",
+      "boot_s": 62.71276046198909,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62560800 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "4 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "4",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4-repeat4/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4-repeat4/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4-repeat4/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc4-repeat4/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 4,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/pc4-repeat4",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.76 4.77 2.62 7/1432 1777284\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "c457f4fa64ca0b6bb5ad5aa059c0976a8b448cd6e8cbdd4ab56f00af63da98c9",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169796.498738571,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "pc8": {
+      "accelerator": "kvm",
+      "boot_s": 58.62261915599811,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62675500 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "8 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "8",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc8/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc8/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc8/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/pc8/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 8,
+      "desktop": "PASS",
+      "evidence": "target/time-hr-05d/pc8",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "9.17 5.68 3.10 9/1435 1778268\n",
+      "ordinary_samples": 60,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "profile_receipts": [],
+      "qemu_exit": 0,
+      "serial_sha256": "39afd26b0050760ed260069329e88a557fbb7a144aceeab60e67d97431b3acc5",
+      "sha256": "b651e94e3d45a6ae6cdd25e1ec299f1bf8c40cad2f08eed461e8b1fc3068b4f8",
+      "shutdown_verified": false,
+      "start": 169871.06903085,
+      "status": "PASS",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "recover-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 58.425036030996125,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62597300 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recover-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recover-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recover-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recover-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "HR FAIL panicked at ../time_hr05d/native.rs:75:13:",
+      "evidence": "target/time-hr-05d/recover-pc2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "4.63 2.41 1.64 9/1440 1775875\n",
+      "ordinary_samples": 0,
+      "probe_exit": false,
+      "probe_sha256": "dfafa90b67daf50246666d39a8f4ee52797c6f7383d033046ad5eb7f7e81b620",
+      "profile_receipts": [
+        "D profile recovery ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }",
+        "HR FAIL panicked at ../time_hr05d/native.rs:75:13:"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "52f2667ff67ab8abe3369b3e0fa3df79e59205d1e4e6870e10780b807ba1bad1",
+      "sha256": "dfafa90b67daf50246666d39a8f4ee52797c6f7383d033046ad5eb7f7e81b620",
+      "shutdown_verified": false,
+      "start": 169666.829236524,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "recovery-solo2": {
+      "accelerator": "kvm",
+      "boot_s": 53.033453789015766,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62561700 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+        "transition=lapic-oneshot-to-periodic source=acpi-pm reason=monotonic-source-retired periodic_readback=true"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 118459832758, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=299551479"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recovery-solo2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recovery-solo2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recovery-solo2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/recovery-solo2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/recovery-solo2",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "7.61 4.29 2.42 18/1438 1777120\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "dfafa90b67daf50246666d39a8f4ee52797c6f7383d033046ad5eb7f7e81b620",
+      "profile_receipts": [
+        "D profile recovery ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }",
+        "D snapshot before-fault 10021779462 [831, 831, 831, 7096407, 249160322, 0, 0, 0, 0, 1002, 62561700, 625617] 0 0 0 0 0",
+        "D snapshot after-fault 11218865909 [950, 950, 843, 7230509, 324655524, 1, 0, 0, 0, 1122, 62561700, 625617] 16 16 0 0 0",
+        "D snapshot exit 11218865909 [950, 950, 843, 7230509, 324655524, 1, 0, 0, 0, 1122, 62561700, 625617] 16 16 0 0 0",
+        "D profile shutdown ClockInfo { version: 1, mode: Degraded, resolution_ns: 10000000 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "09f2b797d9c857edb1704fa57684c023629d7959b2f0bd9afa07889cba020a67",
+      "sha256": "dfafa90b67daf50246666d39a8f4ee52797c6f7383d033046ad5eb7f7e81b620",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169778.964422061,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "soak-pc2": {
+      "accelerator": "kvm",
+      "boot_s": 61.60890402298537,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62615200 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-pc2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-pc2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-pc2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-pc2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "HR FAIL panicked at ../time_hr05d/native.rs:56:13:",
+      "evidence": "target/time-hr-05d/soak-pc2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "4.63 2.41 1.64 10/1439 1775886\n",
+      "ordinary_samples": 0,
+      "probe_exit": false,
+      "probe_sha256": "567428a88e4a278a72057d2b07ef93c3a6554e9a7439c56c76bdd0df52831115",
+      "profile_receipts": [
+        "D profile soak ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }",
+        "HR FAIL panicked at ../time_hr05d/native.rs:56:13:"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "e3fac510f317a1e77e2c661d72cd114407ec0d9b8e14c1ccca9df313eff0159d",
+      "sha256": "567428a88e4a278a72057d2b07ef93c3a6554e9a7439c56c76bdd0df52831115",
+      "shutdown_verified": false,
+      "start": 169666.865085863,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": false
+    },
+    "soak-retry-b2": {
+      "accelerator": "kvm",
+      "boot_s": 65.41291761698085,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62619300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "clock_source": [
+        "2 result=Ok(Epoch { cycles: 147736534200, ns: 0, hz: 2496000000 }) source=(\"tsc\", 1) now=385830272"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry-b2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry-b2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry-b2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry-b2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "Missing clean guest shutdown",
+      "evidence": "target/time-hr-05d/soak-retry-b2",
+      "fixture": "unused",
+      "guest_s5": false,
+      "guest_s5_serial": true,
+      "harness_classification": "original parser expected the legacy syscall receipt",
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "8.73 5.22 2.86 9/1434 1777830\n",
+      "ordinary_samples": 0,
+      "post_run_qmp": {
+        "running": true,
+        "status": "running"
+      },
+      "probe_exit": true,
+      "probe_sha256": "567428a88e4a278a72057d2b07ef93c3a6554e9a7439c56c76bdd0df52831115",
+      "profile_receipts": [
+        "D profile soak ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }",
+        "D snapshot minute-start 11040905671 [897, 897, 897, 9362116, 362084783, 0, 0, 0, 0, 1103, 62619300, 626193] 0 0 0 0 0",
+        "D minute 0 73042",
+        "D snapshot minute-end 71041324366 [79001, 6897, 148125, 1072455943, 6459584685, 0, 14325, 0, 12840, 7103, 62619300, 626193] 72992 72992 0 0 0",
+        "D snapshot minute-start 71043921800 [79001, 6897, 148125, 1072455943, 6459584685, 0, 14325, 0, 12840, 7103, 62619300, 626193] 72992 72992 0 0 0",
+        "D minute 1 1773",
+        "D snapshot minute-end 131059005286 [86742, 12896, 155866, 1136736143, 8064018386, 0, 14325, 0, 12840, 13104, 62619300, 626193] 74765 74765 0 0 0",
+        "D snapshot minute-start 131062565007 [86743, 12897, 155867, 1136742625, 8064170939, 0, 14325, 0, 12840, 13105, 62619300, 626193] 74765 74765 0 0 0",
+        "D minute 2 69934",
+        "D snapshot minute-end 191042710439 [161705, 18894, 296953, 2378217241, 15398333645, 0, 30562, 0, 27585, 19102, 62619300, 626193] 144606 144606 0 0 0",
+        "D snapshot minute-start 191052616995 [161706, 18895, 296954, 2378229646, 15398685073, 0, 30562, 0, 27585, 19103, 62619300, 626193] 144606 144606 0 0 0",
+        "D minute 3 1775",
+        "D snapshot minute-end 251046325362 [169439, 24882, 304687, 2438190135, 16907615194, 0, 30562, 0, 27585, 25102, 62619300, 626193] 146381 146381 0 0 0",
+        "D snapshot minute-start 251049177338 [169439, 24882, 304687, 2438190135, 16907615194, 0, 30562, 0, 27585, 25102, 62619300, 626193] 146381 146381 0 0 0",
+        "D minute 4 71662",
+        "D snapshot minute-end 311041918148 [246063, 30875, 449066, 3674613256, 24236982417, 0, 46465, 0, 42171, 31101, 62619300, 626193] 217957 217957 0 0 0",
+        "D snapshot exit 311045240629 [246063, 30875, 449066, 3674613256, 24236982417, 0, 46465, 0, 42171, 31101, 62619300, 626193] 217957 217957 0 0 0",
+        "D profile shutdown ClockInfo { version: 1, mode: HighResolution, resolution_ns: 1 }"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "36ebb129bf17e6a69f5df2df3c985638adc017199af3c276548fef938e4c4194",
+      "sha256": "567428a88e4a278a72057d2b07ef93c3a6554e9a7439c56c76bdd0df52831115",
+      "shutdown_exit": 0,
+      "shutdown_verified": true,
+      "start": 169837.245933844,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": true
+    },
+    "soak-retry2": {
+      "accelerator": "kvm",
+      "boot_s": 52.97617770801298,
+      "case": "timing",
+      "child_sha256": "933361e765d442ff1d49d7dc085f19e60bcf49d584e1876e3ffd11c3ac2517f1",
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62596300 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "clock_source": [
+        "2 result=Err(\"frequency\") source=(\"ticks\", 10000000) now=0"
+      ],
+      "command": [
+        "qemu-system-x86_64",
+        "-accel",
+        "kvm",
+        "-cpu",
+        "host,migratable=off,+invtsc",
+        "-smp",
+        "2",
+        "-m",
+        "2048",
+        "-display",
+        "none",
+        "-nic",
+        "none",
+        "-boot",
+        "d",
+        "-cdrom",
+        "/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/candidate.iso",
+        "-serial",
+        "file:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry2/serial.log",
+        "-qmp",
+        "unix:/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry2/qmp.sock,server=on,wait=off",
+        "-device",
+        "virtio-rng-pci,disable-modern=on",
+        "-device",
+        "qemu-xhci,id=xhci",
+        "-device",
+        "usb-tablet,bus=xhci.0",
+        "-audiodev",
+        "none,id=snd0",
+        "-device",
+        "intel-hda",
+        "-device",
+        "hda-micro,audiodev=snd0",
+        "-no-reboot",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry2/BOOT.raw,format=raw,if=none,id=BOOT,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=BOOT,disable-modern=on,addr=0xa",
+        "-drive",
+        "file=/home/ehsantor/Projects/sunlightos-kernel/target/time-hr-05d/soak-retry2/MEDIA.raw,format=raw,if=none,id=MEDIA,snapshot=on",
+        "-device",
+        "virtio-blk-pci,drive=MEDIA,disable-modern=on,addr=0xb"
+      ],
+      "cpus": 2,
+      "desktop": "PASS",
+      "error": "HR FAIL panicked at ../time_hr05d/native.rs:56:13:",
+      "evidence": "target/time-hr-05d/soak-retry2",
+      "fixture": "unused",
+      "guest_s5_serial": false,
+      "iso_sha256": "552cfe5baab0234b25ea139c22692c3e84c937c1a88191c57d7807bd616f98e2",
+      "load": "7.61 4.29 2.42 16/1437 1777106\n",
+      "ordinary_samples": 0,
+      "probe_exit": false,
+      "probe_sha256": "567428a88e4a278a72057d2b07ef93c3a6554e9a7439c56c76bdd0df52831115",
+      "profile_receipts": [
+        "D profile soak ClockInfo { version: 1, mode: Coarse, resolution_ns: 10000000 }",
+        "HR FAIL panicked at ../time_hr05d/native.rs:56:13:"
+      ],
+      "qemu_exit": 0,
+      "serial_sha256": "4b179a73dd962e798758dfbc6360f2865bada9eeddf55596e6607115dfddabc8",
+      "sha256": "567428a88e4a278a72057d2b07ef93c3a6554e9a7439c56c76bdd0df52831115",
+      "shutdown_verified": false,
+      "start": 169778.895215087,
+      "status": "FAIL",
+      "timing": null,
+      "vfs_settlement": false
+    }
+  },
+  "stats": [
+    "n",
+    "median",
+    "p95",
+    "p99",
+    "max"
+  ],
+  "status": "QUALIFICATION_INCOMPLETE",
+  "tests": {
+    "admission": 1,
+    "audio": 25,
+    "boundaries": 2,
+    "detector": 2,
+    "device": 1,
+    "device-tsc": 4,
+    "events": 3,
+    "ipc": 226,
+    "legacy": 28,
+    "media": 97,
+    "policy": 2,
+    "quantum": 6,
+    "queue": 6,
+    "recovery": 12,
+    "sdk": 12,
+    "signal": 4,
+    "smp": 7,
+    "state": 9,
+    "syscall": 4,
+    "unit": 11,
+    "video": 5
+  },
+  "tsc_deadline": "diagnostic-only"
+}

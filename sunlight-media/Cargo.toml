@@ -201,6 +201,7 @@ description = "Reusable bounded media playback core for SunlightOS"
 license = "MIT"
 
 [dependencies]
+sun-img = { path = "../sun-img", default-features = false }
 lewton = { git = "https://github.com/petamoriken/pxtone-rs.git", rev = "2e088b0df1ce05c28a4458ac514217ef06a80c6b" }
 nanomp3 = "=0.1.1"
 sunlight-audio = { path = "../sunlight-audio" }
@@ -208,4 +209,6 @@ sunlight-audiod = { path = "../services/sunlight-audiod" }
 sunlight-ipc = { path = "../ipc" }
 sunlight-libc = { path = "../sunlight-libc" }
 
-[dev-dependencies]
+[target.'cfg(target_os = "none")'.dev-dependencies]
+sunlight-libc = { path = "../sunlight-libc", features = ["dynamic-heap-8m"] }
+sunlight-ui = { path = "../sunlight-ui", features = ["app"] }

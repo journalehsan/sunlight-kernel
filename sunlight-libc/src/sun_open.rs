@@ -215,6 +215,7 @@ fn mime_from_extension(ext: &[u8]) -> &'static [u8] {
         b"jpg" | b"jpeg" => b"image/jpeg",
         b"ogg" | b"oga" => b"audio/ogg",
         b"wav" => b"audio/wav",
+        b"mp3" => b"audio/mpeg",
         _ => b"application/octet-stream",
     }
 }
@@ -280,5 +281,6 @@ mod tests {
         assert_eq!(mime_from_path(b"/root/Music/song.ogg"), b"audio/ogg");
         assert_eq!(mime_from_path(b"/root/Music/song.oga"), b"audio/ogg");
         assert_eq!(mime_from_path(b"/root/Music/song.WAV"), b"audio/wav");
+        assert_eq!(mime_from_path(b"/root/Music/song.MP3"), b"audio/mpeg");
     }
 }

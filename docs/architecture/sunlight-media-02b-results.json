@@ -1,0 +1,209 @@
+{
+  "stage": "SUNLIGHT-MEDIA-02B",
+  "date": "2026-12-17",
+  "status": "PARTIAL",
+  "base_commit": "db9f02fb0",
+  "media_02": "PASS_ORIGINAL_ACCEPTANCE_ON_QUALIFIED_CONFIGURATION",
+  "media_03a": "READY_ISOLATED_JPEG_DECODE_AND_LEASE",
+  "artifact_root": "target/media02b",
+  "historical_reports": ["sunlight-media-02-results.json", "sunlight-media-02a-results.json"],
+  "readiness": {
+    "A_media_foundations": "PASS",
+    "B_native_application_playback_correctness": "PASS_KVM",
+    "C_file_picker": "PASS_FAT_AND_TMPFS",
+    "D_track_replacement": "PASS_EXERCISED_MATRIX",
+    "E_resource_settlement": "PARTIAL",
+    "F_voice_recording": "PASS_SYNTHETIC",
+    "G_kvm_real_time": "MIXED",
+    "H_tcg_real_time": "FAIL",
+    "I_physical": "NOT_RUN"
+  },
+  "host": {
+    "target": "x86_64-unknown-linux-gnu",
+    "passed": 968,
+    "failed": 1,
+    "core": {
+      "sunlight-media": 37,
+      "foundations": 11,
+      "melody-mina": 27,
+      "sunlight-voice-recorder": 16,
+      "sunlight-audio": 36,
+      "sunlight-ipc": 190,
+      "sunlight-audiod": 25
+    },
+    "ui_fs": {
+      "sunlight-ui": 278,
+      "sunlight-dialogs": 13,
+      "sunlight-dialogd": 14,
+      "sunlight-libc_sun_open": 3,
+      "sunlight-fs": 147,
+      "sunlight-files": 28,
+      "sunlight-light-lens": 35,
+      "sunlight-vfs-server": 108
+    },
+    "historical_failure": "sunlight-vfs-server boot_root_seed_precedes_registration_and_writable_service_publication (file_channel.rs:111)",
+    "additional_libc_full_suite": "INCOMPLETE: two secret_store tests did not complete; targeted MIME tests passed"
+  },
+  "native": {
+    "qemu": "11.1.4",
+    "memory_mib": 2048,
+    "device": "Intel HDA + hda-micro, 48000 Hz stereo S16",
+    "iso": "worker.iso",
+    "iso_sha256": "6ecbbe0a74650a7ac643e1ef17ab3f3437735351811d5920518d38fc5fad4a3c",
+    "dialog_reply_iso": "reply.iso",
+    "dialog_reply_iso_sha256": "7421dc2125fbdf02d0bd044c6242f6a3a4a1ffd6f9fa7de586675270a035ec0c",
+    "profile": "debug desktop kernel and native release apps/services; diagnostic Mina ELF override",
+    "production_native_apps_build": "PASS",
+    "build_logs": ["reply-production-native-build.log", "reply-native-build.log", "reply-dialogd-build.log", "native-foundations-build.log", "kernel-worker-build.log", "reply-kernel-build.log"],
+    "foundations": {
+      "status": "PASS",
+      "receipt": "foundations/results.json",
+      "file_sizes_bytes": [9437184, 17825792],
+      "request_max_bytes": 4096,
+      "cycles": 120,
+      "fd_count": [3, 3],
+      "live_allocations": [1, 1],
+      "live_backing_bytes": [80, 80],
+      "high_water_bytes": 4880,
+      "occupied_leases_at_end": 0
+    },
+    "hda_gate": "PASS: all tools/tests/audio.expected markers in kvm2-close-fixed/serial.log",
+    "kvm_1": {
+      "receipt": "kvm1/results.json",
+      "drained_wav_ogg_mp3_frames": [288000, 96000, 290304],
+      "drain_underruns": [341, 3, 1],
+      "real_time_wav": "FAIL"
+    },
+    "kvm_2": {
+      "three_codec_reference_captures": "../media02a/kvm2b",
+      "corrected_three_codec_drain": "kvm2-codecs-final/results.json",
+      "corrected_drain_underruns_wav_ogg_mp3": [9, 0, 0],
+      "corrected_controls": "kvm2-controls-final/results.json",
+      "same_window": "kvm2-replacements-final/results.json",
+      "same_window_with_reply_fix": "kvm2-dialog-shm-after/results.json",
+      "virtual_recorder": "kvm2-recorder/results.json"
+    },
+    "kvm_4": {
+      "receipt": "kvm4/results.json",
+      "verified_contiguous_wav_ogg_mp3_frames": [280000, 93000, 280000],
+      "drain_underruns": [0, 2, 0],
+      "minimum_correlation": 0.9999999577848973
+    }
+  },
+  "picker": {
+    "baseline": "baseline-picker",
+    "root_cause": "Dialogd's server thread held ipc_reply_target; copied VFS file channel rejected READ_DIRECTORY before dispatch",
+    "secondary_defect": "Native MIME mapping lacked MP3; picker requires both MIME and extension",
+    "first_attempt": "picker-fix-first: worker admission during reply did not produce rows",
+    "fix": "One directory reader started before dialog reception; existing retained namespace, credentials and 96-row cap",
+    "fat": "kvm2-replacements-final/picker-1.ppm",
+    "tmpfs": "kvm2-tmp-picker/replacement-ended.ppm",
+    "capability_profile": "unchanged: logging,user-session"
+  },
+  "replacement": {
+    "receipt": "kvm2-replacements-final/results.json",
+    "total_successful_replacements": 24,
+    "consecutive_valid_after_bad_file": 20,
+    "recorded_durations_ms": {"WAV": 9000, "Vorbis": 5000, "MP3": 3048},
+    "initial_position_ms": 0,
+    "single_application_instance": true,
+    "playback_workers": 1,
+    "exercised": ["active WAV to Vorbis", "paused Vorbis to MP3", "ended MP3 to WAV", "cancel", "same WAV again", "disallowed TXT", "corrupt WAV", "valid recovery"],
+    "tone_frequencies_hz": [503, 863, 1279],
+    "tone_runs": "kvm2-replacements-final/tone-runs.json",
+    "scope": "Expected tone order; identical WAV reopens cannot be distinguished by frequency. Accepted source generations verified at Ready and Playing; sub-window buffered output not timed per switch."
+  },
+  "close": {
+    "pre_fix": {
+      "receipt": "kvm2-close/serial.log",
+      "first_stop_guest_ms": 17100,
+      "cancel_guest_ms": 17110,
+      "worker_exit_guest_ms": 18600,
+      "accepted_frames_in_reestablished_stream": 1024
+    },
+    "post_fix": {
+      "receipt": "kvm2-close-fixed/serial.log",
+      "capture_timing": "kvm2-close-fixed/close-pcm-timing.json",
+      "cancel_to_stop_ms": [10, 20, 20],
+      "cancel_to_worker_exit_ms": [10, 20, 30],
+      "last_submit_reply_relative_to_cancel_ms": [-20, -30, 20],
+      "last_non_silent_file_observed_after_stop_ms": [20, 20, 0],
+      "last_non_silent_capture_frames": [724627, 1110981, 1505170],
+      "hda_ring_frames": 12288,
+      "hda_ring_capacity_ms": 256,
+      "host_backend_guaranteed_tail": "UNQUALIFIED",
+      "forced_exits": 0
+    }
+  },
+  "resources": {
+    "application_close_launch_cycles": 3,
+    "playback_owner_reaped": 3,
+    "playback_worker_reaped": 3,
+    "owner_returned_user_frames_each": 5437,
+    "owner_returned_page_tables_each": 19,
+    "ipc_entries_cleared_each": 0,
+    "dialogd_persistent_directory_reader": 1,
+    "dialog_reply_shm": {
+      "legacy_receipt": "kvm2-dialog-shm-before/serial.log",
+      "legacy_dialogs": 7,
+      "legacy_service_views_at_end": 7,
+      "current_receipt": "kvm2-dialog-shm-after/serial.log",
+      "current_traced_dialogs": 24,
+      "current_service_views_after_each_traced_dialog": 0,
+      "current_guest_regions_after_traced_dialog": [10, 11],
+      "instrumentation_max_records": 96,
+      "remaining_limitation": "Legacy callers without the reuse flag still retain a service reply view per call."
+    },
+    "audiod_playback_queue_bytes": 65536,
+    "audiod_capture_queue_periods": 8,
+    "persistent_hda_control_and_dma_pages": 25,
+    "per_sink_shm_pages_by_implementation": 1,
+    "unmeasured": ["global live process count", "app FD and service VFS description/reference deltas", "service-wide SHM ownership and live IPC totals across all operations", "service heap and persistent cache deltas"]
+  },
+  "recorder": {
+    "receipt": "kvm2-recorder/results.json",
+    "non_silent_source": "isolated QEMU Pulse-compatible null sink monitor",
+    "completed_sessions": 5,
+    "active_close_sessions": 1,
+    "captured_frames": [157696, 155648, 160768, 159744, 154624],
+    "peak_s16": [12014, 12171, 12272, 12156, 12014],
+    "min_reference_correlation": 0.9999973082048825,
+    "reference_capture": "kvm2-recorder/pcm-preview.json",
+    "saved_and_reopened_frames": 157696,
+    "clean_capture_close_count": 6,
+    "zero_signal_previous": "../media02a/kvm2-rec-none",
+    "physical_microphone": "NOT_RUN",
+    "historical_capture_start_failure": "PRESERVED_UNRESOLVED"
+  },
+  "tcg": {
+    "cpus": 2,
+    "historical": {"underruns": 817, "max_producer_gap_ms": 250, "matched_kvm_frames": 288000, "matched_kvm_underruns": 0},
+    "file_backed": {
+      "receipt": "tcg2-file-r2/serial.log",
+      "drained_frames": 288000,
+      "underruns": 675,
+      "elapsed_submit_ms": 20950,
+      "decoder_wall_ms": 17530,
+      "wav_reads": 287,
+      "wav_read_max_ms": 260,
+      "submit_max_ms": 90,
+      "producer_gap_max_ms": 260,
+      "audiod_poll_gap_max_observed_ms": 20
+    },
+    "preloaded": {
+      "receipt": "tcg2-preload-r2/serial.log",
+      "drained_frames": 288000,
+      "underruns": 33,
+      "elapsed_submit_ms": 6620,
+      "decoder_wall_ms_at_clock_resolution": 0,
+      "wav_reads_during_decode": 0,
+      "submit_max_ms": 140,
+      "producer_gap_max_ms": 320,
+      "audiod_poll_gap_max_observed_ms": 90
+    },
+    "attribution": "Playback-time file path dominates this comparison; residual PCM scheduling/IPC/virtual time costs not separated. Queue empty during observed starvation.",
+    "startup_timeouts": ["tcg2-file", "tcg2-preload"]
+  },
+  "blockers": ["complete service resource census", "strict host audio backend tail bound", "KVM 1 vCPU and TCG real-time playback", "physical playback and recording"],
+  "blocks_media_03a": false
+}
