@@ -412,6 +412,8 @@ pub struct Scheduler {
     deadlines: deadline::Queue<{ crate::process::thread_admission::MAX_THREAD_TASK_SLOTS }>,
     #[cfg(feature = "time_hr_smp_test")]
     pub(crate) sleep_stats: [u64; 16],
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) hr06a_waits: [u64; 9],
     #[cfg(all(debug_assertions, feature = "native_doorbell_test"))]
     pub(crate) doorbells: doorbell_state::Table,
     pub supervision: sunlight_ipc::supervision::Supervisor,
@@ -460,6 +462,8 @@ impl Scheduler {
             deadlines: deadline::Queue::new(),
             #[cfg(feature = "time_hr_smp_test")]
             sleep_stats: [0; 16],
+            #[cfg(feature = "time_hr_smp_test")]
+            hr06a_waits: [0; 9],
             ipc_recv_deadline_slots: Vec::new(),
             pending_children: crate::process::pending_state::Pending::new(),
             cores: [const { CoreState::new() }; MAX_CORES],
@@ -505,6 +509,7 @@ impl Scheduler {
                 self.cores[cpu_id].current_task = task;
             }
         }
+        crate::diagnostics::task(cpu_id, task.and_then(|idx| self.processes.get(idx)).map(|process| process.pid));
         #[cfg(all(debug_assertions, feature = "fastlane_measurement_test"))]
         if previous != task {
             if let Some(next) = task { self.processes[next].measurement.dispatch(); }
@@ -530,10 +535,12 @@ impl Scheduler {
             SchedulerMode::RoundRobin => {
                 let mut core = CORE_STATES[cpu_id].lock();
                 core.context_switches = core.context_switches.saturating_add(1);
+                crate::diagnostics::switches(cpu_id, core.context_switches);
             }
             SchedulerMode::Bore => {
                 self.cores[cpu_id].context_switches =
                     self.cores[cpu_id].context_switches.saturating_add(1);
+                crate::diagnostics::switches(cpu_id, self.cores[cpu_id].context_switches);
             }
         }
     }
@@ -4979,6 +4986,7 @@ pub fn current_process_rsp() -> u64 {
 
 /// Best-effort current PID for exception diagnostics. Never spins on
 /// `SCHEDULER`; fault handlers may run while that lock is already held.
+#[cfg(all(debug_assertions, feature = "fastlane_mapping_test"))]
 pub fn try_current_pid() -> usize {
     SCHEDULER
         .try_lock()

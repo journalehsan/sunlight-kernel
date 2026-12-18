@@ -12,6 +12,16 @@ struct EmbeddedBinary<'a> {
 }
 
 fn main() {
+    if env::var("TARGET").as_deref() == Ok("x86_64-unknown-none") {
+        println!("cargo:rustc-link-arg-bin=sunlight-kernel=--build-id=sha1");
+        println!("cargo:rerun-if-changed=src/arch/x86_64/linker.ld");
+    }
+    let mut features: Vec<_> = env::vars_os()
+        .filter_map(|(key, _)| key.to_str()?.strip_prefix("CARGO_FEATURE_").map(str::to_ascii_lowercase))
+        .collect();
+    features.sort();
+    println!("cargo:rustc-env=KERNEL_FEATURES={}", features.join(","));
+    println!("cargo:rustc-env=KERNEL_PROFILE={}", env::var("PROFILE").unwrap());
     println!("cargo:rustc-check-cfg=cfg(time_hr_production)");
     if env::var("PROFILE").as_deref() == Ok("release")
         && env::var_os("CARGO_FEATURE_TIME_HR_ONESHOT").is_none()

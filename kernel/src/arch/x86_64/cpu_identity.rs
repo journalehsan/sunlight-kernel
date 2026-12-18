@@ -67,6 +67,14 @@ pub fn current() -> usize {
         .expect("unmapped current APIC identity")
 }
 
+pub(crate) fn observed_cpu() -> Option<usize> {
+    TOPOLOGY.get()?.logical_id(initial_apic_id())
+}
+
+pub(crate) fn online_mask() -> u64 {
+    ONLINE.load(Ordering::Acquire)
+}
+
 pub fn mark_online(logical: usize) {
     assert!(topology().apic_id(logical).is_some(), "invalid online CPU");
     assert_eq!(

@@ -22,6 +22,8 @@ mod memory;
 #[cfg(feature = "native_c_guest")]
 mod native_c_guest;
 mod panic;
+mod crash_record;
+mod diagnostics;
 mod process;
 mod sched;
 #[cfg(feature = "scheduler_guest_bench")]
@@ -553,7 +555,9 @@ pub extern "C" fn _start() -> ! {
     serial_println!("══════════════════════════════════════");
     serial_println!("[SUNLIGHT BUILD]");
     serial_println!("  git=devel");
-    serial_println!("  profile=debug");
+    serial_println!("  profile={}", diagnostics::PROFILE);
+    serial_println!("[KBUILD] v=1 build={} profile={} features={}",
+        diagnostics::build(), diagnostics::PROFILE, crash_record::Features(env!("KERNEL_FEATURES")));
     serial_println!(
         "  timestamp={}",
         option_env!("SUNLIGHT_BUILD_TIMESTAMP").unwrap_or("unknown")

@@ -9,6 +9,20 @@ enum Policy {
     Invalid,
 }
 
+use core::sync::atomic::{AtomicU8, Ordering};
+
+static BOOT_POLICY: AtomicU8 = AtomicU8::new(0);
+
+pub(crate) fn boot_policy() -> Option<&'static str> {
+    Some(match BOOT_POLICY.load(Ordering::Relaxed) {
+        1 => "default",
+        2 => "auto",
+        3 => "periodic",
+        4 => "invalid",
+        _ => return None,
+    })
+}
+
 fn policy(cmdline: &str) -> Policy {
     let mut policy = Policy::Default;
     for option in cmdline.split_ascii_whitespace() {
@@ -38,6 +52,7 @@ fn selected(backend: &str, eligible: bool, reason: &str, min_ns: u64) {
 
 pub(crate) fn configure(cmdline: &str) {
     let policy = policy(cmdline);
+    BOOT_POLICY.store(policy as u8 + 1, Ordering::Relaxed);
     #[cfg(any(time_hr_production, feature = "time_hr_auto_qualification"))]
     if matches!(policy, Policy::Default | Policy::Auto) && !cfg!(feature = "time_hr_tsc_deadline") {
         use core::sync::atomic::Ordering::Release;

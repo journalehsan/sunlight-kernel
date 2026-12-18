@@ -62,6 +62,10 @@ impl Scheduler {
     }
 }
 
+pub(crate) fn hr06_label(label: u64) -> bool {
+    matches!(label, 0x4852_0600 | 0x4852_0601)
+}
+
 // Written and read under SCHEDULER. Stop on overflow so lost events are visible.
 static EVENTS: [[AtomicU64; 11]; 512] = [const { [const { AtomicU64::new(0) }; 11] }; 512];
 static NEXT: AtomicU64 = AtomicU64::new(0);

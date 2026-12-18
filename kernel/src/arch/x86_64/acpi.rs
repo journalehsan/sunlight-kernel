@@ -615,6 +615,7 @@ const SCI_EN: u16 = 1 << 0;
 
 /// Milestone 5: Shutdown using S5 sleep state
 pub fn shutdown() -> ! {
+    crate::diagnostics::shutdown();
     // Snapshot what we need, then drop the lock — we never return, and we don't
     // want to hold it across the (possibly long) ACPI-enable poll.
     let (pm1a_port, pm1b_port, slp_typa, slp_typb, smi_cmd, acpi_enable) = {

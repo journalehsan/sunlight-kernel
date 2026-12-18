@@ -71,6 +71,7 @@ fn panic(info: &PanicInfo) -> ! {
     // by this CPU while formatting a previous serial_println!), drop the log
     // rather than hang before/after the screen is shown.
     crate::serial_println_try!("\n[KERNEL PANIC] {}", info);
+    crate::diagnostics::fatal(crate::crash_record::Kind::Panic);
 
     halt_forever()
 }
@@ -108,6 +109,7 @@ fn alloc_error(layout: core::alloc::Layout) -> ! {
         layout.size(),
         layout.align()
     );
+    crate::diagnostics::fatal(crate::crash_record::Kind::Oom);
 
     halt_forever()
 }

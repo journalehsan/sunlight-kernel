@@ -1278,6 +1278,44 @@ pub extern "C" fn syscall_dispatch(frame: &mut SyscallFrame, user_rsp: u64) -> u
                 op @ 87..=90 => process.sleep_trace[(op - 87) as usize],
                 91 => scheduler.sleep_count(),
                 123 => process.absolute_receive_trace.get(frame.rsi as usize).copied().unwrap_or(u64::MAX),
+                127 => process.hr06a_send.get(frame.rsi as usize).copied().unwrap_or(u64::MAX),
+                128 => process.hr06a_close.get(frame.rsi as usize).copied().unwrap_or(u64::MAX),
+                129 => {
+                    let caps = crate::capability::CAP_BROKER.lock();
+                    caps.token_owner(CapabilityToken(frame.rsi), CapabilityRights::RECV_ONLY)
+                        .ok().map_or(u64::MAX, |(id, owner)| match frame.rdx {
+                            0 => id.into(),
+                            1 => crate::ipc::with_shard(id, |bus| bus.pending_count(id) as u64),
+                            2 => owner as u64,
+                            3 => caps.hr_endpoint_row(id).map_or(u64::MAX, |row| row as u64),
+                            _ => u64::MAX,
+                        })
+                }
+                130 => scheduler.process_index_by_pid(frame.rsi as usize).map_or(u64::MAX, |slot| {
+                    let task = &scheduler.processes[slot];
+                    match frame.rdx {
+                        0..=23 => task.absolute_receive_trace[frame.rdx as usize],
+                        24 => slot as u64,
+                        25 => task.foreground.incarnation,
+                        26 => task.address_space.identity().generation,
+                        27 => u64::from(task.absolute_receive.is_some()),
+                        28 => u64::from(task.state == ProcessState::BlockedOnIpc),
+                        _ => u64::MAX,
+                    }
+                }),
+                131 => scheduler.processes.iter().filter(|task| task.absolute_receive.is_some()).count() as u64,
+                #[cfg(feature = "time_hr_oneshot")]
+                132 => scheduler.first_absolute_deadline().unwrap_or(0),
+                133 => scheduler.hr06a_waits.get(frame.rsi as usize).copied().unwrap_or(u64::MAX),
+                134 => {
+                    let (endpoint_rows, capability_rows) = crate::capability::CAP_BROKER.lock().ipc_table_sizes();
+                    match frame.rsi {
+                        0 => endpoint_rows as u64,
+                        1 => capability_rows as u64,
+                        2 => crate::ipc::diagnostic_snapshot().current_queue_depth as u64,
+                        _ => u64::MAX,
+                    }
+                }
                 124 => scheduler.process_index_by_pid(frame.rsi as usize).map_or(0, |slot| {
                     scheduler.processes[slot].absolute_receive.map_or(0, |wait| {
                         u64::from(scheduler.absolute_receive_pending(slot, wait.endpoint))
@@ -1954,6 +1992,8 @@ pub fn validate_ipc_msg(msg: &IpcMsg) -> Result<(), IpcError> {
 fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
     let token = CapabilityToken(frame.rsi);
     let msg = IpcMsg::from_registers(frame);
+    #[cfg(feature = "time_hr_smp_test")]
+    let hr_entry = sched::hr_trace::hr06_label(msg.label).then(super::shadow_clock::monotonic_now_ns);
     #[cfg(feature = "native_session_race_test")]
     crate::capability::session_race::arm(&msg);
 
@@ -1985,6 +2025,8 @@ fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
     #[cfg(feature = "ipc_performance_trace")]
     let stamp = || sample.map_or(0, |_| crate::ipc::performance::stamp());
     let mut sched = crate::sched::SCHEDULER.lock();
+    #[cfg(feature = "time_hr_smp_test")]
+    let hr_acquired = hr_entry.map(|_| super::shadow_clock::monotonic_now_ns());
     #[cfg(feature = "ipc_performance_trace")]
     let scheduler_start = stamp();
     let Some(idx) = sched.current_process_index_on(entry_cpu) else {
@@ -2000,6 +2042,12 @@ fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
             Err(error) => error as u64,
         };
     }
+    #[cfg(feature = "time_hr_smp_test")]
+    if let (Some(entry), Some(acquired)) = (hr_entry, hr_acquired) {
+        if sched.processes[idx].pending_call.is_none() {
+            sched.processes[idx].hr06a_send = [entry, acquired, 0, 0, 0, entry_cpu as u64, 0, 0];
+        }
+    }
     #[cfg(feature = "ipc_performance_trace")]
     let (broker_wait, broker_start, lookup_end, broker_end, sizes);
     let resolved = {
@@ -2013,9 +2061,20 @@ fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
         { lookup_end = stamp(); }
         let resolved = destination.map(|destination| {
             let result = crate::ipc::with_shard(destination.0, |bus| {
-                crate::ipc::handle_resolved_ipc_call(
+                #[cfg(feature = "time_hr_smp_test")]
+                let shard = hr_entry.map(|_| super::shadow_clock::monotonic_now_ns());
+                let result = crate::ipc::handle_resolved_ipc_call(
                     idx, token, destination, msg, &mut caps, &mut sched, bus,
-                )
+                );
+                #[cfg(feature = "time_hr_smp_test")]
+                if let Some(shard) = shard {
+                    let trace = &mut sched.processes[idx].hr06a_send;
+                    if trace[2] != 0 && trace[3] == 0 {
+                        trace[3] = shard;
+                        trace[4] = super::shadow_clock::monotonic_now_ns();
+                    }
+                }
+                result
             });
             (destination, result)
         });
@@ -2067,6 +2126,12 @@ fn ipc_call(frame: &mut SyscallFrame, entry_cpu: usize) -> u64 {
         }
         Err(error) => error as u64,
     };
+    #[cfg(feature = "time_hr_smp_test")]
+    if hr_entry.is_some() && sched.processes[idx].hr06a_send[4] != 0
+        && sched.processes[idx].hr06a_send[6] == 0
+    {
+        sched.processes[idx].hr06a_send[6] = super::shadow_clock::monotonic_now_ns();
+    }
     #[cfg(feature = "ipc_performance_trace")]
     let scheduler_end = stamp();
     #[cfg(all(feature = "vfs-n1j-test", not(feature = "vfs-n1m-test")))]
@@ -3174,6 +3239,8 @@ fn ipc_recv_until(frame: &mut SyscallFrame) -> u64 {
     use ::sunlight_ipc::IpcReceiveError;
     use crate::{capability::CapError, sched::deadline::Deadline};
 
+    #[cfg(feature = "time_hr_smp_test")]
+    let begin = sched::hr_trace::stamp();
     let mut sched = sched::SCHEDULER.lock();
     let Some(slot) = sched.current_process_index() else {
         return IpcReceiveError::Unavailable as u64;
@@ -3182,7 +3249,9 @@ fn ipc_recv_until(frame: &mut SyscallFrame) -> u64 {
     {
         let task = &mut sched.processes[slot];
         if task.absolute_receive.is_none() {
-            task.absolute_receive_trace = [0; 10];
+            let dispatches = task.absolute_receive_trace[23];
+            task.absolute_receive_trace = [0; 24];
+            task.absolute_receive_trace[23] = dispatches;
         }
         task.absolute_receive_trace[0] += 1;
     }
@@ -3201,6 +3270,7 @@ fn ipc_recv_until(frame: &mut SyscallFrame) -> u64 {
         if wait.result.is_some() {
             #[cfg(feature = "time_hr_smp_test")]
             {
+                sched.hr06a_waits[6] += 1;
                 sched.processes[slot].absolute_receive_trace[6] = super::shadow_clock::monotonic_now_ns();
             }
             sched.processes[slot].absolute_receive = None;
@@ -3233,6 +3303,10 @@ fn ipc_recv_until(frame: &mut SyscallFrame) -> u64 {
             }
         })
     };
+    #[cfg(feature = "time_hr_smp_test")]
+    {
+        sched.processes[slot].absolute_receive_trace[20] = sched::hr_trace::stamp() - begin;
+    }
     match result {
         Some(Ok(message)) => {
             message.to_registers(frame);
@@ -3422,6 +3496,8 @@ fn endpoint_destroy(token: u64) -> u64 {
 }
 
 fn destroy_owned_endpoint(sched: &mut sched::Scheduler, slot: usize, token: u64) -> u64 {
+    #[cfg(feature = "time_hr_smp_test")]
+    let start = sched::hr_trace::stamp();
     let caller_pid = sched.processes[slot].pid;
     let owner = crate::ipc::vfs_process_identity(&sched.processes[slot]);
     let endpoint_id = {
@@ -3439,11 +3515,31 @@ fn destroy_owned_endpoint(sched: &mut sched::Scheduler, slot: usize, token: u64)
             }
         }
     };
+    #[cfg(feature = "time_hr_smp_test")]
+    let capabilities = sched::hr_trace::stamp();
     crate::ipc::retire_vfs_endpoint(endpoint_id, owner);
     crate::arch::x86_64::keyboard::unregister_kbd_endpoint(endpoint_id);
     crate::arch::x86_64::mouse::unregister_mouse_endpoint(endpoint_id);
-    let calls = crate::ipc::with_shard(endpoint_id, |bus| bus.remove_endpoint(endpoint_id));
+    #[cfg(feature = "time_hr_smp_test")]
+    let mut fifo = [0, 0];
+    let calls = crate::ipc::with_shard(endpoint_id, |bus| {
+        #[cfg(feature = "time_hr_smp_test")]
+        let (count, start) = (bus.pending_count(endpoint_id), sched::hr_trace::stamp());
+        let calls = bus.remove_endpoint(endpoint_id);
+        #[cfg(feature = "time_hr_smp_test")]
+        {
+            fifo = [count as u64, sched::hr_trace::stamp() - start];
+        }
+        calls
+    });
+    #[cfg(feature = "time_hr_smp_test")]
+    let peers = sched::hr_trace::stamp();
     crate::ipc::finish_peer_closed_calls(endpoint_id, calls, sched);
+    #[cfg(feature = "time_hr_smp_test")]
+    {
+        let end = sched::hr_trace::stamp();
+        sched.processes[slot].hr06a_close = [fifo[0], fifo[1], capabilities - start, end - peers, end - start];
+    }
     0
 }
 

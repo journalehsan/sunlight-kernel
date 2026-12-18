@@ -883,9 +883,26 @@ pub(crate) fn take_absolute_receive_message(
     endpoint: u32,
     bus: &mut IpcBus,
 ) -> Option<IpcMsg> {
-    if let Some(message) = bus.pop_pending(endpoint) {
+    #[cfg(feature = "time_hr_smp_test")]
+    let depth = bus.pending_count(endpoint);
+    #[cfg(feature = "time_hr_smp_test")]
+    let start = crate::sched::hr_trace::stamp();
+    let pending = bus.pop_pending(endpoint);
+    if let Some(message) = pending {
+        #[cfg(feature = "time_hr_smp_test")]
+        {
+            let elapsed = crate::sched::hr_trace::stamp() - start;
+            let trace = &mut sched.processes[slot].absolute_receive_trace;
+            trace[14] = elapsed;
+            trace[15] = depth as u64;
+        }
         let pid = sched.processes[slot].pid;
         set_reply_target(sched, pid, endpoint, message.call);
+        #[cfg(feature = "time_hr_smp_test")]
+        {
+            sched.processes[slot].absolute_receive_trace[16] =
+                crate::arch::x86_64::shadow_clock::monotonic_now_ns();
+        }
         return Some(message.msg);
     }
     vfs_registration::take_control_wakeup(
@@ -1445,6 +1462,11 @@ pub(crate) fn handle_resolved_ipc_call(
         };
         if let Err(error) = bus.enqueue_call(endpoint_id, msg, call) {
             return Err(error);
+        }
+        #[cfg(feature = "time_hr_smp_test")]
+        if crate::sched::hr_trace::hr06_label(msg.label) {
+            sched.processes[idx].hr06a_send[2] =
+                crate::arch::x86_64::shadow_clock::monotonic_now_ns();
         }
         #[cfg(feature = "ipc_performance_trace")]
         if performance::selected(msg.label, msg.words[0]) {

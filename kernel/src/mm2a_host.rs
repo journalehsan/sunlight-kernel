@@ -8,6 +8,9 @@ mod candidate_queue;
 extern crate alloc;
 
 #[cfg(test)]
+mod crash_record;
+
+#[cfg(test)]
 #[path = "process/application_instance.rs"]
 mod application_instance;
 

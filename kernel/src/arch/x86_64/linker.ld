@@ -20,6 +20,12 @@ SECTIONS
 
     . = ALIGN(4096);
 
+    .note.gnu.build-id : {
+        KEEP(*(.note.gnu.build-id))
+    } :rodata
+    __kernel_build_id = ADDR(.note.gnu.build-id) + 16;
+    ASSERT(SIZEOF(.note.gnu.build-id) == 36, "expected GNU SHA1 build ID")
+
     .rodata : {
         *(.rodata .rodata.*)
     } :rodata

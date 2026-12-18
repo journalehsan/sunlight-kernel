@@ -9,6 +9,18 @@ use core::sync::atomic::{
 };
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn observed_backend() -> &'static str {
+    #[cfg(feature = "time_hr_tsc_deadline")]
+    if DEADLINE.load(Acquire) != 0 {
+        return "tsc-deadline";
+    }
+    if ACTIVE.load(Acquire) {
+        "lapic-oneshot"
+    } else {
+        "lapic-periodic"
+    }
+}
 static STOP: AtomicBool = AtomicBool::new(false);
 static PENDING: AtomicBool = AtomicBool::new(false);
 static TARGET: AtomicU64 = AtomicU64::new(0);

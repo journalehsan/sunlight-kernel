@@ -620,9 +620,14 @@ pub fn diagnostic_snapshot() -> CapabilityDiagnosticSnapshot {
 }
 
 impl CapabilityBroker {
-    #[cfg(feature = "ipc_performance_trace")]
+    #[cfg(any(feature = "ipc_performance_trace", feature = "time_hr_smp_test"))]
     pub(crate) fn ipc_table_sizes(&self) -> (usize, usize) {
         (self.endpoints.len(), self.capabilities.len())
+    }
+
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) fn hr_endpoint_row(&self, id: u32) -> Option<usize> {
+        self.endpoints.iter().position(|endpoint| endpoint.id == id)
     }
 
     pub const fn new() -> Self {

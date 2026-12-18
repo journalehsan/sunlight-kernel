@@ -10,6 +10,41 @@ pub fn init() {
     SERIAL.lock().init();
 }
 
+pub(crate) struct Emergency {
+    _guard: spin::MutexGuard<'static, SerialPort>,
+    budget: usize,
+}
+
+impl Emergency {
+    pub fn acquire() -> Option<Self> {
+        for _ in 0..256 {
+            if let Some(guard) = SERIAL.try_lock() {
+                return Some(Self { _guard: guard, budget: 262144 });
+            }
+            core::hint::spin_loop();
+        }
+        None
+    }
+
+    pub fn send(&mut self, bytes: &[u8]) {
+        use x86_64::instructions::port::Port;
+        let mut status = Port::<u8>::new(SERIAL_PORT + 5);
+        let mut data = Port::<u8>::new(SERIAL_PORT);
+        for &byte in bytes {
+            loop {
+                if self.budget == 0 {
+                    return;
+                }
+                self.budget -= 1;
+                if unsafe { status.read() } & 0x20 != 0 {
+                    unsafe { data.write(byte) };
+                    break;
+                }
+            }
+        }
+    }
+}
+
 struct SerialWriter<'a>(spin::MutexGuard<'a, SerialPort>);
 
 impl<'a> fmt::Write for SerialWriter<'a> {

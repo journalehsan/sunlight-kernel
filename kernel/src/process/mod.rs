@@ -172,7 +172,11 @@ pub struct Process {
     pub(crate) sleep_wait: Option<crate::sched::sleep::Wait>,
     pub(crate) absolute_receive: Option<crate::ipc::absolute_receive::Wait<crate::ipc::IpcMsg>>,
     #[cfg(feature = "time_hr_smp_test")]
-    pub(crate) absolute_receive_trace: [u64; 10],
+    pub(crate) absolute_receive_trace: [u64; 24],
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) hr06a_send: [u64; 8],
+    #[cfg(feature = "time_hr_smp_test")]
+    pub(crate) hr06a_close: [u64; 5],
     #[cfg(feature = "time_hr_smp_test")]
     pub(crate) absolute_receive_kill_ticket: Option<u64>,
     #[cfg(feature = "time_hr_smp_test")]
@@ -633,7 +637,11 @@ impl Process {
             sleep_wait: None,
             absolute_receive: None,
             #[cfg(feature = "time_hr_smp_test")]
-            absolute_receive_trace: [0; 10],
+            absolute_receive_trace: [0; 24],
+            #[cfg(feature = "time_hr_smp_test")]
+            hr06a_send: [0; 8],
+            #[cfg(feature = "time_hr_smp_test")]
+            hr06a_close: [0; 5],
             #[cfg(feature = "time_hr_smp_test")]
             absolute_receive_kill_ticket: None,
             #[cfg(feature = "time_hr_smp_test")]
@@ -903,7 +911,11 @@ impl Process {
             sleep_wait: None,
             absolute_receive: None,
             #[cfg(feature = "time_hr_smp_test")]
-            absolute_receive_trace: [0; 10],
+            absolute_receive_trace: [0; 24],
+            #[cfg(feature = "time_hr_smp_test")]
+            hr06a_send: [0; 8],
+            #[cfg(feature = "time_hr_smp_test")]
+            hr06a_close: [0; 5],
             #[cfg(feature = "time_hr_smp_test")]
             absolute_receive_kill_ticket: None,
             #[cfg(feature = "time_hr_smp_test")]

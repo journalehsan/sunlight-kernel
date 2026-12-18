@@ -501,16 +501,7 @@ pub fn now_ns() -> u64 {
 }
 
 extern "x86-interrupt" fn divide_error_handler(stack_frame: InterruptStackFrame) {
-    // Diagnostic 1d: log pid/rip/rsp for every fault (before existing log)
-    let pid = crate::sched::try_current_pid();
-    serial_println!(
-        "[FAULT] #0 pid={} rip=0x{:x} rsp=0x{:x} err=0x{:x}",
-        pid,
-        stack_frame.instruction_pointer.as_u64(),
-        stack_frame.stack_pointer.as_u64(),
-        0u64
-    );
-    serial_println!("[INT] Divide Error: {:?}", stack_frame);
+    crate::diagnostics::exception(crate::crash_record::Kind::Divide, &stack_frame, None, None);
     if is_user_frame(&stack_frame) {
         terminate_current_user_process("divide-error", 128 + 8);
     }
@@ -520,16 +511,7 @@ extern "x86-interrupt" fn divide_error_handler(stack_frame: InterruptStackFrame)
 }
 
 extern "x86-interrupt" fn invalid_opcode_handler(stack_frame: InterruptStackFrame) {
-    // Diagnostic 1d: log pid/rip/rsp for #UD
-    let pid = crate::sched::try_current_pid();
-    serial_println!(
-        "[FAULT] #6 pid={} rip=0x{:x} rsp=0x{:x} err=0x{:x}",
-        pid,
-        stack_frame.instruction_pointer.as_u64(),
-        stack_frame.stack_pointer.as_u64(),
-        0u64
-    );
-    serial_println!("[INT] Invalid Opcode: {:?}", stack_frame);
+    crate::diagnostics::exception(crate::crash_record::Kind::InvalidOpcode, &stack_frame, None, None);
     if is_user_frame(&stack_frame) {
         terminate_current_user_process("invalid-opcode", 128 + 4);
     }
@@ -542,35 +524,14 @@ extern "x86-interrupt" fn double_fault_handler(
     stack_frame: InterruptStackFrame,
     _error_code: u64,
 ) -> ! {
-    let pid = crate::sched::try_current_pid();
-    serial_println!(
-        "[FAULT] #8 pid={} rip=0x{:x} rsp=0x{:x} err=0x{:x}",
-        pid,
-        stack_frame.instruction_pointer.as_u64(),
-        stack_frame.stack_pointer.as_u64(),
-        _error_code
-    );
-    serial_println!("[INT] Double Fault: {:?}", stack_frame);
+    crate::diagnostics::exception(crate::crash_record::Kind::DoubleFault, &stack_frame, Some(_error_code), None);
     loop {
         x86_64::instructions::hlt();
     }
 }
 
 extern "x86-interrupt" fn gpf_handler(stack_frame: InterruptStackFrame, error_code: u64) {
-    // Diagnostic 1d: log pid/rip/rsp for #GP
-    let pid = crate::sched::try_current_pid();
-    serial_println!(
-        "[FAULT] #13 pid={} rip=0x{:x} rsp=0x{:x} err=0x{:x}",
-        pid,
-        stack_frame.instruction_pointer.as_u64(),
-        stack_frame.stack_pointer.as_u64(),
-        error_code
-    );
-    serial_println!(
-        "[INT] General Protection Fault: {:?} code={}",
-        stack_frame,
-        error_code
-    );
+    crate::diagnostics::exception(crate::crash_record::Kind::Protection, &stack_frame, Some(error_code), None);
     if is_user_frame(&stack_frame) {
         terminate_current_user_process("general-protection", 128 + 11);
     }
@@ -654,7 +615,7 @@ extern "x86-interrupt" fn page_fault_handler(
     }
 
     // Not a CoW fault — unrecoverable
-    serial_println!("[FAULT] Page Fault at {:#x}: code={:?}", vaddr, error_code);
+    crate::diagnostics::exception(crate::crash_record::Kind::PageFault, &_stack_frame, Some(error_code.bits()), Some(vaddr));
     if is_user_frame(&_stack_frame) {
         #[cfg(all(debug_assertions, feature = "fastlane_mapping_test"))]
         {
@@ -1182,10 +1143,15 @@ pub extern "C" fn timer_rust(saved_rsp: u64) -> u64 {
     // point). Calling it once and threading the result through eliminates the
     // 2–3 redundant CPUID executions the old code did per tick per core.
     let cpu_id = crate::sched::current_cpu_id();
+    crate::diagnostics::timer(cpu_id);
     #[cfg(feature = "time_hr_supervision")]
     super::clock_event::ap_tick(cpu_id);
     #[cfg(feature = "time_hr_smp_test")]
     let _timer = Timer(cpu_id);
+    #[cfg(feature = "time_hr_smp_test")]
+    if cpu_id != 0 {
+        super::clock_event::trace::ap_arrival(cpu_id);
+    }
     #[cfg(feature = "time_hr_smp_test")]
     let _cost = (cpu_id == 0).then(|| {
         super::clock_event::trace::arrival();

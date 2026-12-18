@@ -12,6 +12,13 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from voice_recorder_qmp import Qmp
 
+QUALIFIED_WORKLOADS = ("sender", "reuse", "cross", "events", "control", "matched", "reap", "compare", "retire", "extended")
+CLOCK_SELECTION = {
+    "oneshot": r"source=tsc resolution_ns=1 backend=lapic-oneshot .*eligible=true",
+    "periodic": r"source=tsc resolution_ns=1 backend=lapic-periodic .*reason=compatibility-override",
+    "coarse": r"source=ticks resolution_ns=10000000 backend=lapic-periodic .*reason=monotonic-source-not-qualified",
+}
+
 
 def sha(path):
     with open(path, "rb") as stream:
@@ -40,7 +47,7 @@ def pack(elf, output):
 def run(opt):
     out = opt.out.resolve()
     out.mkdir(parents=True)
-    report = {"status": "FAIL", "cpus": opt.cpus, "accel": opt.accel, "firmware": opt.firmware}
+    report = {"status": "FAIL", "cpus": opt.cpus, "accel": opt.accel, "firmware": opt.firmware, "workload": opt.workload}
     try:
         for label in ("BOOT", "MEDIA"):
             sp.run(["mkfs.fat", "-F", "32", "-n", label, "-C", out / (label + ".raw"), "65536"], check=True)
@@ -69,13 +76,24 @@ def run(opt):
             def read():
                 return serial.read_text(errors="replace") if serial.exists() else ""
 
-            def wait(pattern, timeout=60):
+            def check_fault(data, strict=False):
+                pattern = r"(?:\[FAULT\] (?:#(?:0|6|8|13)\b|Page Fault at )|\[KERNEL PANIC\]|\[KCRASH\])[^\n]*" if strict else r"\[FAULT\] #13 [^\n]+"
+                if fault := re.search(pattern, data):
+                    report["fault"] = fault[0]
+                    raise RuntimeError(fault[0])
+
+            def wait(pattern, timeout=60, offset=0):
                 end = time.monotonic() + timeout
                 while time.monotonic() < end:
                     data = read()
-                    if failure := re.search(r"HR06A FAIL[^\n]*", data):
+                    if opt.strict_health or opt.workload in (*QUALIFIED_WORKLOADS, "desktop"):
+                        check_fault(data, opt.strict_health)
+                    if failure := re.search(
+                        r"(?:HR06A FAIL|\[KERNEL PANIC\]|authenticated source acquisition failed: /mnt/HR06\.ELF)[^\n]*",
+                        data,
+                    ):
                         raise RuntimeError(failure[0])
-                    if found := re.search(pattern, data):
+                    if found := re.search(pattern, data[offset:]):
                         return found
                     if guest.poll() is not None:
                         break
@@ -103,18 +121,36 @@ def run(opt):
                     enter("root\n")
                     wait(r"\[VORTEX\] wallpaper decode ok")
                     report["desktop"] = "PASS"
+                    selection = opt.expected_clock or ("oneshot" if opt.workload in QUALIFIED_WORKLOADS else None)
+                    if selection:
+                        report["selection"] = wait(r"\[CLOCKEVENT\] " + CLOCK_SELECTION[selection] + r"[^\n]*", 1)[0]
                     key("meta_l", "k")
                     if opt.accel == "tcg":
                         time.sleep(1)
                     enter("terminal\n")
                     wait(r"Sunlight Terminal phase=window_visible_on_screen")
-                    enter("/mnt/HR06.ELF" + (" " + opt.workload if opt.workload else "") + "\n")
-                    pid = wait(r"\[EXEC\] /mnt/HR06\.ELF fg pid=(\d+)")[1]
-                    wait(r"HR06A done", 150)
-                    wait(rf"process_mark_finished pid={pid}\b [^\n]+ code=0")
-                    report["probe_exit"] = 0
+                    report["terminal"] = "PASS"
+                    if opt.workload != "desktop":
+                        report["launches"] = []
+                        for mode in ([opt.workload, opt.relaunch] if opt.relaunch else [opt.workload]):
+                            offset = len(read())
+                            launch = {"workload": mode}
+                            report["launches"].append(launch)
+                            enter("/mnt/HR06.ELF" + (" " + mode if mode else "") + "\n")
+                            pid = wait(r"\[EXEC\] /mnt/HR06\.ELF fg pid=(\d+)", offset=offset)[1]
+                            launch["pid"] = int(pid)
+                            wait(r"HR06A done", 150, offset=offset)
+                            launch["probe_complete"] = True
+                            wait(rf"process_mark_finished pid={pid}\b [^\n]+ code=0", offset=offset)
+                            report["probe_exit"] = launch["exit"] = 0
+                            wait(rf"process_reaped pid={pid}\b", offset=offset)
+                            launch["reaped"] = True
                     enter("/mnt/S5.ELF\n")
-                    report["shutdown_exit"] = guest.wait(timeout=30)
+                    report["shutdown_requested"] = True
+                    try:
+                        report["shutdown_exit"] = guest.wait(timeout=30)
+                    finally:
+                        check_fault(read(), opt.strict_health)
                     report["guest_s5"] = "[ACPI] Writing S5" in read()
                     if report["shutdown_exit"] or not report["guest_s5"]:
                         raise RuntimeError("clean guest shutdown not observed")
@@ -146,7 +182,13 @@ if __name__ == "__main__":
     run_args.add_argument("--accel", choices=["kvm", "tcg"], default="kvm")
     run_args.add_argument("--firmware", choices=["bios", "ovmf"], default="bios")
     run_args.add_argument("--coarse", action="store_true")
-    run_args.add_argument("--workload", choices=["diag", "freeze", "jump", "load"])
+    run_args.add_argument("--strict-health", action="store_true")
+    run_args.add_argument("--expected-clock", choices=CLOCK_SELECTION)
+    run_args.add_argument("--relaunch", choices=["reap"])
+    run_args.add_argument("--workload", choices=[
+        "diag", "freeze", "jump", "load", "settle", "processes", "fifo", "stress", "cadence", "early",
+        *QUALIFIED_WORKLOADS, "desktop",
+    ])
     run_args.add_argument("--shutdown", type=Path, default=Path("target/time-hr-05f/apps/shutdown"))
     opt = parser.parse_args()
     if opt.action == "pack":

@@ -2,6 +2,7 @@
 #![no_main]
 
 extern crate alloc;
+mod settlement;
 use alloc::{format, vec::Vec};
 use core::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use sunlight_ipc::monotonic::ClockMode;
@@ -23,6 +24,24 @@ const DEADLINES_US: [u64; 11] = [
 ];
 const MSG: u64 = 0x4852_0600;
 const STOP: u64 = MSG + 1;
+
+#[cfg(feature = "transaction_receipts")]
+fn transaction(id: u64, stamp: u64, stage: &str) {
+    if matches!(id, 555 | 556 | 30016 | u64::MAX) {
+        debug_log(&format!("HR06-TX v=1 id={id} stamp={stamp} stage={stage}"));
+    }
+}
+
+#[cfg(feature = "transaction_receipts")]
+fn outcome(id: u64, stamp: u64, result: &Result<IpcMsg, IpcCallError>) {
+    transaction(id, stamp, match result {
+        Ok(reply) if reply.words[0] == id => "reply-complete",
+        Err(IpcCallError::Timeout) => "timeout",
+        Err(IpcCallError::Cancelled) => "cancelled",
+        Err(IpcCallError::PeerClosed) => "peer-closed",
+        _ => "other-result",
+    });
+}
 
 fn now() -> u64 {
     monotonic_now_ns().unwrap()
@@ -50,7 +69,7 @@ fn put(fd: Fd, value: u64) {
     write_all(fd, &value.to_le_bytes()).unwrap();
 }
 
-fn producer(send: CapabilityToken, owner: EndpointId) {
+fn producer(send: CapabilityToken, owner: EndpointId, traced: bool) {
     assert_eq!(
         ipc_recv_until(owner, 0).err(),
         Some(IpcReceiveError::InvalidCapability)
@@ -64,9 +83,12 @@ fn producer(send: CapabilityToken, owner: EndpointId) {
         let dispatch = read_u64(Fd(0)).unwrap();
         let count = read_u64(Fd(0)).unwrap();
         sleep_until_ns(dispatch).unwrap();
+        let mut stamps = Vec::new();
         for index in 0..count {
             let stamp = now();
             let label = if id == u64::MAX { STOP } else { MSG };
+            #[cfg(feature = "transaction_receipts")]
+            transaction(id.wrapping_add(index), stamp, "submit");
             let status = ipc_call_timeout(
                 send,
                 IpcMsg::with_label(label)
@@ -75,6 +97,8 @@ fn producer(send: CapabilityToken, owner: EndpointId) {
                     .with_cap(0, send),
                 1500,
             );
+            #[cfg(feature = "transaction_receipts")]
+            outcome(id.wrapping_add(index), stamp, &status);
             match status {
                 Ok(reply) => assert_eq!(reply.words[0], id.wrapping_add(index)),
                 Err(IpcCallError::PeerClosed) => {
@@ -83,8 +107,18 @@ fn producer(send: CapabilityToken, owner: EndpointId) {
                 }
                 Err(e) => panic!("producer IPC {e:?}, message {id}/{index}"),
             }
+            if traced {
+                stamps.push((
+                    id.wrapping_add(index),
+                    stamp,
+                    core::array::from_fn::<_, 7, _>(|field| ctl(127, field as u64, 0)),
+                ));
+            }
         }
         put(Fd(1), 1);
+        for (id, request, trace) in stamps {
+            debug_log(&format!("HR06A1 send {id} {request} {trace:?}"));
+        }
     }
 }
 
@@ -97,6 +131,10 @@ struct Peer {
 
 impl Peer {
     fn start(owner: EndpointId) -> Self {
+        Self::new(owner, false)
+    }
+
+    fn new(owner: EndpointId, traced: bool) -> Self {
         let send = endpoint_bind(owner.0);
         assert_ne!(send, CapabilityToken::INVALID);
         let (input, control) = pipe().unwrap();
@@ -105,7 +143,12 @@ impl Peer {
         let owner_str = format!("{}", owner.0);
         let pid = spawn_with_stdio(
             PATH,
-            &[PATH, b"producer", send_str.as_bytes(), owner_str.as_bytes()],
+            &[
+                PATH,
+                if traced { b"tracesend" } else { b"producer" },
+                send_str.as_bytes(),
+                owner_str.as_bytes(),
+            ],
             Some(input),
             Some(output),
             None,
@@ -138,6 +181,8 @@ impl Peer {
         assert_eq!((msg.label, msg.words[0], msg.badge), (label, id, self.pid));
         assert_eq!(msg.cap_count, 1);
         assert_eq!(msg.caps[0], self.send);
+        #[cfg(feature = "transaction_receipts")]
+        transaction(id, msg.words[1], "delivered");
         ipc_reply_result(IpcMsg::with_label(MSG).word(0, id)).unwrap();
     }
 }
@@ -548,6 +593,8 @@ fn lifecycle(diagnostics: bool) {
     sunlight_libc::kill(peer.pid, 9).unwrap();
     peer.settle(137);
     assert_eq!(ipc_recv_until(ep, 0).err(), Some(IpcReceiveError::Timeout));
+    #[cfg(feature = "transaction_receipts")]
+    debug_log("HR06-TX v=1 id=556 stamp=na stage=killed-reaped-empty");
     assert!(endpoint_destroy(ep));
 
     let (ack, output) = pipe().unwrap();
@@ -625,10 +672,11 @@ extern "C" fn _start(argc: u64, argv: *const *const u8) -> ! {
     let mut args = [""; 4];
     unsafe { sunlight_libc::crt0::collect_utf8_args(argc, argv, &mut args, 128) };
     match args[1] {
-        "producer" => {
+        "producer" | "tracesend" => {
             producer(
                 CapabilityToken(args[2].parse().unwrap()),
                 EndpointId(args[3].parse().unwrap()),
+                args[1] == "tracesend",
             );
         }
         "receiver" => {
@@ -684,6 +732,11 @@ extern "C" fn _start(argc: u64, argv: *const *const u8) -> ! {
             assert!(endpoint_destroy(ep));
             debug_log("HR06A done");
         }
+        "settle" | "processes" | "fifo" | "stress" | "cadence" | "early" | "sender" | "reuse"
+        | "cross" | "events" | "control" | "matched" | "reap" | "compare" | "retire" | "extended" => {
+            settlement::run(args[1])
+        }
+        "repchild" => settlement::child(),
         _ => {
             let fault = match args[1] {
                 "freeze" => 69,

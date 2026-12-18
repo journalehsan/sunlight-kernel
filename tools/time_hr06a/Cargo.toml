@@ -5,6 +5,9 @@ name = "time-hr06a"
 edition = "2021"
 version = "0.1.0"
 
+[features]
+transaction_receipts = []
+
 [dependencies]
 sunlight-ipc = { path = "../../ipc" }
 sunlight-libc = { path = "../../sunlight-libc", features = ["dynamic-heap-16m"] }

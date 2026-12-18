@@ -1,0 +1,1753 @@
+{
+  "milestone": "SUNLIGHT-TIME-HR-06A.2",
+  "status": "PARTIAL",
+  "updated_hr06a_status": "PARTIAL",
+  "time_hr_06b_ready": false,
+  "production_changes": false,
+  "prior": [
+    {
+      "evidence": "target/time-hr-06a1/auto2-01",
+      "kernel_sha256": "730ddb5df1ef290636997f31dd89112fdfcf9bbd8987ca6e6b07d37f85d768c8",
+      "iso_sha256": "5c2b32b28cb05021a0709d15c45297e35db33551168da6f2bf616ab96f45d038",
+      "probe_sha256": "4b705e752e4e67a3f7cfa256d27e03fb51ac1c0370e6d4f68c1c1f10dd2ffe82",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62549300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "HR06A FAIL panicked at settlement.rs:217:9:",
+      "checkpoint": "30050 replied",
+      "first_failure": "compared retired worker list [] to [2]",
+      "classification": "harness coordination",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1870599 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false
+    },
+    {
+      "evidence": "target/time-hr-06a1/auto2-02",
+      "kernel_sha256": "730ddb5df1ef290636997f31dd89112fdfcf9bbd8987ca6e6b07d37f85d768c8",
+      "iso_sha256": "5c2b32b28cb05021a0709d15c45297e35db33551168da6f2bf616ab96f45d038",
+      "probe_sha256": "4764984ae5a3bd2b9252121432dd10d65c54a033f35f24ca41e2d24798a66c0e",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62548900 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing 'HR06A done', QEMU exit=None",
+      "checkpoint": "idle 6",
+      "first_failure": "memory/candidate_queue.rs:24:54",
+      "classification": "kernel panic outside IPC",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1871039 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false
+    },
+    {
+      "evidence": "target/time-hr-06a1/early-auto2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62543000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "Terminal visible",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab8708 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1875766 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x224f8) -> 0x1000080000",
+      "fault_line": 1624
+    },
+    {
+      "evidence": "target/time-hr-06a1/fifo-replay2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62546900 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": null,
+      "checkpoint": "S5",
+      "first_failure": null,
+      "classification": "PASS",
+      "termination": "S5",
+      "termination_evidence": "normal exit",
+      "acpi_requested": true,
+      "probe_complete": true,
+      "settled": true
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-auto2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62544900 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "HR06A FAIL panicked at settlement.rs:24:9:",
+      "checkpoint": "40001 immediate Timeout",
+      "first_failure": "zero registration serial; pending handshake expired",
+      "classification": "harness coordination",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1872519 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-auto4",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 4,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62546600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "Terminal visible",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff80000088 rsp=0xffffffff93ab9028 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1873335 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x20470) -> 0x1000080000",
+      "fault_line": 1720
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-cadence2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62544400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "ELF loaded",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab9238 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1876196 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x20470) -> 0x1000080000",
+      "fault_line": 1624
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-coarse2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,-invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62543800 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "qemu_exit": 0,
+      "error": "HR06A FAIL panicked at settlement.rs:24:9:",
+      "checkpoint": "40001 immediate Timeout",
+      "first_failure": "zero registration serial; pending handshake expired",
+      "classification": "harness coordination",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1875666 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-fifo2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62579500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "executable PREAD attempted",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab8658 err=0x8b40",
+      "classification": "application launch",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1872665 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "authenticated PREAD refused",
+      "pre_fault_checkpoint": "[EXEC] snapshot=132208 loader_capacity=132208 path=/mnt/HR06.ELF",
+      "fault_line": 1625
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-ovmf2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "ovmf",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62529600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "HR06A FAIL panicked at settlement.rs:24:9:",
+      "checkpoint": "40001 immediate Timeout",
+      "first_failure": "zero registration serial; pending handshake expired",
+      "classification": "harness coordination",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1875510 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-periodic2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "523f49191312c61210b2aea79927ead9215667025ca31d50d9d5eb5386b84a28",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62557700 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "Terminal visible",
+      "first_failure": "[FAULT] #13 pid=42 rip=0xffffffff800000fd rsp=0xffffffff93ab9918 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1874136 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x20470) -> 0x1000080000",
+      "fault_line": 1624
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-proc2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62525400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": null,
+      "checkpoint": "S5",
+      "first_failure": null,
+      "classification": "PASS",
+      "termination": "S5",
+      "termination_evidence": "normal exit",
+      "acpi_requested": true,
+      "probe_complete": true,
+      "settled": true
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-stress-periodic2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "523f49191312c61210b2aea79927ead9215667025ca31d50d9d5eb5386b84a28",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62546500 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "qemu_exit": 0,
+      "error": "authenticated source acquisition failed: /mnt/HR06.ELF",
+      "checkpoint": "executable PREAD attempted",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab5248 err=0x8b40",
+      "classification": "application launch",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1876065 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "authenticated PREAD refused",
+      "pre_fault_checkpoint": "[EXEC] snapshot=132208 loader_capacity=132208 path=/mnt/HR06.ELF",
+      "fault_line": 1625
+    },
+    {
+      "evidence": "target/time-hr-06a1/final-stress2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "a6ee98a397acf2da762f1c48d427899294eb9accc05c5ee19c9bd795eb8a6741",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62543800 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "authenticated source acquisition failed: /mnt/HR06.ELF",
+      "checkpoint": "controller EXEC; producer load attempted",
+      "first_failure": "authenticated PREAD refused",
+      "classification": "worker admission",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1875863 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false
+    },
+    {
+      "evidence": "target/time-hr-06a1/replacement-auto2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62542900 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "Terminal visible",
+      "first_failure": "[FAULT] #13 pid=42 rip=0xffffffff800000fd rsp=0xffffffff93ab62e8 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1876137 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x224f8) -> 0x1000080000",
+      "fault_line": 1624
+    },
+    {
+      "evidence": "target/time-hr-06a1/replacement-auto4",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 4,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62558000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "HR06A FAIL panicked at settlement.rs:135:6:",
+      "checkpoint": "idle 0 crossed; bound STOP token",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab9928 err=0x8b40",
+      "classification": "sender timeout",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1876460 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "ipc_call_timeout returned Timeout; missing receiver receipt",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x224f8) -> 0x1000080000",
+      "fault_line": 1720
+    },
+    {
+      "evidence": "target/time-hr-06a1/replacement-coarse2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,-invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62539200 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "qemu_exit": 0,
+      "error": null,
+      "checkpoint": "S5",
+      "first_failure": null,
+      "classification": "PASS",
+      "termination": "S5",
+      "termination_evidence": "normal exit",
+      "acpi_requested": true,
+      "probe_complete": true,
+      "settled": true
+    },
+    {
+      "evidence": "target/time-hr-06a1/replacement-ovmf2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "ovmf",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62526300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "ELF loaded",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93aaed38 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1877051 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[VFS-RPC] root stat reply validated=true errno=0 bytes=72",
+      "fault_line": 1635
+    },
+    {
+      "evidence": "target/time-hr-06a1/replacement-periodic2",
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "iso_sha256": "523f49191312c61210b2aea79927ead9215667025ca31d50d9d5eb5386b84a28",
+      "probe_sha256": "ce76d65281a0b82c4e986f5b38e1383c014146cac55ccfa8b8f5bac4e46d5bc0",
+      "firmware": "bios",
+      "accel": "kvm",
+      "cpu": "host,migratable=off,+invtsc",
+      "cpus": 2,
+      "clock_event": [
+        "source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62542200 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override"
+      ],
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "checkpoint": "Terminal visible",
+      "first_failure": "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab8528 err=0x8b40",
+      "classification": "application launch / inconclusive",
+      "termination": "INTERRUPTED",
+      "termination_evidence": "qemu-system-x86_64: terminating on signal 15 from pid 1876705 (python3)",
+      "acpi_requested": false,
+      "probe_complete": false,
+      "settled": false,
+      "downstream_observation": "missing foreground EXEC",
+      "pre_fault_checkpoint": "[SYSCALL] mmap(0x0, 0x224f8) -> 0x1000080000",
+      "fault_line": 1624
+    }
+  ],
+  "attempts": [
+    {
+      "status": "FAIL",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "compare",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62553200 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "evidence": "target/time-hr-06a2/compare2-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62553200 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [
+        "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff80000088 rsp=0xffffffff93abbf28 err=0x8b40"
+      ],
+      "qualified_probe": false
+    },
+    {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "compare",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62545200 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/compare2-2",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62545200 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A2 compare 0 10035914000 10395983464 [909, 1003, 909, 0, 0, 0, 0, 10040874229, 10030900606, 934] [946, 1039, 946, 0, 0, 0, 0, 10400906036, 10395924479, 969]",
+        "HR06A2 expiry 360000000 1 [2, 10397316902, 2, 10757321048, 10757322293, 10757411334, 10757422300, 8, 10757306817, 37, 333, 10757320584, 0, 0, 0, 1] 983",
+        "HR06A2 compare 360000000 10397306817 10758997138 [946, 1039, 946, 0, 0, 0, 0, 10400906036, 10395924479, 970] [983, 1075, 983, 0, 0, 0, 0, 10760937535, 10757316709, 1006]",
+        "HR06A2 expiry 110000000 1 [2, 10760670503, 3, 10870685026, 10870686409, 10870708377, 10870812704, 8, 10870662720, 37, 444, 10870684676, 0, 0, 0, 1] 995",
+        "HR06A2 expiry 110000000 2 [2, 10872507155, 4, 10980683930, 10980685223, 10980705542, 10980715363, 8, 10980662720, 37, 294, 10980683558, 0, 0, 0, 1] 1007",
+        "HR06A2 expiry 110000000 3 [2, 10982832481, 5, 11090692922, 11090694329, 11090718747, 11090729566, 8, 11090662720, 37, 455, 11090692477, 0, 0, 0, 1] 1019",
+        "HR06A2 compare 110000000 10760662720 11120787618 [983, 1075, 983, 0, 0, 0, 0, 10760937535, 10757316709, 1006] [1023, 1111, 1023, 0, 0, 0, 0, 11120969190, 11120684906, 1042]"
+      ],
+      "waits": [
+        4,
+        0,
+        4,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286949,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          41,
+          286949,
+          37,
+          70,
+          1
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 0,
+        "delivered": 0,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "cross",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "187ba7e17f89d20af0272b08f5ea6b40b72631e3fcf7e6ebb0a0808a89f1d4ea",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62547000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/cross2-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62547000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A1 receive 61000 9786927097 [3, 9676299118, 59, 9786322459, 9786326352, 9786671566, 9786692405, 8, 9786272260, 37, 1028, 9786321292, 0, 0, 0, 1]",
+        "HR06A1 extra 61000 [1033, 2, 5944, 1, 1, 56]",
+        "HR06A1 receive 61001 9798148224 [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1093, 2, 9797897782, 0]",
+        "HR06A1 extra 61001 [0, 0, 9268, 0, 0, 60]",
+        "HR06A1 send 61001 9795646985 [9795691326, 9795691483, 9795697296, 9795692449, 9795700026, 1, 9795702112]",
+        "HR06A1 receive 61002 9810300817 [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1759, 1, 9803677678, 0]",
+        "HR06A1 extra 61002 [0, 0, 10018, 0, 0, 61]",
+        "HR06A1 send 61002 9797077909 [9797109986, 9797110178, 9797112405, 9797111148, 9797114927, 0, 9797116839]",
+        "HR06A1 receive 61003 9885736137 [2, 9845699493, 158, 9885097262, 9885099863, 9885698250, 9885724209, 11, 10245684623, 37, 1881, 9885096846, 0, 0, 0, 1]",
+        "HR06A1 extra 61003 [0, 1, 5033, 1, 1, 64]",
+        "HR06A2 cross 45 [41, 97, 102] 158 10245684623 167 65 [1060, 989, 1202, 39, 37, 0, 0, 9900842171, 9895311650, 919] [1090, 1024, 1232, 39, 37, 0, 0, 10260872414, 10250883475, 945]",
+        "HR06A1 receive 61004 10263910568 [2, 9895311650, 167, 10259811375, 10259814396, 10263882391, 10263900450, 0, 11245684623, 38, 2665, 10259811146, 1824, 1, 10259809517, 1]",
+        "HR06A1 extra 61004 [0, 2, 5958, 1, 1, 66]",
+        "HR06A1 direct 61004 [10259794430, 10259794643, 10259806761, 10259795575, 10259817193, 0, 10259819643]"
+      ],
+      "waits": [
+        3,
+        1,
+        1,
+        1,
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286950,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          44,
+          286950,
+          37,
+          70,
+          1
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 3,
+        "delivered": 3,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "desktop",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "891c06eb8f24e3fccba6b4099aca489d2a0b7169a92fdad5240fa7d2a1c6d6d4",
+      "probe_sha256": "187ba7e17f89d20af0272b08f5ea6b40b72631e3fcf7e6ebb0a0808a89f1d4ea",
+      "desktop": "PASS",
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/desktop2-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62538500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "11000b78cfdaf1c5aaa4f7b0de6812b797e6403b8418291ea8e4408724821c42",
+      "receipts": [],
+      "faults": [],
+      "qualified_probe": false
+    },
+    {
+      "status": "FAIL",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "events",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "8ce84490ff43878baa0ac74153053ca79d356dff339b72a7b4c01e3c07d2afe0",
+      "desktop": "PASS",
+      "qemu_exit": 0,
+      "error": "missing '\\\\[CLOCKEVENT\\\\] source=tsc resolution_ns=1 backend=lapic-oneshot .*eligible=true.*', QEMU exit=None",
+      "evidence": "target/time-hr-06a2/events2-1",
+      "clock": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62602400 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [],
+      "qualified_probe": false
+    },
+    {
+      "status": "FAIL",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "events",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "187ba7e17f89d20af0272b08f5ea6b40b72631e3fcf7e6ebb0a0808a89f1d4ea",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62541600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "evidence": "target/time-hr-06a2/events2-2",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62541600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [
+        "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab5368 err=0x8b40"
+      ],
+      "qualified_probe": false
+    },
+    {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "events",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "187ba7e17f89d20af0272b08f5ea6b40b72631e3fcf7e6ebb0a0808a89f1d4ea",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62551600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/events2-3",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62551600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A2 arrival 24 1 10188289268 10148902840 10149031040",
+        "HR06A2 arrival 24 2 10563289268 10563240005 10563324685",
+        "HR06A2 arrival 24 3 11396622601 11396164242 11396282031",
+        "HR06A2 stop 24 [2, 14730430183, 381, 14880183245, 14880185362, 14880366944, 14880385284, 0, 15729955935, 37, 771, 14880183137, 520, 1, 14880182573, 1]",
+        "HR06A2 events 24 1 9729955935 5153417844 377 258 [377, 259, 118, 0, 0, 0, 377, 0, 0]",
+        "HR06A2 arrival 30 1 15304605852 15273368641 15273510104",
+        "HR06A2 arrival 30 2 15637939186 15604851302 15605015860",
+        "HR06A2 arrival 30 3 16271272519 16270914106 16271067920",
+        "HR06A2 stop 30 [2, 18938148620, 760, 19088200081, 19088201879, 19097517921, 19097530497, 0, 19937939186, 37, 639, 19088199985, 416, 1, 19088199477, 1]",
+        "HR06A2 events 30 1 14937939186 4170129886 378 258 [375, 256, 119, 0, 0, 0, 375, 0, 0]",
+        "HR06A2 arrival 60 1 19340885438 19326413471 19326538499",
+        "HR06A2 arrival 60 2 19507552105 19490979665 19491184415",
+        "HR06A2 arrival 60 3 19824218771 19823844732 19824138949",
+        "HR06A2 stop 60 [2, 21157779780, 1137, 21307713733, 21307715458, 21307777396, 21307790572, 0, 22157552105, 37, 570, 21307713661, 536, 1, 21307713113, 1]",
+        "HR06A2 events 60 1 19157552105 2165508504 374 258 [373, 258, 115, 0, 0, 0, 373, 0, 0]",
+        "HR06A2 arrival 24000 1 21818181617 21778615937 21778703237",
+        "HR06A2 arrival 24000 2 22235264951 22193582804 22193807755",
+        "HR06A2 arrival 24000 3 23027723284 23027361435 23027584929",
+        "HR06A2 stop 24000 [2, 26364585094, 1515, 26514610083, 26514611268, 26514672147, 26514684016, 0, 27364389951, 37, 222, 26514610011, 193, 1, 26514609748, 1]",
+        "HR06A2 events 24000 1001 21359389951 5157902526 378 258 [374, 257, 117, 0, 0, 0, 374, 0, 0]"
+      ],
+      "waits": [
+        1499,
+        1030,
+        469,
+        0,
+        0,
+        0,
+        1499,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286966,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          42,
+          286966,
+          37,
+          70,
+          1
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 1036,
+        "delivered": 1036,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "PASS",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "matched",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "91f3f50826b09844a595350d301e16bcefb404c55ad0871b13686a51169da1c4",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62593300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/matched4-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62593300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A2 baseline [935, 1124, 935, 0, 0, 0, 0, 11248747907, 11240707540, 957, 959, 954] [972, 1160, 972, 0, 0, 0, 0, 11608707728, 11601597722, 993, 995, 990] [1016, 1203, 1016, 0, 0, 0, 0, 12038659800, 12032055494, 1036, 1038, 1033]",
+        "HR06A2 receiver 45 [1, 12039921546, 4, 0, 0, 0, 0, 0, 0, 0, 12784753019, 37, 0, 0, 0, 0, 0, 0, 0, 2, 18753, 0, 1, 2, 41, 97, 102, 1, 0] irq=[1018, 1204, 1019, 0, 0, 0, 0, 12048658897, 12040167084, 1037, 1038, 1034]",
+        "HR06A2 receiver 45 [1, 12039921546, 4, 0, 0, 0, 0, 0, 0, 0, 12784753019, 37, 0, 0, 0, 0, 0, 0, 0, 2, 18753, 0, 1, 2, 41, 97, 102, 1, 0] irq=[1055, 1240, 1056, 0, 0, 0, 0, 12408618491, 12402943613, 1073, 1075, 1070]",
+        "HR06A1 receive 30016 12406536487 [2, 12039921546, 4, 12406359084, 12406360618, 12406425257, 12406484342, 0, 12784753019, 37, 471, 12406358989, 479, 1, 12406358677, 1]",
+        "HR06A1 extra 30016 [0, 2, 97327, 1, 1, 4]",
+        "HR06A1 outcome 30016 0 12784753019 12406536487",
+        "HR06A2 sender 12406310150 12413713848 [12406353640, 12406353735, 12406357823, 12406354191, 12406361932, 0, 12406363221] None [1, 1, 0, 0, 0, 0, 1, 0, 0]",
+        "HR06A2 receiver 45 [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 41, 97, 102, 0, 0] irq=[1056, 1241, 1057, 0, 0, 0, 0, 12418617861, 12408654000, 1074, 1076, 1071]"
+      ],
+      "waits": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286466,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          42,
+          286466,
+          37,
+          70,
+          0
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 1,
+        "delivered": 1,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "FAIL",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "matched",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62540400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "qemu_exit": 0,
+      "error": "missing '\\\\[EXEC\\\\] /mnt/HR06\\\\.ELF fg pid=(\\\\d+)', QEMU exit=None",
+      "evidence": "target/time-hr-06a2/matched4-2",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62540400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [
+        "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff80000088 rsp=0xffffffff93ab5868 err=0x8b40"
+      ],
+      "qualified_probe": false
+    },
+    {
+      "status": "FAIL",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "matched",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "qemu_exit": 0,
+      "error": "missing '\\\\[CLOCKEVENT\\\\] source=tsc resolution_ns=1 backend=lapic-oneshot .*eligible=true.*', QEMU exit=None",
+      "evidence": "target/time-hr-06a2/matched4-3",
+      "clock": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62565300 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [],
+      "qualified_probe": false
+    },
+    {
+      "status": "FAIL",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "matched",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62543500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "qemu_exit": 0,
+      "error": "authenticated source acquisition failed: /mnt/HR06.ELF",
+      "evidence": "target/time-hr-06a2/matched4-4",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62543500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [
+        "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab5408 err=0x8b40"
+      ],
+      "qualified_probe": false
+    },
+    {
+      "status": "PASS",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "reap",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "91f3f50826b09844a595350d301e16bcefb404c55ad0871b13686a51169da1c4",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62547500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/reap4-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62547500 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A1 receive 50000 10564910016 [2, 10562502803, 1, 10564808176, 10564809986, 10564837375, 10564848641, 0, 13562444954, 37, 700, 10564808029, 364, 1, 10564807393, 1]",
+        "HR06A1 extra 50000 [0, 1, 4651, 1, 1, 4]",
+        "HR06A1 direct 50000 [10564788887, 10564803788, 10564806635, 10564804197, 10564811507, 0, 10564813046]",
+        "HR06A1 process 50000 45 [41, 97, 104] 37 1 0",
+        "HR06A1 process 50001 46 [41, 98, 106] 38 2 137",
+        "HR06A1 receive 50002 10788049058 [2, 10785658776, 4, 10787940699, 10787942531, 10787961942, 10788025567, 0, 13785055635, 39, 447, 10787940545, 433, 1, 10787940133, 1]",
+        "HR06A1 extra 50002 [0, 2, 15901, 1, 1, 5]",
+        "HR06A1 direct 50002 [10787935487, 10787935618, 10787939171, 10787936097, 10787944111, 0, 10787945631]",
+        "HR06A1 process 50002 47 [41, 99, 108] 39 4 0",
+        "HR06A1 process 50003 48 [41, 100, 110] 40 5 137"
+      ],
+      "waits": [
+        4,
+        2,
+        0,
+        0,
+        0,
+        2,
+        2,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286438,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          42,
+          286438,
+          37,
+          70,
+          0
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 2,
+        "delivered": 2,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "PASS",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "retire",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62531000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/retire2-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62531000 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A1 receive 40000 10459248695 [2, 10400300315, 4, 10458878935, 10458880711, 10459227765, 10459241258, 0, 12258270255, 37, 945, 10458878860, 201, 1, 10458878286, 1]",
+        "HR06A1 extra 40000 [0, 1, 4532, 1, 1, 3]",
+        "HR06A1 outcome 40000 0 12258270255 10459248695",
+        "HR06A1 direct 40000 [10458869102, 10458874388, 10458877361, 10458874646, 10458881919, 0, 10458883213]",
+        "HR06A1 replace 40000 46 [42, 100, 102] 37 37 4 1",
+        "HR06A1 receive 40001 11510138222 [2, 10759987501, 8, 11509994187, 11509996434, 11510109190, 11510128099, 8, 11509975773, 38, 258, 11509993280, 0, 0, 0, 1]",
+        "HR06A1 extra 40001 [1072, 1, 6108, 1, 1, 3]",
+        "HR06A1 outcome 40001 8 11509975773 11510138222",
+        "HR06A1 replace 40001 47 [42, 103, 102] 38 37 8 1",
+        "HR06A1 receive 40002 11911602659 [2, 11800886839, 21, 11911050711, 11911053084, 11911572942, 11911592488, 11, 13560273661, 39, 812, 11911050431, 0, 0, 0, 1]",
+        "HR06A1 extra 40002 [0, 1, 6465, 1, 1, 5]",
+        "HR06A1 outcome 40002 11 13560273661 11911602659",
+        "HR06A1 replace 40002 48 [42, 106, 102] 39 37 21 1",
+        "HR06A1 receive 40003 12359467194 [2, 12270525616, 26, 12358000241, 12358002709, 12359435878, 12359456255, 10, 14001963095, 40, 508, 12357999952, 0, 0, 0, 1]",
+        "HR06A1 extra 40003 [0, 1, 6701, 1, 1, 3]",
+        "HR06A1 outcome 40003 10 14001963095 12359467194",
+        "HR06A1 replace 40003 49 [42, 109, 102] 40 37 26 1"
+      ],
+      "waits": [
+        4,
+        1,
+        1,
+        1,
+        1,
+        0,
+        4,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286949,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          43,
+          286949,
+          37,
+          70,
+          0
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 1,
+        "delivered": 1,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "PASS",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "retire",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "6c7821f3e60848dc5d1dbcc925a1a2ebf70fd0641866d31e340382ce15080a86",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62536100 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/retire4-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62536100 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A1 receive 40000 11497534665 [2, 11437900858, 4, 11497374098, 11497376171, 11497510320, 11497524587, 0, 13307395218, 37, 1574, 11497373949, 599, 1, 11497372720, 1]",
+        "HR06A1 extra 40000 [0, 2, 4136, 1, 1, 3]",
+        "HR06A1 outcome 40000 0 13307395218 11497534665",
+        "HR06A1 direct 40000 [11497345583, 11497367651, 11497371550, 11497368155, 11497377940, 0, 11497379709]",
+        "HR06A1 replace 40000 46 [42, 100, 102] 37 37 4 2",
+        "HR06A1 receive 40001 12558773567 [2, 11808599895, 8, 12558588862, 12558590428, 12558733389, 12558764765, 8, 12558575309, 38, 319, 12558588441, 0, 0, 0, 1]",
+        "HR06A1 extra 40001 [1073, 1, 4804, 1, 1, 5]",
+        "HR06A1 outcome 40001 8 12558575309 12558773567",
+        "HR06A1 replace 40001 47 [42, 103, 102] 38 37 8 1",
+        "HR06A1 receive 40002 12757520159 [2, 12678870777, 19, 12757368147, 12757369755, 12757491199, 12757510310, 11, 14598123487, 39, 761, 12757367954, 0, 0, 0, 1]",
+        "HR06A1 extra 40002 [0, 1, 4351, 1, 1, 4]",
+        "HR06A1 outcome 40002 11 14598123487 12757520159",
+        "HR06A1 replace 40002 48 [42, 106, 102] 39 37 19 1",
+        "HR06A1 receive 40003 13017232314 [2, 12927633005, 22, 13017100127, 13017101713, 13017207036, 13017218629, 10, 14838453387, 40, 455, 13017099915, 0, 0, 0, 1]",
+        "HR06A1 extra 40003 [0, 1, 3476, 1, 1, 2]",
+        "HR06A1 outcome 40003 10 14838453387 13017232314",
+        "HR06A1 replace 40003 49 [42, 109, 102] 40 37 22 1"
+      ],
+      "waits": [
+        4,
+        1,
+        1,
+        1,
+        1,
+        0,
+        4,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286437,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          43,
+          286437,
+          37,
+          70,
+          0
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 1,
+        "delivered": 1,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    },
+    {
+      "status": "FAIL",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "reuse",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "e63f7499c983cfbbe3d32a0bb1669549e7348f3a038531da7b748d93c5bb1de0",
+      "desktop": "PASS",
+      "qemu_exit": 0,
+      "error": "missing '\\\\[CLOCKEVENT\\\\] source=tsc resolution_ns=1 backend=lapic-oneshot .*eligible=true.*', QEMU exit=None",
+      "evidence": "target/time-hr-06a2/reuse2-1",
+      "clock": [
+        "source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62578200 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [],
+      "faults": [],
+      "qualified_probe": false
+    },
+    {
+      "status": "FAIL",
+      "cpus": 2,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "reuse",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "e63f7499c983cfbbe3d32a0bb1669549e7348f3a038531da7b748d93c5bb1de0",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62544700 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "qemu_exit": 0,
+      "error": "S5 command sent; no S5 within 30s",
+      "evidence": "target/time-hr-06a2/reuse2-2",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62544700 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A1 receive 40000 9498685664 [2, 9439130712, 4, 9498321562, 9498322919, 9498674066, 9498681483, 0, 11298169691, 37, 374, 9498321508, 144, 1, 9498321169, 1]",
+        "HR06A1 extra 40000 [0, 2, 3130, 1, 1, 3]",
+        "HR06A1 outcome 40000 0 11298169691 9498685664",
+        "HR06A1 direct 40000 [9498317919, 9498317983, 9498320602, 9498318268, 9498323782, 0, 9498324731]",
+        "HR06A1 replace 40000 46 [42, 100, 102] 37 37 4 2",
+        "HR06A1 receive 40001 10548994776 [2, 9798922628, 8, 10548925711, 10548926956, 10548981933, 10548990273, 8, 10548916872, 38, 400, 10548925283, 0, 0, 0, 1]",
+        "HR06A1 extra 40001 [973, 2, 3646, 1, 1, 4]",
+        "HR06A1 outcome 40001 8 10548916872 10548994776",
+        "HR06A1 replace 40001 47 [42, 103, 102] 38 37 8 2",
+        "HR06A1 receive 40002 10918454514 [2, 10828665913, 21, 10918028824, 10918029911, 10918443098, 10918450536, 11, 12588870211, 39, 372, 10918028646, 0, 0, 0, 1]",
+        "HR06A1 extra 40002 [0, 2, 3092, 1, 1, 3]",
+        "HR06A1 outcome 40002 11 12588870211 10918454514",
+        "HR06A1 replace 40002 48 [42, 106, 102] 39 37 21 2",
+        "HR06A1 receive 40003 11368710732 [2, 11278872619, 26, 11368550662, 11368551856, 11368698429, 11368706118, 10, 13008763037, 40, 587, 11368550484, 0, 0, 0, 1]",
+        "HR06A1 extra 40003 [0, 2, 2639, 1, 1, 4]",
+        "HR06A1 outcome 40003 10 13008763037 11368710732",
+        "HR06A1 replace 40003 49 [42, 109, 102] 40 37 26 2",
+        "HR06A1 receive 40004 11827111400 [2, 11729497220, 31, 11826984432, 11826985896, 11827091974, 11827104154, 0, 13458885056, 41, 640, 11826984364, 228, 1, 11826983944, 1]",
+        "HR06A1 extra 40004 [0, 1, 3374, 1, 1, 6]",
+        "HR06A1 outcome 40004 0 13458885056 11827111400",
+        "HR06A1 direct 40004 [11826979629, 11826979693, 11826982945, 11826980063, 11826987006, 0, 11826988259]",
+        "HR06A1 replace 40004 50 [42, 112, 102] 41 37 31 1",
+        "HR06A1 receive 40005 12929101046 [2, 12179016016, 35, 12929018808, 12929019944, 12929085312, 12929095637, 8, 12929008228, 42, 319, 12929018397, 0, 0, 0, 1]",
+        "HR06A1 extra 40005 [1234, 1, 3435, 1, 1, 3]",
+        "HR06A1 outcome 40005 8 12929008228 12929101046",
+        "HR06A1 replace 40005 51 [42, 115, 102] 42 37 35 1",
+        "HR06A1 receive 40006 13367575124 [2, 13278340547, 47, 13358180237, 13358181424, 13367559112, 13367569542, 11, 14998642405, 43, 603, 13358180076, 0, 0, 0, 1]",
+        "HR06A1 extra 40006 [0, 1, 3467, 1, 1, 3]",
+        "HR06A1 outcome 40006 11 14998642405 13367575124",
+        "HR06A1 replace 40006 52 [42, 118, 102] 43 37 47 1",
+        "HR06A1 receive 40007 13719209640 [2, 13718705302, 51, 13719011064, 13719012524, 13719184758, 13719196909, 10, 15448189581, 44, 637, 13719010910, 0, 0, 0, 1]",
+        "HR06A1 extra 40007 [0, 1, 3067, 1, 1, 5]",
+        "HR06A1 outcome 40007 10 15448189581 13719209640",
+        "HR06A1 replace 40007 53 [42, 121, 102] 44 37 51 1",
+        "HR06A1 receive 40008 14168173696 [2, 14079010756, 56, 14168043973, 14168045229, 14168157544, 14168167467, 0, 15808758822, 45, 329, 14168043864, 424, 1, 14168043586, 1]",
+        "HR06A1 extra 40008 [0, 2, 3354, 1, 1, 4]",
+        "HR06A1 outcome 40008 0 15808758822 14168173696",
+        "HR06A1 direct 40008 [14168040889, 14168040952, 14168042831, 14168041110, 14168046086, 0, 14168047014]",
+        "HR06A1 replace 40008 54 [42, 124, 102] 45 37 56 2",
+        "HR06A1 receive 40009 15268611203 [2, 14518553020, 60, 15268558018, 15268559606, 15268591383, 15268604187, 8, 15268545308, 46, 372, 15268557462, 0, 0, 0, 1]",
+        "HR06A1 extra 40009 [1490, 1, 4335, 1, 1, 3]",
+        "HR06A1 outcome 40009 8 15268545308 15268611203",
+        "HR06A1 replace 40009 55 [42, 127, 102] 46 37 60 1",
+        "HR06A1 receive 40010 15687746894 [2, 15598665997, 72, 15687197309, 15687198897, 15687719632, 15687740090, 11, 17329114018, 47, 821, 15687197097, 0, 0, 0, 1]",
+        "HR06A1 extra 40010 [0, 1, 4329, 1, 1, 3]",
+        "HR06A1 outcome 40010 11 17329114018 15687746894",
+        "HR06A1 replace 40010 56 [42, 130, 102] 47 37 72 1",
+        "HR06A1 receive 40011 16137437985 [2, 16048766461, 77, 16136935390, 16136936854, 16137418626, 16137431346, 10, 17778068258, 48, 573, 16136935203, 0, 0, 0, 1]",
+        "HR06A1 extra 40011 [0, 1, 4042, 1, 1, 3]",
+        "HR06A1 outcome 40011 10 17778068258 16137437985",
+        "HR06A1 replace 40011 57 [42, 133, 102] 48 37 77 1"
+      ],
+      "waits": [
+        12,
+        3,
+        3,
+        3,
+        3,
+        0,
+        12,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286969,
+          37,
+          70,
+          0
+        ],
+        [
+          41,
+          2,
+          43,
+          286969,
+          37,
+          70,
+          1
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 3,
+        "delivered": 3,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [
+        "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff800000fd rsp=0xffffffff93ab5608 err=0x8b40"
+      ],
+      "qualified_probe": false
+    },
+    {
+      "status": "FAIL",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "reuse",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "e63f7499c983cfbbe3d32a0bb1669549e7348f3a038531da7b748d93c5bb1de0",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62539800 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "qemu_exit": 0,
+      "error": "S5 command sent; no S5 within 30s",
+      "evidence": "target/time-hr-06a2/reuse4-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62539800 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": false,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A1 receive 40000 9998636882 [2, 9938611342, 4, 9998427096, 9998428643, 9998619651, 9998631110, 0, 11798321699, 37, 837, 9998426989, 505, 1, 9998426469, 1]",
+        "HR06A1 extra 40000 [0, 2, 2619, 1, 1, 3]",
+        "HR06A1 outcome 40000 0 11798321699 9998636882",
+        "HR06A1 direct 40000 [9998414521, 9998422808, 9998425353, 9998423189, 9998429899, 0, 9998431190]",
+        "HR06A1 replace 40000 46 [42, 100, 102] 37 37 4 2",
+        "HR06A1 receive 40001 11049354080 [2, 10299304048, 8, 11049313295, 11049315465, 11049339161, 11049348868, 8, 11049293161, 38, 975, 11049312329, 0, 0, 0, 1]",
+        "HR06A1 extra 40001 [992, 2, 2586, 1, 1, 3]",
+        "HR06A1 outcome 40001 8 11049293161 11049354080",
+        "HR06A1 replace 40001 47 [42, 103, 102] 38 37 8 2",
+        "HR06A1 receive 40002 11428317685 [2, 11338376282, 21, 11428117813, 11428119317, 11428284064, 11428301969, 11, 13099779371, 39, 935, 11428117543, 0, 0, 0, 1]",
+        "HR06A1 extra 40002 [0, 2, 25990, 1, 1, 3]",
+        "HR06A1 outcome 40002 11 13099779371 11428317685",
+        "HR06A1 replace 40002 48 [42, 106, 102] 39 37 21 2",
+        "HR06A1 receive 40003 11878173037 [2, 11788307605, 26, 11878071993, 11878073001, 11878159273, 11878167532, 10, 13519903417, 40, 749, 11878071799, 0, 0, 0, 1]",
+        "HR06A1 extra 40003 [0, 2, 3187, 1, 1, 3]",
+        "HR06A1 outcome 40003 10 13519903417 11878173037",
+        "HR06A1 replace 40003 49 [42, 109, 102] 40 37 26 2",
+        "HR06A1 receive 40004 12328045462 [2, 12238778007, 31, 12327834231, 12327835310, 12328018640, 12328039848, 0, 13968681881, 41, 380, 12327834179, 1032, 1, 12327833892, 1]",
+        "HR06A1 extra 40004 [0, 1, 2677, 1, 1, 3]",
+        "HR06A1 outcome 40004 0 13968681881 12328045462",
+        "HR06A1 direct 40004 [12327826549, 12327829076, 12327832989, 12327829256, 12327836286, 0, 12327837296]",
+        "HR06A1 replace 40004 50 [42, 112, 102] 41 37 31 1",
+        "HR06A1 receive 40005 13438204148 [2, 12688188365, 34, 13438169998, 13438171243, 13438187275, 13438197432, 8, 13438158406, 42, 268, 13438169645, 0, 0, 0, 1]",
+        "HR06A1 extra 40005 [1254, 1, 8127, 1, 1, 3]",
+        "HR06A1 outcome 40005 8 13438158406 13438204148",
+        "HR06A1 replace 40005 51 [42, 115, 102] 42 37 34 1",
+        "HR06A1 receive 40006 13857585601 [3, 13767844000, 47, 13857509492, 13857510935, 13857558749, 13857577159, 11, 15498317471, 43, 600, 13857509314, 0, 0, 0, 1]",
+        "HR06A1 extra 40006 [0, 2, 3132, 1, 1, 3]",
+        "HR06A1 outcome 40006 11 15498317471 13857585601",
+        "HR06A1 replace 40006 52 [42, 118, 102] 43 37 47 2",
+        "HR06A1 receive 40007 14307519952 [2, 14217768741, 52, 14307381548, 14307382858, 14307481135, 14307491466, 10, 15948286513, 44, 402, 14307381278, 0, 0, 0, 1]",
+        "HR06A1 extra 40007 [0, 2, 2839, 1, 1, 3]",
+        "HR06A1 outcome 40007 10 15948286513 14307519952",
+        "HR06A1 replace 40007 53 [42, 121, 102] 44 37 52 2",
+        "HR06A1 receive 40008 14757401047 [2, 14667623769, 57, 14757311429, 14757312570, 14757371399, 14757393808, 0, 16398080042, 45, 503, 14757311287, 780, 1, 14757310901, 1]",
+        "HR06A1 extra 40008 [0, 2, 33272, 1, 1, 3]",
+        "HR06A1 outcome 40008 0 16398080042 14757401047",
+        "HR06A1 direct 40008 [14757306039, 14757306105, 14757309938, 14757306282, 14757313419, 0, 14757314560]",
+        "HR06A1 replace 40008 54 [42, 124, 102] 45 37 57 2",
+        "HR06A1 receive 40009 15867723240 [2, 15117693761, 60, 15867673487, 15867674928, 15867700339, 15867711469, 8, 15867660795, 46, 293, 15867672900, 0, 0, 0, 1]",
+        "HR06A1 extra 40009 [1520, 1, 3624, 1, 1, 3]",
+        "HR06A1 outcome 40009 8 15867660795 15867723240",
+        "HR06A1 replace 40009 55 [42, 127, 102] 46 37 60 1",
+        "HR06A1 receive 40010 16287243971 [2, 16197543326, 73, 16287055230, 16287056595, 16287210407, 16287224568, 11, 17928118052, 47, 354, 16287054822, 0, 0, 0, 1]",
+        "HR06A1 extra 40010 [0, 2, 3697, 1, 1, 3]",
+        "HR06A1 outcome 40010 11 17928118052 16287243971",
+        "HR06A1 replace 40010 56 [42, 130, 102] 47 37 73 2",
+        "HR06A1 receive 40011 16737136964 [2, 16647512974, 78, 16736943052, 16736944322, 16737070873, 16737113019, 10, 18378002368, 48, 417, 16736942861, 0, 0, 0, 1]",
+        "HR06A1 extra 40011 [0, 2, 3827, 1, 1, 3]",
+        "HR06A1 outcome 40011 10 18378002368 16737136964",
+        "HR06A1 replace 40011 57 [42, 133, 102] 48 37 78 2"
+      ],
+      "waits": [
+        12,
+        3,
+        3,
+        3,
+        3,
+        0,
+        12,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286441,
+          37,
+          70,
+          2
+        ],
+        [
+          41,
+          2,
+          43,
+          286441,
+          37,
+          70,
+          3
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 3,
+        "delivered": 3,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [
+        "[FAULT] #13 pid=18446744073709551615 rip=0xffffffff80000088 rsp=0xffffffff93ab94d8 err=0x8b40"
+      ],
+      "qualified_probe": false
+    },
+    {
+      "status": "PASS",
+      "cpus": 4,
+      "accel": "kvm",
+      "firmware": "bios",
+      "workload": "sender",
+      "cpu": "host,migratable=off,+invtsc",
+      "iso_sha256": "e14810e5aec79f00adba1ba516d06a03ce8833605cf46301fe5ae1de326f532d",
+      "probe_sha256": "e63f7499c983cfbbe3d32a0bb1669549e7348f3a038531da7b748d93c5bb1de0",
+      "desktop": "PASS",
+      "selection": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62588400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "probe_exit": 0,
+      "shutdown_exit": 0,
+      "guest_s5": true,
+      "qemu_exit": 0,
+      "evidence": "target/time-hr-06a2/sender4-1",
+      "clock": [
+        "source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62588400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown"
+      ],
+      "s5": true,
+      "kernel_sha256": "c6b1f031f98d0bac5203a4b1b1f894c5ac7adc8219eb66396d0fe8b0e93785ba",
+      "receipts": [
+        "HR06A2 receiver 45 [1, 12513950314, 3, 0, 0, 0, 0, 0, 0, 0, 13247321540, 37, 0, 0, 0, 0, 0, 0, 0, 2, 16627, 0, 1, 2, 41, 97, 102, 1, 0] irq=[978, 1251, 980, 0, 0, 0, 0, 12519762619, 12514595478, 1018, 1020, 1020]",
+        "HR06A2 receiver 45 [1, 12513950314, 3, 0, 0, 0, 0, 0, 0, 0, 13247321540, 37, 0, 0, 0, 0, 0, 0, 0, 2, 16627, 0, 1, 2, 41, 97, 102, 1, 0] irq=[1016, 1288, 1018, 0, 0, 0, 0, 12899755449, 12889776511, 1056, 1058, 1058]",
+        "HR06A1 receive 30016 12904244024 [2, 12513950314, 3, 12903443930, 12903447680, 12904186549, 12904225879, 0, 13247321540, 37, 1511, 12903443648, 1330, 1, 12903442636, 1]",
+        "HR06A1 extra 30016 [0, 2, 6724, 1, 1, 3]",
+        "HR06A1 outcome 30016 0 13247321540 12904244024",
+        "HR06A2 sender 12903196377 12920842497 [12903419372, 12903429564, 12903440726, 12903431084, 12903450660, 0, 12903453775] None [1, 1, 0, 0, 0, 0, 1, 0, 0]",
+        "HR06A2 receiver 45 [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 41, 97, 102, 0, 0] irq=[1020, 1292, 1022, 0, 0, 0, 0, 12929754921, 12920337153, 1059, 1061, 1061]"
+      ],
+      "waits": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "resources": [
+        [
+          41,
+          2,
+          41,
+          286441,
+          37,
+          70,
+          1
+        ],
+        [
+          41,
+          2,
+          42,
+          286441,
+          37,
+          70,
+          0
+        ]
+      ],
+      "heap_and_tokens": [
+        0,
+        0
+      ],
+      "messages": {
+        "enqueued": 1,
+        "delivered": 1,
+        "released": 0,
+        "queued": 0
+      },
+      "faults": [],
+      "qualified_probe": true
+    }
+  ],
+  "cadence": [
+    {
+      "rate": 24,
+      "scale": 1,
+      "epoch_ns": 9729955935,
+      "duration_ns": 5153417844,
+      "calls": 377,
+      "messages": 259,
+      "expected": 120,
+      "completed": 120,
+      "blocked": 377,
+      "waits": [
+        377,
+        259,
+        118,
+        0,
+        0,
+        0,
+        377,
+        0,
+        0
+      ],
+      "median_ns": 109306.5,
+      "max_ns": 8546316,
+      "missed": 0,
+      "frames_in_burst": [
+        40
+      ]
+    },
+    {
+      "rate": 30,
+      "scale": 1,
+      "epoch_ns": 14937939186,
+      "duration_ns": 4170129886,
+      "calls": 378,
+      "messages": 259,
+      "expected": 120,
+      "completed": 120,
+      "blocked": 375,
+      "waits": [
+        375,
+        256,
+        119,
+        0,
+        0,
+        0,
+        375,
+        0,
+        0
+      ],
+      "median_ns": 170365.5,
+      "max_ns": 13846901,
+      "missed": 0,
+      "frames_in_burst": [
+        40,
+        41
+      ]
+    },
+    {
+      "rate": 60,
+      "scale": 1,
+      "epoch_ns": 19157552105,
+      "duration_ns": 2165508504,
+      "calls": 374,
+      "messages": 259,
+      "expected": 120,
+      "completed": 120,
+      "blocked": 373,
+      "waits": [
+        373,
+        258,
+        115,
+        0,
+        0,
+        0,
+        373,
+        0,
+        0
+      ],
+      "median_ns": 171416.5,
+      "max_ns": 867273,
+      "missed": 0,
+      "frames_in_burst": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+      ]
+    },
+    {
+      "rate": 24000,
+      "scale": 1001,
+      "epoch_ns": 21359389951,
+      "duration_ns": 5157902526,
+      "calls": 378,
+      "messages": 259,
+      "expected": 120,
+      "completed": 120,
+      "blocked": 374,
+      "waits": [
+        374,
+        257,
+        117,
+        0,
+        0,
+        0,
+        374,
+        0,
+        0
+      ],
+      "median_ns": 137855.5,
+      "max_ns": 12770527,
+      "missed": 0,
+      "frames_in_burst": [
+        40,
+        41,
+        42
+      ]
+    }
+  ],
+  "prior_settled": {
+    "waits": 131,
+    "enqueued": 69,
+    "delivered": 56,
+    "released": 13,
+    "absolute_timeouts": 1349,
+    "early": 0,
+    "coarse_replacements": 104,
+    "qualified_processes": 16
+  },
+  "waits": [
+    1544,
+    1043,
+    482,
+    9,
+    8,
+    2,
+    1542,
+    0,
+    0
+  ],
+  "messages": {
+    "enqueued": 1051,
+    "delivered": 1051,
+    "released": 0,
+    "queued": 0
+  },
+  "early_observed": 0,
+  "blocker": "KVM4 historical sender Timeout has no causal trace",
+  "regressions": {
+    "ipc": 194,
+    "scheduler": 6,
+    "queue": 6,
+    "boundaries": 3,
+    "recovery": 12,
+    "signals": 4,
+    "admission": 1,
+    "topology": 7,
+    "event-plan": 3,
+    "ownership": 3,
+    "production-policy": 2
+  },
+  "qualified_waits": [
+    1520,
+    1037,
+    476,
+    3,
+    2,
+    2,
+    1518,
+    0,
+    0
+  ],
+  "qualified_messages": 1045,
+  "qualified_probes": 8,
+  "wait_fields": [
+    "registered",
+    "delivered",
+    "timeout",
+    "interrupted",
+    "disconnected",
+    "terminated",
+    "consumed",
+    "discarded",
+    "cancelled"
+  ],
+  "sender_timeout": "Pre-EXEC ring 0 #GP at iretq, nonreturning handler, AP1 timer counter flat while all other CPUs advance, receiver affinity restricted to AP1. Strong evidence of unavailable receiver CPU. Historical enqueue and claim missing.",
+  "interrupts": {
+    "bsp": [
+      37,
+      37,
+      40
+    ],
+    "logical": [
+      36,
+      36,
+      36
+    ],
+    "ap": [
+      35,
+      36,
+      36
+    ],
+    "remote": [
+      0,
+      0,
+      0
+    ]
+  },
+  "regression_passes": 241
+}
