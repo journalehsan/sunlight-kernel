@@ -5,6 +5,8 @@
 extern crate std;
 
 extern crate alloc;
+#[cfg(feature = "display-latency")]
+mod latency;
 
 use alloc::collections::VecDeque;
 use alloc::string::String;
@@ -39,8 +41,15 @@ mod app_lifecycle;
 mod backend;
 mod blend;
 mod dirty;
+mod publication;
+mod decoration;
+mod occlusion;
+#[cfg(test)]
+use decoration::halo as draw_solar_halo;
 mod mask;
 mod pointer_policy;
+#[cfg(target_os = "none")]
+mod replay;
 mod surface;
 
 use pointer_policy::PointerPolicy;
@@ -803,6 +812,7 @@ struct Window {
     /// Monotonic identity of the currently attached client surface. Generation
     /// one is the CREATE_WINDOW surface; zero is never published.
     surface_generation: u64,
+    damage_initialized: bool,
     resize_floor_width: u32,
     desktop_overlays: [Option<Rect>; MAX_DESKTOP_OVERLAYS],
     desktop_overlay_keep_focus: bool,
@@ -881,6 +891,7 @@ fn basic_window(
         surface_stride_bytes: w as usize * surface::BYTES_PER_PIXEL as usize,
         surface_len_bytes: w as usize * h as usize * surface::BYTES_PER_PIXEL as usize,
         surface_generation: 1,
+        damage_initialized: false,
         resize_floor_width: MIN_WIN_W,
         desktop_overlays: [None; MAX_DESKTOP_OVERLAYS],
         desktop_overlay_keep_focus: false,
@@ -1061,6 +1072,7 @@ fn replace_client_surface(win: &mut Window, width: u32, height: u32) -> bool {
     let old_cap = win.shm_cap;
     win.shm_cap = new_cap;
     win.buffer = new_buffer as *mut u32;
+    win.damage_initialized = false;
     win.surface_width_pixels = layout.width;
     win.surface_height_rows = layout.height;
     win.surface_stride_bytes = layout.stride_bytes;
@@ -1362,8 +1374,10 @@ struct CompositorState {
     session_active: bool,
     /// Precomputed anti-aliased corner coverage for the inner chrome radius.
     inner_corner_mask: mask::CornerMask,
-    /// Regions that need to be presented to the framebuffer this frame.
+    /// Scene changes waiting for reconstruction by the Display event loop.
     dirty: dirty::DirtyList,
+    /// A failed backend operation requires a full transfer on the next redraw.
+    presentation_uncertain: bool,
     /// Focused diagnostics for cursor motion vs. redraw behavior.
     debug_counters: DebugCounters,
     notifications: Vec<Notification>,
@@ -1580,15 +1594,11 @@ fn log_framebuffer_copy_geometry(state: &CompositorState, rows: usize, row_pixel
 }
 
 fn clip_to_screen(r: Rect, w: u32, h: u32) -> Rect {
-    let x0 = r.x.max(0);
-    let y0 = r.y.max(0);
-    let x1 = r.right().min(w as i32);
-    let y1 = r.bottom().min(h as i32);
-    if x1 <= x0 || y1 <= y0 {
-        Rect::new(0, 0, 0, 0)
-    } else {
-        Rect::new(x0, y0, (x1 - x0) as u32, (y1 - y0) as u32)
-    }
+    dirty::clip(r, w, h)
+}
+
+fn screen_rect(state: &CompositorState) -> Rect {
+    Rect::new(0, 0, state.fb_width, state.fb_height)
 }
 
 /// Decoration damage can extend beyond client/chrome geometry.  Build the
@@ -1676,11 +1686,15 @@ fn mark_dirty_rect(state: &mut CompositorState, rect: Rect) {
         return;
     }
     state.debug_counters.dirty_rect_count += 1;
+    #[cfg(feature = "display-latency")]
+    latency::add(20, 1);
     state.dirty.mark(clipped);
 }
 
 fn mark_dirty_full(state: &mut CompositorState) {
     state.debug_counters.dirty_rect_count += 1;
+    #[cfg(feature = "display-latency")]
+    latency::add(20, 1);
     state.dirty.mark_full();
 }
 
@@ -2279,6 +2293,37 @@ fn mark_chrome_transition(state: &mut CompositorState, hover: Option<(u64, HitZo
             mark_dirty_rect(state, new);
         }
     }
+}
+
+fn mark_all_control_transitions(
+    state: &mut CompositorState,
+    previous: (u32, u32),
+    next: (u32, u32),
+    press_edge: bool,
+) -> bool {
+    if previous == next && !press_edge {
+        return false;
+    }
+    let mut changed = false;
+    for index in 0..state.windows.len() {
+        let win = &state.windows[index];
+        if !is_window_visible(state, win) || !win.decorations_visible()
+            || win.config.border == BorderStyle::None || win.config.state == WindowState::Fullscreen
+        {
+            continue;
+        }
+        let old = hit_test_window(win, previous.0, previous.1, state.fb_width, state.fb_height);
+        let new = hit_test_window(win, next.0, next.1, state.fb_width, state.fb_height);
+        if (old != new || press_edge)
+            && (is_titlebar_control_zone(old) || is_titlebar_control_zone(new))
+        {
+            let id = win.id;
+            mark_chrome_hover_dirty(state, Some((id, old)));
+            mark_chrome_hover_dirty(state, Some((id, new)));
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn raise_window_by_id(state: &mut CompositorState, id: u64) {
@@ -3277,7 +3322,7 @@ fn close_window(state: &mut CompositorState, win_id: u64, requester_pid: Option<
         }
     }
 
-    let old_damage = window_decoration_damage_bounds(state, &state.windows[pos]);
+    let old_damage = window_scene_bounds(state, &state.windows[pos]);
     let win = state.windows.remove(pos);
     #[cfg(feature = "helios_wayland_test")]
     if win.owner_pid == 716 && win.config.title.starts_with(b"HeliosWL\0") {
@@ -3290,6 +3335,7 @@ fn close_window(state: &mut CompositorState, win_id: u64, requester_pid: Option<
     // always record the entire old effect footprint first so no halo pixel can
     // survive under a region-based present.
     mark_dirty_rect(state, old_damage);
+    mark_dirty_full(state);
     if state.client_pointer_capture == Some(win_id) {
         state.client_pointer_capture = None;
     }
@@ -3951,7 +3997,12 @@ fn back_buffer_canvas<'a>(state: &CompositorState, pixels: &'a mut [u32]) -> Can
     )
 }
 
-fn present_back_buffer(state: &mut CompositorState) {
+fn present_back_buffer(state: &mut CompositorState) -> bool {
+    #[cfg(feature = "display-latency")]
+    {
+        latency::add(26, 1);
+        latency::add(27, dirty::area(screen_rect(state)));
+    }
     match &state.display_backend {
         backend::DisplayBackend::Limine { fb, pitch_words } => {
             if state.debug_counters.framebuffer_copy_count == 0 {
@@ -3974,6 +4025,7 @@ fn present_back_buffer(state: &mut CompositorState) {
                     );
                 }
             }
+            true
         }
         backend::DisplayBackend::VmwareSvga {
             fb,
@@ -4005,23 +4057,30 @@ fn present_back_buffer(state: &mut CompositorState) {
             // Ensure guest FB stores are ordered before the host UPDATE command.
             core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
             state.debug_counters.full_present_count += 1;
-            let _ = sunlight_ipc::svga_update(0, 0, *width, *height);
+            sunlight_ipc::svga_update(0, 0, *width, *height)
         }
         backend::DisplayBackend::VirtioGpu { width, height } => {
             state.debug_counters.full_present_count += 1;
-            state.debug_counters.gpu_flushes += u64::from(sunlight_ipc::gpu_flush(0, 0, *width, *height));
+            let ok = sunlight_ipc::gpu_flush(0, 0, *width, *height);
+            state.debug_counters.gpu_flushes += u64::from(ok);
+            ok
         }
     }
 }
 
 /// Blit only the pixels within `r` from the back buffer to the framebuffer.
-fn present_rect(state: &mut CompositorState, r: Rect) {
+fn present_rect(state: &mut CompositorState, r: Rect) -> bool {
     let x0 = r.x.max(0) as usize;
     let y0 = r.y.max(0) as usize;
     let x1 = (r.right() as usize).min(state.fb_width as usize);
     let y1 = (r.bottom() as usize).min(state.fb_height as usize);
     if x0 >= x1 || y0 >= y1 {
-        return;
+        return true;
+    }
+    #[cfg(feature = "display-latency")]
+    {
+        latency::add(26, 1);
+        latency::add(27, ((x1 - x0) * (y1 - y0)) as u64);
     }
     match &state.display_backend {
         backend::DisplayBackend::Limine { fb, pitch_words } => {
@@ -4040,6 +4099,7 @@ fn present_rect(state: &mut CompositorState, r: Rect) {
                     );
                 }
             }
+            true
         }
         backend::DisplayBackend::VmwareSvga {
             fb, pitch_words, ..
@@ -4065,7 +4125,7 @@ fn present_rect(state: &mut CompositorState, r: Rect) {
             let w = (x1 - x0) as u32;
             let h = (y1 - y0) as u32;
             state.debug_counters.present_rect_count += 1;
-            let _ = sunlight_ipc::svga_update(x, y, w, h);
+            sunlight_ipc::svga_update(x, y, w, h)
         }
         backend::DisplayBackend::VirtioGpu { .. } => {
             let x = x0 as u32;
@@ -4073,7 +4133,11 @@ fn present_rect(state: &mut CompositorState, r: Rect) {
             let w = (x1 - x0) as u32;
             let h = (y1 - y0) as u32;
             state.debug_counters.present_rect_count += 1;
-            state.debug_counters.gpu_flushes += u64::from(sunlight_ipc::gpu_flush(x, y, w, h));
+            let ok = sunlight_ipc::gpu_flush(x, y, w, h);
+            state.debug_counters.gpu_flushes += u64::from(ok);
+            #[cfg(feature = "display-latency")]
+            latency::add(18, w as u64 * h as u64);
+            ok
         }
     }
 }
@@ -4476,8 +4540,9 @@ fn update_overlay_window_visibility(
             win.overlay_pointer_inside = inside;
             rect
         };
-        if let Some(rect) = dirty_rect {
-            mark_dirty_rect(state, rect);
+        if dirty_rect.is_some() {
+            let area = window_scene_bounds(state, &state.windows[idx]);
+            mark_dirty_rect(state, area);
             changed = true;
         }
     }
@@ -4571,7 +4636,7 @@ fn blend_decoration_pixel(
 /// (longer soft tail) so a wider radius reads like a KWin-style gradient —
 /// darker next to the window, lighter as it spreads — without mid-band steps.
 #[inline(always)]
-fn solar_falloff_alpha(distance: u32, radius: u32, peak_alpha: u8) -> u8 {
+const fn solar_falloff_alpha(distance: u32, radius: u32, peak_alpha: u8) -> u8 {
     if distance == 0 || distance > radius || radius == 0 {
         return 0;
     }
@@ -4581,11 +4646,11 @@ fn solar_falloff_alpha(distance: u32, radius: u32, peak_alpha: u8) -> u8 {
     let quad = remaining.saturating_mul(remaining);
     let lin = remaining.saturating_mul(r);
     let numerator = quad.saturating_mul(2).saturating_add(lin);
-    let denominator = r.saturating_mul(r).saturating_mul(3).max(1);
+    let denominator = r.saturating_mul(r).saturating_mul(3);
     ((peak_alpha as u32).saturating_mul(numerator) / denominator) as u8
 }
 
-fn integer_sqrt(value: u32) -> u32 {
+const fn integer_sqrt(value: u32) -> u32 {
     let mut root = 0u32;
     while root
         .saturating_add(1)
@@ -4616,7 +4681,8 @@ fn distance_outside_rounded_rect(x: i32, y: i32, shape: Rect, corner_radius: u32
 /// Paint a bounded, rounded-corner-aware halo *outside* `shape` only.  The
 /// owning window later paints over its own halo, and higher windows are drawn
 /// afterwards by the established bottom-to-top compositor order.
-fn draw_solar_halo(
+#[cfg(test)]
+fn reference_halo(
     state: &CompositorState,
     back_buffer: &mut [u32],
     shape: Rect,
@@ -4647,6 +4713,7 @@ fn draw_solar_halo(
 /// draws one continuous rounded stroke so the frame reads as a single thin
 /// border around the window body.  A very restrained top highlight adds slight
 /// depth without looking like a separate slab or cold metal edge.
+#[cfg(test)]
 fn draw_structural_rim(canvas: &mut Canvas<'_>, outer: Rect, radius: u32) {
     if outer.w < 2 || outer.h < 2 {
         return;
@@ -4674,20 +4741,130 @@ fn draw_structural_rim(canvas: &mut Canvas<'_>, outer: Rect, radius: u32) {
     }
 }
 
+fn window_content_rect(state: &CompositorState, win: &Window) -> Rect {
+    let (width, height) = win.desired_client_size(state.fb_width, state.fb_height);
+    let (x, y) = match win.config.state {
+        WindowState::Fullscreen => (0, 0),
+        WindowState::Maximized => (BORDER_W, win.maximized_top_reserved_h() + win.titlebar_height()),
+        _ => win.client_origin(),
+    };
+    // The existing painter treats even decorated fullscreen windows as
+    // borderless, independently of the layout handed out by the IPC path.
+    if win.config.state == WindowState::Fullscreen {
+        screen_rect(state)
+    } else {
+        Rect::new(x as i32, y as i32, width, height)
+    }
+}
+
+fn mark_surface_commit(state: &mut CompositorState, index: usize, first: bool) -> bool {
+    let win = &state.windows[index];
+    if first || win.config.window_type == WindowType::Desktop || state.lock_generation != 0 {
+        mark_dirty_full(state);
+        return true;
+    }
+    if !is_window_visible(state, win) || (win.rolled_up && win.config.state == WindowState::Normal) {
+        return !state.dirty.is_empty();
+    }
+    let content = window_content_rect(state, win);
+    let Ok(layout) = surface::SurfaceLayout::validate(
+        win.surface_width_pixels,
+        win.surface_height_rows,
+        win.surface_stride_bytes,
+        win.surface_len_bytes,
+    ) else {
+        mark_dirty_full(state);
+        return true;
+    };
+    mark_dirty_rect(state, Rect::new(content.x, content.y,
+        content.w.min(layout.width), content.h.min(layout.height)));
+    !state.dirty.is_empty()
+}
+
+fn window_controls_bounds(win: &Window, outer: Rect) -> Rect {
+    let height = win.titlebar_height();
+    if win.control_layout() == WindowControlLayout::Normal {
+        let layout = sunlight_ui::horizon::layout_controls(
+            outer.x, outer.y, outer.w, height, HORIZON_METRICS, false, false,
+        );
+        dirty::union_rect(layout.pin, layout.close).inset(-1)
+    } else {
+        Rect::new(outer.x, outer.y, outer.w, height.max(BTN_SIZE))
+    }
+}
+
+fn window_title_bounds(win: &Window, outer: Rect) -> Option<Rect> {
+    sun_font::vcenter_ink_bounds(
+        core::str::from_utf8(&win.config.title[..title_len(&win.config.title)]).ok()?,
+        outer.x + 16,
+        outer.y + 1,
+        win.titlebar_height().saturating_sub(2),
+        sun_font::FontRole::UiMedium,
+    )
+}
+
+fn window_scene_bounds(state: &CompositorState, win: &Window) -> Rect {
+    let (x, y, width, height) = win.chrome_rect(state.fb_width, state.fb_height);
+    let outer = Rect::new(x as i32, y as i32, width, height);
+    let mut bounds = window_decoration_damage_bounds(state, win);
+    if bounds.w == 0 || bounds.h == 0 {
+        bounds = outer;
+    }
+    if win.config.state != WindowState::Fullscreen && win.config.border != BorderStyle::None {
+        bounds = dirty::union_rect(bounds, window_controls_bounds(win, outer));
+        if let Some(title) = window_title_bounds(win, outer) {
+            bounds = dirty::union_rect(bounds, title);
+        }
+    }
+    clip_to_screen(bounds, state.fb_width, state.fb_height)
+}
+
+fn translated_rect(rect: Rect, origin: Rect) -> Rect {
+    Rect::new(rect.x - origin.x, rect.y - origin.y, rect.w, rect.h)
+}
+
+#[cfg(test)]
 fn composite_window(
     state: &CompositorState,
     back_buffer: &mut [u32],
     win: &Window,
     is_focused: bool,
 ) {
+    composite_window_in(state, back_buffer, win, is_focused, screen_rect(state));
+}
+
+fn composite_window_in(
+    state: &CompositorState,
+    back_buffer: &mut [u32],
+    win: &Window,
+    is_focused: bool,
+    clip: Rect,
+) {
+    #[cfg(feature = "display-latency")]
+    let traversal = latency::stage(latency::Stage::Layers);
     if win.buffer.is_null() || !is_window_visible(state, win) {
+        #[cfg(feature = "display-latency")]
+        latency::add(23, 1);
         return;
     }
-
     let fullscreen = win.config.state == WindowState::Fullscreen;
+    let no_chrome = fullscreen || win.config.border == BorderStyle::None;
+    let content_rect = window_content_rect(state, win);
+    let full = clip == screen_rect(state);
+    if !full && (if no_chrome { content_rect } else { window_scene_bounds(state, win) })
+        .intersect(clip).is_none()
+    {
+        #[cfg(feature = "display-latency")]
+        latency::add(23, 1);
+        return;
+    }
+    #[cfg(feature = "display-latency")]
+    latency::window();
+    #[cfg(feature = "display-latency")]
+    drop(traversal);
+
     let maximized = win.config.state == WindowState::Maximized;
     let show_restore = maximized || win.snap_restore.is_some();
-    let no_chrome = fullscreen || win.config.border == BorderStyle::None;
     let titlebar_h = win.titlebar_height();
 
     // Rolled-up windows render chrome only; skip client blit entirely.
@@ -4697,6 +4874,8 @@ fn composite_window(
     // application windows.  They are drawn before this window's surface and
     // before later windows, so they cannot overlay application contents or
     // foreground windows.
+    #[cfg(feature = "display-latency")]
+    let shadow = latency::now();
     if !no_chrome && floating_application_window(win) {
         let (wx, wy, chrome_w, chrome_h) = win.chrome_rect(state.fb_width, state.fb_height);
         let outer = Rect::new(wx as i32, wy as i32, chrome_w, chrome_h);
@@ -4714,7 +4893,7 @@ fn composite_window(
             outer.w,
             outer.h,
         );
-        draw_solar_halo(
+        decoration::halo_in(
             state,
             back_buffer,
             shadow_shape,
@@ -4722,9 +4901,10 @@ fn composite_window(
             metrics.shadow_radius,
             SOLAR_DECORATION.ambient_shadow_rgb,
             SOLAR_DECORATION.ambient_shadow_peak_alpha,
+            clip,
         );
         if should_draw_solar_focus_glow(win, is_focused) {
-            draw_solar_halo(
+            decoration::halo_in(
                 state,
                 back_buffer,
                 outer,
@@ -4732,38 +4912,13 @@ fn composite_window(
                 metrics.glow_radius,
                 SOLAR_DECORATION.active_glow_rgb,
                 SOLAR_DECORATION.active_glow_peak_alpha,
+                clip,
             );
         }
     }
 
-    let (canvas_x, canvas_y, client_w, client_h) = if fullscreen {
-        // Fullscreen: truly full-screen, covers panel intentionally.
-        let cw = if no_chrome {
-            state.fb_width
-        } else {
-            state.fb_width.saturating_sub(BORDER_W * 2)
-        };
-        let ch = if no_chrome {
-            state.fb_height
-        } else {
-            state.fb_height.saturating_sub(titlebar_h + BORDER_W)
-        };
-        let ox = if no_chrome { 0 } else { BORDER_W };
-        let oy = if no_chrome { 0 } else { titlebar_h };
-        (ox, oy, cw, ch)
-    } else if maximized {
-        // Maximized: confined below the top panel so it doesn't cover the shell bar.
-        let top_reserved_h = win.maximized_top_reserved_h();
-        let cw = state.fb_width.saturating_sub(BORDER_W * 2);
-        let ch = state
-            .fb_height
-            .saturating_sub(top_reserved_h)
-            .saturating_sub(titlebar_h + BORDER_W);
-        (BORDER_W, top_reserved_h + titlebar_h, cw, ch)
-    } else {
-        (win.x + BORDER_W, win.y + titlebar_h, win.width, win.height)
-    };
-
+    #[cfg(feature = "display-latency")]
+    let chrome = { let t = latency::now(); latency::add(12, t.saturating_sub(shadow)); t };
     if !no_chrome {
         let top_reserved_h = win.maximized_top_reserved_h();
         let (wx, wy) = if maximized {
@@ -4806,7 +4961,7 @@ fn composite_window(
         let outer = Rect::new(wx as i32, wy as i32, chrome_w, chrome_h);
         let inner = outer.inset(BORDER_W as i32);
         let outer_radius = if maximized { 0 } else { CHROME_RADIUS };
-        let inner_radius = outer_radius.saturating_sub(BORDER_W);
+
         let controls = win.control_buttons();
         let strip_left = control_strip_left(win, wx, wy, chrome_w);
         let title_rect = Rect::new(
@@ -4824,37 +4979,22 @@ fn composite_window(
         let _role = surface_role_for_window(win);
 
         {
-            let mut canvas = back_buffer_canvas(state, back_buffer);
-            // The rim is structural for both focus states; orange no longer
-            // outlines the active window.
-            canvas.fill_rounded_rect(
-                outer,
+            let mut target = back_buffer_canvas(state, back_buffer);
+            let mut canvas = target.sub_canvas(clip);
+            decoration::chrome(
+                &mut canvas,
+                translated_rect(outer, clip),
                 outer_radius,
-                Color(SOLAR_DECORATION.structural_outer),
+                win.decorations_visible().then_some(Color(tb_color | 0xFF00_0000)),
             );
-            // Opaque charcoal body for every decorated window, including those
-            // that still advertise the reserved WindowGlass protocol value.
-            canvas.fill_rounded_rect(inner, inner_radius, Color(WINDOW_BODY_OPAQUE));
-            if win.decorations_visible() {
-                canvas.fill_top_rounded_rect(
-                    inner,
-                    inner_radius,
-                    // Force opaque XRGB for the solid decoration path.
-                    Color(tb_color | 0xFF00_0000),
-                );
-            }
-        }
-        {
-            let mut canvas = back_buffer_canvas(state, back_buffer);
-            draw_structural_rim(&mut canvas, outer, outer_radius);
             if win.decorations_visible() {
                 // Hairline divider — same warm-neutral family; not a slab seam.
                 // Clip to the inner chrome so it never escapes rounded corners.
                 let div_y = inner.y + titlebar_h as i32 - 1;
                 if div_y >= inner.y && div_y < inner.bottom() {
                     canvas.hline(
-                        inner.x,
-                        div_y,
+                        inner.x - clip.x,
+                        div_y - clip.y,
                         inner.w,
                         Color(if is_focused {
                             TITLEBAR_DIVIDER_ACTIVE | 0xFF00_0000
@@ -4864,10 +5004,12 @@ fn composite_window(
                     );
                 }
                 // Normal layout: pin divider via Horizon strip; compact: per-button.
-                if win.control_layout() == WindowControlLayout::Normal {
+                if (full || window_controls_bounds(win, outer).intersect(clip).is_some())
+                    && win.control_layout() == WindowControlLayout::Normal
+                {
                     let layout = sunlight_ui::horizon::layout_controls(
-                        wx as i32,
-                        wy as i32,
+                        wx as i32 - clip.x,
+                        wy as i32 - clip.y,
                         chrome_w,
                         titlebar_h,
                         HORIZON_METRICS,
@@ -4897,12 +5039,15 @@ fn composite_window(
                         pressed,
                         None,
                     );
-                } else {
+                } else if win.control_layout() != WindowControlLayout::Normal {
                     for control in controls {
                         let Some(rect) = control_rect_for_kind(win, wx, wy, chrome_w, *control)
                         else {
                             continue;
                         };
+                        if rect.inset(-1).intersect(clip).is_none() {
+                            continue;
+                        }
                         let (zone, accent_active, draw_kind) = match control {
                             WindowControlKind::Pin => (
                                 HitZone::KeepOnTopBtn,
@@ -4929,7 +5074,7 @@ fn composite_window(
                         let hovered = hover_zone == zone;
                         draw_window_control(
                             &mut canvas,
-                            rect,
+                            translated_rect(rect, clip),
                             draw_kind,
                             is_focused,
                             hovered,
@@ -4938,28 +5083,29 @@ fn composite_window(
                         );
                     }
                 }
-                draw_title(
-                    &mut canvas,
-                    &win.config.title,
-                    title_rect,
-                    Color(title_color),
-                );
+                if full || window_title_bounds(win, outer).is_some_and(|ink| ink.intersect(clip).is_some()) {
+                    draw_title(
+                        &mut canvas,
+                        &win.config.title,
+                        translated_rect(title_rect, clip),
+                        Color(title_color),
+                    );
+                }
             }
         }
     }
 
     // Blit client buffer — skipped for rolled-up (shaded) windows.
+    #[cfg(feature = "display-latency")]
+    let content = { let t = latency::now(); latency::add(13, t.saturating_sub(chrome)); t };
     if skip_client {
         return;
     }
-    if canvas_x >= state.fb_width || canvas_y >= state.fb_height {
+    let Some(draw) = content_rect.intersect(clip) else {
         return;
-    }
-    let copy_w = client_w.min(state.fb_width - canvas_x) as usize;
-    let copy_h = client_h.min(state.fb_height - canvas_y) as usize;
-    if copy_w == 0 || copy_h == 0 {
-        return;
-    }
+    };
+    let canvas_x = draw.x as usize;
+    let canvas_y = draw.y as usize;
     let Ok(layout) = surface::SurfaceLayout::validate(
         win.surface_width_pixels,
         win.surface_height_rows,
@@ -4968,7 +5114,12 @@ fn composite_window(
     ) else {
         return;
     };
-    let Ok(source) = layout.readable_rect(0, 0, copy_w as u32, copy_h as u32) else {
+    let Ok(source) = layout.readable_rect(
+        (draw.x - content_rect.x) as u32,
+        (draw.y - content_rect.y) as u32,
+        draw.w,
+        draw.h,
+    ) else {
         return;
     };
     if source.width == 0 || source.height == 0 {
@@ -4990,6 +5141,8 @@ fn composite_window(
     } else {
         None
     };
+    #[cfg(feature = "display-latency")]
+    let alpha = straight_alpha.then(|| latency::stage(latency::Stage::Alpha));
     for row in 0..copy_h {
         unsafe {
             let src_row = win
@@ -5028,6 +5181,15 @@ fn composite_window(
             } else {
                 core::ptr::copy_nonoverlapping(src_row, dst_row, copy_w);
             }
+        }
+    }
+    #[cfg(feature = "display-latency")]
+    {
+        drop(alpha);
+        latency::add(if no_chrome {14} else {15}, latency::now().saturating_sub(content));
+        latency::add(16, (copy_w * copy_h) as u64);
+        if win.config.window_type != WindowType::Desktop {
+            latency::application_pixels((copy_w * copy_h) as u64);
         }
     }
 }
@@ -5139,31 +5301,45 @@ fn draw_cursor(state: &mut CompositorState, back_buffer: &mut [u32]) {
     );
 }
 
-fn present_dirty_regions(state: &mut CompositorState) {
-    if state.dirty.needs_full_present() {
-        present_back_buffer(state);
+fn present_damage(state: &mut CompositorState, damage: &dirty::DirtyList) {
+    let force_full = state.presentation_uncertain
+        || matches!(state.display_backend, backend::DisplayBackend::VmwareSvga { .. })
+        || damage.full;
+    state.presentation_uncertain = !submit_damage(damage, force_full, |rect| match rect {
+        Some(rect) => present_rect(state, rect),
+        None => present_back_buffer(state),
+    });
+}
+
+fn submit_damage(
+    damage: &dirty::DirtyList,
+    force_full: bool,
+    mut submit: impl FnMut(Option<Rect>) -> bool,
+) -> bool {
+    if force_full {
+        submit(None)
+    } else if damage.as_slice().iter().copied().all(|rect| submit(Some(rect))) {
+        true
     } else {
-        let count = state.dirty.count;
-        let rects = state.dirty.rects;
-        for i in 0..count {
-            present_rect(state, rects[i]);
-        }
+        submit(None)
     }
-    state.dirty.clear();
 }
 
 fn move_software_cursor(state: &mut CompositorState) -> bool {
-    if state.hw_cursor_active || !state.session_active || !state.software_cursor.valid {
+    if state.hw_cursor_active || !state.session_active || !state.software_cursor.valid
+        || !state.dirty.is_empty()
+    {
         return false;
     }
 
     state.debug_counters.sw_cursor_move_count += 1;
+    let mut damage = dirty::DirtyList::new();
     let mut back_buffer = core::mem::take(&mut state.back_buffer);
     if let Some(old_rect) = restore_software_cursor_under(state, &mut back_buffer) {
-        mark_dirty_rect(state, old_rect);
+        damage.mark(old_rect);
     }
     if let Some(new_rect) = save_software_cursor_under(state, &back_buffer) {
-        mark_dirty_rect(state, new_rect);
+        damage.mark(new_rect);
     }
     draw_cursor_sprite(
         state,
@@ -5173,7 +5349,7 @@ fn move_software_cursor(state: &mut CompositorState) -> bool {
         state.mouse_y as u32,
     );
     state.back_buffer = back_buffer;
-    present_dirty_regions(state);
+    present_damage(state, &damage);
     true
 }
 
@@ -5307,7 +5483,12 @@ fn debug_log_window_state(state: &CompositorState, win_id: u64) {
 /// maps directly to screen coordinates. Floating mode restores the full
 /// reserved strip; integrated mode restores only the exact panel height so the
 /// maximized titlebar touches it without being overpainted.
+#[cfg(test)]
 fn reblit_desktop_panel_strip(state: &CompositorState, back_buffer: &mut [u32]) {
+    reblit_desktop_panel_in(state, back_buffer, screen_rect(state));
+}
+
+fn reblit_desktop_panel_in(state: &CompositorState, back_buffer: &mut [u32], clip: Rect) {
     let desktop = match desktop_overlay_idx(state)
         .map(|idx| &state.windows[idx])
         .or_else(|| {
@@ -5338,6 +5519,9 @@ fn reblit_desktop_panel_strip(state: &CompositorState, back_buffer: &mut [u32]) 
         .map(|idx| state.windows[idx].desktop_overlays)
         .unwrap_or([None; MAX_DESKTOP_OVERLAYS]);
     for rect in core::iter::once(Some(panel)).chain(overlays).flatten() {
+        let Some(rect) = rect.intersect(clip) else {
+            continue;
+        };
         let x = rect.x.max(0) as u32;
         let y = rect.y.max(0) as u32;
         let width = rect.w.min(state.fb_width.saturating_sub(x));
@@ -5345,6 +5529,8 @@ fn reblit_desktop_panel_strip(state: &CompositorState, back_buffer: &mut [u32]) 
         let Ok(source) = layout.readable_rect(x, y, width, height) else {
             continue;
         };
+        #[cfg(feature = "display-latency")]
+        latency::add(29, u64::from(source.width) * u64::from(source.height));
         let stride = fb_stride(state);
         for row in 0..source.height as usize {
             let src = unsafe {
@@ -5394,34 +5580,177 @@ fn release_session_keys(state: &mut CompositorState) {
 }
 
 fn redraw_scene(state: &mut CompositorState) {
-    if !state.session_active {
+    if !state.session_active || state.back_buffer.is_empty() {
         return;
     }
     state.debug_counters.desktop_redraw_count += 1;
+    #[cfg(feature = "display-latency")]
+    latency::scene();
+    #[cfg(feature = "display-latency")]
+    latency::add(8, latency::now());
     // Upload a new hardware cursor image if the shape changed (no-op when sw cursor).
     let _ = upload_hw_cursor_if_needed(state);
+    let damage = compose_pending_damage(state);
+    #[cfg(feature = "display-latency")]
+    latency::add(9, latency::now());
+    present_damage(state, &damage);
+    #[cfg(feature = "display-latency")]
+    latency::add(10, latency::now());
+}
 
-    if !first_visible_layer_replaces_background(state) {
-        clear_back_buffer(state);
+fn compose_pending_damage(state: &mut CompositorState) -> dirty::DirtyList {
+    compose_pending_damage_using(state, occlusion::MODE)
+}
+
+fn compose_pending_damage_using(state: &mut CompositorState, mode: occlusion::Mode) -> dirty::DirtyList {
+    #[cfg(feature = "display-latency")]
+    let preparation = latency::stage(latency::Stage::Damage);
+    let mut damage = core::mem::take(&mut state.dirty);
+    let saved = &state.software_cursor;
+    let old_cursor = saved.valid.then(|| Rect::new(saved.x as i32, saved.y as i32, saved.w, saved.h));
+    let new_cursor = (!state.hw_cursor_active)
+        .then(|| cursor_rect(state, state.mouse_x as u32, state.mouse_y as u32)).flatten();
+    let cursor_changed = old_cursor != new_cursor || saved.shape != state.active_cursor;
+    let full_screen = screen_rect(state);
+    #[cfg(feature = "display-latency")]
+    let mut reasons = u64::from(damage.full && !damage.overflowed)
+        | (u64::from(damage.overflowed) << 1)
+        | (u64::from(damage.is_empty()) << 2)
+        | (u64::from(state.presentation_uncertain) << 3)
+        | (u64::from(state.lock_generation != 0 || state.window_switch.is_some() ||
+            !state.notifications.is_empty()) << 4)
+        | (u64::from(matches!(state.display_backend, backend::DisplayBackend::VmwareSvga { .. })) << 5);
+    if damage.is_empty()
+        || state.presentation_uncertain
+        || state.lock_generation != 0
+        || state.window_switch.is_some()
+        || !state.notifications.is_empty()
+        || matches!(state.display_backend, backend::DisplayBackend::VmwareSvga { .. })
+    {
+        damage.mark_full();
     }
+    if cursor_changed {
+        for rect in [old_cursor, new_cursor].into_iter().flatten() {
+            damage.mark(rect);
+        }
+    }
+    if damage.pixels() * 5 >= dirty::area(full_screen) * 3 {
+        damage.mark_full();
+        #[cfg(feature = "display-latency")]
+        { reasons |= 1 << 6; }
+    }
+    #[cfg(feature = "display-latency")]
+    if damage.overflowed {
+        reasons |= 1 << 1;
+    }
+
+    let paint_cursor = damage.full || cursor_changed || old_cursor.is_some_and(|cursor| {
+        damage.as_slice().iter().any(|rect| cursor.intersect(*rect).is_some())
+    });
+    let replace_background = state.lock_generation == 0 && first_visible_layer_replaces_background(state);
     let mut back_buffer = core::mem::take(&mut state.back_buffer);
+    if !damage.full && paint_cursor {
+        let _ = restore_software_cursor_under(state, &mut back_buffer);
+    }
+    let clips = if damage.full { core::slice::from_ref(&full_screen) } else { damage.as_slice() };
+    #[cfg(feature = "display-latency")]
+    drop(preparation);
+    for &clip in clips {
+        #[cfg(feature = "display-latency")]
+        {
+            latency::add(21, 1);
+            latency::add(22, dirty::area(clip));
+        }
+        compose_damage_clip(state, &mut back_buffer, clip, replace_background, mode);
+    }
+    if paint_cursor {
+        draw_cursor(state, &mut back_buffer);
+    }
+    state.back_buffer = back_buffer;
+    #[cfg(feature = "display-latency")]
+    latency::add(24, reasons);
+    damage
+}
+
+fn fill_scene_background(state: &CompositorState, pixels: &mut [u32], clip: Rect) {
+    #[cfg(feature = "display-latency")]
+    latency::add(25, dirty::area(clip));
+    let stride = fb_stride(state);
+    if clip.x == 0 && clip.w as usize == stride {
+        pixels[clip.y as usize * stride..clip.bottom() as usize * stride].fill(DESKTOP_COLOR);
+    } else {
+        for row in clip.y as usize..clip.bottom() as usize {
+            let start = row * stride + clip.x as usize;
+            pixels[start..start + clip.w as usize].fill(DESKTOP_COLOR);
+        }
+    }
+}
+
+fn compose_damage_clip(
+    state: &CompositorState,
+    pixels: &mut [u32],
+    clip: Rect,
+    replace_background: bool,
+    mode: occlusion::Mode,
+) {
+    if mode != occlusion::Mode::Damage {
+        #[cfg(feature = "display-latency")]
+        let start = latency::now();
+        let mut decision = occlusion::Decision::Attempt;
+        let plan = occlusion::Plan::prepare_using(state, clip, replace_background, mode, &mut decision);
+        #[cfg(feature = "display-latency")]
+        latency::occlusion_result(start, mode, decision, &plan);
+        if let Ok(Some(plan)) = plan {
+            paint_scene_region_using(state, pixels, clip, Some(&plan));
+            return;
+        }
+    }
+    if !replace_background {
+        fill_scene_background(state, pixels, clip);
+    }
+    paint_scene_region(state, pixels, clip);
+}
+
+fn paint_scene_region(state: &CompositorState, back_buffer: &mut [u32], clip: Rect) {
+    paint_scene_region_using(state, back_buffer, clip, None);
+}
+
+fn paint_scene_region_using(
+    state: &CompositorState,
+    back_buffer: &mut [u32],
+    clip: Rect,
+    plan: Option<&occlusion::Plan>,
+) {
     if state.lock_generation == 0 {
         let focused_idx = focused_window_idx(state);
-        for (i, win) in state.windows.iter().enumerate() {
-            let is_focused = focused_idx == Some(i);
-            composite_window(state, &mut back_buffer, win, is_focused);
+        if let Some(plan) = plan {
+            plan.paint(state, back_buffer, focused_idx);
+        } else {
+            for (i, win) in state.windows.iter().enumerate() {
+                let is_focused = focused_idx == Some(i);
+                composite_window_in(state, back_buffer, win, is_focused, clip);
+            }
         }
         // Re-paint the Desktop window's top panel strip after all normal windows so
         // the Vortex Shell bar is always visible regardless of window z-order.
-        reblit_desktop_panel_strip(state, &mut back_buffer);
-        let mut canvas = back_buffer_canvas(state, &mut back_buffer);
-        draw_notifications(&mut canvas, state);
-        if let Some(rect) = drag_snap_target(state, state.mouse_x as u32, state.mouse_y as u32) {
-            canvas.stroke_rounded_rect(rect.inset(2), 9, 3, SUNLIGHT_THEME.accent);
+        reblit_desktop_panel_in(state, back_buffer, clip);
+        #[cfg(feature = "display-latency")]
+        if clip == screen_rect(state) {
+            latency::add(17, latency::now());
         }
-        draw_switcher(&mut canvas, state);
+        let mut target = back_buffer_canvas(state, back_buffer);
+        let mut canvas = target.sub_canvas(clip);
+        if clip == screen_rect(state) {
+            draw_notifications(&mut canvas, state);
+        }
+        if let Some(rect) = drag_snap_target(state, state.mouse_x as u32, state.mouse_y as u32) {
+            canvas.stroke_rounded_rect(translated_rect(rect.inset(2), clip), 9, 3, SUNLIGHT_THEME.accent);
+        }
+        if clip == screen_rect(state) {
+            draw_switcher(&mut canvas, state);
+        }
     } else {
-        let mut canvas = back_buffer_canvas(state, &mut back_buffer);
+        let mut canvas = back_buffer_canvas(state, back_buffer);
         canvas.fill_rect(
             Rect::new(0, 0, state.fb_width, state.fb_height),
             Color(0x00101014),
@@ -5433,10 +5762,10 @@ fn redraw_scene(state: &mut CompositorState) {
             .iter()
             .find(|window| window.id == state.lock_presenter_window)
         {
-            composite_window(state, &mut back_buffer, window, true);
+            composite_window_in(state, back_buffer, window, true, clip);
         }
     } else if state.lock_generation != 0 {
-        let mut canvas = back_buffer_canvas(state, &mut back_buffer);
+        let mut canvas = back_buffer_canvas(state, back_buffer);
         let x = (state.fb_width as i32 / 2).saturating_sub(190);
         let y = (state.fb_height as i32 / 2).saturating_sub(40);
         sun_font::draw_text(
@@ -5461,10 +5790,6 @@ fn redraw_scene(state: &mut CompositorState) {
             &sun_font::TextStyle::new(sun_font::FontRole::UiMedium, Color(0x00FFB347)),
         );
     }
-    // Software cursor only: the GPU backend uses a hardware cursor overlay.
-    draw_cursor(state, &mut back_buffer);
-    state.back_buffer = back_buffer;
-    present_dirty_regions(state);
 }
 
 // ---------------------------------------------------------------------------
@@ -6651,6 +6976,10 @@ mod tests {
         assert!(state.windows[0].pending_keys.pop().is_none());
     }
 
+    mod decoration_tests;
+    mod damage_tests;
+    mod occlusion_tests;
+
     fn test_state(windows: Vec<Window>) -> CompositorState {
         CompositorState {
             windows,
@@ -6682,6 +7011,7 @@ mod tests {
             session_active: true,
             inner_corner_mask: mask::CornerMask::new(CHROME_RADIUS.saturating_sub(BORDER_W)),
             dirty: dirty::DirtyList::new(),
+            presentation_uncertain: false,
             debug_counters: DebugCounters::new(),
             notifications: Vec::new(),
             next_notification_id: 1,
@@ -9211,6 +9541,7 @@ pub extern "C" fn _start() -> ! {
         session_active: false,
         inner_corner_mask: mask::CornerMask::new(CHROME_RADIUS.saturating_sub(BORDER_W)),
         dirty: dirty::DirtyList::new(),
+        presentation_uncertain: false,
         debug_counters: DebugCounters::new(),
         notifications: Vec::new(),
         next_notification_id: 1,
@@ -9246,6 +9577,7 @@ pub extern "C" fn _start() -> ! {
     let mut next_maintenance_ms: u64 = 0;
     let mut epochs = InteractiveEpoch::default();
     let mut activation = None;
+    let mut replay_pending = option_env!("SUNLIGHT_DISPLAY_REPLAY") == Some("1");
     loop {
         if option_env!("SUNLIGHT_APP_OBSERVE") == Some("1") {
             let mut running = None;
@@ -9309,6 +9641,8 @@ pub extern "C" fn _start() -> ! {
         let animation = demos.iter_mut().filter_map(|slot| cube::Demo::poll(slot, &mut state)).min();
         let ordinary = compositor_poll_timeout_ms(&state);
         let timeout = ordinary.into_iter().chain(animation).min();
+        #[cfg(feature = "display-latency")]
+        latency::add(11, latency::now());
         let msg = if let Some(timeout_ms) = timeout {
             if let Some(msg) = ipc_recv_timeout(my_ep, timeout_ms) {
                 msg
@@ -9324,6 +9658,8 @@ pub extern "C" fn _start() -> ! {
             ipc_recv(my_ep)
         };
 
+        #[cfg(feature = "display-latency")]
+        latency::start(&msg);
         if let Some(reason) = mode_transaction_revert_reason(&state, monotonic_millis()) {
             let _ = revert_mode_transaction(&mut state, reason);
             redraw_scene(&mut state);
@@ -9454,6 +9790,7 @@ pub extern "C" fn _start() -> ! {
                                 surface_stride_bytes: layout.stride_bytes,
                                 surface_len_bytes: layout.surface_len_bytes,
                                 surface_generation: 1,
+                                damage_initialized: false,
                                 resize_floor_width: MIN_WIN_W,
                                 desktop_overlays: [None; MAX_DESKTOP_OVERLAYS],
                                 desktop_overlay_keep_focus: false,
@@ -9524,6 +9861,9 @@ pub extern "C" fn _start() -> ! {
                             .word(1, size as u64)
                             .word(2, (w * 4) as u64)
                             .word(3, client_x as u64 | ((client_y as u64) << 32));
+                        if msg.words[1] & SgpMsg::OFFER_DAMAGE_V1 != 0 && !is_desktop_window {
+                            reply.words[2] |= SgpMsg::OFFER_DAMAGE_V1;
+                        }
                         reply.caps[0] = shm_tok;
                         reply.cap_count = 1;
                         let _ = ipc_reply(reply);
@@ -10115,12 +10455,25 @@ pub extern "C" fn _start() -> ! {
             // -------------------------------------------------------------------
             // COMMIT_FRAME — client finished drawing, ask compositor to re-blit.
             // -------------------------------------------------------------------
-            SgpMsg::COMMIT_FRAME | SgpMsg::COMMIT_DESKTOP_OVERVIEW => {
+            SgpMsg::COMMIT_FRAME | SgpMsg::COMMIT_DESKTOP_OVERVIEW | SgpMsg::COMMIT_DAMAGE_V1 => {
+                #[cfg(feature = "display-latency")]
+                latency::add(4, latency::now());
                 let win_id = msg.words[0];
                 let win_idx = state
                     .windows
                     .iter()
                     .position(|w| w.id == win_id && w.owner_pid == msg.badge);
+                let mut ack = IpcMsg::with_label(SgpMsg::REPLY);
+                let damage = if msg.label == SgpMsg::COMMIT_DAMAGE_V1 {
+                    let Some(region) = win_idx.and_then(|index| publication::decode(&state.windows[index], &msg)) else {
+                        let _ = ipc_reply(IpcMsg::empty());
+                        continue;
+                    };
+                    ack = ack.word(0, msg.words[1]);
+                    Some(region)
+                } else {
+                    None
+                };
                 // Copy the bounded sample before acknowledging the commit
                 // and letting the UI draw again. Repaints reuse the sample.
                 if let Some(idx) = win_idx {
@@ -10136,8 +10489,23 @@ pub extern "C" fn _start() -> ! {
                         );
                     }
                 }
-                let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY));
+                #[cfg(feature = "display-latency")]
+                latency::add(5, latency::now());
+                let _ = ipc_reply(ack);
+                #[cfg(feature = "display-latency")]
+                latency::add(6, latency::now());
                 if let Some(win_idx) = win_idx {
+                    if let Some(region) = damage {
+                        state.windows[win_idx].damage_initialized = true;
+                        if state.windows[win_idx].has_presented_frame {
+                            #[cfg(feature = "display-latency")]
+                            latency::add(7, latency::now());
+                            if publication::mark(&mut state, win_idx, region) {
+                                redraw_scene(&mut state);
+                            }
+                            continue;
+                        }
+                    }
                     let overlays =
                         desktop_overlays_from_commit(&state.windows[win_idx], msg.badge, &msg);
                     state.windows[win_idx].desktop_overlay_keep_focus =
@@ -10145,11 +10513,10 @@ pub extern "C" fn _start() -> ! {
                             && msg.label == SgpMsg::COMMIT_DESKTOP_OVERVIEW
                             && authorized_workspace_shell(&state, msg.badge);
                     state.windows[win_idx].desktop_overlays = overlays;
-                    let (chrome_rect, owner_pid, first_present, trace, subject) = {
+                    let (owner_pid, first_present, trace, subject) = {
                         let win = &state.windows[win_idx];
                         let trace = trace_for_pid(&state, win.owner_pid);
                         (
-                            win.chrome_rect(state.fb_width, state.fb_height),
                             win.owner_pid,
                             !win.has_presented_frame,
                             trace,
@@ -10159,13 +10526,11 @@ pub extern "C" fn _start() -> ! {
                     if first_present {
                         state.windows[win_idx].has_presented_frame = true;
                     }
-                    let (wx, wy, ww, wh) = chrome_rect;
-                    if first_present {
-                        mark_dirty_full(&mut state);
-                    } else {
-                        mark_dirty_rect(&mut state, Rect::new(wx as i32, wy as i32, ww, wh));
+                    #[cfg(feature = "display-latency")]
+                    latency::add(7, latency::now());
+                    if mark_surface_commit(&mut state, win_idx, first_present) {
+                        redraw_scene(&mut state);
                     }
-                    redraw_scene(&mut state);
                     #[cfg(feature = "helios_wayland_test")]
                     if state.windows[win_idx].owner_pid == 716
                         && state.windows[win_idx].config.title.starts_with(b"HeliosWL\0")
@@ -10207,6 +10572,8 @@ pub extern "C" fn _start() -> ! {
                 }
             }
             SgpMsg::EVENT_POLL => {
+                #[cfg(feature = "display-latency")]
+                latency::add(4, latency::now());
                 let win_id = msg.words[0];
                 let mut wake = IpcMsg::with_label(SgpMsg::REPLY);
                 state.debug_counters.display_poll_count =
@@ -10240,6 +10607,7 @@ pub extern "C" fn _start() -> ! {
                             );
                             if replaced {
                                 log_client_surface_resize(&state.windows[win_idx]);
+                                mark_dirty_full(&mut state);
                             }
                         }
 
@@ -10380,6 +10748,8 @@ pub extern "C" fn _start() -> ! {
                     state.debug_counters.wrong_window_poll_count =
                         state.debug_counters.wrong_window_poll_count.wrapping_add(1);
                 }
+                #[cfg(feature = "display-latency")]
+                latency::add(5, latency::now());
                 let _ = ipc_reply(wake);
             }
 
@@ -10388,11 +10758,24 @@ pub extern "C" fn _start() -> ! {
             // -------------------------------------------------------------------
             SgpMsg::CLOSE_WINDOW => {
                 let win_id = msg.words[0];
+                #[cfg(feature = "display-latency")]
+                let dump = state.windows.iter().any(|w| {
+                    w.id == win_id && w.owner_pid == msg.badge
+                        && (w.config.title.starts_with(b"Sunlight Clock")
+                            || w.config.title.starts_with(b"Timed MJPEG"))
+                });
                 if close_window(&mut state, win_id, Some(msg.badge)) {
                     mark_dirty_full(&mut state);
                     redraw_scene(&mut state);
                 }
                 let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY));
+                #[cfg(feature = "display-latency")]
+                if dump {
+                    if clock_subscription.as_mut().is_some_and(|s| !s.service(&state)) {
+                        clock_subscription = None;
+                    }
+                    latency::dump();
+                }
             }
 
             // -------------------------------------------------------------------
@@ -10846,6 +11229,9 @@ pub extern "C" fn _start() -> ! {
                     if let Some((win_id, press_x, press_y)) = state.pending_move_drag {
                         let dist = (cx as i32 - press_x).abs() + (cy as i32 - press_y).abs();
                         if dist > DRAG_THRESHOLD_PX {
+                            let old_snap_bounds = state.windows.iter()
+                                .find(|win| win.id == win_id && win.snap_restore.is_some())
+                                .map(|win| window_scene_bounds(&state, win));
                             if let Some(win) = state.windows.iter_mut().find(|w| w.id == win_id) {
                                 let origin = client_geometry(win);
                                 let prior_snap = win.snap_restore.take();
@@ -10864,6 +11250,9 @@ pub extern "C" fn _start() -> ! {
                                 });
                             }
                             state.pending_move_drag = None;
+                            if let Some(bounds) = old_snap_bounds {
+                                mark_dirty_rect(&mut state, bounds);
+                            }
                             state.debug_counters.drag_started_count += 1;
                         }
                     }
@@ -10918,7 +11307,7 @@ pub extern "C" fn _start() -> ! {
                             .windows
                             .iter()
                             .find(|win| win.id == id)
-                            .map(|win| window_decoration_damage_bounds(&state, win))
+                            .map(|win| window_scene_bounds(&state, win))
                     });
                     let mut drag_geometry_changed = false;
 
@@ -10934,7 +11323,6 @@ pub extern "C" fn _start() -> ! {
                                         .max(FLOATING_PANEL_RESERVED_H as i32)
                                         as u32;
                                     scene_changed = true;
-                                    full_geometry_dirty = true;
                                     drag_geometry_changed = true;
                                 }
                             }
@@ -10992,7 +11380,6 @@ pub extern "C" fn _start() -> ! {
                                         }
                                     }
                                     scene_changed = true;
-                                    full_geometry_dirty = true;
                                     drag_geometry_changed = true;
                                 }
                             }
@@ -11006,7 +11393,7 @@ pub extern "C" fn _start() -> ! {
                                 .windows
                                 .iter()
                                 .find(|win| win.id == id)
-                                .map(|win| window_decoration_damage_bounds(&state, win))
+                                .map(|win| window_scene_bounds(&state, win))
                         });
                         mark_decoration_transition_damage(
                             &mut state,
@@ -11035,6 +11422,12 @@ pub extern "C" fn _start() -> ! {
 
                 let new_cx = state.mouse_x as u32;
                 let new_cy = state.mouse_y as u32;
+                scene_changed |= mark_all_control_transitions(
+                    &mut state,
+                    (prev_cx, prev_cy),
+                    (new_cx, new_cy),
+                    left_down != was_left_down,
+                );
                 // Hover/press chrome controls: recompose only when the hovered
                 // control changes (or button edge on a control). Idle desktop
                 // does not repaint continuously.
@@ -11052,9 +11445,10 @@ pub extern "C" fn _start() -> ! {
                 }
                 state.last_chrome_hover = new_chrome_hover;
 
-                if previous_snap != drag_snap_target(&state, new_cx, new_cy) {
+                let next_snap = drag_snap_target(&state, new_cx, new_cy);
+                if previous_snap != next_snap {
                     scene_changed = true;
-                    full_geometry_dirty = true;
+                    mark_decoration_transition_damage(&mut state, previous_snap, next_snap);
                 }
                 // Pointer input and drag geometry are accepted. Acknowledge
                 // before scanout so a slow render cannot time out a button edge.
@@ -11190,6 +11584,9 @@ pub extern "C" fn _start() -> ! {
                     // first redraw so the TTY cannot time out and retain a
                     // conflicting view of framebuffer ownership.
                     let _ = ipc_reply(IpcMsg::with_label(SgpMsg::REPLY).word(0, 1));
+                    if core::mem::take(&mut replay_pending) {
+                        replay::run(&mut state);
+                    }
                     mark_dirty_full(&mut state);
                     redraw_scene(&mut state);
                     debug_log("[DISPLAY] first clear complete\n");

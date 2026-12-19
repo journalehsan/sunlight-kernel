@@ -326,6 +326,9 @@ pub struct EventPollCounters {
 ///
 /// Owns the SHM-mapped framebuffer and manages the poll–update–commit cycle.
 pub struct Window {
+    damage_supported: bool,
+    pending_damage: crate::damage::DamageRegion,
+    needs_full: bool,
     pub width: u32,
     pub height: u32,
 
@@ -425,7 +428,7 @@ impl Window {
             display_ep,
             IpcMsg::with_label(SgpMsg::CREATE_WINDOW)
                 .word(0, config.width as u64 | ((config.height as u64) << 32))
-                .word(1, config.decoration.config_flag_bits() | config_flags)
+                .word(1, config.decoration.config_flag_bits() | config_flags | SgpMsg::OFFER_DAMAGE_V1)
                 .word(2, pid)
                 .word(3, title_words[0]),
             window_create_timeout_ms(config.width, config.height),
@@ -473,6 +476,9 @@ impl Window {
 
         Some(Self {
             width: config.width,
+            damage_supported: reply.words[2] & SgpMsg::OFFER_DAMAGE_V1 != 0,
+            pending_damage: Default::default(),
+            needs_full: true,
             height: config.height,
             win_id,
             title: config.title,
@@ -761,6 +767,8 @@ impl Window {
             self.buffer_stride_pixels = resized.stride_pixels;
             self.shm_cap = resized.cap;
             self.surface_generation = resized.generation;
+            self.pending_damage = Default::default();
+            self.needs_full = true;
             self.width = resized.width;
             self.height = resized.height;
             CLIENT_WIDTH.store(resized.width, Ordering::Relaxed);
@@ -784,6 +792,66 @@ impl Window {
     /// non-visible. The display server always acknowledges accepted commits.
     pub fn commit(&mut self) {
         self.commit_reply();
+    }
+
+    pub fn supports_damage(&self) -> bool {
+        self.damage_supported
+    }
+
+    pub fn invalidate_rect(&mut self, rect: Rect) {
+        self.pending_damage.insert(rect);
+    }
+
+    pub fn invalidate_region(&mut self, region: &crate::damage::DamageRegion) {
+        self.pending_damage.union(region);
+    }
+
+    pub fn invalidate_all(&mut self) {
+        self.pending_damage = crate::damage::DamageRegion::full();
+    }
+
+    /// Publish changes since acceptance. Paint the entire canvas on creation
+    /// and resize. A failed submission promotes the next retry to full.
+    pub fn present_damage(&mut self, region: &crate::damage::DamageRegion) -> bool {
+        self.invalidate_region(region);
+        self.present_pending()
+    }
+
+    pub fn present_pending(&mut self) -> bool {
+        let mut damage = self.pending_damage.clipped(self.width, self.height);
+        if damage.is_empty() {
+            return true;
+        }
+        if !self.damage_supported {
+            return self.commit_reply();
+        }
+        if self.needs_full {
+            damage = crate::damage::DamageRegion::full();
+        }
+        let offset = self.draw_buffer_offset();
+        if offset != 0 {
+            if damage.is_full() {
+                unsafe {
+                    ptr::copy_nonoverlapping(self.buffer.add(offset), self.buffer, self.frame_len());
+                }
+            } else {
+                for rect in damage.rects() {
+                    for row in rect.y as usize..rect.y as usize + rect.h as usize {
+                        let start = row * self.buffer_stride_pixels as usize + rect.x as usize;
+                        unsafe {
+                            let dest = self.buffer.add(start);
+                            ptr::copy_nonoverlapping(dest.add(offset), dest, rect.w as usize);
+                        }
+                    }
+                }
+            }
+        }
+        let msg = damage.publication(self.win_id, self.surface_generation).unwrap();
+        let reply = ipc_call(self.display_ep, msg);
+        let accepted = reply.label == SgpMsg::REPLY && reply.words[0] == self.surface_generation;
+        self.needs_full = !accepted;
+        self.pending_damage = if accepted { Default::default() } else { crate::damage::DamageRegion::full() };
+        accepted
     }
 
     /// A protocol reply does not certify window ownership or scanout.
@@ -839,7 +907,10 @@ impl Window {
                 )
                 .word(2 + index * 2, rect.w as u64 | ((rect.h as u64) << 32));
         }
-        ipc_call(self.display_ep, msg).label == SgpMsg::REPLY
+        let accepted = ipc_call(self.display_ep, msg).label == SgpMsg::REPLY;
+        self.needs_full = true;
+        self.pending_damage = if accepted { Default::default() } else { crate::damage::DamageRegion::full() };
+        accepted
     }
 
     /// Tell the compositor to remove this window.

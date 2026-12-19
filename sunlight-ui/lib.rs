@@ -32,6 +32,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod draw;
+pub mod damage;
 pub mod event;
 pub mod font;
 pub mod geom;

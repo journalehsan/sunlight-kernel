@@ -1823,6 +1823,10 @@ pub mod sgp {
         pub const INPUT_REGION: u64 = 0xA120;
         pub const SET_SIZE_HINTS: u64 = 0xA121;
         pub const SET_CLIENT_SIZE: u64 = 0xA122;
+        /// CREATE_WINDOW flags offer; echo in stride bit 63 only when offered.
+        pub const OFFER_DAMAGE_V1: u64 = 1 << 63;
+        /// Window, generation, then zero (full) to two u16 xywh words, x low.
+        pub const COMMIT_DAMAGE_V1: u64 = 0xA123;
         pub mod input_region {
             pub const BEGIN: u64 = 0;
             pub const APPEND: u64 = 1;

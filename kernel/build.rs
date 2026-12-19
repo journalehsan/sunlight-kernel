@@ -1699,6 +1699,9 @@ fn build_package(
         .args(bin.args);
     if bin.output == "sunlight-display" && env::var_os("CARGO_FEATURE_DEADLINE_CLOCK").is_some() {
         cmd.args(["--features", "deadline-clock"]);
+        if env::var_os("CARGO_FEATURE_DISPLAY_LATENCY").is_some() {
+            cmd.args(["--features", "display-latency"]);
+        }
     }
     if matches!(bin.output, "sunlightd" | "sunlight-display" | "sunlight-gpu-comp") && env::var_os("CARGO_FEATURE_GPU_COMP_TEST").is_some() {
         cmd.args(["--features", "gpu-comp-test"]);

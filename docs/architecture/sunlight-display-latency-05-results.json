@@ -1,0 +1,2586 @@
+{
+  "milestone": "DISPLAY-LATENCY-05",
+  "evidence_root": "target/display-latency-05",
+  "decisions": {
+    "client_api": "PASS manual Window",
+    "ipc": "PASS legacy on current Display; old server fallback source-reviewed",
+    "publication": "PASS stable inputs; live concurrent writes and replacement not qualified",
+    "display": "PASS damage-only",
+    "native_rendering": "PARTIAL functional captures, no native pixel oracle",
+    "performance": "PARTIAL localized work reduced, full overhead target missed",
+    "production_api": "Available opt-in; restricted qualification",
+    "application_migration": "HOLD",
+    "time_hr_06b": "HOLD input and lifecycle coverage incomplete",
+    "media_04c": "HOLD pending full-frame overhead review"
+  },
+  "host": {
+    "passed": 749,
+    "ignored": 6,
+    "operations": 4000,
+    "desktop_comparisons": 3500,
+    "mismatches": 0
+  },
+  "runs": {
+    "primary6": "PASS TSC one-shot",
+    "primary5": "PASS coarse",
+    "visual3": "PASS relaunch and capture",
+    "four": "PASS coarse",
+    "efi": "PASS",
+    "limine": "PASS",
+    "periodic": "PASS",
+    "coarse": "PASS",
+    "main": "PASS 120 ordered",
+    "wide": "PASS 150 ordered"
+  },
+  "failures": {
+    "primary": "fifth word lost",
+    "primary2": "stale image",
+    "primary3": "close SIGTERM before cleanup",
+    "visual": "close without grace",
+    "primary4": "shutdown command timeout",
+    "visual2": "relaunch path matcher missed relative exec",
+    "regression": "fixture omitted full minimize invalidation",
+    "first": "stride type",
+    "probe1": "linker script path"
+  },
+  "measurement_order": [
+    "legacy",
+    "v1"
+  ],
+  "primary6": {
+    "A": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 429175.5,
+          "p95": 2457689,
+          "p99": 4849449,
+          "maximum": 4849449
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 3507.5,
+          "p95": 6252,
+          "p99": 7246,
+          "maximum": 7246
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 28519.5,
+          "p95": 34907,
+          "p99": 35644,
+          "maximum": 35644
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 616031,
+          "p95": 1163294,
+          "p99": 1380661,
+          "maximum": 1380661
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 127059.5,
+          "p95": 241585,
+          "p99": 250506,
+          "maximum": 250506
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 263906,
+          "p95": 1806987,
+          "p99": 3867912,
+          "maximum": 3867912
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 2,
+          "p95": 2,
+          "p99": 2,
+          "maximum": 2
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 5715,
+          "p95": 10319,
+          "p99": 10566,
+          "maximum": 10566
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 28527,
+          "p95": 93716,
+          "p99": 112170,
+          "maximum": 112170
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 102186,
+          "p95": 159473,
+          "p99": 390908,
+          "maximum": 390908
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 67244.5,
+          "p95": 221679,
+          "p99": 482758,
+          "maximum": 482758
+        }
+      }
+    ],
+    "B": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 393478.5,
+          "p95": 902325,
+          "p99": 1321766,
+          "maximum": 1321766
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 3737.5,
+          "p95": 7996,
+          "p99": 8048,
+          "maximum": 8048
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 29578,
+          "p95": 35439,
+          "p99": 45631,
+          "maximum": 45631
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 631474.5,
+          "p95": 975278,
+          "p99": 1047236,
+          "maximum": 1047236
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 109029.5,
+          "p95": 246246,
+          "p99": 249818,
+          "maximum": 249818
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 404298.5,
+          "p95": 615862,
+          "p99": 672493,
+          "maximum": 672493
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 256,
+          "p95": 256,
+          "p99": 256,
+          "maximum": 256
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 5889,
+          "p95": 8481,
+          "p99": 10577,
+          "maximum": 10577
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 128,
+          "p95": 128,
+          "p99": 128,
+          "maximum": 128
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 30675,
+          "p95": 121171,
+          "p99": 186007,
+          "maximum": 186007
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 109711,
+          "p95": 165820,
+          "p99": 167977,
+          "maximum": 167977
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 43934.5,
+          "p95": 80674,
+          "p99": 96048,
+          "maximum": 96048
+        }
+      }
+    ],
+    "C": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 391415,
+          "p95": 1007631,
+          "p99": 1422981,
+          "maximum": 1422981
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 6714,
+          "p95": 8427,
+          "p99": 8956,
+          "maximum": 8956
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 82,
+          "p95": 82,
+          "p99": 82,
+          "maximum": 82
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 30006,
+          "p95": 33807,
+          "p99": 34008,
+          "maximum": 34008
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 649141,
+          "p95": 1097721,
+          "p99": 1123266,
+          "maximum": 1123266
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 122191.5,
+          "p95": 225965,
+          "p99": 275012,
+          "maximum": 275012
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 395355.5,
+          "p95": 647254,
+          "p99": 960050,
+          "maximum": 960050
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 12800,
+          "p95": 12800,
+          "p99": 12800,
+          "maximum": 12800
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 7656,
+          "p95": 10697,
+          "p99": 11164,
+          "maximum": 11164
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 32,
+          "median": 82,
+          "p95": 82,
+          "p99": 82,
+          "maximum": 82
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 30589,
+          "p95": 35492,
+          "p99": 123780,
+          "maximum": 123780
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 136193.5,
+          "p95": 195543,
+          "p99": 517202,
+          "maximum": 517202
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 64037.5,
+          "p95": 155035,
+          "p99": 228717,
+          "maximum": 228717
+        }
+      }
+    ],
+    "D": [
+      {
+        "background_fill": {
+          "n": 2,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 2,
+          "median": 1841847,
+          "p95": 2135122,
+          "p99": 2135122,
+          "maximum": 2135122
+        },
+        "repaint_bounds": {
+          "n": 2,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "client_pixels": {
+          "n": 2,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 2,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 2,
+          "median": 17005,
+          "p95": 17129,
+          "p99": 17129,
+          "maximum": 17129
+        },
+        "composition_pixels": {
+          "n": 2,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 2,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 2,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 2,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 2,
+          "median": 67.5,
+          "p95": 116,
+          "p99": 116,
+          "maximum": 116
+        },
+        "payload": {
+          "n": 2,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 2,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 2,
+          "median": 42775.5,
+          "p95": 44538,
+          "p99": 44538,
+          "maximum": 44538
+        },
+        "compose_ns": {
+          "n": 2,
+          "median": 1082355,
+          "p95": 1165574,
+          "p99": 1165574,
+          "maximum": 1165574
+        },
+        "transfer_ns": {
+          "n": 2,
+          "median": 219917.5,
+          "p95": 222300,
+          "p99": 222300,
+          "maximum": 222300
+        }
+      },
+      {
+        "background_fill": {
+          "n": 2,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 2,
+          "median": 564271,
+          "p95": 596841,
+          "p99": 596841,
+          "maximum": 596841
+        },
+        "repaint_bounds": {
+          "n": 2,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "client_pixels": {
+          "n": 2,
+          "median": 12800,
+          "p95": 12800,
+          "p99": 12800,
+          "maximum": 12800
+        },
+        "fallback": {
+          "n": 2,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 2,
+          "median": 10074,
+          "p95": 11020,
+          "p99": 11020,
+          "maximum": 11020
+        },
+        "composition_pixels": {
+          "n": 2,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "transfer_pixels": {
+          "n": 2,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "rects": {
+          "n": 2,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 2,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 2,
+          "median": 67.5,
+          "p95": 116,
+          "p99": 116,
+          "maximum": 116
+        },
+        "payload": {
+          "n": 2,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 2,
+          "median": 6400,
+          "p95": 6400,
+          "p99": 6400,
+          "maximum": 6400
+        },
+        "handle_ns": {
+          "n": 2,
+          "median": 29205.5,
+          "p95": 30947,
+          "p99": 30947,
+          "maximum": 30947
+        },
+        "compose_ns": {
+          "n": 2,
+          "median": 140169.5,
+          "p95": 141742,
+          "p99": 141742,
+          "maximum": 141742
+        },
+        "transfer_ns": {
+          "n": 2,
+          "median": 123276.5,
+          "p95": 142900,
+          "p99": 142900,
+          "maximum": 142900
+        }
+      }
+    ],
+    "E": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 369424,
+          "p95": 1460587,
+          "p99": 1764084,
+          "maximum": 1764084
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 34225,
+          "p95": 34225,
+          "p99": 34225,
+          "maximum": 34225
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 17406.5,
+          "p95": 19607,
+          "p99": 19748,
+          "maximum": 19748
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 229,
+          "p95": 235,
+          "p99": 235,
+          "maximum": 235
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 28187.5,
+          "p95": 34666,
+          "p99": 35933,
+          "maximum": 35933
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 616833.5,
+          "p95": 800344,
+          "p99": 1191820,
+          "maximum": 1191820
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 129865,
+          "p95": 241210,
+          "p99": 353006,
+          "maximum": 353006
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 540046,
+          "p95": 773832,
+          "p99": 799146,
+          "maximum": 799146
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 34225,
+          "p95": 34225,
+          "p99": 34225,
+          "maximum": 34225
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 62715,
+          "p95": 62715,
+          "p99": 62715,
+          "maximum": 62715
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 18834,
+          "p95": 21469,
+          "p99": 22002,
+          "maximum": 22002
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 34225,
+          "p95": 34225,
+          "p99": 34225,
+          "maximum": 34225
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 34225,
+          "p95": 34225,
+          "p99": 34225,
+          "maximum": 34225
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 4440,
+          "p95": 4440,
+          "p99": 4440,
+          "maximum": 4440
+        },
+        "changed": {
+          "n": 32,
+          "median": 229,
+          "p95": 235,
+          "p99": 235,
+          "maximum": 235
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 34225,
+          "p95": 34225,
+          "p99": 34225,
+          "maximum": 34225
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 29491.5,
+          "p95": 37377,
+          "p99": 110031,
+          "maximum": 110031
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 261159.5,
+          "p95": 312120,
+          "p99": 316581,
+          "maximum": 316581
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 93272,
+          "p95": 179462,
+          "p99": 301437,
+          "maximum": 301437
+        }
+      }
+    ],
+    "F": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 411969,
+          "p95": 1006946,
+          "p99": 1624921,
+          "maximum": 1624921
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 3668,
+          "p95": 5899,
+          "p99": 7211,
+          "maximum": 7211
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 27420.5,
+          "p95": 40913,
+          "p99": 97933,
+          "maximum": 97933
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 625060.5,
+          "p95": 878646,
+          "p99": 908887,
+          "maximum": 908887
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 122258.5,
+          "p95": 273339,
+          "p99": 286807,
+          "maximum": 286807
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 424487,
+          "p95": 664570,
+          "p99": 846211,
+          "maximum": 846211
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 120,
+          "p95": 120,
+          "p99": 120,
+          "maximum": 120
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 6047.5,
+          "p95": 10540,
+          "p99": 10642,
+          "maximum": 10642
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 60,
+          "p95": 60,
+          "p99": 60,
+          "maximum": 60
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 30566,
+          "p95": 113169,
+          "p99": 115257,
+          "maximum": 115257
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 111148.5,
+          "p95": 165601,
+          "p99": 194315,
+          "maximum": 194315
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 71573.5,
+          "p95": 352465,
+          "p99": 382593,
+          "maximum": 382593
+        }
+      }
+    ],
+    "G": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 359864,
+          "p95": 517931,
+          "p99": 543524,
+          "maximum": 543524
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 36000,
+          "p95": 36000,
+          "p99": 36000,
+          "maximum": 36000
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 21503.5,
+          "p95": 23665,
+          "p99": 27818,
+          "maximum": 27818
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 2884,
+          "p95": 4298,
+          "p99": 10815,
+          "maximum": 10815
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 27973,
+          "p95": 34737,
+          "p99": 36572,
+          "maximum": 36572
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 636258,
+          "p95": 768760,
+          "p99": 857916,
+          "maximum": 857916
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 143737,
+          "p95": 242583,
+          "p99": 291635,
+          "maximum": 291635
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 181497.5,
+          "p95": 739619,
+          "p99": 787291,
+          "maximum": 787291
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 36000,
+          "p95": 36000,
+          "p99": 36000,
+          "maximum": 36000
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 72000,
+          "p95": 72000,
+          "p99": 72000,
+          "maximum": 72000
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 22816.5,
+          "p95": 28273,
+          "p99": 225130,
+          "maximum": 225130
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 36000,
+          "p95": 36000,
+          "p99": 36000,
+          "maximum": 36000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 36000,
+          "p95": 36000,
+          "p99": 36000,
+          "maximum": 36000
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 32,
+          "median": 2884,
+          "p95": 4298,
+          "p99": 10815,
+          "maximum": 10815
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 36000,
+          "p95": 36000,
+          "p99": 36000,
+          "maximum": 36000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 29342.5,
+          "p95": 48862,
+          "p99": 120537,
+          "maximum": 120537
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 228767.5,
+          "p95": 308500,
+          "p99": 309205,
+          "maximum": 309205
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 59125.5,
+          "p95": 178020,
+          "p99": 179617,
+          "maximum": 179617
+        }
+      }
+    ],
+    "H": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 384384,
+          "p95": 734722,
+          "p99": 1519507,
+          "maximum": 1519507
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 720,
+          "p95": 720,
+          "p99": 720,
+          "maximum": 720
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 4112.5,
+          "p95": 6373,
+          "p99": 6600,
+          "maximum": 6600
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 288,
+          "p95": 288,
+          "p99": 576,
+          "maximum": 576
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 32950,
+          "p95": 34657,
+          "p99": 34995,
+          "maximum": 34995
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 619947,
+          "p95": 693301,
+          "p99": 709857,
+          "maximum": 709857
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 126256.5,
+          "p95": 289173,
+          "p99": 297953,
+          "maximum": 297953
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 398982.5,
+          "p95": 533367,
+          "p99": 542423,
+          "maximum": 542423
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 720,
+          "p95": 720,
+          "p99": 720,
+          "maximum": 720
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 1440,
+          "p95": 1440,
+          "p99": 1440,
+          "maximum": 1440
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 6469.5,
+          "p95": 10401,
+          "p99": 10579,
+          "maximum": 10579
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 720,
+          "p95": 720,
+          "p99": 720,
+          "maximum": 720
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 720,
+          "p95": 720,
+          "p99": 720,
+          "maximum": 720
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "changed": {
+          "n": 32,
+          "median": 288,
+          "p95": 288,
+          "p99": 576,
+          "maximum": 576
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 720,
+          "p95": 720,
+          "p99": 720,
+          "maximum": 720
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 30363,
+          "p95": 37502,
+          "p99": 111239,
+          "maximum": 111239
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 112789.5,
+          "p95": 167450,
+          "p99": 177907,
+          "maximum": 177907
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 63326.5,
+          "p95": 195972,
+          "p99": 241952,
+          "maximum": 241952
+        }
+      }
+    ],
+    "I": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 418853.5,
+          "p95": 652558,
+          "p99": 1168329,
+          "maximum": 1168329
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 4808,
+          "p95": 6949,
+          "p99": 8182,
+          "maximum": 8182
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 28025,
+          "p95": 31344,
+          "p99": 40540,
+          "maximum": 40540
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 622353.5,
+          "p95": 966278,
+          "p99": 1322320,
+          "maximum": 1322320
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 120915,
+          "p95": 267728,
+          "p99": 273683,
+          "maximum": 273683
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 234674.5,
+          "p95": 733024,
+          "p99": 908762,
+          "maximum": 908762
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 2824,
+          "p95": 2824,
+          "p99": 2824,
+          "maximum": 2824
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 5835.5,
+          "p95": 8564,
+          "p99": 8637,
+          "maximum": 8637
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "rects": {
+          "n": 32,
+          "median": 2,
+          "p95": 2,
+          "p99": 2,
+          "maximum": 2
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 832,
+          "p95": 832,
+          "p99": 832,
+          "maximum": 832
+        },
+        "changed": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 1924,
+          "p95": 1924,
+          "p99": 1924,
+          "maximum": 1924
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 30518,
+          "p95": 37305,
+          "p99": 118684,
+          "maximum": 118684
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 214060,
+          "p95": 280690,
+          "p99": 384447,
+          "maximum": 384447
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 88997.5,
+          "p95": 188989,
+          "p99": 257383,
+          "maximum": 257383
+        }
+      }
+    ],
+    "J": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 294881,
+          "p95": 1156678,
+          "p99": 1238690,
+          "maximum": 1238690
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 80000,
+          "p95": 80000,
+          "p99": 80000,
+          "maximum": 80000
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 34252,
+          "p95": 37609,
+          "p99": 38587,
+          "maximum": 38587
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 3132,
+          "p95": 3132,
+          "p99": 3930,
+          "maximum": 3930
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 29713,
+          "p95": 33440,
+          "p99": 34209,
+          "maximum": 34209
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 619508.5,
+          "p95": 725541,
+          "p99": 738519,
+          "maximum": 738519
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 104214,
+          "p95": 134065,
+          "p99": 151505,
+          "maximum": 151505
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 415135,
+          "p95": 1329252,
+          "p99": 1760558,
+          "maximum": 1760558
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 80000,
+          "p95": 80000,
+          "p99": 80000,
+          "maximum": 80000
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 148800,
+          "p95": 148800,
+          "p99": 148800,
+          "maximum": 148800
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 39258,
+          "p95": 54925,
+          "p99": 55130,
+          "maximum": 55130
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 80000,
+          "p95": 80000,
+          "p99": 80000,
+          "maximum": 80000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 80000,
+          "p95": 80000,
+          "p99": 80000,
+          "maximum": 80000
+        },
+        "rects": {
+          "n": 32,
+          "median": 1,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 8400,
+          "p95": 8400,
+          "p99": 8400,
+          "maximum": 8400
+        },
+        "changed": {
+          "n": 32,
+          "median": 3132,
+          "p95": 3132,
+          "p99": 3930,
+          "maximum": 3930
+        },
+        "payload": {
+          "n": 32,
+          "median": 24,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "declared": {
+          "n": 32,
+          "median": 80000,
+          "p95": 80000,
+          "p99": 80000,
+          "maximum": 80000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 34105.5,
+          "p95": 125279,
+          "p99": 129418,
+          "maximum": 129418
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 484340,
+          "p95": 816300,
+          "p99": 873878,
+          "maximum": 873878
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 118529,
+          "p95": 269011,
+          "p99": 276634,
+          "maximum": 276634
+        }
+      }
+    ],
+    "K": [
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 355731.5,
+          "p95": 677928,
+          "p99": 747348,
+          "maximum": 747348
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 55831,
+          "p95": 63500,
+          "p99": 65491,
+          "maximum": 65491
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "payload": {
+          "n": 32,
+          "median": 32,
+          "p95": 32,
+          "p99": 32,
+          "maximum": 32
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 33159.5,
+          "p95": 41641,
+          "p99": 157505,
+          "maximum": 157505
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 741362,
+          "p95": 1063789,
+          "p99": 1183195,
+          "maximum": 1183195
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 134524.5,
+          "p95": 297639,
+          "p99": 315710,
+          "maximum": 315710
+        }
+      },
+      {
+        "background_fill": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "submit_ns": {
+          "n": 32,
+          "median": 492962.5,
+          "p95": 2285790,
+          "p99": 5314311,
+          "maximum": 5314311
+        },
+        "repaint_bounds": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "client_pixels": {
+          "n": 32,
+          "median": 245760,
+          "p95": 245760,
+          "p99": 245760,
+          "maximum": 245760
+        },
+        "fallback": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "paint_ns": {
+          "n": 32,
+          "median": 59047.5,
+          "p95": 127324,
+          "p99": 150318,
+          "maximum": 150318
+        },
+        "composition_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "transfer_pixels": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "rects": {
+          "n": 32,
+          "median": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "shadow_pixels": {
+          "n": 32,
+          "median": 12972,
+          "p95": 12972,
+          "p99": 12972,
+          "maximum": 12972
+        },
+        "changed": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "payload": {
+          "n": 32,
+          "median": 16,
+          "p95": 16,
+          "p99": 16,
+          "maximum": 16
+        },
+        "declared": {
+          "n": 32,
+          "median": 144000,
+          "p95": 144000,
+          "p99": 144000,
+          "maximum": 144000
+        },
+        "handle_ns": {
+          "n": 32,
+          "median": 37943,
+          "p95": 54535,
+          "p99": 56273,
+          "maximum": 56273
+        },
+        "compose_ns": {
+          "n": 32,
+          "median": 839455.5,
+          "p95": 1654277,
+          "p99": 1795906,
+          "maximum": 1795906
+        },
+        "transfer_ns": {
+          "n": 32,
+          "median": 172090.5,
+          "p95": 265348,
+          "p99": 311464,
+          "maximum": 311464
+        }
+      }
+    ],
+    "L": [
+      {},
+      {}
+    ]
+  }
+}

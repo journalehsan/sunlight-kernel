@@ -660,6 +660,8 @@ pub fn shutdown() -> ! {
         // bit 13. Must be a 16-bit OUT — the old 32-bit `out dx, eax` spilled
         // into the adjacent port.
         let sleep_a = (slp_typa << 10) | SLP_EN;
+        #[cfg(feature = "display-latency")]
+        crate::ipc::latency::dump();
         crate::serial_println!(
             "[ACPI] Writing S5 {:#x} to PM1a_CNT {:#x}",
             sleep_a,

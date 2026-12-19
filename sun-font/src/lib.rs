@@ -564,6 +564,46 @@ pub fn draw_text_vcenter(
     draw_text(canvas, text, x, ty, style)
 }
 
+/// Bounds of the glyph masks used by `draw_text_vcenter`, including overhangs.
+pub fn vcenter_ink_bounds(
+    text: &str,
+    x: i32,
+    y: i32,
+    height: u32,
+    role: FontRole,
+) -> Option<Rect> {
+    let baseline = y + (height as i32 - line_height(role) as i32) / 2 + ascent(role) as i32;
+    let mut pen = x;
+    let mut offset = 0;
+    let mut bounds: Option<Rect> = None;
+    while offset < text.len() {
+        let Some((cluster, glyph)) = resolve_cluster(&text[offset..], role) else {
+            break;
+        };
+        if glyph.width != 0 && glyph.height != 0 {
+            let ink = Rect::new(
+                pen + i32::from(glyph.left),
+                baseline - i32::from(glyph.top),
+                u32::from(glyph.width),
+                u32::from(glyph.height),
+            );
+            bounds = Some(bounds.map_or(ink, |previous| {
+                let left = previous.x.min(ink.x);
+                let top = previous.y.min(ink.y);
+                Rect::new(
+                    left,
+                    top,
+                    (previous.right().max(ink.right()) - left) as u32,
+                    (previous.bottom().max(ink.bottom()) - top) as u32,
+                )
+            }));
+        }
+        pen += i32::from(glyph.advance);
+        offset += cluster.byte_len.max(1);
+    }
+    bounds
+}
+
 // ── VecFont: implements sunlight_ui::VecText ──────────────────────────────────
 
 /// Concrete `VecText` implementation wrapping a `FontRole`.

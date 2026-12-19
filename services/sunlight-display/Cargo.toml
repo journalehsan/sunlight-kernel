@@ -632,6 +632,7 @@ fontdue = "0.7"
 
 [features]
 deadline-clock = []
+display-latency = ["deadline-clock"]
 gpu-comp-test = []
 input-diagnostics = []
 helios_wayland_test = []

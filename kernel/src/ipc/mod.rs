@@ -553,6 +553,10 @@ impl IpcBusShard {
             kind: MessageKind::Ordinary(call),
         });
         record_enqueue(queue.messages.len());
+        #[cfg(feature = "display-latency")]
+        if matches!(msg.label, 0xa102 | 0xa103 | 0xa107 | 0x485206b1) {
+            latency::mark(call.pid, call.generation, 0, msg.label, queue.messages.len());
+        }
         #[cfg(feature = "gpu-comp-test")]
         if matches!(msg.label, sunlight_ipc::gpu_comp::QUERY | sunlight_ipc::gpu_comp::ACQUIRE) && msg.words[3]==1 {
             crate::serial_println!("[05H] enqueue op={} epoch={} handle={} ns={}",msg.label,msg.words[1],msg.words[2],crate::arch::x86_64::interrupts::now_ns());
@@ -600,6 +604,10 @@ impl IpcBusShard {
             }
         };
         materialize_deferred(queue);
+        #[cfg(feature = "display-latency")]
+        if let Some(id) = call {
+            latency::mark(id.pid, id.generation, 1, msg.label, 0);
+        }
         if call.is_none() {
             msg.badge = 0;
         }
@@ -1298,6 +1306,40 @@ pub(crate) fn recv_deadline_should_expire(
     })
 }
 
+#[cfg(feature = "display-latency")]
+pub(crate) mod latency {
+    use core::sync::atomic::{AtomicU64 as Cell, Ordering::Relaxed};
+    static ROWS: [[Cell; 7]; 4096] = [const { [const { Cell::new(0) }; 7] }; 4096];
+    static NEXT: Cell = Cell::new(0);
+    static INDEX: [Cell; 1024] = [const { Cell::new(4096) }; 1024];
+
+    pub fn mark(pid: usize, generation: u64, stage: usize, label: u64, depth: usize) {
+        let Some(slot) = INDEX.get(pid) else { return };
+        if stage == 0 {
+            slot.store(NEXT.fetch_add(1, Relaxed), Relaxed);
+        }
+        let Some(row) = ROWS.get(slot.load(Relaxed) as usize) else { return };
+        if stage == 0 {
+            row[0].store(pid as u64, Relaxed);
+            row[1].store(generation, Relaxed);
+            row[2].store(label, Relaxed);
+            row[3].store(depth as u64, Relaxed);
+        } else if generation != row[1].load(Relaxed) {
+            return;
+        }
+        row[4 + stage].store(crate::arch::x86_64::shadow_clock::monotonic_now_ns(), Relaxed);
+    }
+
+    pub fn dump() {
+        crate::serial_println!("DLK count={}", NEXT.load(Relaxed));
+        for row in &ROWS {
+            if row[0].load(Relaxed) != 0 {
+                crate::serial_println!("DLK {:?}", row.each_ref().map(|value| value.load(Relaxed)));
+            }
+        }
+    }
+}
+
 fn wake_terminal(sched: &mut Scheduler, idx: usize) {
     if sched.processes[idx].state != ProcessState::BlockedOnIpc {
         return;
@@ -1313,6 +1355,8 @@ fn wake_terminal(sched: &mut Scheduler, idx: usize) {
         0,
     );
     sched.processes[idx].state = ProcessState::Ready;
+    #[cfg(feature = "display-latency")]
+    latency::mark(sched.processes[idx].pid, sched.processes[idx].ipc_call_generation, 2, 0, 0);
     sched.processes[idx].priority_wake_pending = true;
     sched.remove_from_ready_queues(idx);
     if let Some(cpu_id) = sched.live_owner_core(idx) {
