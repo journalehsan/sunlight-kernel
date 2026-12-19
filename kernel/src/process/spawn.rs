@@ -2246,6 +2246,7 @@ pub fn embedded_bytes_for_path(path: &str) -> Result<&'static [u8], SpawnError> 
         "/bin/sunlight-calendar" | "/usr/bin/sunlight-calendar" => {
             Ok(crate::SUNLIGHT_CALENDAR_ELF_BYTES)
         }
+        "/bin/sunlight-clock" | "/usr/bin/sunlight-clock" => Ok(crate::SUNLIGHT_CLOCK_ELF_BYTES),
         // sunlight-reminders: personal tasks and reminders application.
         "/bin/sunlight-reminders" | "/usr/bin/sunlight-reminders" => {
             Ok(crate::SUNLIGHT_REMINDERS_ELF_BYTES)

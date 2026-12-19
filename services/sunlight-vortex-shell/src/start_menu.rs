@@ -74,7 +74,7 @@ fn icon(bytes: &'static [u8]) -> Option<IconImage> {
     IconImage::parse(bytes).ok()
 }
 
-const APP_CATALOG_LEN: usize = 24;
+const APP_CATALOG_LEN: usize = 25;
 
 #[derive(Clone, Copy)]
 struct StartMenuIcons {
@@ -205,6 +205,13 @@ static APP_CATALOG: [AppCatalogEntry; APP_CATALOG_LEN] = [
         name: "Sunlight Calendar",
         category: "Productivity",
         icon_bytes: Some(ICON_CALENDAR_SVG),
+        available: true,
+    },
+    AppCatalogEntry {
+        id: CatalogId::App(AppId::Clock),
+        name: "Sunlight Clock",
+        category: "Utilities",
+        icon_bytes: Some(super::ICON_CLOCK_SVG),
         available: true,
     },
     AppCatalogEntry {

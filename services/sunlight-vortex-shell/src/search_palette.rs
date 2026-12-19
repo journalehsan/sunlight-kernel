@@ -51,6 +51,14 @@ pub(crate) struct SearchEntry {
 /// Centralized built-in application search metadata.
 pub(crate) static SEARCH_REGISTRY: &[SearchEntry] = &[
     SearchEntry {
+        app_id: AppId::Clock,
+        title: "Sunlight Clock",
+        aliases: &["clock", "sunlight-clock"],
+        keywords: &["analog", "digital", "timezone"],
+        action: SearchAction::LaunchApp(AppId::Clock),
+        category: "Utilities",
+    },
+    SearchEntry {
         app_id: AppId::Terminal,
         title: "Terminal",
         aliases: &["term", "console", "shell", "tty"],
@@ -405,6 +413,7 @@ fn app_id_token(id: AppId) -> &'static str {
         AppId::TextEditor => "texteditor",
         AppId::Writer => "writer",
         AppId::Calendar => "calendar",
+        AppId::Clock => "clock",
         AppId::Devices => "devices",
         AppId::RappidRabbit => "rappidrabbit",
         AppId::ApiLab => "apilab",

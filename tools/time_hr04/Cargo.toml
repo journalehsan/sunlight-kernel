@@ -2,7 +2,9 @@
 [package]
 name = "hr04"
 edition = "2021"
-version = "0.1.0"
+version = "0.3.10810-alpha.3"
+
+
 
 [dependencies]
 sunlight-libc = { path = "../../sunlight-libc", features = ["dynamic-heap-16m"] }

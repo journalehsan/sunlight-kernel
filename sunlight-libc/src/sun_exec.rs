@@ -247,6 +247,12 @@ static APPLICATION_REGISTRY: &[ApplicationRegistryEntry] = &[
         executable: b"/bin/sunlight-calendar",
     },
     ApplicationRegistryEntry {
+        canonical_id: "clock",
+        display_name: "Sunlight Clock",
+        aliases: aliases![("en", "sunlight-clock")],
+        executable: b"/bin/sunlight-clock",
+    },
+    ApplicationRegistryEntry {
         canonical_id: "rappid-rabbit",
         display_name: "Rappid Rabbit",
         aliases: aliases![("en", "rabbit")],

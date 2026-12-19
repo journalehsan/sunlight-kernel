@@ -447,6 +447,8 @@ static SUNLIGHT_WRITER_ELF_BYTES: &[u8] =
 // Sunlight Calendar: native graphical calendar application.
 static SUNLIGHT_CALENDAR_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-calendar");
+static SUNLIGHT_CLOCK_ELF_BYTES: &[u8] =
+    embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-clock");
 // Sunlight Reminders: native personal tasks and reminders application.
 static SUNLIGHT_REMINDERS_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-reminders");

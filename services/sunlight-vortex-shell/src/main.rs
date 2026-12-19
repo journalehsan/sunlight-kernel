@@ -243,6 +243,8 @@ static ICON_SETTINGS_SVG: &[u8] =
     include_bytes!("../../../docs/icons/SunlightOS/apps/48/preferences-system.svg");
 static ICON_CALENDAR_SVG: &[u8] =
     include_bytes!("../../../docs/icons/SunlightOS/apps/48/org.kde.merkuro.calendar.svg");
+static ICON_CLOCK_SVG: &[u8] =
+    include_bytes!("../../../docs/icons/SunlightOS/apps/48/preferences-system-time.svg");
 static ICON_RUNNER_SVG: &[u8] =
     include_bytes!("../../../docs/icons/SunlightOS/apps/48/system-run.svg");
 static ICON_GENERIC_APP_SVG: &[u8] =
@@ -498,6 +500,7 @@ impl DockTheme {
             | AppId::MelodyMina
             | AppId::VoiceRecorder
             | AppId::Empires
+            | AppId::Clock
             | AppId::DocumentViewer => None,
         }
     }
@@ -626,6 +629,7 @@ pub(crate) enum AppId {
     DosNavigator,
     Btop,
     Git,
+    Clock,
 }
 
 /// Pinned bottom-dock apps, left → right after the Start Menu grid button.
@@ -2029,6 +2033,7 @@ impl VortexShell {
                 ),
                 DockAppState::new(AppId::Btop, "Btop", AppId::Btop),
                 DockAppState::new(AppId::Git, "Git", AppId::Git),
+                DockAppState::new(AppId::Clock, "Sunlight Clock", AppId::Clock),
             ],
             app_registry: RunningAppRegistry::new(),
             running_apps: Vec::new(),
@@ -2333,6 +2338,7 @@ impl VortexShell {
             AppId::TextEditor => AppStateAppId::TextEditor,
             AppId::Writer => AppStateAppId::Writer,
             AppId::Calendar => AppStateAppId::Calendar,
+            AppId::Clock => AppStateAppId::Clock,
             AppId::Devices => AppStateAppId::Devices,
             AppId::RappidRabbit => AppStateAppId::RappidRabbit,
             AppId::ApiLab => AppStateAppId::ApiLab,
@@ -2377,6 +2383,7 @@ impl VortexShell {
             AppId::TextEditor => "/bin/sunlight-edit",
             AppId::Writer => "/bin/sunlight-writer",
             AppId::Calendar => "/bin/sunlight-calendar",
+            AppId::Clock => "/bin/sunlight-clock",
             AppId::Devices => "/bin/sunlight-devices",
             AppId::RappidRabbit => "/bin/rappid-rabbit",
             AppId::ApiLab => "/bin/sunlight-api-lab",
@@ -2406,6 +2413,7 @@ impl VortexShell {
             AppId::TextEditor => b"sunlight-edit",
             AppId::Writer => b"sunlight-writer",
             AppId::Calendar => b"calendar",
+            AppId::Clock => b"clock",
             AppId::Devices => b"sunlight-devices",
             AppId::RappidRabbit => b"rappid-rabbit",
             AppId::ApiLab => b"sunlight-api-lab",
@@ -2439,6 +2447,7 @@ impl VortexShell {
             AppId::TextEditor => "app=sunlight-edit",
             AppId::Writer => "app=sunlight-writer",
             AppId::Calendar => "app=sunlight-calendar",
+            AppId::Clock => "app=sunlight-clock",
             AppId::Devices => "app=sunlight-devices",
             AppId::RappidRabbit => "app=rappid-rabbit",
             AppId::ApiLab => "app=sunlight-api-lab",
@@ -4084,6 +4093,7 @@ impl VortexShell {
             AppId::TextEditor => Some(ICON_TEXT_EDITOR_SVG),
             AppId::Writer => Some(ICON_WRITER_SVG),
             AppId::Calendar => Some(ICON_CALENDAR_SVG),
+            AppId::Clock => Some(ICON_CLOCK_SVG),
             AppId::Devices => Some(ICON_DEVICES_SVG),
             AppId::RappidRabbit => Some(ICON_RABBIT_SVG),
             AppId::ApiLab => Some(ICON_API_LAB_SVG),
@@ -6618,6 +6628,7 @@ fn resolve_icon_bytes(name: &str) -> Option<&'static [u8]> {
         | "sunlight-text"
         | "kate" => Some(ICON_TEXT_EDITOR_SVG),
         "calendar" | "sunlight-calendar" => Some(ICON_CALENDAR_SVG),
+        "clock" | "sunlight-clock" => Some(ICON_CLOCK_SVG),
         "sunlight-docview" | "docview" | "document-viewer" => Some(ICON_DOCUMENT_VIEWER_SVG),
         "melody-mina" | "melody" | "music-player" => Some(ICON_MELODY_MINA_SVG),
         "sunlight-empires" | "empires" => Some(ICON_EMPIRES_SVG),

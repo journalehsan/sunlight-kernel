@@ -1447,6 +1447,12 @@ fn main() {
             args: &["--release"],
         },
         EmbeddedBinary {
+            package: "sunlight-clock",
+            output: "sunlight-clock",
+            rustflags: service_rustflags,
+            args: &["--release"],
+        },
+        EmbeddedBinary {
             package: "sunlight-reminders",
             output: "sunlight-reminders",
             rustflags: service_rustflags,
@@ -1572,6 +1578,7 @@ fn main() {
             bin.output,
             "sunlight-gpu-comp" | "sunlight-sm" | "block-probe" | "sunlightd" | "sunlight-display" | "mezzo" | "sunlight-sessiond" | "wayland"
                 | "sunlight-kbd" | "sunlight-runner" | "sunlight-mouse" | "sunlight-usb-mouse" | "sunlightctl" | "sunlight-tty-server" | "deviced"
+                | "sunlight-clock"
         ) {
             println!("cargo:rerun-if-changed=../services/{}/src", bin.package);
             build_package(workspace_root, &scratch_target_dir, &release_dir, bin);

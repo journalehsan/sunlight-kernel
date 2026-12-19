@@ -384,6 +384,7 @@ if [ "$BUILD_FIRST" = true ]; then
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-edit --release
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-writer --release
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-calendar --release
+    RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-clock --release
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-reminders --release
     RUSTFLAGS="$SERVICE_RUSTFLAGS" cargo build --package sunlight-devices --release
     bash tools/build_rappid_rabbit.sh

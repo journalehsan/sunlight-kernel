@@ -707,10 +707,8 @@ mod tests {
     }
 }
 
-/// Analog variant for the deadline-clock experiment. Coordinates share the
-/// solar widget's Q10 ray table, including interpolation across twelve o'clock.
-#[cfg(feature = "deadline-clock")]
-pub fn draw_deadline_face(canvas: &mut Canvas, bounds: Rect, theme: &Theme, day_ns: u64) {
+/// Draw the analog face at the supplied nanoseconds since local midnight.
+pub fn draw_analog_face(canvas: &mut Canvas, bounds: Rect, theme: &Theme, day_ns: u64) {
     let layout = SolarClockLayout::compute(bounds);
     for i in 0..60 {
         draw_ray(canvas, &layout, i, if is_major_ray(i) { theme.text } else { theme.text_dim });
@@ -734,3 +732,6 @@ pub fn draw_deadline_face(canvas: &mut Canvas, bounds: Rect, theme: &Theme, day_
     }
     fill_circle(canvas, layout.cx, layout.cy, 3, theme.accent);
 }
+
+#[cfg(feature = "deadline-clock")]
+pub use draw_analog_face as draw_deadline_face;

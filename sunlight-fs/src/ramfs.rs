@@ -2311,6 +2311,13 @@ login_timeout_seconds = 30
         mode::FILE_755,
         b"#!/sunlight/sunlight-calendar\n",
     ),
+    RamEntry::file(
+        "/bin/sunlight-clock",
+        0,
+        0,
+        mode::FILE_755,
+        b"#!/sunlight/sunlight-clock\n",
+    ),
     // Sunlight Reminders: personal tasks and reminders client
     RamEntry::file(
         "/bin/sunlight-reminders",
@@ -3069,6 +3076,13 @@ StandardOutput=journal\nStandardError=journal\n\n\
         0,
         mode::FILE_755,
         b"#!/sunlight/sunlight-calendar\n",
+    ),
+    RamEntry::file(
+        "/usr/bin/sunlight-clock",
+        0,
+        0,
+        mode::FILE_755,
+        b"#!/sunlight/sunlight-clock\n",
     ),
     // Sunlight Reminders: personal tasks and reminders client
     RamEntry::file(

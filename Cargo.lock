@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "certificatectl"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -391,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "chronos-core"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "cipher"
@@ -466,7 +466,7 @@ checksum = "413d67b29ef1021b4d60f4aa1e925ca031751e213832b4b1d588fae623c05c60"
 
 [[package]]
 name = "cpu-utils"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-libc",
 ]
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "eyes"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -957,7 +957,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "golden-fish"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "tl",
 ]
@@ -1130,7 +1130,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "helios-note"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "crossterm 0.25.0",
  "libc",
@@ -1140,7 +1140,7 @@ dependencies = [
 
 [[package]]
 name = "helios-wayland-fixture"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sha2",
  "sunlight-ipc",
@@ -1416,7 +1416,7 @@ checksum = "0ca88d725a0a943b096803bd34e73a4437208b6077654cc4ecb2947a5f91618d"
 
 [[package]]
 name = "melody-mina"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-dialogs",
@@ -1434,7 +1434,7 @@ checksum = "88904434abc2901f197fe8cc55f0445e7ded921dba5911dad2e2b39b48e663c4"
 
 [[package]]
 name = "memoryctl"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-telemetry",
@@ -1442,7 +1442,7 @@ dependencies = [
 
 [[package]]
 name = "mezzo"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -1450,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "mezzoctl"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -1948,7 +1948,7 @@ dependencies = [
 
 [[package]]
 name = "pty_server"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
@@ -2005,14 +2005,14 @@ dependencies = [
 
 [[package]]
 name = "rand_service"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "rappid-rabbit"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "golden-fish",
  "sun-font",
@@ -2351,7 +2351,7 @@ dependencies = [
 
 [[package]]
 name = "secret_store_test"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -2620,7 +2620,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "sun-exec"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -2628,7 +2628,7 @@ dependencies = [
 
 [[package]]
 name = "sun-font"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "ab_glyph_rasterizer",
  "fontdue",
@@ -2644,7 +2644,7 @@ dependencies = [
 
 [[package]]
 name = "sun-img"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "lz4_flex",
  "zune-core 0.4.12",
@@ -2654,14 +2654,14 @@ dependencies = [
 
 [[package]]
 name = "sun-imgc"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-img",
 ]
 
 [[package]]
 name = "sun-open"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-account-broker"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "base64",
  "getrandom 0.2.17",
@@ -2686,7 +2686,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-api-lab"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "serde_json",
  "sun-font",
@@ -2699,14 +2699,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-audio"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-audiod"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-audio",
@@ -2716,7 +2716,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-bench"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -2726,11 +2726,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-block"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-calculator"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-calendar"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "sun-font",
@@ -2755,11 +2755,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-cert"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-chronos"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "chronos-core",
  "sun-font",
@@ -2770,7 +2770,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-clipd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -2780,7 +2780,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-clipman"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-clipd",
@@ -2790,8 +2790,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sunlight-clock"
+version = "0.3.10810-alpha.3"
+dependencies = [
+ "sun-font",
+ "sunlight-ipc",
+ "sunlight-libc",
+ "sunlight-tz",
+ "sunlight-ui",
+]
+
+[[package]]
 name = "sunlight-compat-linux"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "spin",
@@ -2799,7 +2810,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-control-panel"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "image",
@@ -2816,7 +2827,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-deviced"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -2825,7 +2836,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-devices"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "sun-font",
@@ -2837,7 +2848,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-dialogd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sun-font",
@@ -2850,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-dialogs"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-audio",
@@ -2860,14 +2871,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-dict"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-libc",
 ]
 
 [[package]]
 name = "sunlight-display"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "sun-font",
@@ -2880,7 +2891,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-docserv"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "anyhow",
  "hayro",
@@ -2894,7 +2905,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-docview"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "anyhow",
  "serde",
@@ -2908,11 +2919,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-drivers"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-edit"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "sun-font",
@@ -2924,11 +2935,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-elf"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-emoji-picker"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -2938,7 +2949,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-empires"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-audiod",
@@ -2950,25 +2961,25 @@ dependencies = [
 
 [[package]]
 name = "sunlight-fastlane-doorbell"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-fastlane-ring",
 ]
 
 [[package]]
 name = "sunlight-fastlane-ring"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-fat"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-block",
 ]
 
 [[package]]
 name = "sunlight-fetch"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "log",
  "rustls",
@@ -2982,7 +2993,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-files"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "anyhow",
  "sun-font",
@@ -2994,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-fs"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "lz4_flex",
  "sunlight-block",
@@ -3004,11 +3015,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-game"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-gcd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3017,25 +3028,25 @@ dependencies = [
 
 [[package]]
 name = "sunlight-gpu-comp"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-hangman"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-libc",
 ]
 
 [[package]]
 name = "sunlight-http"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-init"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -3043,15 +3054,15 @@ dependencies = [
 
 [[package]]
 name = "sunlight-ipc"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-js"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-js-cli"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-js",
  "sunlight-libc",
@@ -3059,14 +3070,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-kbd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-kernel"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "limine",
@@ -3091,7 +3102,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-kv"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "bincode",
  "crc32fast",
@@ -3108,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-kvctl"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "bincode",
  "heapless",
@@ -3122,7 +3133,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-libc"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "libm 0.2.16",
  "sunlight-ipc",
@@ -3130,7 +3141,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-light-lens"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "libm 0.2.16 (registry+https://github.com/rust-lang/crates.io-index)",
@@ -3144,11 +3155,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-locale"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-media"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "lewton",
  "nanomp3",
@@ -3162,21 +3173,21 @@ dependencies = [
 
 [[package]]
 name = "sunlight-mm"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "spin",
 ]
 
 [[package]]
 name = "sunlight-mouse"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-net"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "log",
  "smoltcp",
@@ -3187,7 +3198,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-net-server"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "linked_list_allocator",
  "smoltcp",
@@ -3198,7 +3209,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-net-utils"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -3206,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-networkd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3215,7 +3226,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-niced"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3224,7 +3235,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-powerd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3233,7 +3244,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-reminders"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -3244,7 +3255,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-resolved"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3253,7 +3264,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-runner"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -3263,11 +3274,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-sensors"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-sessionctl"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3276,7 +3287,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-sessiond"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3285,11 +3296,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-shell-appstate"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-silicon-echoes"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-audio",
@@ -3302,7 +3313,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-sm"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3311,11 +3322,11 @@ dependencies = [
 
 [[package]]
 name = "sunlight-smbios"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-solar"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "linked_list_allocator",
@@ -3326,7 +3337,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-startup-fixture"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-libc",
@@ -3334,18 +3345,18 @@ dependencies = [
 
 [[package]]
 name = "sunlight-sunfs"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 
 [[package]]
 name = "sunlight-sunfs-check"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-sunfs",
 ]
 
 [[package]]
 name = "sunlight-sunfs-lab"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-sunfs",
  "sunlight-sunfs-check",
@@ -3353,21 +3364,21 @@ dependencies = [
 
 [[package]]
 name = "sunlight-sunsay"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-libc",
 ]
 
 [[package]]
 name = "sunlight-swapd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-tasks"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -3378,14 +3389,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-telemetry"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-terminal"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -3396,7 +3407,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-thermald"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3405,7 +3416,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-thumbd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-docserv",
  "sunlight-ipc",
@@ -3415,7 +3426,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-timed"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-tz",
@@ -3423,14 +3434,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-timer-server"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
 ]
 
 [[package]]
 name = "sunlight-tls"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "getrandom 0.2.17",
  "heapless",
@@ -3446,7 +3457,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-top"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-telemetry",
@@ -3454,7 +3465,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-tty"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-fs",
  "sunlight-ipc",
@@ -3464,7 +3475,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-tty-server"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-img",
  "sunlight-fs",
@@ -3485,7 +3496,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-tz"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3494,7 +3505,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-uac"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "argon2",
  "heapless",
@@ -3511,7 +3522,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-ui"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "resvg",
  "sun-img",
@@ -3522,14 +3533,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-ui-wayland"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ui",
 ]
 
 [[package]]
 name = "sunlight-usb-mouse"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-block",
  "sunlight-fat",
@@ -3539,7 +3550,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-utils"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "memchr",
  "sunlight-ipc",
@@ -3548,7 +3559,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-vfs-server"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sha2",
@@ -3562,14 +3573,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-virtio"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-block",
 ]
 
 [[package]]
 name = "sunlight-voice-recorder"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-audiod",
@@ -3582,7 +3593,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-vortex-shell"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "sun-font",
@@ -3605,7 +3616,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-wallpaper"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-img",
  "sunlight-libc",
@@ -3613,7 +3624,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-welcome"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sun-font",
@@ -3625,7 +3636,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-widget-gallery"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sun-font",
  "sunlight-ipc",
@@ -3635,7 +3646,7 @@ dependencies = [
 
 [[package]]
 name = "sunlight-writer"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "fontdue",
  "sun-font",
@@ -3647,14 +3658,14 @@ dependencies = [
 
 [[package]]
 name = "sunlight-zoxide"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-libc",
 ]
 
 [[package]]
 name = "sunlightctl"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-ipc",
@@ -3663,7 +3674,7 @@ dependencies = [
 
 [[package]]
 name = "sunlightd"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sunlight-fs",
@@ -3673,7 +3684,7 @@ dependencies = [
 
 [[package]]
 name = "sunshell"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "libm 0.2.16 (registry+https://github.com/rust-lang/crates.io-index)",
  "sunlight-ipc",
@@ -3782,7 +3793,7 @@ dependencies = [
 
 [[package]]
 name = "timezone_service"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "sunlight-ipc",
  "sunlight-tz",
@@ -4327,7 +4338,7 @@ dependencies = [
 
 [[package]]
 name = "wiseowl-brain"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "bincode",
  "heapless",
@@ -4348,7 +4359,7 @@ dependencies = [
 
 [[package]]
 name = "wiseowl-console"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "heapless",
  "sun-font",
@@ -4360,7 +4371,7 @@ dependencies = [
 
 [[package]]
 name = "wiseowl-identity"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "getrandom 0.2.17",
  "sha2",
@@ -4368,7 +4379,7 @@ dependencies = [
 
 [[package]]
 name = "wiseowl-index"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "bincode",
  "heapless",
@@ -4384,7 +4395,7 @@ dependencies = [
 
 [[package]]
 name = "wiseowl-memory"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "bincode",
  "heapless",
@@ -4399,7 +4410,7 @@ dependencies = [
 
 [[package]]
 name = "wiseowl-memorydb"
-version = "0.3.10566-alpha.3"
+version = "0.3.10810-alpha.3"
 dependencies = [
  "bincode",
  "heapless",

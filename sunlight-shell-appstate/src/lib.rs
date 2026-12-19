@@ -62,7 +62,7 @@ mod tests;
 
 /// Number of distinct launchable SunlightOS apps tracked by the shell.
 /// Mirrors the size of `VortexShell.apps: [DockAppState; APP_COUNT]`.
-pub const APP_COUNT: usize = 24;
+pub const APP_COUNT: usize = 25;
 
 /// Maximum processes tracked per app. Covers the multi-instance apps the shell
 /// permits today (Calendar, Chronos, Mines, SiliconEchoes — at most a few
@@ -114,6 +114,7 @@ pub enum AppId {
     DosNavigator = 21,
     Btop = 22,
     Git = 23,
+    Clock = 24,
 }
 
 impl AppId {
@@ -144,6 +145,7 @@ impl AppId {
             AppId::DosNavigator,
             AppId::Btop,
             AppId::Git,
+            AppId::Clock,
         ]
     }
 
@@ -554,6 +556,7 @@ impl RunningAppRegistry {
                 AppEntry::new(AppId::DosNavigator),
                 AppEntry::new(AppId::Btop),
                 AppEntry::new(AppId::Git),
+                AppEntry::new(AppId::Clock),
             ],
             next_launch_id: 1,
             next_instance_id: 1,

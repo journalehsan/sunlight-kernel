@@ -1,0 +1,12 @@
+[package]
+name = "sunlight-clock"
+version = "0.3.10810-alpha.3"
+
+edition = "2021"
+
+[dependencies]
+sun-font = { path = "../../sun-font" }
+sunlight-ipc = { path = "../../ipc" }
+sunlight-libc = { path = "../../sunlight-libc", features = ["global-alloc"] }
+sunlight-tz = { path = "../../sunlight-tz" }
+sunlight-ui = { path = "../../sunlight-ui", features = ["app"] }
