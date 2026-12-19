@@ -51,9 +51,18 @@ impl App for Baseline {
 }
 
 pub(super) fn run(mut w: Window, mode: &str, rate: u32) -> bool {
+    let mut civil = Civil::default();
+    civil.sample(monotonic_now_ns().unwrap());
+    let now = monotonic_now_ns().unwrap();
+    let epoch = if rate == 1 {
+        now.saturating_sub(civil.day_ns(now) % SECOND)
+    } else {
+        now
+    };
     let mut baseline = Baseline {
-        civil: Civil::default(),
-        cadence: (rate != 0).then(|| Cadence::new(monotonic_now_ns().unwrap(), rate, 1)),
+        civil,
+        cadence: (rate != 0)
+            .then(|| Cadence::new(epoch, rate, if rate == 24000 { 1001 } else { 1 })),
         counters: EventPollCounters::default(),
         callbacks: 0,
         ticks: 0,

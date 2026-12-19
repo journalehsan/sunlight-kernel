@@ -1274,11 +1274,16 @@ impl Drop for Window {
     fn drop(&mut self) {
         // Normal window lifecycle cleanup: tell the compositor to forget this
         // window before we release our local SHM mapping. Drop must stay best-effort.
-        let _ = self.display_call(IpcMsg::with_label(SgpMsg::CLOSE_WINDOW).word(0, self.win_id));
+        let _closed = self.display_call(IpcMsg::with_label(SgpMsg::CLOSE_WINDOW).word(0, self.win_id));
         // Client-side SHM cleanup still happens even if the display server is
         // already gone or the process is exiting.
-        let _ = shm_free(self.shm_cap);
-        let _ = sunlight_ipc::endpoint_destroy(self.idle_wait_ep);
+        let _released = shm_free(self.shm_cap);
+        let _destroyed = sunlight_ipc::endpoint_destroy(self.idle_wait_ep);
+        #[cfg(feature = "deadline-clock")]
+        sunlight_ipc::debug_log(&alloc::format!(
+            "HR06B window={} close_ack={} shm={} idle_endpoint={}\n",
+            self.win_id, _closed, _released.is_ok(), _destroyed
+        ));
     }
 }
 

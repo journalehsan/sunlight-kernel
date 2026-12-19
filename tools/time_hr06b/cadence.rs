@@ -18,7 +18,13 @@ impl Cadence {
     }
 
     pub fn deadline(&self) -> u64 {
-        let delta = (u128::from(self.next) * self.period()).div_ceil(self.numerator.into());
+        self.at(self.next)
+    }
+    pub fn last_deadline(&self) -> u64 {
+        self.at(self.next - 1)
+    }
+    fn at(&self, index: u64) -> u64 {
+        let delta = (u128::from(index) * self.period()).div_ceil(self.numerator.into());
         self.epoch.saturating_add(delta.min(u64::MAX.into()) as u64)
     }
 

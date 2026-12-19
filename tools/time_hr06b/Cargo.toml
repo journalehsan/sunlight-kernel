@@ -5,6 +5,9 @@ name = "native_deadline_clock"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+wait-trace = []
+
 [dependencies]
 sunlight-ipc = { path = "../../ipc" }
 sunlight-ui = { path = "../../sunlight-ui", features = ["app", "deadline-clock"] }

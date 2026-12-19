@@ -4,6 +4,8 @@ extern crate alloc;
 mod cadence;
 mod legacy;
 mod timing;
+#[cfg(feature = "wait-trace")]
+mod trace;
 mod traffic;
 use timing::Samples;
 
@@ -83,11 +85,23 @@ impl Civil {
         self.caption.clear();
         if let Ok(client) = TzClient::connect() {
             if let Ok(t) = client.get_local_time() {
+                use sunlight_libc::time::{clock_gettime, Timespec, CLOCK_REALTIME};
+                let mut utc = Timespec {
+                    tv_sec: 0,
+                    tv_nsec: 0,
+                };
+                let sampled = unsafe { clock_gettime(CLOCK_REALTIME, &mut utc) } == 0;
                 let stamp = monotonic_now_ns().unwrap();
                 let local =
                     (u64::from(t.hour) * 3600 + u64::from(t.minute) * 60 + u64::from(t.second))
                         * SECOND;
-                if self.anchor.is_none() || self.day_ns(stamp) / SECOND != local / SECOND {
+                // Only attach a fractional UTC sample to a matching civil
+                // second. A timezone call can straddle a second boundary.
+                if sampled
+                    && (utc.tv_sec + t.utc_offset_secs).rem_euclid(86400) as u64 == local / SECOND
+                {
+                    self.anchor = Some((stamp, local + utc.tv_nsec as u64));
+                } else if self.anchor.is_none() || self.day_ns(stamp) / SECOND != local / SECOND {
                     self.anchor = Some((stamp, local));
                 }
                 let zone = client.get_zone().ok();
@@ -216,9 +230,24 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
         "ntsc" => 24000,
         _ => 30,
     };
-    let legacy = workload == "legacy";
+    let legacy = matches!(workload, "legacy" | "legacyrestore");
     if legacy {
-        return legacy::run(w, mode, rate);
+        let controller = if workload == "legacyrestore" {
+            let Ok(h) = (unsafe {
+                sunlight_libc::thread::spawn_with_stack(
+                    restore,
+                    w.id() as *mut u8,
+                    128 * 1024,
+                    false,
+                )
+            }) else {
+                return false;
+            };
+            Some(h)
+        } else {
+            None
+        };
+        return legacy::run(w, mode, rate) && controller.is_none_or(settle);
     }
     let initial_rate = rate;
     let mut civil = Civil::default();
@@ -226,9 +255,16 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
         return false;
     }
     let ep = endpoint_create();
+    if ep.0 == 0 || ep.0 == u64::MAX {
+        return false;
+    }
     let worker;
     let mut success;
     let send = endpoint_bind(ep.0);
+    if send.0 == 0 || send.0 == u64::MAX {
+        endpoint_destroy(ep);
+        return false;
+    }
     {
         let Ok(handle) = (unsafe {
             sunlight_libc::thread::spawn_with_stack(relay, send.0 as *mut u8, 128 * 1024, false)
@@ -248,10 +284,10 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
                 .ok()
             })
             .is_some_and(|r| r.label == REGISTER);
-        let hello = ipc_recv_result(ep);
-        success =
-            registered && hello.is_ok_and(|m| m.label == HELLO && m.badge == u64::from(handle.tid));
-        ipc_reply(IpcMsg::with_label(if success { HELLO } else { 0 }));
+        success = ipc_recv_result(ep).is_ok_and(|msg| {
+            let valid = registered && msg.label == HELLO && msg.badge == u64::from(handle.tid);
+            ipc_reply_result(IpcMsg::with_label(if valid { HELLO } else { 0 })).is_ok() && valid
+        });
         worker = handle;
     }
     debug_log(&format!(
@@ -307,6 +343,7 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
     let mut wakes = 0;
     let mut deadlines = 0;
     let began = monotonic_now_ns().unwrap();
+    let mut final_phase = 0;
     let mut overshoot = Samples::default();
     let mut intervals = Samples::default();
     let mut latency = Samples::default();
@@ -315,12 +352,19 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
     let mut renders = 1u64;
     let mut callbacks = 0u64;
     let mut ticks = 0u64;
+    #[cfg(feature = "wait-trace")]
+    let mut trace = trace::Waits::new();
+    let mut input_cost = Samples::default();
+    let mut peer_latency = Samples::default();
     'app: while success {
         loops += 1;
         let now = monotonic_now_ns().unwrap();
         let planned = frames.as_ref().map(Cadence::deadline);
         if let Some(lost) = frames.as_mut().and_then(|f| f.advance(now)) {
             overshoot.record(now - planned.unwrap());
+            final_phase = frames
+                .as_ref()
+                .map_or(0, |f| now.saturating_sub(f.last_deadline()));
             if let Some(prior) = last.replace(now) {
                 intervals.record(now - prior);
             }
@@ -339,7 +383,12 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
         let events = {
             receives += 1;
             deadlines += u64::from(frames.is_some());
-            let m = match sunlight_ui::deadline::wait(ep, frames.as_ref().map(Cadence::deadline)) {
+            let wake = sunlight_ui::deadline::wait(ep, frames.as_ref().map(Cadence::deadline));
+            #[cfg(feature = "wait-trace")]
+            if frames.is_some() {
+                trace.observe();
+            }
+            let m = match wake {
                 Ok(Some(m)) => m,
                 Ok(None) => continue,
                 Err(err) => {
@@ -352,6 +401,7 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
             if peer.as_ref().is_some_and(|h| u64::from(h.tid) == m.badge) {
                 let id = m.words[0];
                 let stamp = m.words[1];
+                let delivered = monotonic_now_ns().unwrap();
                 let stop = m.label == traffic::STOP && id == u64::MAX;
                 let valid = m.cap_count == 1
                     && m.caps[0] == send
@@ -369,6 +419,7 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
                     success = false;
                     break;
                 }
+                peer_latency.record(delivered.saturating_sub(stamp));
                 if stop {
                     break;
                 }
@@ -396,7 +447,10 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
                 dirty = shown;
                 frames = if shown { cadence(rate, &civil) } else { None };
             }
-            w.diagnostic_input()
+            let start = monotonic_now_ns().unwrap();
+            let decoded = w.diagnostic_input();
+            input_cost.record(monotonic_now_ns().unwrap() - start);
+            decoded
         };
         if !w.is_valid() || take_close_requested() {
             break;
@@ -440,9 +494,13 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
             }
         }
     }
-    debug_log(&format!("HR06B closing elapsed={} messages={messages} pointer={pointer} keyboard={keyboard} focus={focus} waits={receives} message_wakes={wakes} timed_calls={deadlines}\n",monotonic_now_ns().unwrap()-began));
+    debug_log(&format!("HR06B closing elapsed={} messages={messages} pointer={pointer} keyboard={keyboard} focus={focus} waits={receives} message_wakes={wakes} timed_calls={deadlines} final_phase_ns={final_phase}\n",monotonic_now_ns().unwrap()-began));
     drop(w);
     let destroyed = endpoint_destroy(ep);
+    #[cfg(feature = "wait-trace")]
+    {
+        success &= trace.finish(ep);
+    }
     let settled = controller.is_none_or(settle)
         & settle(worker)
         & peer.is_none_or(|h| settle(h) && traffic::completed());
@@ -453,6 +511,8 @@ fn run(mut w: Window, mode: &str, workload: &str) -> bool {
         ("copy", &mut civil.copy),
         ("submit", &mut civil.submit),
         ("relay", &mut latency),
+        ("input", &mut input_cost),
+        ("peer", &mut peer_latency),
     ] {
         samples.report(name);
     }

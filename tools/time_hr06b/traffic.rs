@@ -21,6 +21,8 @@ extern "C" fn sender(arg: *mut u8) -> *mut u8 {
         return core::ptr::null_mut();
     }
     let mut seq = 0;
+    #[cfg(feature = "wait-trace")]
+    let mut admission = Samples::default();
     let burst = BURST.load(Ordering::Acquire);
     loop {
         let stamp = monotonic_now_ns().unwrap();
@@ -37,10 +39,20 @@ extern "C" fn sender(arg: *mut u8) -> *mut u8 {
         if !ipc_call_timeout(sink, msg, 2000).is_ok_and(|r| r.label == MSG && r.words[0] == id) {
             break;
         }
+        #[cfg(feature = "wait-trace")]
+        {
+            let entry = trace::read(127, 0);
+            let queued = trace::read(127, 4);
+            if queued >= entry && entry != 0 {
+                admission.record(queued - entry);
+            }
+        }
         if stop {
             debug_log(&format!(
                 "HR06-TX v=1 id={id} stamp={stamp} stage=reply-complete\n"
             ));
+            #[cfg(feature = "wait-trace")]
+            admission.report("admission");
             COMPLETE.store(true, Ordering::Release);
             break;
         }
