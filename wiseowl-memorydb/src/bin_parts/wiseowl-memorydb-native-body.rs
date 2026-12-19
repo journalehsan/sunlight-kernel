@@ -43,8 +43,18 @@ struct NativeIdentityStorage;
 
 impl NativeIdentityStorage {
     fn open() -> Result<Self, IdentityStartupError> {
-        if libc::stat(STATE_DIR).is_err() {
-            libc::mkdir(STATE_DIR, 0o700).map_err(|_| IdentityStartupError::Io)?;
+        match libc::stat(STATE_DIR) {
+            Ok(_) => {}
+            Err(libc::Errno::NoEntry) => {
+                libc::mkdir(STATE_DIR, 0o700).map_err(|error| {
+                    serial_println!("[WISEOWL-DB] mkdir /state/wiseowl-memorydb: {:?}", error);
+                    IdentityStartupError::Io
+                })?;
+            }
+            Err(error) => {
+                serial_println!("[WISEOWL-DB] stat /state/wiseowl-memorydb: {:?}", error);
+                return Err(IdentityStartupError::Io);
+            }
         }
 
         // `/state` also exists in the immutable initramfs as a mount-point
@@ -54,7 +64,10 @@ impl NativeIdentityStorage {
         // volatile staged IdentityId.
         // FAT sync flushes all dirty sectors in the mounted volume, including
         // the /state directory entry created above, before the block barrier.
-        libc::dir_sync(STATE_DIR).map_err(|_| IdentityStartupError::PersistenceUnavailable)?;
+        libc::dir_sync(STATE_DIR).map_err(|error| {
+            serial_println!("[WISEOWL-DB] dir_sync /state/wiseowl-memorydb: {:?}", error);
+            IdentityStartupError::PersistenceUnavailable
+        })?;
         Ok(Self)
     }
 
@@ -460,37 +473,31 @@ impl DurableStore for NativeFsStore {
     }
 }
 
+fn suspend_startup() -> ! {
+    let private = endpoint_create();
+    if private.0 != 0 && sunlight_ipc::ipc_recv_result(private).is_ok() {
+        serial_println!("[WISEOWL-DB] unexpected private message");
+    } else {
+        serial_println!("[WISEOWL-DB] private wait failed");
+    }
+    libc::exit(1)
+}
+
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
     serial_println!("[WISEOWL-DB] starting wiseowl-memorydb");
     let mut identity_storage = match NativeIdentityStorage::open() {
         Ok(storage) => storage,
-        Err(IdentityStartupError::PersistenceUnavailable) => {
-            serial_println!(
-                "[WISEOWL-DB] persistent /state unavailable; identity startup suspended"
-            );
-            // Startup is intentionally suspended until restart with persistent
-            // storage. No endpoint is published and no authority is bypassed.
-            // Park on a private receive instead of permanently yielding Ready.
-            let suspended = endpoint_create();
-            loop {
-                let _ = ipc_recv(suspended);
-            }
-        }
         Err(error) => {
-            serial_println!("[WISEOWL-DB] identity storage unavailable: {:?}", error);
-            loop {
-                process_yield();
-            }
+            serial_println!("[WISEOWL-DB] identity storage unavailable: {:?}; startup suspended until restart", error);
+            suspend_startup();
         }
     };
     let detected = match detect_store_state(&identity_storage) {
         Ok(state) => state,
         Err(error) => {
             serial_println!("[WISEOWL-DB] identity detection failed: {:?}", error);
-            loop {
-                process_yield();
-            }
+            suspend_startup();
         }
     };
     let mut preopened_store = None;
@@ -534,9 +541,7 @@ pub extern "C" fn _start() -> ! {
         Ok(identity) => identity,
         Err(error) => {
             serial_println!("[WISEOWL-DB] identity suspended: {:?}", error);
-            loop {
-                process_yield();
-            }
+            suspend_startup();
         }
     };
     let fingerprint = identity.diagnostic_fingerprint();
@@ -544,7 +549,7 @@ pub extern "C" fn _start() -> ! {
     serial_println!("[WISEOWL-DB] identity loaded: {}", fingerprint);
     if identity.lineage_sequence().get() != 1 || identity.continuity_generation().get() != 1 {
         serial_println!("[WISEOWL-DB] Phase C continuity invariant failed; activation suspended");
-        loop { process_yield(); }
+        suspend_startup();
     }
     let genesis = match identity.genesis_event_kind() {
         wiseowl_identity::GenesisEventKind::Created => "Created",
@@ -572,7 +577,7 @@ pub extern "C" fn _start() -> ! {
         #[cfg(feature = "identity-phase-c-test")]
         serial_println!("[WISEOWL-IDENTITY-C] writer rejected pid={} generation={}",
             sunlight_ipc::getpid(), sunlight_ipc::current_process_generation());
-        loop { process_yield(); }
+        suspend_startup();
     }
     #[cfg(feature = "identity-phase-c-test")]
     serial_println!("[WISEOWL-IDENTITY-C] writer accepted pid={} generation={}",
@@ -581,7 +586,7 @@ pub extern "C" fn _start() -> ! {
         Ok(epoch) => epoch,
         Err(error) => {
             serial_println!("[WISEOWL-DB] boot epoch unavailable: {:?}", error);
-            loop { process_yield(); }
+            suspend_startup();
         }
     };
     #[cfg(feature = "identity-phase-c-test")]
@@ -591,7 +596,7 @@ pub extern "C" fn _start() -> ! {
         Ok(result) => result,
         Err(error) => {
             serial_println!("[WISEOWL-DB] local activation suspended: {:?}", error);
-            loop { process_yield(); }
+            suspend_startup();
         }
     };
     let activation_fp = activation_id.fingerprint();
@@ -612,22 +617,18 @@ pub extern "C" fn _start() -> ! {
         Ok(d) => d,
         Err(_) => {
             serial_println!("[WISEOWL-DB] open failed");
-            loop {
-                process_yield();
-            }
+            suspend_startup();
         }
     };
     db.bind_identity_context(identity);
     db.bind_activation(activation_fp);
     if db.identity_context().is_none() {
         serial_println!("[WISEOWL-DB] identity context unavailable; readiness withheld");
-        loop {
-            process_yield();
-        }
+        suspend_startup();
     }
     if let Err(error) = identity_storage.mark_local_active(identity.identity_id(), activation_id) {
         serial_println!("[WISEOWL-DB] activation commit failed: {:?}", error);
-        loop { process_yield(); }
+        suspend_startup();
     }
     serial_println!("[WISEOWL-ACTIVATION] state=Active sequence-local");
     if let Some(status) = db.identity_status() {

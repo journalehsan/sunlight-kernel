@@ -1,0 +1,4107 @@
+{
+  "before": {
+    "p1": {
+      "ready-60": {
+        "seconds": 60,
+        "wall": 60.0004,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.95548,
+        "events_s": [
+          1247.13,
+          0,
+          0,
+          0,
+          0,
+          198.77,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 499.313,
+        "host_pct": {
+          "qemu-system-x86": 1.41778,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00771,
+          "vcpu": 99.13319,
+          "vcpu_wait": 0.01882,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 54.86,
+        "states": {
+          "0": 3,
+          "1": 2,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53886776440,
+            "pct": 44.90564,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 46692015735,
+            "pct": 38.91001,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 382934359,
+            "pct": 0.31911,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60000010255,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 120000022041,
+        "host_ns": 120671307863,
+        "vcpu_ns": 118960705159,
+        "qemu_pct": 100.55868
+      },
+      "60-90": {
+        "seconds": 30.29,
+        "wall": 29.9993,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.52428,
+        "events_s": [
+          1191.12,
+          0,
+          0,
+          0,
+          0,
+          192.74,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 764.783,
+        "host_pct": {
+          "qemu-system-x86": 1.07047,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00369,
+          "vcpu": 91.89975,
+          "vcpu_wait": 7.55983,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 1.554,
+        "states": {
+          "0": 5,
+          "1": 2,
+          "2": 28,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 25564291954,
+            "pct": 42.1992,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 22518190282,
+            "pct": 37.17097,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 324149726,
+            "pct": 0.53508,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30290022934,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 60580057288,
+        "host_ns": 55783023310,
+        "vcpu_ns": 55138541579,
+        "qemu_pct": 92.97391
+      },
+      "60-120": {
+        "seconds": 60.29,
+        "wall": 59.9993,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.70234,
+        "events_s": [
+          1221.88,
+          0,
+          0,
+          0,
+          0,
+          196.04,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 718.73,
+        "host_pct": {
+          "qemu-system-x86": 0.9146,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00322,
+          "vcpu": 95.57973,
+          "vcpu_wait": 3.96755,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 2.798,
+        "states": {
+          "0": 2,
+          "1": 2,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 52343867880,
+            "pct": 43.41006,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 45946989096,
+            "pct": 38.10497,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 524709657,
+            "pct": 0.43515,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60290019731,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 120580051657,
+        "host_ns": 115795805242,
+        "vcpu_ns": 114694432626,
+        "qemu_pct": 96.49755
+      },
+      "60-240": {
+        "seconds": 180.29,
+        "wall": 179.9993,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.89472,
+        "events_s": [
+          1244.88,
+          0,
+          0,
+          0,
+          0,
+          198.57,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 774.225,
+        "host_pct": {
+          "qemu-system-x86": 0.85917,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00265,
+          "vcpu": 97.46883,
+          "vcpu_wait": 2.10098,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 8.541,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 158518144868,
+            "pct": 43.96199,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 138397116664,
+            "pct": 38.3818,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 1484137831,
+            "pct": 0.4116,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180290016945,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 360580047896,
+        "host_ns": 353988912295,
+        "vcpu_ns": 350886376536,
+        "qemu_pct": 98.33065
+      },
+      "ready-30": {
+        "seconds": 30,
+        "wall": 30.0002,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.78586,
+        "events_s": [
+          1267.5,
+          0,
+          0,
+          0,
+          0,
+          197.6,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 415.035,
+        "host_pct": {
+          "qemu-system-x86": 1.92862,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.01177,
+          "vcpu": 98.51544,
+          "vcpu_wait": 0.03026,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 52.729,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26561464465,
+            "pct": 44.26912,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 23041654965,
+            "pct": 38.40277,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 281311755,
+            "pct": 0.46885,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29999994381,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 59999982566,
+        "host_ns": 60273814395,
+        "vcpu_ns": 59109574209,
+        "qemu_pct": 100.45583
+      },
+      "ready-180": {
+        "seconds": 180.29,
+        "wall": 180.001,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.89729,
+        "events_s": [
+          1240.78,
+          0,
+          0,
+          0,
+          0,
+          198.24,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 815.386,
+        "host_pct": {
+          "qemu-system-x86": 1.0565,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00441,
+          "vcpu": 98.03393,
+          "vcpu_wait": 1.40111,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 60.272,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 159831384895,
+            "pct": 44.32619,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 139099940246,
+            "pct": 38.57671,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 1327444960,
+            "pct": 0.36814,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180290028755,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 360580072709,
+        "host_ns": 356743430758,
+        "vcpu_ns": 352924145046,
+        "qemu_pct": 99.09484
+      }
+    },
+    "p2": {
+      "ready-60": {
+        "seconds": 60,
+        "wall": 60.0001,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.75668,
+        "events_s": [
+          1248.83,
+          0,
+          0,
+          0,
+          0,
+          198.75,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 690.379,
+        "host_pct": {
+          "qemu-system-x86": 1.53172,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0069,
+          "vcpu": 99.05409,
+          "vcpu_wait": 0.02815,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 60.734,
+        "states": {
+          "0": 5,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53805934921,
+            "pct": 44.83828,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 46846811863,
+            "pct": 39.03901,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 264306957,
+            "pct": 0.22026,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60000000657,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 120000001519,
+        "host_ns": 120711370010,
+        "vcpu_ns": 118865015629,
+        "qemu_pct": 100.59271
+      },
+      "60-90": {
+        "seconds": 29.5,
+        "wall": 29.9999,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.66898,
+        "events_s": [
+          1193.15,
+          0,
+          0,
+          0,
+          0,
+          193.59,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 528.336,
+        "host_pct": {
+          "qemu-system-x86": 1.083,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0019,
+          "vcpu": 92.92536,
+          "vcpu_wait": 6.62236,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 1.555,
+        "states": {
+          "0": 3,
+          "1": 2,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 25128139613,
+            "pct": 42.59009,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 22175882218,
+            "pct": 37.58626,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 302344354,
+            "pct": 0.51245,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29499985256,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 58999958246,
+        "host_ns": 56405928427,
+        "vcpu_ns": 55754993452,
+        "qemu_pct": 94.01026
+      },
+      "60-120": {
+        "seconds": 59.5,
+        "wall": 59.9996,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 11.06553,
+        "events_s": [
+          1221.63,
+          0,
+          0,
+          0,
+          0,
+          196.66,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 448.803,
+        "host_pct": {
+          "qemu-system-x86": 0.90824,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00213,
+          "vcpu": 96.24151,
+          "vcpu_wait": 3.37107,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 2.852,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 52246441814,
+            "pct": 43.90459,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 45166526397,
+            "pct": 37.95508,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 449349094,
+            "pct": 0.3776,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 59499977854,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 118999943006,
+        "host_ns": 116581533798,
+        "vcpu_ns": 115489096503,
+        "qemu_pct": 97.15188
+      },
+      "60-240": {
+        "seconds": 179.5,
+        "wall": 179.9999,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 11.07832,
+        "events_s": [
+          1243.22,
+          0,
+          0,
+          0,
+          0,
+          198.79,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 772.531,
+        "host_pct": {
+          "qemu-system-x86": 0.84304,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00254,
+          "vcpu": 97.8526,
+          "vcpu_wait": 1.76969,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 8.092,
+        "states": {
+          "0": 4,
+          "1": 2,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 158826714549,
+            "pct": 44.24142,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 137686496200,
+            "pct": 38.35278,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 1167504169,
+            "pct": 0.32521,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179500012630,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 359000028923,
+        "host_ns": 355313356875,
+        "vcpu_ns": 352269258103,
+        "qemu_pct": 98.69819
+      },
+      "ready-30": {
+        "seconds": 30,
+        "wall": 30,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.65823,
+        "events_s": [
+          1238.77,
+          0,
+          0,
+          0,
+          0,
+          197.6,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 602.417,
+        "host_pct": {
+          "qemu-system-x86": 2.13461,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.01126,
+          "vcpu": 98.48405,
+          "vcpu_wait": 0.0276,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 59.192,
+        "states": {
+          "0": 5,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26777850815,
+            "pct": 44.62975,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 23103077125,
+            "pct": 38.50513,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 134065960,
+            "pct": 0.22344,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30000000648,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 59999993455,
+        "host_ns": 60377851857,
+        "vcpu_ns": 59090330536,
+        "qemu_pct": 100.62992
+      },
+      "ready-180": {
+        "seconds": 179.5,
+        "wall": 180,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 11.00824,
+        "events_s": [
+          1241.84,
+          0,
+          0,
+          0,
+          0,
+          198.43,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 765.93,
+        "host_pct": {
+          "qemu-system-x86": 1.086,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00406,
+          "vcpu": 98.23188,
+          "vcpu_wait": 1.21476,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 66.191,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 159940894206,
+            "pct": 44.55178,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 138500635490,
+            "pct": 38.57956,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 1027833939,
+            "pct": 0.2863,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179500009088,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 359000017379,
+        "host_ns": 357559059464,
+        "vcpu_ns": 353634864365,
+        "qemu_pct": 99.32194
+      }
+    },
+    "p3": {
+      "ready-60": {
+        "seconds": 60,
+        "wall": 59.9999,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 11.16303,
+        "events_s": [
+          1399.85,
+          0,
+          0,
+          0,
+          0,
+          198.97,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 436.485,
+        "host_pct": {
+          "qemu-system-x86": 1.44354,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0068,
+          "vcpu": 99.2486,
+          "vcpu_wait": 0.02307,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 73.601,
+        "states": {
+          "0": 3,
+          "1": 2,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 54259714288,
+            "pct": 45.21643,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 46877353082,
+            "pct": 39.06446,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 215320105,
+            "pct": 0.17943,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60000003268,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 120000008786,
+        "host_ns": 120838591509,
+        "vcpu_ns": 119098182798,
+        "qemu_pct": 100.69895
+      },
+      "60-90": {
+        "seconds": 30.52,
+        "wall": 30.0021,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.52454,
+        "events_s": [
+          1335.42,
+          0,
+          0,
+          0,
+          0,
+          195.94,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 544.651,
+        "host_pct": {
+          "qemu-system-x86": 1.09796,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00311,
+          "vcpu": 93.67801,
+          "vcpu_wait": 5.87367,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 1.659,
+        "states": {
+          "0": 3,
+          "1": 2,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26544830667,
+            "pct": 43.48757,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 22791943287,
+            "pct": 37.33933,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 338976216,
+            "pct": 0.55533,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30520024132,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 61040054381,
+        "host_ns": 56871356687,
+        "vcpu_ns": 56210672306,
+        "qemu_pct": 94.77907
+      },
+      "60-120": {
+        "seconds": 60.5201,
+        "wall": 60.0002,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.84957,
+        "events_s": [
+          1351.35,
+          0,
+          0,
+          0,
+          0,
+          197.64,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 725.885,
+        "host_pct": {
+          "qemu-system-x86": 0.93277,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00275,
+          "vcpu": 96.45789,
+          "vcpu_wait": 3.10161,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 3.1,
+        "states": {
+          "0": 4,
+          "1": 2,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53401496127,
+            "pct": 44.11884,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 45802574825,
+            "pct": 37.84082,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 617716643,
+            "pct": 0.51034,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60520053575,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 121040125328,
+        "host_ns": 116872485318,
+        "vcpu_ns": 115749854103,
+        "qemu_pct": 97.39341
+      },
+      "60-240": {
+        "seconds": 180.52,
+        "wall": 180.0006,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 10.87392,
+        "events_s": [
+          1366.8,
+          0,
+          0,
+          0,
+          0,
+          199.01,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 628.06,
+        "host_pct": {
+          "qemu-system-x86": 0.86624,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00245,
+          "vcpu": 97.89759,
+          "vcpu_wait": 1.68768,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 8.66,
+        "states": {
+          "0": 4,
+          "1": 2,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 160513954722,
+            "pct": 44.45876,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 138305002888,
+            "pct": 38.30738,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 1515057756,
+            "pct": 0.41964,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180520042332,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 361040098918,
+        "host_ns": 355559838010,
+        "vcpu_ns": 352432526872,
+        "qemu_pct": 98.76628
+      },
+      "ready-30": {
+        "seconds": 30,
+        "wall": 30.0003,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 11.02409,
+        "events_s": [
+          1421.8,
+          0,
+          0,
+          0,
+          0,
+          198,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 411.826,
+        "host_pct": {
+          "qemu-system-x86": 1.97268,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.01073,
+          "vcpu": 98.75473,
+          "vcpu_wait": 0.02735,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 72.309,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26781645762,
+            "pct": 44.63606,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 23435666982,
+            "pct": 39.05943,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 109229069,
+            "pct": 0.18205,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30000012182,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 60000025246,
+        "host_ns": 60443476639,
+        "vcpu_ns": 59253414562,
+        "qemu_pct": 100.73815
+      },
+      "ready-180": {
+        "seconds": 180.52,
+        "wall": 180.0004,
+        "busy": 100,
+        "idle": 0,
+        "core": [
+          100,
+          100
+        ],
+        "residual": 11.0109,
+        "events_s": [
+          1375.69,
+          0,
+          0,
+          0,
+          0,
+          198.83,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 559.968,
+        "host_pct": {
+          "qemu-system-x86": 1.06952,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00391,
+          "vcpu": 98.38485,
+          "vcpu_wait": 1.08961,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 79.594,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 161463809743,
+            "pct": 44.72186,
+            "state": [
+              0,
+              0
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "37:90",
+            "ns": 139054427058,
+            "pct": 38.51496,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 1248279375,
+            "pct": 0.34575,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180520011108,
+        "core_idle_ns": [
+          0,
+          0
+        ],
+        "busy_ns": 361040034287,
+        "host_ns": 358050628197,
+        "vcpu_ns": 354186243648,
+        "qemu_pct": 99.45829
+      }
+    }
+  },
+  "after": {
+    "p1": {
+      "ready-60": {
+        "seconds": 59.999,
+        "wall": 60.0011,
+        "busy": 55.57985,
+        "idle": 44.42015,
+        "core": [
+          11.72338,
+          99.43632
+        ],
+        "residual": 4.45063,
+        "events_s": [
+          1077.94,
+          0,
+          0,
+          123.85,
+          123.85,
+          198.67,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 1719.818,
+        "host_pct": {
+          "qemu-system-x86": 1.4612,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00711,
+          "vcpu": 54.42,
+          "vcpu_wait": 0.94923,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 65.334,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53884025585,
+            "pct": 44.90412,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 281126487,
+            "pct": 0.23428,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 59998975347,
+        "core_idle_ns": [
+          52965081039,
+          338201085
+        ],
+        "busy_ns": 66694695833,
+        "host_ns": 67067142614,
+        "vcpu_ns": 65305147838,
+        "qemu_pct": 55.8883
+      },
+      "60-90": {
+        "seconds": 29.0741,
+        "wall": 29.999,
+        "busy": 60.48275,
+        "idle": 39.51725,
+        "core": [
+          23.71301,
+          97.25248
+        ],
+        "residual": 5.35066,
+        "events_s": [
+          1023.38,
+          0,
+          0,
+          113.47,
+          113.47,
+          192.51,
+          0
+        ],
+        "ticks_s": 99.99,
+        "publish_us": 592.953,
+        "host_pct": {
+          "qemu-system-x86": 1.01581,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00471,
+          "vcpu": 51.72981,
+          "vcpu_wait": 9.84646,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 2.521,
+        "states": {
+          "0": 3,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 25857272605,
+            "pct": 44.46787,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 291778551,
+            "pct": 0.50178,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29074107652,
+        "core_idle_ns": [
+          22179753463,
+          798817238
+        ],
+        "busy_ns": 35169626808,
+        "host_ns": 31649192345,
+        "vcpu_ns": 31036902587,
+        "qemu_pct": 52.75032
+      },
+      "60-120": {
+        "seconds": 59.0884,
+        "wall": 59.9991,
+        "busy": 60.44462,
+        "idle": 39.55538,
+        "core": [
+          22.95947,
+          97.92976
+        ],
+        "residual": 5.69278,
+        "events_s": [
+          1038.07,
+          0,
+          0,
+          111.85,
+          111.85,
+          195.67,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 1068.365,
+        "host_pct": {
+          "qemu-system-x86": 0.95545,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00359,
+          "vcpu": 52.51516,
+          "vcpu_wait": 9.4382,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 3.913,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 52618301637,
+            "pct": 44.52509,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 562295675,
+            "pct": 0.47581,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 59088373010,
+        "core_idle_ns": [
+          45521999797,
+          1223269501
+        ],
+        "busy_ns": 71431494734,
+        "host_ns": 64168032804,
+        "vcpu_ns": 63017206501,
+        "qemu_pct": 53.4742
+      },
+      "60-240": {
+        "seconds": 179.3789,
+        "wall": 179.9988,
+        "busy": 57.79172,
+        "idle": 42.20828,
+        "core": [
+          17.77179,
+          97.81164
+        ],
+        "residual": 5.21103,
+        "events_s": [
+          1065.47,
+          0,
+          0,
+          115.73,
+          115.73,
+          197.59,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 700.597,
+        "host_pct": {
+          "qemu-system-x86": 1.00312,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00306,
+          "vcpu": 53.38228,
+          "vcpu_wait": 5.28521,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 10.653,
+        "states": {
+          "0": 2,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 160135828331,
+            "pct": 44.63619,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 1644104577,
+            "pct": 0.45828,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179378914328,
+        "core_idle_ns": [
+          147500060376,
+          3925448470
+        ],
+        "busy_ns": 207332307296,
+        "host_ns": 195797214005,
+        "vcpu_ns": 192174971912,
+        "qemu_pct": 54.38846
+      },
+      "ready-30": {
+        "seconds": 29.998,
+        "wall": 29.9999,
+        "busy": 55.10472,
+        "idle": 44.89528,
+        "core": [
+          10.58766,
+          99.62177
+        ],
+        "residual": 4.27544,
+        "events_s": [
+          1068.94,
+          0,
+          0,
+          118.71,
+          118.71,
+          197.85,
+          0
+        ],
+        "ticks_s": 100.01,
+        "publish_us": 1094.659,
+        "host_pct": {
+          "qemu-system-x86": 1.84188,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.01038,
+          "vcpu": 54.18226,
+          "vcpu_wait": 0.08283,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 62.533,
+        "states": {
+          "0": 2,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 27127262074,
+            "pct": 45.21518,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 129779899,
+            "pct": 0.21631,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29997960190,
+        "core_idle_ns": [
+          26821892332,
+          113460155
+        ],
+        "busy_ns": 33060600304,
+        "host_ns": 33620559437,
+        "vcpu_ns": 32509208826,
+        "qemu_pct": 56.03452
+      },
+      "ready-180": {
+        "seconds": 179.3828,
+        "wall": 180.0004,
+        "busy": 58.07721,
+        "idle": 41.92279,
+        "core": [
+          17.63277,
+          98.52164
+        ],
+        "residual": 5.26903,
+        "events_s": [
+          1060.88,
+          0,
+          0,
+          118.11,
+          118.11,
+          197.28,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 661.979,
+        "host_pct": {
+          "qemu-system-x86": 1.13326,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00447,
+          "vcpu": 53.27989,
+          "vcpu_wait": 5.55238,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 72.644,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 159916538290,
+            "pct": 44.57409,
+            "state": [
+              0,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 1507436983,
+            "pct": 0.42017,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179382832911,
+        "core_idle_ns": [
+          147752669819,
+          2651916253
+        ],
+        "busy_ns": 208361092948,
+        "host_ns": 195903821357,
+        "vcpu_ns": 191807984109,
+        "qemu_pct": 54.41762
+      }
+    },
+    "p2": {
+      "ready-60": {
+        "seconds": 60.2001,
+        "wall": 59.9995,
+        "busy": 55.29876,
+        "idle": 44.70124,
+        "core": [
+          12.27191,
+          98.32562
+        ],
+        "residual": 4.31729,
+        "events_s": [
+          1093.6,
+          0,
+          0,
+          128.44,
+          128.46,
+          198.55,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 743.378,
+        "host_pct": {
+          "qemu-system-x86": 1.60094,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00677,
+          "vcpu": 54.48331,
+          "vcpu_wait": 0.1354,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 84.708,
+        "states": {
+          "0": 6,
+          "1": 1,
+          "2": 27,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 54234840173,
+            "pct": 45.04551,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "22:62",
+            "ns": 290207268,
+            "pct": 0.24104,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60200057838,
+        "core_idle_ns": [
+          52812371700,
+          1007977838
+        ],
+        "busy_ns": 66579789978,
+        "host_ns": 67308679605,
+        "vcpu_ns": 65379449467,
+        "qemu_pct": 56.09101
+      },
+      "60-90": {
+        "seconds": 29.25,
+        "wall": 30.0011,
+        "busy": 60.70546,
+        "idle": 39.29454,
+        "core": [
+          23.41693,
+          97.994
+        ],
+        "residual": 5.54717,
+        "events_s": [
+          1048.24,
+          0,
+          0,
+          111.93,
+          111.93,
+          195.18,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 2963.9,
+        "host_pct": {
+          "qemu-system-x86": 1.12322,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00263,
+          "vcpu": 52.24327,
+          "vcpu_wait": 10.40395,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 2.214,
+        "states": {
+          "0": 5,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 25741547942,
+            "pct": 44.00265,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "22:62",
+            "ns": 274701353,
+            "pct": 0.46957,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29249998290,
+        "core_idle_ns": [
+          22400548413,
+          586755165
+        ],
+        "busy_ns": 35512697008,
+        "host_ns": 32022667069,
+        "vcpu_ns": 31347135997,
+        "qemu_pct": 53.36912
+      },
+      "60-120": {
+        "seconds": 59.25,
+        "wall": 60.0003,
+        "busy": 59.7453,
+        "idle": 40.2547,
+        "core": [
+          21.95886,
+          97.53174
+        ],
+        "residual": 5.60765,
+        "events_s": [
+          1066.4,
+          0,
+          0,
+          113.82,
+          113.82,
+          197.3,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 2124.438,
+        "host_pct": {
+          "qemu-system-x86": 1.00905,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00348,
+          "vcpu": 53.09789,
+          "vcpu_wait": 8.10441,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 4.252,
+        "states": {
+          "0": 4,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 52675523171,
+            "pct": 44.45192,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "22:62",
+            "ns": 606328114,
+            "pct": 0.51167,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 59249991395,
+        "core_idle_ns": [
+          46239363410,
+          1462441114
+        ],
+        "busy_ns": 70798172016,
+        "host_ns": 64932888849,
+        "vcpu_ns": 63717839976,
+        "qemu_pct": 54.11043
+      },
+      "60-240": {
+        "seconds": 179.32,
+        "wall": 180.0008,
+        "busy": 57.96218,
+        "idle": 42.03782,
+        "core": [
+          18.97315,
+          96.95121
+        ],
+        "residual": 5.35406,
+        "events_s": [
+          1070.65,
+          0,
+          0,
+          114.74,
+          114.74,
+          198.52,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 887.102,
+        "host_pct": {
+          "qemu-system-x86": 1.01857,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00313,
+          "vcpu": 53.47356,
+          "vcpu_wait": 5.45608,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 11.596,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 160360803404,
+            "pct": 44.71358,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "22:62",
+            "ns": 1500524694,
+            "pct": 0.41839,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179320010744,
+        "core_idle_ns": [
+          145297349292,
+          5467086276
+        ],
+        "busy_ns": 207875588981,
+        "host_ns": 196183783782,
+        "vcpu_ns": 192505664383,
+        "qemu_pct": 54.49525
+      },
+      "ready-30": {
+        "seconds": 30.2,
+        "wall": 29.9999,
+        "busy": 56.03959,
+        "idle": 43.96041,
+        "core": [
+          15.11109,
+          96.96808
+        ],
+        "residual": 4.27241,
+        "events_s": [
+          1077.52,
+          0,
+          0,
+          121.59,
+          121.62,
+          197.22,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 661.791,
+        "host_pct": {
+          "qemu-system-x86": 2.24073,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0108,
+          "vcpu": 54.40903,
+          "vcpu_wait": 0.14251,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 83.482,
+        "states": {
+          "0": 6,
+          "1": 1,
+          "2": 27,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 27243335899,
+            "pct": 45.10481,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "22:62",
+            "ns": 144970181,
+            "pct": 0.24002,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30200034473,
+        "core_idle_ns": [
+          25636486060,
+          915639989
+        ],
+        "busy_ns": 33847958681,
+        "host_ns": 33996170297,
+        "vcpu_ns": 32645259828,
+        "qemu_pct": 56.66055
+      },
+      "ready-180": {
+        "seconds": 179.52,
+        "wall": 179.9999,
+        "busy": 58.15227,
+        "idle": 41.84773,
+        "core": [
+          19.91141,
+          96.39312
+        ],
+        "residual": 5.33649,
+        "events_s": [
+          1073.56,
+          0,
+          0,
+          119.59,
+          119.6,
+          198.1,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 667.811,
+        "host_pct": {
+          "qemu-system-x86": 1.2007,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00443,
+          "vcpu": 53.37911,
+          "vcpu_wait": 5.442,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 92.573,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 160523457923,
+            "pct": 44.70906,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "22:62",
+            "ns": 1477988061,
+            "pct": 0.41165,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179520043444,
+        "core_idle_ns": [
+          143775085342,
+          6475064114
+        ],
+        "busy_ns": 208789951906,
+        "host_ns": 196503099954,
+        "vcpu_ns": 192164663237,
+        "qemu_pct": 54.58424
+      }
+    },
+    "p3": {
+      "ready-60": {
+        "seconds": 60.0001,
+        "wall": 59.9995,
+        "busy": 55.0365,
+        "idle": 44.9635,
+        "core": [
+          10.10679,
+          99.9662
+        ],
+        "residual": 4.33888,
+        "events_s": [
+          1102.46,
+          0,
+          0,
+          129.38,
+          129.38,
+          198.65,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 971.495,
+        "host_pct": {
+          "qemu-system-x86": 1.48809,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00575,
+          "vcpu": 54.42217,
+          "vcpu_wait": 0.13973,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 84.442,
+        "states": {
+          "0": 2,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53944684139,
+            "pct": 44.95383,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 266804779,
+            "pct": 0.22234,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60000104146,
+        "core_idle_ns": [
+          53936030593,
+          20279455
+        ],
+        "busy_ns": 66043927292,
+        "host_ns": 67098619635,
+        "vcpu_ns": 65306026270,
+        "qemu_pct": 55.91601
+      },
+      "60-90": {
+        "seconds": 30.06,
+        "wall": 30.0004,
+        "busy": 61.46353,
+        "idle": 38.53647,
+        "core": [
+          23.71292,
+          99.21415
+        ],
+        "residual": 5.70368,
+        "events_s": [
+          1027.75,
+          0,
+          0,
+          109.28,
+          109.28,
+          193.28,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 1018.164,
+        "host_pct": {
+          "qemu-system-x86": 1.11101,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0023,
+          "vcpu": 52.04955,
+          "vcpu_wait": 10.85449,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 1.516,
+        "states": {
+          "0": 3,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26416136616,
+            "pct": 43.93908,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 349509368,
+            "pct": 0.58135,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30059954461,
+        "core_idle_ns": [
+          22931867155,
+          236227275
+        ],
+        "busy_ns": 36951831102,
+        "host_ns": 31898159433,
+        "vcpu_ns": 31230163989,
+        "qemu_pct": 53.16286
+      },
+      "60-120": {
+        "seconds": 60.0684,
+        "wall": 60.0001,
+        "busy": 59.98876,
+        "idle": 40.01124,
+        "core": [
+          20.83507,
+          99.14246
+        ],
+        "residual": 5.54882,
+        "events_s": [
+          1056.3,
+          0,
+          0,
+          114.84,
+          114.84,
+          196.23,
+          0
+        ],
+        "ticks_s": 99.99,
+        "publish_us": 758.651,
+        "host_pct": {
+          "qemu-system-x86": 1.00016,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00411,
+          "vcpu": 53.08846,
+          "vcpu_wait": 8.24621,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 3.5,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53219636978,
+            "pct": 44.29921,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 601657106,
+            "pct": 0.50081,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60068377973,
+        "core_idle_ns": [
+          47553083549,
+          515109857
+        ],
+        "busy_ns": 72068546418,
+        "host_ns": 64911413937,
+        "vcpu_ns": 63706283250,
+        "qemu_pct": 54.09274
+      },
+      "60-240": {
+        "seconds": 180.06,
+        "wall": 180.001,
+        "busy": 57.94013,
+        "idle": 42.05987,
+        "core": [
+          17.26641,
+          98.61385
+        ],
+        "residual": 5.28345,
+        "events_s": [
+          1070.27,
+          0,
+          0,
+          114.73,
+          114.73,
+          198.24,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 1093.062,
+        "host_pct": {
+          "qemu-system-x86": 1.00688,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00324,
+          "vcpu": 53.50923,
+          "vcpu_wait": 5.35091,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 10.422,
+        "states": {
+          "0": 5,
+          "1": 1,
+          "2": 28,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 161010764470,
+            "pct": 44.71031,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 1372114095,
+            "pct": 0.38102,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180059983132,
+        "core_idle_ns": [
+          148970096468,
+          2495902531
+        ],
+        "busy_ns": 208653980656,
+        "host_ns": 196270736654,
+        "vcpu_ns": 192634300598,
+        "qemu_pct": 54.51935
+      },
+      "ready-30": {
+        "seconds": 30,
+        "wall": 29.9998,
+        "busy": 55.61591,
+        "idle": 44.38409,
+        "core": [
+          11.29942,
+          99.9324
+        ],
+        "residual": 4.3244,
+        "events_s": [
+          1090.83,
+          0,
+          0,
+          121.87,
+          121.87,
+          197.4,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 438.244,
+        "host_pct": {
+          "qemu-system-x86": 2.02008,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00945,
+          "vcpu": 54.32337,
+          "vcpu_wait": 0.14706,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 83.304,
+        "states": {
+          "0": 2,
+          "1": 1,
+          "2": 31,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 27053862181,
+            "pct": 45.08978,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 135214808,
+            "pct": 0.22536,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29999995058,
+        "core_idle_ns": [
+          26610170763,
+          20279455
+        ],
+        "busy_ns": 33369544809,
+        "host_ns": 33811479675,
+        "vcpu_ns": 32593772794,
+        "qemu_pct": 56.3529
+      },
+      "ready-180": {
+        "seconds": 180.06,
+        "wall": 179.9998,
+        "busy": 58.04654,
+        "idle": 41.95346,
+        "core": [
+          17.36152,
+          98.73156
+        ],
+        "residual": 5.27172,
+        "events_s": [
+          1075.53,
+          0,
+          0,
+          119.45,
+          119.45,
+          197.87,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 687.4,
+        "host_pct": {
+          "qemu-system-x86": 1.15379,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00417,
+          "vcpu": 53.41999,
+          "vcpu_wait": 5.33395,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 90.925,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 160879887562,
+            "pct": 44.67396,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "24:66",
+            "ns": 1345316754,
+            "pct": 0.37357,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "36:88",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180060033377,
+        "core_idle_ns": [
+          148798883199,
+          2283961923
+        ],
+        "busy_ns": 209037240355,
+        "host_ns": 196480390228,
+        "vcpu_ns": 192311746610,
+        "qemu_pct": 54.57795
+      }
+    },
+    "p4": {
+      "ready-60": {
+        "seconds": 60,
+        "wall": 60.0002,
+        "busy": 58.06246,
+        "idle": 41.93754,
+        "core": [
+          18.0434,
+          98.08152
+        ],
+        "residual": 5.30287,
+        "events_s": [
+          1086.28,
+          0,
+          0,
+          119.78,
+          119.78,
+          196.28,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 665.971,
+        "host_pct": {
+          "qemu-system-x86": 1.63298,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00756,
+          "vcpu": 52.63794,
+          "vcpu_wait": 4.54842,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 79.547,
+        "states": {
+          "0": 5,
+          "1": 1,
+          "2": 28,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53501399361,
+            "pct": 44.58447,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 357056787,
+            "pct": 0.29755,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60000033524,
+        "core_idle_ns": [
+          49173991232,
+          1151086865
+        ],
+        "busy_ns": 69674996664,
+        "host_ns": 65134376792,
+        "vcpu_ns": 63165725910,
+        "qemu_pct": 54.27848
+      },
+      "60-90": {
+        "seconds": 30.0009,
+        "wall": 30,
+        "busy": 54.77469,
+        "idle": 45.22531,
+        "core": [
+          9.60802,
+          99.94137
+        ],
+        "residual": 4.45638,
+        "events_s": [
+          1080.84,
+          0,
+          0,
+          116.26,
+          116.26,
+          199.59,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 656.105,
+        "host_pct": {
+          "qemu-system-x86": 1.08248,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00278,
+          "vcpu": 54.70624,
+          "vcpu_wait": 0.29109,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 1.713,
+        "states": {
+          "0": 2,
+          "1": 2,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 27081151674,
+            "pct": 45.13394,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 147474646,
+            "pct": 0.24578,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30000871263,
+        "core_idle_ns": [
+          27118380922,
+          17589998
+        ],
+        "busy_ns": 32865767674,
+        "host_ns": 33474951959,
+        "vcpu_ns": 32823790495,
+        "qemu_pct": 55.79151
+      },
+      "60-120": {
+        "seconds": 60.01,
+        "wall": 60,
+        "busy": 54.76721,
+        "idle": 45.23279,
+        "core": [
+          9.60866,
+          99.92575
+        ],
+        "residual": 4.41832,
+        "events_s": [
+          1075.09,
+          0,
+          0,
+          113.73,
+          113.73,
+          199.62,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 782.39,
+        "host_pct": {
+          "qemu-system-x86": 1.05629,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00285,
+          "vcpu": 54.71106,
+          "vcpu_wait": 0.24324,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 3.429,
+        "states": {
+          "0": 5,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 54099550488,
+            "pct": 45.07544,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 328733459,
+            "pct": 0.2739,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60010005205,
+        "core_idle_ns": [
+          54243852919,
+          44555064
+        ],
+        "busy_ns": 65731608649,
+        "host_ns": 66924235797,
+        "vcpu_ns": 65653269010,
+        "qemu_pct": 55.7702
+      },
+      "60-240": {
+        "seconds": 180.01,
+        "wall": 179.9998,
+        "busy": 54.49142,
+        "idle": 45.50858,
+        "core": [
+          9.09489,
+          99.88796
+        ],
+        "residual": 4.38988,
+        "events_s": [
+          1073.66,
+          0,
+          0,
+          114.48,
+          114.48,
+          199.78,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 519.865,
+        "host_pct": {
+          "qemu-system-x86": 1.02019,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0028,
+          "vcpu": 54.46884,
+          "vcpu_wait": 0.1629,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 9.552,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 162789663434,
+            "pct": 45.21684,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 846358801,
+            "pct": 0.23509,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180010000382,
+        "core_idle_ns": [
+          163638288907,
+          201686048
+        ],
+        "busy_ns": 196180016597,
+        "host_ns": 199770322909,
+        "vcpu_ns": 196087562577,
+        "qemu_pct": 55.49183
+      },
+      "ready-30": {
+        "seconds": 30,
+        "wall": 30.0002,
+        "busy": 61.64589,
+        "idle": 38.35411,
+        "core": [
+          26.55748,
+          96.73429
+        ],
+        "residual": 6.23069,
+        "events_s": [
+          1062.9,
+          0,
+          0,
+          111.73,
+          111.73,
+          192.67,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 651.639,
+        "host_pct": {
+          "qemu-system-x86": 2.26167,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.01233,
+          "vcpu": 50.73327,
+          "vcpu_wait": 9.02455,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 77.902,
+        "states": {
+          "0": 5,
+          "1": 1,
+          "2": 28,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26526609740,
+            "pct": 44.21099,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 214039308,
+            "pct": 0.35673,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 30000021132,
+        "core_idle_ns": [
+          22032773337,
+          979714307
+        ],
+        "busy_ns": 36987561831,
+        "host_ns": 31804551942,
+        "vcpu_ns": 30440141517,
+        "qemu_pct": 53.00727
+      },
+      "ready-180": {
+        "seconds": 180.01,
+        "wall": 180.0001,
+        "busy": 55.82224,
+        "idle": 44.17776,
+        "core": [
+          12.39597,
+          99.2485
+        ],
+        "residual": 4.72623,
+        "events_s": [
+          1079.87,
+          0,
+          0,
+          116.73,
+          116.73,
+          198.58,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 617.789,
+        "host_pct": {
+          "qemu-system-x86": 1.23974,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00445,
+          "vcpu": 53.96434,
+          "vcpu_wait": 1.67583,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 86.252,
+        "states": {
+          "0": 5,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 161871528272,
+            "pct": 44.96181,
+            "state": [
+              1,
+              0
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 952576502,
+            "pct": 0.26459,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 180010019694,
+        "core_idle_ns": [
+          157696026894,
+          1352772913
+        ],
+        "busy_ns": 200971242431,
+        "host_ns": 198750757042,
+        "vcpu_ns": 194271668605,
+        "qemu_pct": 55.20853
+      }
+    },
+    "p5": {
+      "ready-60": {
+        "seconds": 60,
+        "wall": 59.9987,
+        "busy": 56.36085,
+        "idle": 43.63915,
+        "core": [
+          13.30953,
+          99.41217
+        ],
+        "residual": 4.79812,
+        "events_s": [
+          1080.97,
+          0,
+          0,
+          115.97,
+          115.97,
+          198.52,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 954.113,
+        "host_pct": {
+          "qemu-system-x86": 1.53951,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00738,
+          "vcpu": 54.06692,
+          "vcpu_wait": 1.97537,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 65.354,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 54060347622,
+            "pct": 45.05029,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 322711310,
+            "pct": 0.26893,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 60000004702,
+        "core_idle_ns": [
+          52014289998,
+          352698725
+        ],
+        "busy_ns": 67633031675,
+        "host_ns": 66735111549,
+        "vcpu_ns": 64878881791,
+        "qemu_pct": 55.61382
+      },
+      "60-90": {
+        "seconds": 30,
+        "wall": 29.9997,
+        "busy": 55.01658,
+        "idle": 44.98342,
+        "core": [
+          10.03316,
+          100
+        ],
+        "residual": 4.52054,
+        "events_s": [
+          1084.3,
+          0,
+          0,
+          112.83,
+          112.83,
+          199.57,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 677.404,
+        "host_pct": {
+          "qemu-system-x86": 1.0732,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00439,
+          "vcpu": 54.79225,
+          "vcpu_wait": 0.32832,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 2.134,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26995218971,
+            "pct": 44.99206,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 153596240,
+            "pct": 0.25599,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29999977889,
+        "core_idle_ns": [
+          26990026248,
+          0
+        ],
+        "busy_ns": 33009917737,
+        "host_ns": 33521529500,
+        "vcpu_ns": 32874980316,
+        "qemu_pct": 55.86984
+      },
+      "60-120": {
+        "seconds": 60,
+        "wall": 59.9996,
+        "busy": 54.9546,
+        "idle": 45.0454,
+        "core": [
+          10.00302,
+          99.90618
+        ],
+        "residual": 4.47832,
+        "events_s": [
+          1083.7,
+          0,
+          0,
+          114.52,
+          114.52,
+          199.68,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 654.791,
+        "host_pct": {
+          "qemu-system-x86": 1.05072,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00358,
+          "vcpu": 54.83042,
+          "vcpu_wait": 0.26772,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 3.657,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 53962177436,
+            "pct": 44.96851,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 305212078,
+            "pct": 0.25434,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 59999958913,
+        "core_idle_ns": [
+          53998144264,
+          56293065
+        ],
+        "busy_ns": 65945464218,
+        "host_ns": 67061172492,
+        "vcpu_ns": 65796024764,
+        "qemu_pct": 55.88472
+      },
+      "60-240": {
+        "seconds": 180,
+        "wall": 179.9996,
+        "busy": 54.50109,
+        "idle": 45.49891,
+        "core": [
+          9.13828,
+          99.8639
+        ],
+        "residual": 4.37206,
+        "events_s": [
+          1081.79,
+          0,
+          0,
+          113.53,
+          113.53,
+          199.79,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 681.04,
+        "host_pct": {
+          "qemu-system-x86": 1.02393,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.0028,
+          "vcpu": 54.48389,
+          "vcpu_wait": 0.13345,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 10.025,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 162364933122,
+            "pct": 45.10138,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 819459692,
+            "pct": 0.22763,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179999978780,
+        "core_idle_ns": [
+          163551069988,
+          244976445
+        ],
+        "busy_ns": 196203897332,
+        "host_ns": 199837781655,
+        "vcpu_ns": 196141578700,
+        "qemu_pct": 55.51062
+      },
+      "ready-30": {
+        "seconds": 30,
+        "wall": 29.9982,
+        "busy": 58.21067,
+        "idle": 41.78933,
+        "core": [
+          17.597,
+          98.82434
+        ],
+        "residual": 5.22043,
+        "events_s": [
+          1063.87,
+          0,
+          0,
+          116,
+          116,
+          197.2,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 647.017,
+        "host_pct": {
+          "qemu-system-x86": 2.09321,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.012,
+          "vcpu": 53.53108,
+          "vcpu_wait": 3.92758,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 63.375,
+        "states": {
+          "0": 4,
+          "1": 1,
+          "2": 29,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 26985526843,
+            "pct": 44.97592,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 183121623,
+            "pct": 0.3052,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 29999973637,
+        "core_idle_ns": [
+          24720876413,
+          352698725
+        ],
+        "busy_ns": 34926370943,
+        "host_ns": 33379769488,
+        "vcpu_ns": 32116719628,
+        "qemu_pct": 55.63629
+      },
+      "ready-180": {
+        "seconds": 180,
+        "wall": 179.9982,
+        "busy": 55.31994,
+        "idle": 44.68006,
+        "core": [
+          10.97191,
+          99.66796
+        ],
+        "residual": 4.54064,
+        "events_s": [
+          1079.84,
+          0,
+          0,
+          112.98,
+          112.98,
+          199.34,
+          0
+        ],
+        "ticks_s": 100,
+        "publish_us": 641.141,
+        "host_pct": {
+          "qemu-system-x86": 1.2055,
+          "call_rcu": 0,
+          "IO mon_iothread": 0.00441,
+          "vcpu": 54.50358,
+          "vcpu_wait": 0.78648,
+          "kvm-nx-lpage-re": 0
+        },
+        "collector_cpu_ms": 72.229,
+        "states": {
+          "0": 3,
+          "1": 1,
+          "2": 30,
+          "5": 1,
+          "6": 1
+        },
+        "tasks": {
+          "vfs_server": {
+            "key": "3:25",
+            "ns": 162111065063,
+            "pct": 45.03086,
+            "state": [
+              1,
+              1
+            ]
+          },
+          "sunlight-display": {
+            "key": "21:60",
+            "ns": 898462876,
+            "pct": 0.24957,
+            "state": [
+              2,
+              2
+            ]
+          },
+          "wiseowl-memorydb": {
+            "key": "35:86",
+            "ns": 0,
+            "pct": 0,
+            "state": [
+              2,
+              2
+            ]
+          }
+        },
+        "elapsed_ns": 179999972919,
+        "core_idle_ns": [
+          160250530547,
+          597675170
+        ],
+        "busy_ns": 199151733674,
+        "host_ns": 200566597074,
+        "vcpu_ns": 196210968264,
+        "qemu_pct": 55.71349
+      }
+    }
+  },
+  "compatibility": {
+    "coarse": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62575500 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": false,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "empty": {
+      "status": "FAIL",
+      "guest_s5": null,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": false,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62568600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "existing": {
+      "status": "FAIL",
+      "guest_s5": null,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": false,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62572600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "four": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62579400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": false,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "one": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62578300 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": false,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "override": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-periodic tick_hz=100 lapic_hz=62539000 divider=16 min_event_ns=10000000 eligible=false reason=compatibility-override",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "949b66fca59b43017fca75aef682f64aa95191db4e48930ddac3cb99c7700e61",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "p1": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62581100 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "p2": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62555800 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": false,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "p3": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62560600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": false,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "p4": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62555600 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "p5": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62588200 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "f7f21cc1d4efc8e210128ecfe6e3c74b9af2d5908ee533565d3cfef1124c9968",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "periodic": {
+      "status": "FAIL",
+      "guest_s5": null,
+      "health": {
+        "artifact_match": false,
+        "shutdown_observations_complete": false,
+        "unexpected": []
+      },
+      "clock": null,
+      "backend": null,
+      "iso_sha256": null,
+      "visible": [],
+      "tasks_reaped": false,
+      "db": [],
+      "tasks_closed": false
+    },
+    "trustedExisting": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62558900 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "be6d1f18803da9c623bd3b756c824044d9aae2e75ddfca52fc67f76cb9812abe",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] dir_sync /state/wiseowl-memorydb: Failed",
+        "[WISEOWL-DB] identity storage unavailable: PersistenceUnavailable; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "trustedFresh": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=tsc resolution_ns=1 backend=lapic-oneshot tick_hz=100 lapic_hz=62553400 divider=16 min_event_ns=50000 eligible=true reason=first-expired-countdown",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "be6d1f18803da9c623bd3b756c824044d9aae2e75ddfca52fc67f76cb9812abe",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": false,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    },
+    "wake": {
+      "status": "PASS",
+      "guest_s5": true,
+      "health": {
+        "artifact_match": true,
+        "shutdown_observations_complete": true,
+        "unexpected": []
+      },
+      "clock": "[CLOCKEVENT] source=ticks resolution_ns=10000000 backend=lapic-periodic tick_hz=100 lapic_hz=62568200 divider=16 min_event_ns=10000000 eligible=false reason=monotonic-source-not-qualified",
+      "backend": "display_backend=VirtIO requested=1280x800 virtio_scanout=1280x800 svga=none final=1280x800 reason=virtio-attach-ok-scanout-deferred",
+      "iso_sha256": "63c428a2a7e868fe8963673bcac94407e56bd19247120cfc4e04415ef5bd8346",
+      "visible": [
+        "Vortex Shell",
+        "Tasks Monitor",
+        "Sunlight Files",
+        "Sunlight Terminal"
+      ],
+      "tasks_reaped": true,
+      "db": [
+        "[WISEOWL-DB] starting wiseowl-memorydb",
+        "[WISEOWL-DB] mkdir /state/wiseowl-memorydb: Access",
+        "[WISEOWL-DB] identity storage unavailable: Io; startup suspended until restart"
+      ],
+      "tasks_closed": true
+    }
+  },
+  "milestone": "SUNLIGHT-IDLE-02",
+  "date": "2026-12-19",
+  "evidence": "target/idle-02/",
+  "primary": [
+    "p2",
+    "p3",
+    "p4",
+    "p5"
+  ],
+  "excluded": "after p1 ticks fallback; periodic missing image replaced by override; empty/existing third-disk shutdown timeouts superseded by trustedFresh/trustedExisting",
+  "units": "guest and host percent normalized to 2 cores; core array busy percent per core; duration keys desktop-relative host seconds; nanoseconds absolute deltas; states start/end; ready-60 includes settling",
+  "root_cause": "stat ENOENT; mkdir EACCES (13), user actor denied service state; existing trusted directory: syscall 154 EIO (5)",
+  "flow": "Startup errors now wait on an unpublished checked receive instead of yielding. No timed retries. Unexpected return or endpoint failure exits 1.",
+  "diagnostic": {
+    "run": "wake",
+    "pid": 36,
+    "generation": 85,
+    "from_ns": 10374671578,
+    "to_ns": 63716706775,
+    "wakes_delta": 0,
+    "receive_expiries_delta": 0,
+    "runtime_delta_ns": 0,
+    "settled_file_completions": 0,
+    "startup_mkdir": 1,
+    "dispatches": null,
+    "runnable_ns": null,
+    "blocked_ns": null,
+    "observed_state": 2,
+    "retries": 0
+  },
+  "hosted": {
+    "idle_seconds": [
+      30,
+      60,
+      180
+    ],
+    "runtime_delta_ns": [
+      0,
+      0,
+      0
+    ],
+    "requests": "host2: create, supersede, reopen, 3 reads, tombstone, 3 concurrent stats clients, unchanged ROOT",
+    "shutdown": "SIGTERM only",
+    "native_healthy": false
+  },
+  "tests": {
+    "ipc": 194,
+    "libc_filtered": 127,
+    "libc_stalled": 2,
+    "filesystem": 147,
+    "identity": 8,
+    "memorydb": 94,
+    "sunlightd": 29
+  },
+  "inventory": [
+    "VFS empty poll",
+    "sunlightd spawn wait",
+    "keyboard tty lookup",
+    "audiod timed receive",
+    "tty bounded wait",
+    "MemoryDB panic"
+  ],
+  "changed": [
+    "wiseowl-memorydb/src/bin_parts/wiseowl-memorydb-native-body.rs",
+    "docs/architecture/sunlight-idle-02.md",
+    "docs/architecture/sunlight-idle-02-results.json"
+  ],
+  "decisions": {
+    "idle_cpu": "pass",
+    "storage": "blocked",
+    "healthy": "host pass; native blocked",
+    "failure": "pass observed paths",
+    "compatibility": "focused desktop pass; full production open",
+    "idle03": "ready for independent design"
+  }
+}
