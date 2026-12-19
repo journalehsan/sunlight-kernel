@@ -42,13 +42,17 @@ pub fn is_dst_active(entry: &TzEntry, utc_secs: u64) -> bool {
 
 /// Extract month (1-12) from utc_secs using the integer calendar.
 fn month_from_secs(utc_secs: u64) -> u8 {
-    let (_y, m, _d, _h, _mi, _s) = decompose(utc_secs);
-    m
+    decompose(utc_secs).map_or(0, |civil| civil.1)
 }
+
+pub const MAX_CIVIL_UNIX: u64 = 253_402_300_799;
 
 /// Decompose Unix timestamp seconds into (year, month, day, hour, min, sec).
 /// Uses Howard Hinnant's public-domain civil_from_days algorithm.
-pub fn decompose(utc_secs: u64) -> (u16, u8, u8, u8, u8, u8) {
+pub fn decompose(utc_secs: u64) -> Option<(u16, u8, u8, u8, u8, u8)> {
+    if utc_secs > MAX_CIVIL_UNIX {
+        return None;
+    }
     let days: u64 = utc_secs / 86400;
     let secs_in_day: u64 = utc_secs % 86400;
 
@@ -58,7 +62,7 @@ pub fn decompose(utc_secs: u64) -> (u16, u8, u8, u8, u8, u8) {
 
     let (y, m, d) = civil_from_days(days as i64);
 
-    (y as u16, m, d, hour, min, sec)
+    Some((u16::try_from(y).ok()?, m, d, hour, min, sec))
 }
 
 /// Howard Hinnant civil_from_days (adapted, integer only).
@@ -338,13 +342,16 @@ fn make_offset_abbr(h: i8, m: u8) -> [u8; 8] {
 }
 
 /// Public conversion: compute LocalDateTime for given UTC seconds and TzEntry.
-pub fn local_now(utc_secs: u64, entry: &TzEntry) -> LocalDateTime {
+pub fn local_now(utc_secs: u64, entry: &TzEntry) -> Option<LocalDateTime> {
+    if utc_secs > MAX_CIVIL_UNIX {
+        return None;
+    }
     let offset = local_offset_secs(entry, utc_secs);
-    let local_secs = utc_secs.saturating_add_signed(offset);
-    let (year, month, day, hour, minute, second) = decompose(local_secs);
+    let local_secs = utc_secs.checked_add_signed(offset)?;
+    let (year, month, day, hour, minute, second) = decompose(local_secs)?;
     let is_dst = is_dst_active(entry, utc_secs);
     let abbr = derive_abbr(entry, is_dst);
-    LocalDateTime {
+    Some(LocalDateTime {
         year,
         month,
         day,
@@ -354,12 +361,21 @@ pub fn local_now(utc_secs: u64, entry: &TzEntry) -> LocalDateTime {
         utc_offset_secs: offset,
         is_dst,
         abbr,
-    }
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn four_digit_calendar_range_is_checked_after_applying_offset() {
+        assert_eq!(decompose(MAX_CIVIL_UNIX), Some((9999, 12, 31, 23, 59, 59)));
+        assert_eq!(decompose(MAX_CIVIL_UNIX + 1), None);
+        assert_eq!(decompose(u64::MAX), None);
+        assert!(local_now(MAX_CIVIL_UNIX, &UTC).is_some());
+        assert!(local_now(MAX_CIVIL_UNIX, &IRAN).is_none());
+    }
 
     const UTC: TzEntry = TzEntry {
         id: "UTC",
@@ -386,7 +402,7 @@ mod tests {
     };
 
     fn assert_decompose(ts: u64, expected: (u16, u8, u8, u8, u8, u8)) {
-        assert_eq!(decompose(ts), expected);
+        assert_eq!(decompose(ts), Some(expected));
     }
 
     #[test]
@@ -398,13 +414,13 @@ mod tests {
 
     #[test]
     fn local_now_does_not_add_2000_epoch_offset() {
-        let ldt = local_now(1_783_468_800, &UTC);
+        let ldt = local_now(1_783_468_800, &UTC).unwrap();
         assert_eq!((ldt.year, ldt.month, ldt.day), (2026, 7, 8));
     }
 
     #[test]
     fn local_now_applies_offset_once() {
-        let ldt = local_now(1_783_468_800, &IRAN);
+        let ldt = local_now(1_783_468_800, &IRAN).unwrap();
         assert_eq!(
             (ldt.year, ldt.month, ldt.day, ldt.hour, ldt.minute),
             (2026, 7, 8, 3, 30)
@@ -424,7 +440,7 @@ mod tests {
             dst_start_month: 0,
             dst_end_month: 0,
         };
-        let ldt = local_now(1_783_468_800, &pacific);
+        let ldt = local_now(1_783_468_800, &pacific).unwrap();
         assert_eq!(
             (ldt.year, ldt.month, ldt.day, ldt.hour, ldt.minute),
             (2026, 7, 7, 16, 0)
@@ -434,7 +450,7 @@ mod tests {
     #[test]
     fn positive_offset_crosses_forward_into_next_date() {
         // 2026-07-23 22:00 UTC +03:30 = 2026-07-24 01:30 local.
-        let ldt = local_now(1_784_844_000, &IRAN);
+        let ldt = local_now(1_784_844_000, &IRAN).unwrap();
         assert_eq!(
             (ldt.year, ldt.month, ldt.day, ldt.hour, ldt.minute),
             (2026, 7, 24, 1, 30)
@@ -455,7 +471,7 @@ mod tests {
             dst_end_month: 0,
         };
         assert_eq!(local_offset_secs(&newfoundland, 1_783_468_800), -12_600);
-        let ldt = local_now(1_783_468_800, &newfoundland);
+        let ldt = local_now(1_783_468_800, &newfoundland).unwrap();
         assert_eq!(
             (ldt.year, ldt.month, ldt.day, ldt.hour, ldt.minute),
             (2026, 7, 7, 20, 30)
@@ -465,14 +481,14 @@ mod tests {
     #[test]
     fn half_hour_offset_is_applied_exactly_once() {
         let utc = 1_783_468_800;
-        let ldt = local_now(utc, &IRAN);
+        let ldt = local_now(utc, &IRAN).unwrap();
         assert_eq!(ldt.utc_offset_secs, 12_600);
         assert_eq!(
             (ldt.year, ldt.month, ldt.day, ldt.hour, ldt.minute),
             (2026, 7, 8, 3, 30)
         );
         // The designated conversion receives UTC, not an already-local epoch.
-        let applied_twice = local_now(utc + ldt.utc_offset_secs as u64, &IRAN);
+        let applied_twice = local_now(utc + ldt.utc_offset_secs as u64, &IRAN).unwrap();
         assert_eq!((applied_twice.hour, applied_twice.minute), (7, 0));
     }
 
@@ -493,7 +509,25 @@ mod tests {
             (1_798_761_600, (2027, 1, 1, 0, 0, 0)),
         ];
         for &(timestamp, expected) in &boundaries {
-            assert_eq!(decompose(timestamp), expected);
+            assert_eq!(decompose(timestamp), Some(expected));
+        }
+    }
+
+    #[test]
+    fn decomposition_handles_long_term_boundaries() {
+        for (timestamp, expected) in [
+            (951_782_400, (2000, 2, 29, 0, 0, 0)),
+            (2_087_856_000, (2036, 2, 29, 0, 0, 0)),
+            (2_147_483_647, (2038, 1, 19, 3, 14, 7)),
+            (2_147_483_648, (2038, 1, 19, 3, 14, 8)),
+            (4_107_542_400, (2100, 3, 1, 0, 0, 0)),
+            (4_294_967_296, (2106, 2, 7, 6, 28, 16)),
+            (7_263_216_000, (2200, 3, 1, 0, 0, 0)),
+            (9_223_372_036, (2262, 4, 11, 23, 47, 16)),
+            (9_223_372_037, (2262, 4, 11, 23, 47, 17)),
+            (13_574_563_200, (2400, 2, 29, 0, 0, 0)),
+        ] {
+            assert_eq!(decompose(timestamp), Some(expected));
         }
     }
 
@@ -518,8 +552,8 @@ mod tests {
             (1_798_761_599, 1_798_761_600),
         ];
         for (before, after) in transitions {
-            let a = decompose(before);
-            let b = decompose(after);
+            let a = decompose(before).unwrap();
+            let b = decompose(after).unwrap();
             let weekday_a = weekday_iso(a.0 as i32, a.1, a.2);
             let weekday_b = weekday_iso(b.0 as i32, b.1, b.2);
             assert_eq!(weekday_b, if weekday_a == 7 { 1 } else { weekday_a + 1 });
@@ -532,8 +566,8 @@ mod tests {
         let elapsed = 132 * 3_600 + 17 * 60;
         let end_utc = start_utc + elapsed;
 
-        let start = local_now(start_utc, &IRAN);
-        let end = local_now(end_utc, &IRAN);
+        let start = local_now(start_utc, &IRAN).unwrap();
+        let end = local_now(end_utc, &IRAN).unwrap();
         assert_eq!(
             (start.year, start.month, start.day, start.hour, start.minute),
             (2026, 7, 31, 3, 30)
@@ -544,7 +578,7 @@ mod tests {
         );
         assert_eq!(end_utc - start_utc, elapsed);
 
-        let utc_view = local_now(end_utc, &UTC);
+        let utc_view = local_now(end_utc, &UTC).unwrap();
         assert_eq!(
             (
                 utc_view.year,
@@ -565,8 +599,8 @@ mod tests {
         let initial_uptime = (21 * 60 + 39) * 60;
         let elapsed = (6 * 60 + 46) * 60;
 
-        let initial = local_now(initial_utc, &IRAN);
-        let later = local_now(initial_utc + elapsed, &IRAN);
+        let initial = local_now(initial_utc, &IRAN).unwrap();
+        let later = local_now(initial_utc + elapsed, &IRAN).unwrap();
         assert_eq!(
             (
                 initial.year,

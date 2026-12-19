@@ -834,8 +834,7 @@ impl DateTimePageState {
                 } else {
                     0
                 };
-                if utc != 0 && utc != u64::MAX {
-                    let proposed_local = local_now(utc, entry);
+                if let Some(proposed_local) = (utc != 0).then(|| local_now(utc, entry)).flatten() {
                     let _ = write!(
                         &mut preview_text,
                         "  →  {:02}:{:02}",
@@ -1090,7 +1089,7 @@ fn local_to_utc_approx(lt: LocalTimeSnapshot) -> u64 {
     // Fallback: reconstruct civil local as if UTC then subtract offset — rough.
     // days from a simple packing is not available; use offset reverse only when
     // we already have seconds-of-day style via IPC words. Without UTC, return 0
-    // so local_now yields a still-useful zone-relative display of epoch 0.
+    // to suppress the time preview.
     let _ = lt;
     0
 }

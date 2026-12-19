@@ -11,8 +11,8 @@ use sunlight_ipc::cpu_accounting::CpuCounters;
 mod frames;
 
 pub const TELEMETRY_MAGIC: u64 = 0x5355_4E4C_5449_4D45;
-/// Version 5: append process memory/identity metrics and sampling cost; preserve v4 offsets.
-pub const TELEMETRY_VERSION: u32 = 5;
+/// Version 6 appends full-width per-process uptimes after the version 5 page.
+pub const TELEMETRY_VERSION: u32 = 6;
 pub const MAX_PROCESSES: usize = 64;
 pub const MAX_CORES: usize = 64;
 
@@ -89,6 +89,7 @@ pub struct TelemetryPage {
     pub task_groups: [u32; MAX_PROCESSES],
     pub process_metrics: [sunlight_ipc::telemetry::ProcessMetricsV5; MAX_PROCESSES],
     pub sample_cost_ns: u64,
+    pub process_uptime_secs: [u64; MAX_PROCESSES],
 }
 
 const ZERO_PROC: ProcessStat = ProcessStat {
@@ -113,7 +114,8 @@ const ZERO_CORE: CoreStat = CoreStat {
     context_switches: 0,
 };
 
-const _: () = assert!(core::mem::size_of::<TelemetryPage>() <= 16384);
+const _: () = assert!(core::mem::size_of::<TelemetryPage>() <= 20480);
+const _: () = assert!(core::mem::offset_of!(TelemetryPage, process_uptime_secs) == 16232);
 
 static NET_RX_BYTES: AtomicU64 = AtomicU64::new(0);
 static NET_TX_BYTES: AtomicU64 = AtomicU64::new(0);
@@ -124,6 +126,7 @@ pub static mut TELEMETRY: TelemetryPage = TelemetryPage {
     task_groups: [0; MAX_PROCESSES],
     process_metrics: [sunlight_ipc::telemetry::ProcessMetricsV5::ZERO; MAX_PROCESSES],
     sample_cost_ns: 0,
+    process_uptime_secs: [0; MAX_PROCESSES],
     magic: TELEMETRY_MAGIC,
     version: TELEMETRY_VERSION,
     sequence: 0,
@@ -204,7 +207,7 @@ pub fn record_net_tx(bytes: u64) {
 #[derive(Clone)]
 pub struct ProcSnap {
     pub app_id: [u8; 32],
-    pub uptime_secs: u32,
+    pub uptime_secs: u64,
     pub tgid: u32,
     pub pid: u32,
     pub ppid: u32,
@@ -321,9 +324,7 @@ pub fn capture_telemetry_snapshot(
                 .map(|s| sunlight_ipc::telemetry::executable_name(s.as_bytes()))
                 .filter(|id| *id != [0; 32])
                 .unwrap_or(proc.name),
-            uptime_secs: uptime_secs
-                .saturating_sub(proc.telemetry_started_secs)
-                .min(u32::MAX as u64) as u32,
+            uptime_secs: uptime_secs.saturating_sub(proc.telemetry_started_secs),
             tgid: proc.linux_tgid.unwrap_or(proc.pid) as u32,
             pid: proc.pid as u32,
             ppid: proc.ppid as u32,
@@ -652,7 +653,7 @@ pub unsafe fn commit_telemetry_snapshot(snap: &TelemetrySnapshot) {
         let mut metrics = sunlight_ipc::telemetry::ProcessMetricsV5::ZERO;
         metrics.app_id = ps.app_id;
         metrics.threads = 1;
-        metrics.uptime_secs = ps.uptime_secs;
+        metrics.uptime_secs = ps.uptime_secs.min(u32::MAX as u64) as u32;
         if let Some(memory) = ps.memory {
             metrics.mapped_bytes = (memory.mapped as u64).saturating_mul(4096);
             metrics.private_bytes = memory.private;
@@ -660,6 +661,7 @@ pub unsafe fn commit_telemetry_snapshot(snap: &TelemetrySnapshot) {
         }
         entry.mem_pages = (metrics.mapped_bytes / 4096).min(u32::MAX as u64) as u32;
         TELEMETRY.process_metrics[count] = metrics;
+        TELEMETRY.process_uptime_secs[count] = ps.uptime_secs;
         entry._pad = [0; 3];
         entry.generation = ps.generation;
 
@@ -669,6 +671,7 @@ pub unsafe fn commit_telemetry_snapshot(snap: &TelemetrySnapshot) {
     for i in count..MAX_PROCESSES {
         TELEMETRY.procs[i] = ZERO_PROC;
         TELEMETRY.process_metrics[i] = sunlight_ipc::telemetry::ProcessMetricsV5::ZERO;
+        TELEMETRY.process_uptime_secs[i] = 0;
     }
     TELEMETRY.proc_count = count as u32;
 

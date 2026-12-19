@@ -60,5 +60,8 @@ mod tests {
         assert_eq!(encode(0), None);
         assert_eq!(decode([0; 4]), 0);
         assert_eq!(decode([0, 0, 0x5d, 0xf0]), 0); // 2100-02-29
+        assert_eq!(encode((EPOCH_1980 - 1) * NS), None);
+        assert_eq!(encode(4_354_819_200 * NS), None);
+        assert_eq!(encode(u64::MAX), None);
     }
 }

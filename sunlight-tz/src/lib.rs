@@ -38,13 +38,13 @@ pub use wire::{decode_local_time, encode_local_time, is_valid_civil_time, LocalT
 /// Convenience: look up zone by id (or None), then compute LocalDateTime.
 /// If lookup fails, returns None.
 pub fn tz_lookup_by_id_and_now(utc_secs: u64, id: &str) -> Option<LocalDateTime> {
-    tz_by_id(id).map(|e| local_now(utc_secs, e))
+    tz_by_id(id).and_then(|e| local_now(utc_secs, e))
 }
 
 /// Return a best-effort LocalDateTime using "tz" service if available via VFS /etc/localtime,
 /// falling back to UTC representation when the service or file is unavailable.
 /// (Callers that want pure UTC should query "timed" directly.)
-pub fn local_now_best_effort(utc_secs: u64) -> LocalDateTime {
+pub fn local_now_best_effort(utc_secs: u64) -> Option<LocalDateTime> {
     let cfg = read_localtime();
     // Reconstruct a minimal TzEntry-like for offset math when we don't have full CSV entry.
     // For full fidelity use tz_by_id on cfg.id_str() first.
@@ -87,7 +87,8 @@ mod tests {
                 dst_start_month: 0,
                 dst_end_month: 0,
             },
-        );
+        )
+        .unwrap();
         assert_eq!(dt.year, 2026);
         assert_eq!(dt.month, 6);
         assert_eq!(dt.day, 14);

@@ -3,8 +3,8 @@
 //! Implements packet build/parse, validation, four-timestamp offset/delay
 //! math with checked integer arithmetic, and a small sample selector.
 //!
-//! NTP timestamps use the NTP short/era-0 32-bit seconds representation
-//! relative to 1900-01-01. Conversion to Unix uses the fixed era-0 delta.
+//! Wire timestamps contain a 32-bit seconds field and a 32-bit fraction.
+//! Era unfolding requires a reference within half an NTP era of true time.
 
 /// NTP packet size (minimum valid response).
 pub const NTP_PACKET_LEN: usize = 48;
@@ -120,15 +120,13 @@ pub fn build_client_request(xmit_secs: u32, xmit_frac: u32) -> [u8; NTP_PACKET_L
 
 /// Convert Unix UTC seconds + sub-second milliseconds to an NTP timestamp.
 ///
-/// Returns `(ntp_secs, ntp_frac)` in era 0. Fractions use 2^32 per second
-/// approximated from milliseconds: frac ≈ ms * 2^32 / 1000.
+/// Fractions are truncated to the preceding representable NTP fraction.
 pub fn unix_to_ntp(unix_secs: u64, millis: u32) -> Option<(u32, u32)> {
     let ntp_secs = unix_secs.checked_add(NTP_UNIX_DELTA)?;
-    // Era 0 only for this slice; reject overflow past u32.
-    if ntp_secs > u32::MAX as u64 {
+    if millis >= 1000 {
         return None;
     }
-    let ms = (millis % 1000) as u64;
+    let ms = millis as u64;
     // frac = ms * 2^32 / 1000, checked.
     let frac = ms
         .checked_mul(1u64 << 32)?
@@ -137,10 +135,47 @@ pub fn unix_to_ntp(unix_secs: u64, millis: u32) -> Option<(u32, u32)> {
     Some((ntp_secs as u32, frac))
 }
 
-/// Convert NTP timestamp seconds to Unix UTC seconds (era 0).
+/// Convert NTP timestamp seconds to Unix UTC seconds in era 0.
+/// Retained for callers that explicitly require the legacy conversion.
 pub fn ntp_secs_to_unix(ntp_secs: u32) -> Option<u64> {
     let n = ntp_secs as u64;
     n.checked_sub(NTP_UNIX_DELTA)
+}
+
+/// Unfold a wire timestamp around a reference Unix second and nanosecond.
+/// Exactly half an era is ambiguous. A zero wire timestamp is unspecified.
+/// Fractional nanoseconds are truncated, never rounded into the next second.
+pub fn unfold_timestamp(
+    secs: u32,
+    frac: u32,
+    reference: Option<(u64, u32)>,
+) -> Option<(u64, u32)> {
+    if secs == 0 && frac == 0 {
+        return None;
+    }
+    let (reference_secs, reference_nanos) = reference?;
+    if reference_nanos >= 1_000_000_000 {
+        return None;
+    }
+    let scale = 1i128 << 32;
+    let era = scale.checked_mul(scale)?;
+    let reference_fixed = i128::from(reference_secs)
+        .checked_add(i128::from(NTP_UNIX_DELTA))?
+        .checked_mul(scale)?
+        .checked_add(i128::from(reference_nanos).checked_mul(scale)? / 1_000_000_000)?;
+    let wire = i128::from(secs).checked_mul(scale)?.checked_add(i128::from(frac))?;
+    let difference = reference_fixed.checked_sub(wire)?;
+    let lower = difference.div_euclid(era);
+    let remainder = difference.rem_euclid(era);
+    if remainder == era / 2 {
+        return None;
+    }
+    let selected = lower.checked_add(i128::from(remainder > era / 2))?;
+    let full = selected.checked_mul(era)?.checked_add(wire)?;
+    let unix = full.div_euclid(scale).checked_sub(i128::from(NTP_UNIX_DELTA))?;
+    let unix = u64::try_from(unix).ok()?;
+    let nanos = u64::from(frac).checked_mul(1_000_000_000)? >> 32;
+    Some((unix, nanos as u32))
 }
 
 /// Validate and parse an NTP response against our request identity.
@@ -196,12 +231,16 @@ pub fn parse_and_validate(
     if originate_secs != expect_originate_secs || originate_frac != expect_originate_frac {
         return Err(NtpError::InvalidResponse);
     }
-    if rx_secs == 0 || tx_secs == 0 {
+    if (rx_secs == 0 && rx_frac == 0) || (tx_secs == 0 && tx_frac == 0) {
         return Err(NtpError::InvalidResponse);
     }
 
-    let t2_ms = ntp_timestamp_to_unix_ms(rx_secs, rx_frac).ok_or(NtpError::InvalidResponse)?;
-    let t3_ms = ntp_timestamp_to_unix_ms(tx_secs, tx_frac).ok_or(NtpError::InvalidResponse)?;
+    if t1_ms == 0 || t4_ms < t1_ms {
+        return Err(NtpError::InvalidResponse);
+    }
+    let reference = Some((t1_ms / 1000, ((t1_ms % 1000) * 1_000_000) as u32));
+    let t2_ms = ntp_timestamp_to_unix_ms(rx_secs, rx_frac, reference).ok_or(NtpError::InvalidResponse)?;
+    let t3_ms = ntp_timestamp_to_unix_ms(tx_secs, tx_frac, reference).ok_or(NtpError::InvalidResponse)?;
     let t1 = t1_ms as i128;
     let t2 = t2_ms as i128;
     let t3 = t3_ms as i128;
@@ -224,7 +263,8 @@ pub fn parse_and_validate(
         return Err(NtpError::InvalidResponse);
     }
 
-    let server_unix = ntp_secs_to_unix(tx_secs).ok_or(NtpError::InvalidResponse)?;
+    let server_unix = unfold_timestamp(tx_secs, tx_frac, reference)
+        .ok_or(NtpError::InvalidResponse)?.0;
 
     Ok(NtpSample {
         offset_ms: offset as i64,
@@ -235,11 +275,9 @@ pub fn parse_and_validate(
     })
 }
 
-fn ntp_timestamp_to_unix_ms(secs: u32, frac: u32) -> Option<u64> {
-    let unix = ntp_secs_to_unix(secs)?;
-    // ms = frac * 1000 / 2^32
-    let ms = (frac as u64).checked_mul(1000)? >> 32;
-    unix.checked_mul(1000)?.checked_add(ms.min(999))
+fn ntp_timestamp_to_unix_ms(secs: u32, frac: u32, reference: Option<(u64, u32)>) -> Option<u64> {
+    let (unix, nanos) = unfold_timestamp(secs, frac, reference)?;
+    unix.checked_mul(1000)?.checked_add(u64::from(nanos / 1_000_000))
 }
 
 /// Select the best sample from a bounded set.
@@ -301,7 +339,7 @@ pub fn apply_offset_secs(local_unix: u64, offset_ms: i64) -> Option<u64> {
     if corrected_ms < 0 {
         return None;
     }
-    Some((corrected_ms / 1000) as u64)
+    u64::try_from(corrected_ms / 1000).ok()
 }
 
 /// Periodic sync base interval (ms) — pool-friendly ~1024 s.
@@ -337,6 +375,81 @@ pub fn jitter_ms(rand_word: u64, max_jitter: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn era_fixtures_and_special_zero() {
+        let cases = [
+            (0, 2_208_988_800),
+            (946_684_800, 3_155_673_600),
+            (1_797_638_400, 4_006_627_200),
+            (2_085_978_494, 4_294_967_294),
+            (2_085_978_495, 4_294_967_295),
+            (2_085_978_496, 0),
+            (2_085_978_497, 1),
+            (2_147_483_647, 61_505_151),
+            (2_147_483_648, 61_505_152),
+            (2_208_988_800, 123_010_304),
+            (4_107_542_400, 2_021_563_904),
+            (4_294_967_296, 2_208_988_800),
+            (6_380_945_792, 0),
+        ];
+        for (unix, wire) in cases {
+            assert_eq!(unix_to_ntp(unix, 0), Some((wire, 0)));
+            if wire == 0 {
+                assert_eq!(unfold_timestamp(wire, 0, Some((unix, 0))), None);
+                assert_eq!(unfold_timestamp(wire, 1 << 31, Some((unix, 0))), Some((unix, 500_000_000)));
+            } else {
+                assert_eq!(unfold_timestamp(wire, 0, Some((unix, 0))), Some((unix, 0)));
+            }
+        }
+    }
+
+    #[test]
+    fn fraction_and_reference_boundaries() {
+        let unix = 2_085_978_496;
+        let reference = Some((unix, 0));
+        assert_eq!(unfold_timestamp(0, 1, reference), Some((unix, 0)));
+        assert_eq!(unfold_timestamp(0, 4_294_967, reference), Some((unix, 999_999)));
+        assert_eq!(unfold_timestamp(0, 4_294_968, reference), Some((unix, 1_000_000)));
+        assert_eq!(unfold_timestamp(0, 1 << 31, reference), Some((unix, 500_000_000)));
+        assert_eq!(unfold_timestamp(0, u32::MAX, reference), Some((unix, 999_999_999)));
+        assert_eq!(unfold_timestamp(u32::MAX, u32::MAX, reference), Some((unix - 1, 999_999_999)));
+        assert_eq!(unfold_timestamp(1, 0, reference), Some((unix + 1, 0)));
+        assert_eq!(unfold_timestamp(1, 0, None), None);
+        assert_eq!(unfold_timestamp(1, 0, Some((unix, 1_000_000_000))), None);
+        assert_eq!(unfold_timestamp(1, 0, Some((unix + 1 + (1u64 << 31), 0))), None);
+        assert_eq!(unix_to_ntp(u64::MAX, 0), None);
+        assert_eq!(unix_to_ntp(unix, 1000), None);
+        assert_eq!(apply_offset_secs(u64::MAX, 1000), None);
+    }
+
+    #[test]
+    fn response_across_era_and_incorrect_reference() {
+        let rollover = 2_085_978_496u64;
+        let mut pkt = make_server_response(1, 2, u32::MAX, 0, 1, 0, MODE_SERVER, 4);
+        pkt[36..40].copy_from_slice(&0xc000_0000u32.to_be_bytes());
+        pkt[44..48].copy_from_slice(&0x4000_0000u32.to_be_bytes());
+        let sample = parse_and_validate(&pkt, 1, 2, (rollover - 1) * 1000 + 500, rollover * 1000 + 500).unwrap();
+        assert_eq!(sample.server_unix, rollover);
+        assert_eq!(sample.delay_ms, 500);
+        assert_eq!(sample.offset_ms, 0);
+        assert_eq!(parse_and_validate(&pkt, 1, 2, 0, 1000), Err(NtpError::InvalidResponse));
+        assert_eq!(parse_and_validate(&pkt, 1, 2, 946_684_800_000, 946_684_801_000), Err(NtpError::InvalidResponse));
+        pkt[44..48].fill(0);
+        assert_eq!(parse_and_validate(&pkt, 1, 2, rollover * 1000, rollover * 1000 + 1000), Err(NtpError::InvalidResponse));
+    }
+
+    #[test]
+    fn one_era_wrong_reference_is_indistinguishable_on_wire() {
+        let local = 946_684_800u64;
+        let remote_one_era_later = local + (1u64 << 32);
+        assert_eq!(unix_to_ntp(local, 0), unix_to_ntp(remote_one_era_later, 0));
+        let (wire, _) = unix_to_ntp(remote_one_era_later, 0).unwrap();
+        let packet = make_server_response(1, 2, wire, wire, 1, 0, MODE_SERVER, 4);
+        let sample = parse_and_validate(&packet, 1, 2, local * 1000, local * 1000).unwrap();
+        assert_eq!(sample.server_unix, local);
+        assert_eq!(sample.offset_ms, 0);
+    }
 
     fn make_server_response(
         originate_secs: u32,

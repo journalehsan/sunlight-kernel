@@ -196,9 +196,10 @@ impl TaskEditor {
 
     fn start_new(&mut self, list_idx: usize) {
         let now = local_now_best_effort(get_time_utc());
-        let due_date =
-            sunlight_reminders::format_date(now.year.into(), now.month as i32, now.day as i32);
-        let due_time = format_time_hhmm(now.hour, now.minute);
+        let due_date = now.map(|now| {
+            sunlight_reminders::format_date(now.year.into(), now.month as i32, now.day as i32)
+        });
+        let due_time = now.map(|now| format_time_hhmm(now.hour, now.minute));
         self.visible = true;
         self.editing_id = None;
         self.selected_list_idx = list_idx.min(2);
@@ -206,8 +207,8 @@ impl TaskEditor {
         self.error.clear();
         self.title.set_text("");
         self.notes.set_text("");
-        self.due_date.set_text(&due_date);
-        self.due_time.set_text(due_time.as_str());
+        self.due_date.set_text(due_date.as_deref().unwrap_or(""));
+        self.due_time.set_text(due_time.as_ref().map_or("", |time| time.as_str()));
         self.reminder_date.set_text("");
         self.reminder_time.set_text("");
         self.clear_focus();
@@ -1114,13 +1115,7 @@ impl ReminderApp {
     }
 
     fn update_today(&mut self) -> bool {
-        let mut today = TinyString::<DATE_LEN>::empty();
-        let now = local_now_best_effort(get_time_utc());
-        today.set(&sunlight_reminders::format_date(
-            now.year.into(),
-            now.month as i32,
-            now.day as i32,
-        ));
+        let today = current_local_date();
         if today.as_str() != self.today.as_str() {
             self.today = today;
             self.sort_tasks();
@@ -2030,13 +2025,14 @@ impl App for ReminderApp {
 }
 
 fn current_local_date() -> TinyString<DATE_LEN> {
-    let now = local_now_best_effort(get_time_utc());
     let mut out = TinyString::<DATE_LEN>::empty();
-    out.set(&sunlight_reminders::format_date(
-        now.year.into(),
-        now.month as i32,
-        now.day as i32,
-    ));
+    if let Some(now) = local_now_best_effort(get_time_utc()) {
+        out.set(&sunlight_reminders::format_date(
+            now.year.into(),
+            now.month as i32,
+            now.day as i32,
+        ));
+    }
     out
 }
 

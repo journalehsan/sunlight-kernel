@@ -2126,7 +2126,11 @@ fn write_nice(value: i8, dst: &mut [u8; CELL_BUF], len: &mut usize) {
     *len = n;
 }
 
-fn write_num_into(mut value: u32, dst: &mut [u8]) -> usize {
+fn write_num_into(value: u32, dst: &mut [u8]) -> usize {
+    write_u64_into(value as u64, dst)
+}
+
+fn write_u64_into(mut value: u64, dst: &mut [u8]) -> usize {
     if dst.is_empty() {
         return 0;
     }
@@ -2134,7 +2138,7 @@ fn write_num_into(mut value: u32, dst: &mut [u8]) -> usize {
         dst[0] = b'0';
         return 1;
     }
-    let mut tmp = [0u8; 10];
+    let mut tmp = [0u8; 20];
     let mut digits = 0;
     while value > 0 && digits < tmp.len() {
         tmp[digits] = b'0' + (value % 10) as u8;
@@ -2237,6 +2241,18 @@ fn columns_with_fill<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn process_uptime_formats_beyond_legacy_width() {
+        let mut digits = [0; 20];
+        for (seconds, expected) in [
+            (u32::MAX as u64 + 1, "4294967296"),
+            (u64::MAX, "18446744073709551615"),
+        ] {
+            let len = write_u64_into(seconds, &mut digits);
+            assert_eq!(&digits[..len], expected.as_bytes());
+        }
+    }
 
     #[test]
     fn toolbar_follows_root_width_and_body_fills_remaining_height() {
@@ -2635,7 +2651,7 @@ impl TasksApp {
         n += copy_tail(b"  Threads ", &mut text[n..]);
         n += write_num_into(p.metrics.threads, &mut text[n..]);
         n += copy_tail(b"  Uptime ", &mut text[n..]);
-        n += write_num_into(p.metrics.uptime_secs, &mut text[n..]);
+        n += write_u64_into(p.uptime_secs, &mut text[n..]);
         n += copy_tail(b"s", &mut text[n..]);
         F_SMALL.draw_vcenter(
             canvas,

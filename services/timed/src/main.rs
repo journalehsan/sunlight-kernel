@@ -58,6 +58,32 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 
 const CONFIG_PATH: &str = "/etc/sunlight/ntp.conf";
 
+fn log_ntp(args: core::fmt::Arguments<'_>) {
+    use core::fmt::{self, Write};
+
+    struct Line {
+        bytes: [u8; 224],
+        len: usize,
+    }
+
+    impl Write for Line {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            let end = self.len.checked_add(value.len()).ok_or(fmt::Error)?;
+            self.bytes.get_mut(self.len..end).ok_or(fmt::Error)?
+                .copy_from_slice(value.as_bytes());
+            self.len = end;
+            Ok(())
+        }
+    }
+
+    let mut line = Line { bytes: [0; 224], len: 0 };
+    if line.write_fmt(args).is_ok() {
+        if let Ok(text) = core::str::from_utf8(&line.bytes[..line.len]) {
+            debug_log(text);
+        }
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
     debug_log("[timed] Time daemon started (UTC + NTP)");
@@ -366,13 +392,17 @@ fn run_sync_attempt(
     sync.backoff_ms = 0;
     sync.next_attempt_mono_ms = monotonic_millis().saturating_add(PERIODIC_INTERVAL_MS + j);
 
-    debug_log("[timed] NTP sync OK (UTC step applied; monotonic unchanged; no RTC write)");
+    log_ntp(format_args!(
+        "[timed] NTP sync OK server={} server_unix={} utc_unix={} offset_ms={} delay_ms={} rtc_written=no",
+        server_name, sample.server_unix, time_state.utc_epoch, sample.offset_ms, sample.delay_ms
+    ));
     let _ = NtpSyncState::SYNCHRONIZED;
     Ok(())
 }
 
 fn schedule_backoff(sync: &mut SyncStatus, err: NtpError) {
     sync.record_error(err);
+    log_ntp(format_args!("[timed] NTP attempt failed: {err:?}"));
     sync.backoff_ms = next_backoff_ms(sync.backoff_ms);
     if sync.backoff_ms == 0 {
         sync.backoff_ms = BACKOFF_INITIAL_MS;
@@ -394,7 +424,14 @@ fn query_one_server(
     // Sub-second from monotonic for fractional uniqueness.
     let ms_part = (mono_before % 1000) as u32;
     let (xmit_secs, xmit_frac) = unix_to_ntp(local_unix, ms_part).ok_or(NtpError::ClockUpdate)?;
+    if xmit_secs == 0 && xmit_frac == 0 {
+        return Err(NtpError::ClockUpdate);
+    }
     let req = build_client_request(xmit_secs, xmit_frac);
+    let t1_ms = local_unix
+        .checked_mul(1000)
+        .and_then(|value| value.checked_add(ms_part as u64))
+        .ok_or(NtpError::ClockUpdate)?;
 
     let (ptr, tok) = shm_alloc().map_err(|_| NtpError::SocketError)?;
     // SAFETY: freshly allocated page of at least 4096 bytes.
@@ -402,10 +439,6 @@ fn query_one_server(
         core::ptr::write_bytes(ptr, 0, 4096);
         core::ptr::copy_nonoverlapping(req.as_ptr(), ptr, NTP_PACKET_LEN);
     }
-
-    let t1_ms = local_unix
-        .saturating_mul(1000)
-        .saturating_add(ms_part as u64);
 
     let msg = IpcMsg::with_label(NetOp::UDP_EXCHANGE)
         .word(0, pack_ipv4(ip))
@@ -441,7 +474,8 @@ fn query_one_server(
     let _ = shm_free(tok);
 
     let mono_after = monotonic_millis();
-    let t4_ms = t1_ms.saturating_add(mono_after.saturating_sub(mono_before));
+    let elapsed = mono_after.checked_sub(mono_before).ok_or(NtpError::ClockUpdate)?;
+    let t4_ms = t1_ms.checked_add(elapsed).ok_or(NtpError::ClockUpdate)?;
 
     parse_and_validate(&resp[..copy_len], xmit_secs, xmit_frac, t1_ms, t4_ms)
 }

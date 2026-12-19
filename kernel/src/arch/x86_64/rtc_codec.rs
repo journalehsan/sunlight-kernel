@@ -6,6 +6,13 @@
 pub const STATUS_B_24HR: u8 = 0x02;
 pub const STATUS_B_BINARY: u8 = 0x04;
 
+pub const MIN_WALL_STEP_UNIX: u64 = 946_684_800;
+pub const MAX_CIVIL_UNIX: u64 = 253_402_300_799;
+
+pub fn valid_wall_step(seconds: u64) -> bool {
+    (MIN_WALL_STEP_UNIX..=MAX_CIVIL_UNIX).contains(&seconds)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RawRtc {
     pub second: u8,
@@ -89,6 +96,9 @@ pub const fn days_in_month(year: u16, month: u8) -> u8 {
 pub fn decode(raw: RawRtc) -> Result<RtcDateTime, RtcDecodeError> {
     let binary = is_binary_mode(raw.status_b);
     let year_low = decode_field(raw.year, binary)?;
+    if year_low > 99 {
+        return Err(RtcDecodeError::InvalidYear);
+    }
     let year = match raw.century {
         Some(century_raw) => {
             let century = decode_field(century_raw, binary)?;
@@ -218,6 +228,60 @@ pub fn wall_time_from_ticks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_term_gregorian_boundaries() {
+        for (year, month, day, expected) in [
+            (2000, 2, 29, 951_782_400),
+            (2036, 2, 29, 2_087_856_000),
+            (2100, 3, 1, 4_107_542_400),
+            (2200, 3, 1, 7_263_216_000),
+            (2262, 4, 11, 9_223_286_400),
+            (2400, 2, 29, 13_574_563_200),
+        ] {
+            let date = RtcDateTime { year, month, day, hour: 0, minute: 0, second: 0 };
+            assert_eq!(unix_seconds(date), Ok(expected));
+        }
+        for year in [2100, 2200, 2300] {
+            let invalid = RtcDateTime { year, month: 2, day: 29, hour: 0, minute: 0, second: 0 };
+            assert_eq!(unix_seconds(invalid), Err(RtcDecodeError::InvalidDay));
+        }
+    }
+
+    #[test]
+    fn wall_step_bounds_match_calendar_limits() {
+        let last = RtcDateTime {
+            year: 9999,
+            month: 12,
+            day: 31,
+            hour: 23,
+            minute: 59,
+            second: 59,
+        };
+        assert_eq!(unix_seconds(last), Ok(MAX_CIVIL_UNIX));
+        assert_eq!(
+            unix_seconds(RtcDateTime { year: 10_000, ..last }),
+            Err(RtcDecodeError::InvalidYear)
+        );
+        for seconds in [MIN_WALL_STEP_UNIX, 4_107_542_400, u32::MAX as u64 + 1, MAX_CIVIL_UNIX] {
+            assert!(valid_wall_step(seconds));
+        }
+        for seconds in [0, MIN_WALL_STEP_UNIX - 1, MAX_CIVIL_UNIX + 1, u64::MAX] {
+            assert!(!valid_wall_step(seconds));
+        }
+    }
+
+    #[test]
+    fn binary_year_field_does_not_carry_into_the_century() {
+        let raw = RawRtc {
+            year: 100,
+            century: Some(20),
+            status_b: STATUS_B_BINARY | STATUS_B_24HR,
+            ..raw_bcd(12)
+        };
+        assert_eq!(decode(raw), Err(RtcDecodeError::InvalidYear));
+        assert_eq!(decode(RawRtc { century: None, ..raw }), Err(RtcDecodeError::InvalidYear));
+    }
 
     fn raw_bcd(hour: u8) -> RawRtc {
         RawRtc {

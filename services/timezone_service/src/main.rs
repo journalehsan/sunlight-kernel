@@ -85,25 +85,28 @@ pub extern "C" fn _start() -> ! {
             dst_start_month: cfg.dst_start_month,
             dst_end_month: cfg.dst_end_month,
         };
-        let local = local_now(utc, &entry);
-        let weekday = sunlight_tz::weekday_iso(local.year as i32, local.month, local.day);
-        debug_log(&alloc::format!(
-            "timezone: zone={} offset_seconds={} dst={} application_point=timezone_service",
-            cfg.id_str(),
-            local.utc_offset_secs,
-            local.is_dst
-        ));
-        debug_log(&alloc::format!(
-            "local: {:04}-{:02}-{:02}T{:02}:{:02}:{:02} weekday={} utc_epoch={}",
-            local.year,
-            local.month,
-            local.day,
-            local.hour,
-            local.minute,
-            local.second,
-            weekday_name(weekday),
-            utc
-        ));
+        if let Some(local) = local_now(utc, &entry) {
+            let weekday = sunlight_tz::weekday_iso(local.year as i32, local.month, local.day);
+            debug_log(&alloc::format!(
+                "timezone: zone={} offset_seconds={} dst={} application_point=timezone_service",
+                cfg.id_str(),
+                local.utc_offset_secs,
+                local.is_dst
+            ));
+            debug_log(&alloc::format!(
+                "local: {:04}-{:02}-{:02}T{:02}:{:02}:{:02} weekday={} utc_epoch={}",
+                local.year,
+                local.month,
+                local.day,
+                local.hour,
+                local.minute,
+                local.second,
+                weekday_name(weekday),
+                utc
+            ));
+        } else {
+            debug_log("timezone: UTC or local civil time outside supported range");
+        }
     }
 
     // Ensure CSV is loaded (lazy init inside tz)
@@ -145,7 +148,9 @@ fn handle(msg: &IpcMsg) -> IpcMsg {
                 dst_start_month: cfg.dst_start_month,
                 dst_end_month: cfg.dst_end_month,
             };
-            let ldt = local_now(utc, &entry);
+            let Some(ldt) = local_now(utc, &entry) else {
+                return IpcMsg::with_label(TzMsg::ERROR).word(0, 2);
+            };
             let weekday = sunlight_tz::weekday_iso(ldt.year as i32, ldt.month, ldt.day);
             diagnostic_checkpoint(utc, &ldt, weekday, cfg.id_str());
 

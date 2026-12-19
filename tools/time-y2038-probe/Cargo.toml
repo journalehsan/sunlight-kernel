@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "time-y2038-probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sunlight-ipc = { path = "../../ipc" }
+sunlight-libc = { path = "../../sunlight-libc", features = ["dynamic-heap-16m"] }
+sunlight-telemetry = { path = "../../sunlight-telemetry" }
+sunlight-tz = { path = "../../sunlight-tz" }
+
+[profile.release]
+panic = "abort"
+
+[[bin]]
+name = "time-y2038-probe"
+path = "probe.rs"

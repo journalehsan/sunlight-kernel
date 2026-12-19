@@ -222,6 +222,7 @@ impl Default for ProcessState {
 pub struct ProcessSnapshot {
     /// Kernel thread group ID; native single-thread tasks use their PID.
     pub metrics: sunlight_ipc::telemetry::ProcessMetricsV5,
+    pub uptime_secs: u64,
     pub tgid: u32,
     /// Measured task delta before process-group aggregation and rounding.
     pub runtime_delta_ns: u64,
@@ -274,7 +275,7 @@ impl ProcessSnapshot {
             private_bytes: self.metrics.private_bytes,
             shared_bytes: self.metrics.shared_bytes,
             mapped_bytes: self.metrics.mapped_bytes,
-            uptime: self.metrics.uptime_secs as u64,
+            uptime: self.uptime_secs,
         }
     }
     pub fn name_str(&self) -> &str {
@@ -408,7 +409,7 @@ impl Telemetry {
         }
 
         let version = unsafe { vread(core::ptr::addr_of!((*ptr).version)) };
-        if !(3..=5).contains(&version) {
+        if !(3..=6).contains(&version) {
             return Err("Unsupported telemetry schema");
         }
         Ok(Self {
@@ -553,6 +554,23 @@ impl Telemetry {
             ts.tally(raw.state);
 
             snap.procs[i] = ProcessSnapshot {
+                uptime_secs: if snap.accounting_version >= 6 {
+                    unsafe {
+                        vread(
+                            self.page_ptr
+                                .cast::<u8>()
+                                .add(core::mem::size_of::<TelemetryPage>())
+                                .cast::<u64>()
+                                .add(i),
+                        )
+                    }
+                } else if snap.accounting_version >= 5 {
+                    u64::from(unsafe {
+                        vread(core::ptr::addr_of!(page.process_metrics[i].uptime_secs))
+                    })
+                } else {
+                    0
+                },
                 metrics: if snap.accounting_version >= 5 {
                     unsafe { vread(core::ptr::addr_of!(page.process_metrics[i])) }
                 } else {
@@ -972,5 +990,29 @@ mod cpu_tests {
             (p.private_bytes, p.shared_bytes, p.mapped_bytes),
             (4096, 8192, 16384)
         );
+    }
+
+    #[test]
+    fn v6_uptime_is_full_width_and_v5_remains_compatible() {
+        #[repr(C)]
+        struct PageV6 {
+            base: TelemetryPage,
+            uptimes: [u64; MAX_PROCESSES],
+        }
+        let mut page: PageV6 = unsafe { core::mem::zeroed() };
+        page.base.version = 6;
+        page.base.proc_count = 1;
+        let mut reader = reader();
+        reader.page_ptr = &page.base;
+        for value in [
+            0, 1, 86_400, i32::MAX as u64, i32::MAX as u64 + 1,
+            u32::MAX as u64, u32::MAX as u64 + 1, u64::MAX,
+        ] {
+            page.uptimes[0] = value;
+            page.base.process_metrics[0].uptime_secs = value.min(u32::MAX as u64) as u32;
+            assert_eq!(reader.read_page().procs[0].record().uptime, value);
+        }
+        page.base.version = 5;
+        assert_eq!(reader.read_page().procs[0].record().uptime, u32::MAX as u64);
     }
 }

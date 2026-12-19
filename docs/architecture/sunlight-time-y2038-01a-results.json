@@ -1,0 +1,120 @@
+{
+  "milestone": "SUNLIGHT-TIME-Y2038-01A",
+  "date": "2026-12-19",
+  "evidence": "target/time-y2038-01a/",
+  "configuration": {
+    "kernel": "ordinary release, default Cargo features, BIOS/TCG, two CPUs",
+    "production_clock": "tick source, 10 ms resolution, LAPIC periodic",
+    "network": "one private Ethernet socketpair per guest; local DHCP, DNS, UDP/123; no uplink",
+    "host_clock_changed": false,
+    "public_time_server_contacted": false,
+    "filesystem_format_changed": false,
+    "commit_or_push": false
+  },
+  "range": {
+    "old_limit": "4102444800 inclusive, a setter policy introduced in 4446a55b0",
+    "minimum_step_unix": 946684800,
+    "maximum_step_unix": 253402300799,
+    "local_civil": "1970 through 9999, checked after zone offset",
+    "rtc_without_century": "1970 through 2069 using the boot pivot",
+    "rtc_persistence": "no CMOS write implemented; physical persistence not qualified"
+  },
+  "ntp": {
+    "reference": "advancing kernel UTC after last accepted sync; otherwise structurally validated boot RTC",
+    "acceptance": "known reference strictly within half an era; existing packet and step limits apply",
+    "missing_reference": "refuse; no KV or build-time fallback",
+    "kv": "feasible as an optional versioned record on a durable authorized backend; powered-off age and trust are unestablished, so no boot dependency or record is added",
+    "columns": ["case", "requested_unix", "selected_era", "resulting_unix"],
+    "synchronized": [
+      ["2026", 1797638400, 0, 1797638400],
+      ["2036-before", 2085978494, 0, 2085978493],
+      ["2036-after", 2085978497, 1, 2085978497],
+      ["2038-last", 2147483647, 1, 2147483647],
+      ["2038-next", 2147483648, 1, 2147483648],
+      ["2040", 2208988800, 1, 2208988800],
+      ["2100", 4107542400, 1, 4107542400],
+      ["2106", 4294967296, 1, 4294967296],
+      ["2262", 9223372037, 2, 9223372036],
+      ["2400", 13574563200, 3, 13574563200],
+      ["9999", 253402300620, 59, 253402300620]
+    ],
+    "fraction": "750 ms agrees with captured UDP request and response and timed's logged offset in all 11 successful exchanges",
+    "refused": {
+      "invalid-origin": "InvalidResponse; no wall step",
+      "unavailable": "Timeout; no wall step",
+      "invalid-reference": "ClockUpdate; no UDP/123 request or wall step"
+    },
+    "repeated_sync": {"successful_manual_steps": 6, "log": "desktop-suite/deadlines/serial.log"},
+    "restart": {"old_pid": 34, "new_pid": 63, "post_restart_unix": 2147483648, "resynchronized": true},
+    "logs": ["matrix/result.json", "matrix/*/serial.log", "matrix/*/peer.jsonl", "fraction-proof.log"]
+  },
+  "deadline_probe": {
+    "profile": "ordinary release; BIOS/TCG; ticks and LAPIC periodic",
+    "syscalls": [194, 195, 196],
+    "cases": ["forward 1s", "backward 1s", "forward 1h", "backward 1h", "cross 2036", "cross 2038"],
+    "monotonic_observations": 2352,
+    "backward_observations": 0,
+    "early_timeouts": 0,
+    "completions": 18,
+    "workers_reaped": 18,
+    "ownership": "each message delivered and echoed once before deadline; no extra delivery; destroyed endpoints rejected",
+    "accounting": "process runtime and uptime and sample monotonic time nondecreasing",
+    "resources": "all workers exited normally, reaped and left no IPC entries to clear",
+    "libc_realtime": "native clock_gettime matched all steps within a second; separate nanosecond field",
+    "evidence": "desktop-suite/deadlines/correlated-deadlines.json",
+    "guest_s5": true,
+    "qemu_exit": 0
+  },
+  "media_and_animation": {
+    "result": "source-path review and media host tests; paired native wall-step playback and animation not run",
+    "playback": "PCM frame counters and monotonic progress deadlines",
+    "animation": "monotonic samples in display motion and Melody Mina visualizer"
+  },
+  "telemetry": {
+    "native_schema": 6,
+    "probe_uptime_secs": [2, 86],
+    "workers_created_and_reaped": 18,
+    "tasks_monitor_pid": 41,
+    "ordinary_app": "visible, live telemetry, repeated refresh",
+    "v5_and_large_v6": "isolated host fixtures pass; no synthetic data injected into the live kernel",
+    "formatter_seconds": [4294967296, "18446744073709551615"],
+    "screenshots": ["tasks-keyboard/tasks-first.png", "tasks-keyboard/tasks-refresh.png"],
+    "close": "normal application shortcut, last-window detachment, policy SIGTERM, exit 143 and instance removal",
+    "settlement": {"frames": 755, "page_tables": 10, "ipc_entries_cleared": 1},
+    "guest_s5": true,
+    "qemu_exit": 0,
+    "log": "tasks-keyboard/serial.log"
+  },
+  "builds": {
+    "release_services": "*-retry.log",
+    "release_kernel": "kernel-v6-retry.log",
+    "timed_with_stack_log_buffer": "timed-final.log (logging-only change after native runs)",
+    "ordinary_desktop": "desktop-suite/deadlines/desktop.png"
+  },
+  "regressions": {
+    "rtc": {"passed": 12, "log": "rtc.log"},
+    "timekeeping": {"passed": 4, "log": "timekeeping.log"},
+    "calendar": {"passed": 9, "log": "host-suites.log"},
+    "calendar_rtc_timezone_round_trip": {"passed": 1, "log": "calendar-round-trip.log"},
+    "shell_calendar": {"passed": 1, "log": "vortex-shell-calendar.log"},
+    "timezone": {"passed": 61, "log": "host-suites.log"},
+    "ntp": {"passed": 17, "log": "host-suites.log"},
+    "ipc": {"passed": 194, "log": "host-suites.log"},
+    "telemetry": {"passed": 13, "log": "telemetry-final.log"},
+    "tasks_monitor": {"passed": 14, "log": "tasks-host.log"},
+    "media": {"passed": 38, "log": "media-host.log"},
+    "libc_without_secret_store": {"passed": 127, "filtered": 3, "log": "libc-without-secret.log"},
+    "libc_secret_store": {"result": "historical independent timeout; not rerun", "log": "../time-y2038-01/libc-secret-store.log"},
+    "sunfs_timestamp_codec": {"passed": 12, "log": "sunfs.log"},
+    "fat": {"passed": 26, "log": "host-suites.log"}
+  },
+  "decisions": {
+    "ntp_2036": "pass with the qualified reference assumption",
+    "unix_y2038": "pass on native NTP and UTC setter; host libc ABI pass",
+    "year_2100": "pass: March 1 UTC step and Gregorian rejection of February 29",
+    "unsigned_2106": "pass for native NTP and software UTC; no mounted filesystem claim",
+    "extended_calendar": "pass for native software steps through year 9999 and host endpoint checks",
+    "monotonic_deadlines": "pass for the six native wall steps in the tested periodic profile",
+    "process_uptime": "pass: native v6 reader, live Tasks Monitor refresh and closure, host v5/v6 width and formatting; extended-value screenshot not captured"
+  }
+}

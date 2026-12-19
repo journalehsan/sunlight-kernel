@@ -219,15 +219,9 @@ pub fn unix_timespec() -> Option<[u64; 2]> {
 /// rewritten here — CMOS write support is intentionally out of scope for the
 /// NTP slice; local civil time must never be written to the RTC.
 ///
-/// Rejects the error sentinel and zero (uninitialized) values.
+/// Accepts software UTC steps from 2000-01-01 through 9999-12-31 inclusive.
 pub fn set_unix_time(unix_secs: u64) -> Result<(), ()> {
-    if unix_secs == 0 || unix_secs == u64::MAX {
-        return Err(());
-    }
-    // Reasonable administrative bounds: 2000-01-01 .. 2100-01-01 UTC.
-    const MIN_UNIX: u64 = 946_684_800;
-    const MAX_UNIX: u64 = 4_102_444_800;
-    if unix_secs < MIN_UNIX || unix_secs > MAX_UNIX {
+    if !rtc_codec::valid_wall_step(unix_secs) {
         return Err(());
     }
     let ticks = crate::timekeeping::global_ticks();

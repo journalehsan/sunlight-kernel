@@ -1370,7 +1370,7 @@ struct CalendarApp {
 
 impl CalendarApp {
     fn new() -> Self {
-        let local = decompose_utc(get_time_utc(), None);
+        let local = decompose_utc(get_time_utc()).unwrap_or((1970, 1, 1));
         let mut app = Self {
             events: Vec::new(),
             store: KvCalendarStore::new(),
@@ -2110,16 +2110,14 @@ impl CalendarApp {
         let zone_str = core::str::from_utf8(&cfg.id[..cfg.id_len]).unwrap_or("UTC");
         self.timezone_str.set(zone_str);
 
-        if let Some(entry) = tz_by_id(zone_str) {
-            let local = local_now(utc_secs, entry);
+        if let Some(local) = tz_by_id(zone_str).and_then(|entry| local_now(utc_secs, entry)) {
             self.today_year = local.year as i32;
             self.today_month = local.month as i32;
             self.today_day = local.day as i32;
             self.tz_offset_secs = local.utc_offset_secs;
             let abbr = core::str::from_utf8(&local.abbr).unwrap_or("");
             self.timezone_abbr.set(abbr.trim_end_matches('\0'));
-        } else {
-            let (y, m, d) = decompose_utc(utc_secs, None);
+        } else if let Some((y, m, d)) = decompose_utc(utc_secs) {
             self.today_year = y;
             self.today_month = m;
             self.today_day = d;
@@ -2132,28 +2130,9 @@ impl CalendarApp {
     }
 }
 
-fn decompose_utc(utc_secs: u64, _offset_override: Option<i64>) -> (i32, i32, i32) {
-    let mut days_rem = utc_secs / 86400;
-    let mut y = 1970i32;
-    loop {
-        let days_in_y = if is_leap_year(y) { 366 } else { 365 };
-        if days_rem < days_in_y as u64 {
-            break;
-        }
-        days_rem -= days_in_y as u64;
-        y += 1;
-    }
-    let mut m = 1;
-    loop {
-        let dim = days_in_month(y, m) as u64;
-        if days_rem < dim {
-            break;
-        }
-        days_rem -= dim;
-        m += 1;
-    }
-    let d = days_rem as i32 + 1;
-    (y, m, d)
+fn decompose_utc(utc_secs: u64) -> Option<(i32, i32, i32)> {
+    let (year, month, day, ..) = sunlight_tz::offset::decompose(utc_secs)?;
+    Some((year.into(), month.into(), day.into()))
 }
 
 fn read_locale_time() -> String {

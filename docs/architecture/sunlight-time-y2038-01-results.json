@@ -1,0 +1,67 @@
+{
+  "milestone": "SUNLIGHT-TIME-Y2038-01",
+  "date": "2026-12-19",
+  "result": "partial; unconditional qualification remains open",
+  "qualification": {
+    "ntp_2036": "conditional host conversion pass; native synchronization and trustworthy reference open",
+    "unix_y2038": "host conversion and ABI tests pass; native application test open",
+    "unsigned_2106": "host conversion pass; native end-to-end open; wall setter capped at 2100-01-01",
+    "calendar_leap_years": "specified Gregorian host fixtures pass; full UI and timezone rules open",
+    "telemetry_uptime": "v5/v6 host fixture passes; native v6 read and Tasks Monitor display open",
+    "filesystem_timestamps": "SunFS codec and FAT host fixtures pass; mounted application path open"
+  },
+  "reference_policy": {
+    "reference": "kernel wall clock: structurally validated boot RTC, then synchronized wall clock",
+    "missing": "reject zero or unavailable clock; no persisted or build-time fallback established",
+    "ambiguity": "reject exact half-era tie; selection requires reference within about 68 years",
+    "limitation": "a valid-looking wrong-era RTC can alias the actual NTP time by an entire era; neither era correctness nor authenticity can be established from the wire alone",
+    "adjustment": "existing ten-year maximum and normal sample agreement remain in force"
+  },
+  "host_tests": {
+    "ntp": {"passed": 17, "log": "target/time-y2038-01/ntp.log"},
+    "timezone": {"passed": 60, "log": "target/time-y2038-01/timezone.log"},
+    "ipc": {"passed": 194, "log": "target/time-y2038-01/host-suites.log"},
+    "telemetry": {"passed": 13, "log": "target/time-y2038-01/telemetry.log"},
+    "linux_compat": {"passed": 33, "log": "target/time-y2038-01/linux-compat-correct.log"},
+    "libc_time": {"passed": 12, "log": "target/time-y2038-01/libc-time.log"},
+    "libc_excluding_secret_store": {"passed": 127, "filtered": 3, "log": "target/time-y2038-01/libc-without-secret.log"},
+    "libc_secret_store": {"result": "timed out after 30 seconds on first test", "exit_code": 124, "log": "target/time-y2038-01/libc-secret-store.log"},
+    "rtc_codec": {"passed": 10, "log": "target/time-y2038-01/rtc.log"},
+    "timekeeping": {"passed": 4, "log": "target/time-y2038-01/timekeeping.log"},
+    "high_resolution_boundaries": {"passed": 3, "log": "target/time-y2038-01/high-resolution.log"},
+    "sunfs_codecs": {"passed": 12, "log": "target/time-y2038-01/sunfs.log"},
+    "fat": {"passed": 26, "log": "target/time-y2038-01/fat.log"},
+    "time_proof_script": {"result": "failed: standalone libc proof lacks sunlight_ipc linkage", "log": "target/time-y2038-01/time-proof.log"},
+    "linux_compat_initial_attempt": {"result": "failed: incorrect package name, corrected in subsequent run", "log": "target/time-y2038-01/linux-compat.log"}
+  },
+  "release_builds": {
+    "kernel": "target/time-y2038-01/kernel-release-final.log",
+    "timed": "target/time-y2038-01/timed-release.log",
+    "tasks_monitor": "target/time-y2038-01/tasks-release.log"
+  },
+  "native": {
+    "configuration": "disposable BIOS TCG guests, network disabled, release kernel, 2 CPUs",
+    "rtc_2026": "2026-12-19T00:00:32Z",
+    "rtc_2036": "2036-02-07T06:28:50Z",
+    "observed": ["Phase 3.0", "display service starts", "timezone service starts", "timed registers", "NICED telemetry mapping succeeds"],
+    "not_observed": ["in-flight 2036 rollover", "NTP response or clock adjustment", "desktop clock or calendar rendering", "Tasks Monitor interaction", "version 6 uptime read", "native clock_gettime", "monotonic behavior across a wall step", "absolute deadlines across a wall step"],
+    "exit": "both guests terminated by expected 50-second timeout",
+    "logs": ["target/time-y2038-01/guest-2026.log", "target/time-y2038-01/guest-2036.log"]
+  },
+  "changed_files": [
+    "services/timed/src/ntp.rs",
+    "services/timed/src/main.rs",
+    "kernel/src/telemetry.rs",
+    "sunlight-telemetry/src/lib.rs",
+    "services/sunlight-tasks/src/main.rs",
+    "kernel/src/arch/x86_64/rtc_codec.rs",
+    "sunlight-tz/src/offset.rs",
+    "sunlight-sunfs/tests/codecs.rs",
+    "sunlight-fat/src/fat/timestamp.rs",
+    "docs/architecture/sunlight-time-y2038-01.md",
+    "docs/architecture/sunlight-time-y2038-01-results.json"
+  ],
+  "host_clock_changed": false,
+  "filesystem_format_changed": false,
+  "commit_or_push": false
+}

@@ -29,7 +29,7 @@ pub fn is_valid_civil_time(
     second: u8,
     weekday_iso: u8,
 ) -> bool {
-    if year < 1970
+    if !(1970..=9999).contains(&year)
         || !(1..=12).contains(&month)
         || hour > 23
         || minute > 59
