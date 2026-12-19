@@ -1,0 +1,214 @@
+{
+  "milestone": "SUNLIGHT-TIME-HR-06A.4",
+  "status": "PASS",
+  "scope": "PASS for syscall 196 and the native ipc_recv_until SDK within the qualified native release envelope. No concrete IPC-specific blocker or confirmed IPC defect remains. This review supersedes the earlier blanket integration hold for standalone and diagnostic use. Production consumer qualification remains open.",
+  "sources": {
+    "A": "sunlight-time-hr-06a",
+    "A1": "sunlight-time-hr-06a1",
+    "A2": "sunlight-time-hr-06a2",
+    "A3": "sunlight-time-hr-06a3",
+    "S1": "sunlight-kernel-stability-01",
+    "S2": "sunlight-kernel-stability-02"
+  },
+  "criteria": [
+    {
+      "criterion": "Absolute monotonic deadline",
+      "required": "Use syscall 194 time in ns, preserve the target on replay, serve queued work before checking expiry.",
+      "evidence": "Release target/return pairs and same-task crossing.",
+      "location": "A runs/final-auto-pc2; A2 cross2-1",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Genuine blocking",
+      "required": "Park on a future empty receive until an owner wakes the task.",
+      "evidence": "Zero receiver dispatches during quiet windows; matched receiver counter held at 2.",
+      "location": "A2 interrupts, matched4-1",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Delivery ownership",
+      "required": "Deliver once with the ordinary reply target and intact message identity.",
+      "evidence": "Matched sender enqueue, claim, replay and reply; 56/56 extended fixture replies.",
+      "location": "A2 matched4-1; A3 qualified_diagnostic_delivered",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Timeout ownership",
+      "required": "Claim only a due, still-pending generation; preserve a later message.",
+      "evidence": "Timeout before enqueue before replay observed in 14 freeze and 22 jump cases; subsequent receive matched.",
+      "location": "A runs/diag-02-freeze-ovmf2 and diag-02-jump-ovmf2",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "FIFO",
+      "required": "Pop queued requests in order across wait boundaries.",
+      "evidence": "61001 then 61002, depths 2 then 1; two-producer loaded ordering.",
+      "location": "A2 cross2-1; A runs/load-auto-pc2",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "No early absolute timeout",
+      "required": "User timeout return must be at or after the encoded target.",
+      "evidence": "1,320 historical samples and 440 in five subsequent qualified guests, zero observed early.",
+      "location": "A1 historical_absolute_timeout_samples and historical_absolute_early_completions; S2 native_ipc",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Cancellation",
+      "required": "Authorized signal interrupts a pending receive once; a stale expiry cannot wake its successor. Preserve legacy call cancellation.",
+      "evidence": "Signal 28 interrupted serial 158; successor 167 remained pending across the old target. Extended series had 52 interruptions.",
+      "location": "A2 cross2-1; A3 qualified_diagnostic_waits",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Endpoint destruction",
+      "required": "Revoke authority and close pending peers without transferring their state.",
+      "evidence": "52 registered disconnections; request 555 returned PeerClosed.",
+      "location": "A3 qualified_diagnostic_waits; S2 native_ipc, HR06-TX id=555",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Process termination",
+      "required": "Retire pending or committed state on exit, with no user return or replacement delivery.",
+      "evidence": "Post-commit kill, sender PeerClosed, reap 137; four pending terminations in extended ledger.",
+      "location": "A runs/diag-03-delivery-cut2; A3 qualified_diagnostic_waits",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Task and endpoint identity replacement",
+      "required": "Reuse slots safely across new incarnations, reject retired tokens.",
+      "evidence": "104 clean cycles each on KVM2 and KVM4, 103 repeated slot/row transitions each. Process relaunch changed VM generations.",
+      "location": "A3 extended-kvm2-02 and extended-kvm4-02, qualified_extended_cycles",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Bounded deadline resources",
+      "required": "Share the indexed heap with sleep, reject excess registrations atomically and bound BSP work.",
+      "evidence": "512 entries, 32 expiries per batch, deterministic capacity and mixed ownership tests; native populations within admission.",
+      "location": "A shared_capacity, expiration_budget, host_suites",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Runtime clock recovery",
+      "required": "Maintain public time and pending wait ownership across source retirement and event demotion.",
+      "evidence": "Eight equal-deadline waits per injected run, six receives and two sleeps; close, interrupt, delivery and expiry settled with empty heap.",
+      "location": "A runs/diag-freeze-ovmf2 and diag-jump-ovmf2",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Legacy compatibility",
+      "required": "Retain relative timeout, receive, try-receive, call and reply behavior and rights.",
+      "evidence": "Matched legacy samples in both release modes; legacy synchronous calls and replies to native receivers; SDK suite.",
+      "location": "A runs/pc-auto2 and pc-periodic2; S2 regressions",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Native release qualification",
+      "required": "Exercise ordinary release selection, SDK, desktop, reap and settled S5.",
+      "evidence": "Five passing IPC guests across PC KVM2/4, Q35 KVM2, periodic override and masked coarse control.",
+      "location": "S2 coverage and native_ipc; S1 native_ipc",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Event-driven cadence",
+      "required": "Keep rational epoch through idle and burst traffic, service due work and STOP.",
+      "evidence": "120 intervals at each of 24, 30, 60 and 24000/1001 fps, 480/480 with no missed interval.",
+      "location": "A2 cadence, events2-3",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    },
+    {
+      "criterion": "Resource settlement",
+      "required": "Account for each fixture message, receipt, task, endpoint and registration after retirement.",
+      "evidence": "216 waits, 212 consumed returns and four terminations; heap and fixture endpoints restored. Two system-wide FIFO entries in KVM2 relaunch unidentified.",
+      "location": "A3 qualified_diagnostic_waits, extended-kvm2-02 and extended-kvm4-02",
+      "status": "PASS",
+      "remaining": "None for the qualified primitive scope."
+    }
+  ],
+  "confirmed_ipc_defects": [],
+  "ipc_blockers": [],
+  "accounting": "A1 carries forward A’s 1,320 samples. A2 supplies the 480 intervals and quiet-window observations; A3 supplies 104 replacements per topology. S1 provides independent ordinary periodic and one-shot controls. S2’s five qualifying guests supply 2,560 burst deliveries, 20 STOPs and 440 absolute samples; its mixed guest is excluded. The latest host total is 537 passing, zero failures. Earlier host totals exercise overlapping suites. No cumulative pass count or pooled latency distribution is inferred. All guest executions and host regression passes predate A4; current execution consisted of source, ledger and serial reconciliation.",
+  "incidents": [
+    {
+      "name": "Ring-0 #13 (17 attempts)",
+      "source": "S1 historical_incidents; A3 historical_fault",
+      "assessment": "Each affected run fails guest health, even with subsequent progress. Known diagnostic IRETQ site and error 0x8b40 do not identify the first corrupting operation, fault CPU or rejected return frame.",
+      "follow_up": "Kernel stability; excludes affected runs from release credit.",
+      "demonstrated_ipc_defect": false
+    },
+    {
+      "name": "Candidate queue panic",
+      "source": "A1 auto2-02; S1 historical_incidents",
+      "assessment": "Panic at candidate_queue.rs:24 after idle case 6 prevents completion and settlement for auto2-02. Trigger and prior queue state unavailable.",
+      "follow_up": "Kernel stability; no demonstrated link to #13.",
+      "demonstrated_ipc_defect": false
+    },
+    {
+      "name": "STOP 30016",
+      "source": "A3 historical_fault; A2 sender_timeout",
+      "assessment": "Caller observed Timeout; that transaction cannot pass a delivery/reply or settlement gate. No receiver terminal evidence. Guest was already unhealthy.",
+      "follow_up": "Open transaction incident; no demonstrated IPC or scheduler defect.",
+      "demonstrated_ipc_defect": false
+    },
+    {
+      "name": "Runtime demotion",
+      "source": "S2 native_ipc / ipc-pc-kvm4-auto-02, serial.log:1598",
+      "assessment": "Mixed guest cannot count toward continuous one-shot qualification. Retirement trigger and a wait serial spanning this transition unavailable.",
+      "follow_up": "TIME-HR recovery reliability; fallback succeeded.",
+      "demonstrated_ipc_defect": false
+    },
+    {
+      "name": "Dispatch latency",
+      "source": "A runs/load-auto-pc2 and load-periodic-pc2; A1 measurement discussion",
+      "assessment": "Loaded median submission-to-return 169.8/170.0 ms; ready-to-dispatch medians 0.070/89.33/179.32 ms at 0/1/2 workers. No violated primitive latency bound or invalid run. Host versus guest contributions unavailable.",
+      "follow_up": "SUNLIGHT-SCHED-PERF-01; measure runnable delay, host scheduling and IPI delivery separately.",
+      "demonstrated_ipc_defect": false
+    }
+  ],
+  "stop_review": "S2 ordinary serials use repeated STOP ID 18446744073709551615. This review regrouped receipts within each qualifying guest by ID and payload timestamp: four distinct submit → delivered → reply-complete sequences per guest, 20 total. Submit precedes the synchronous SDK call; receiver validation proves delivery and caller ID match proves reply completion. A receive timeout can precede later FIFO delivery. Cancellation is a distinct SDK outcome; 556 records kill/reap/empty, not a cancellation return. For 30016 the BSP reached its legacy 2 s call after the pending handshake. The caller timed out. Admission/enqueue, claim, dispatch, delivery, reply attempt, cancellation and final retirement cannot be reconstructed. The prior #13, flat CPU 1 arrival samples, later peer progress and host SIGTERM are guest-health evidence only. See target/time-hr-06a1/replacement-auto4/serial.log:1720–1758 and A2 matched4-1 for a successful diagnostic comparison.",
+  "recovery": "In target/kernel-stability-02/ipc-pc-kvm4-auto-02/serial.log:1598, periodic readback confirmed ACPI PM fallback after probe start. All 88 sampled absolute returns met their deadlines and successive sample windows advanced monotonically. Burst/STOP assertions and S5 completed with no observed loss. Ordinary serial cannot identify a pending registration at the instant of demotion or prove continuous monotonicity between samples. The controlled A freeze/jump runs supply the pending-wait evidence. Track the spontaneous retirement separately: capture the supervision inputs and reason at first retirement and correlate source continuity and event readback. Boot frequency refusals are separate observations.",
+  "compatibility": "Reviewed HEAD 417865056 against primitive introduction 5d3dcecc7. ipc/src/lib.rs (IpcRecvUntil = 196, ipc_recv_until) retains deadline in RDI, owner token in RSI and the ordinary message return registers. kernel/src/arch/x86_64/syscall.rs (ipc_recv_until, ipc_recv, ipc_call, destroy_owned_endpoint) retains receive-right and caller-owner checks, FIFO precedence, legacy entry points and revocation. kernel/src/ipc/mod.rs and sched/sleep.rs retain generation-bound reply, park, interruption and exit cleanup; later HR trace fields are diagnostic. sched/deadline.rs retains the shared 512/32 limits. The clock_event changes publish diagnostic state; the ordinary LAPIC admission, periodic override and runtime recovery remain in place. S2 release receipts verify actual selection and the same release ELF across profiles.",
+  "readiness": [
+    {
+      "level": "Standalone native IPC",
+      "status": "READY",
+      "minimum_evidence": "Qualified ABI, lifecycle, deadline and settlement criteria below suffice for standalone consumers within the tested envelope."
+    },
+    {
+      "level": "Diagnostic UI event loop",
+      "status": "READY TO IMPLEMENT",
+      "minimum_evidence": "Primitive and cadence evidence suffice for an isolated diagnostic consumer with explicit opt-in and existing default path."
+    },
+    {
+      "level": "Opt-in native UI",
+      "status": "CONDITIONAL",
+      "minimum_evidence": "Implement and exercise the real UI loop first: input delivery, absolute cadence under traffic, stop/reply, close and resource settlement in a healthy native guest. Fixture coverage alone does not qualify that integration."
+    },
+    {
+      "level": "Default production UI",
+      "status": "BLOCKED",
+      "minimum_evidence": "Requires qualified opt-in UI behavior on supported release paths and disposition of the relevant outstanding guest-health risk for default rollout. Historical STOP has no proven transport fix requirement."
+    },
+    {
+      "level": "Multimedia production",
+      "status": "BLOCKED",
+      "minimum_evidence": "Requires consumer-specific presentation/AV timing, delivery under load, stop and teardown evidence against existing media requirements. The frame fixture does not exercise playback."
+    }
+  ],
+  "recommended_next": "TIME-HR-06B diagnostic-only native UI event loop"
+}

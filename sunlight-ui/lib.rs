@@ -74,3 +74,6 @@ pub use app::{
     request_close, set_client_cursor, App, CursorShape, EventPollCounters, Window, WindowConfig,
     WindowDecoration, WindowMaterial, MAX_DESKTOP_OVERLAYS,
 };
+
+#[cfg(feature = "deadline-clock")]
+pub mod deadline;

@@ -1517,6 +1517,12 @@ fn main() {
         });
     }
     for bin in binaries {
+        if bin.package == "sunlight-display" && env::var_os("CARGO_FEATURE_DEADLINE_CLOCK").is_some() {
+            println!("cargo:rerun-if-changed=../services/sunlight-display/src");
+            build_package(workspace_root, &scratch_target_dir,
+                &PathBuf::from(env::var_os("OUT_DIR").unwrap()), bin);
+            continue;
+        }
         if bin.package == "sunlight-vfs-server" {
             if !["VFS_C2E_CANDIDATE", "VFS_D1B_TEST", "BOOT_RESOURCES", "VFS_N1J_TEST"]
                 .iter()
@@ -1684,6 +1690,9 @@ fn build_package(
         .arg("--package")
         .arg(bin.package)
         .args(bin.args);
+    if bin.output == "sunlight-display" && env::var_os("CARGO_FEATURE_DEADLINE_CLOCK").is_some() {
+        cmd.args(["--features", "deadline-clock"]);
+    }
     if matches!(bin.output, "sunlightd" | "sunlight-display" | "sunlight-gpu-comp") && env::var_os("CARGO_FEATURE_GPU_COMP_TEST").is_some() {
         cmd.args(["--features", "gpu-comp-test"]);
     }

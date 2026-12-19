@@ -380,6 +380,9 @@ static YAZI_ELF_BYTES: &[u8] =
 static YAZI_BASELINE_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/yazi-v26.9.1/yazi-x86_64-unknown-linux-musl/yazi");
 // GUI Phase 3+: Display compositor (window manager) for the Sunlight Graphics Protocol.
+#[cfg(all(feature = "deadline-clock", not(feature = "native_c_guest")))]
+static SUNLIGHT_DISPLAY_ELF_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sunlight-display"));
+#[cfg(any(not(feature = "deadline-clock"), feature = "native_c_guest"))]
 static SUNLIGHT_DISPLAY_ELF_BYTES: &[u8] =
     embedded_service_bytes!("../../target/x86_64-unknown-none/release/sunlight-display");
 // Canonical first graphical demo (Eyes Tracker).

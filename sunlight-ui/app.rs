@@ -558,20 +558,35 @@ impl Window {
     }
 
     pub fn poll_event_observed(&mut self, timeout_ms: u64, snapshot_done: impl FnOnce()) -> Event {
+        self.poll_with_budget(Some(timeout_ms), snapshot_done)
+    }
+
+    /// Take one authoritative snapshot after diagnostic readiness. Also return
+    /// any second decoded event saved by the focus-edge path.
+    #[cfg(feature = "deadline-clock")]
+    pub fn diagnostic_input(&mut self) -> (Event, Option<Event>) {
+        let first = self.poll_with_budget(None, || {});
+        (first, self.pending_event.take())
+    }
+
+    fn poll_with_budget(&mut self, timeout_ms: Option<u64>, snapshot_done: impl FnOnce()) -> Event {
         if let Some(event) = self.pending_event.take() {
             return event;
         }
-        let idle_ms = timeout_ms.clamp(1, POLL_TIMEOUT_MS);
+        let idle_ms = timeout_ms.map(|ms| ms.clamp(1, POLL_TIMEOUT_MS));
         let poll_started = monotonic_millis();
         let snapshot = self.poll_window_snapshot();
         snapshot_done();
         let Some(words) = snapshot else {
             if self.pending_window_event.is_none() {
-                idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
+                if let Some(ms) = idle_ms { idle_wait_remaining(self.idle_wait_ep, poll_started, ms); }
             }
             return Event::Tick;
         };
 
+        if timeout_ms.is_none() && words[3] & SgpMsg::EVENT_FLAG_CLOSE_REQUESTED != 0 {
+            request_close();
+        }
         let desktop_state = words[3];
         self.event_counters.active_workspace_id =
             ((desktop_state & SgpMsg::EVENT_DESKTOP_ACTIVE_WORKSPACE_MASK)
@@ -698,7 +713,7 @@ impl Window {
 
         // Empty snapshot: wait out the idle budget so the app loop does not
         // spin at full CPU (44k+ EVENT_POLLs per session were observed).
-        idle_wait_remaining(self.idle_wait_ep, poll_started, idle_ms);
+        if let Some(ms) = idle_ms { idle_wait_remaining(self.idle_wait_ep, poll_started, ms); }
         Event::Tick
     }
 

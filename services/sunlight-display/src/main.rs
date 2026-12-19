@@ -787,6 +787,9 @@ fn resize_from_top(win: &mut Window, anchor_y: i32, anchor_h: i32, delta_y: i32)
 // Window
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "deadline-clock")]
+mod deadline_clock;
+
 struct Window {
     id: u64,
     shm_cap: CapabilityToken,
@@ -9236,6 +9239,8 @@ pub extern "C" fn _start() -> ! {
     apply_stored_vmware_mode(&mut state);
     debug_log("[DISPLAY] metrics published generation=1\n");
 
+    #[cfg(feature = "deadline-clock")]
+    let mut clock_subscription: Option<deadline_clock::Subscription> = None;
     let mut demos = [None, None];
     let mut next_win_id: u64 = 1;
     let mut next_maintenance_ms: u64 = 0;
@@ -9299,6 +9304,8 @@ pub extern "C" fn _start() -> ! {
             }
             next_maintenance_ms = monotonic_millis().saturating_add(100);
         }
+        #[cfg(feature = "deadline-clock")]
+        if clock_subscription.as_mut().is_some_and(|s| !s.service(&state)) { clock_subscription = None; }
         let animation = demos.iter_mut().filter_map(|slot| cube::Demo::poll(slot, &mut state)).min();
         let ordinary = compositor_poll_timeout_ms(&state);
         let timeout = ordinary.into_iter().chain(animation).min();
@@ -10182,6 +10189,23 @@ pub extern "C" fn _start() -> ! {
             // -------------------------------------------------------------------
             // EVENT_POLL — client polls mouse position + its current client origin.
             // -------------------------------------------------------------------
+            #[cfg(feature = "deadline-clock")]
+            deadline_clock::REGISTER => {
+                if clock_subscription.is_none() {
+                    clock_subscription = deadline_clock::Subscription::register(&state, &msg);
+                    if clock_subscription.is_some() {
+                        ipc_reply(IpcMsg::with_label(deadline_clock::REGISTER));
+                        continue;
+                    }
+                }
+                ipc_reply(IpcMsg::empty());
+            }
+            #[cfg(feature = "deadline-clock")]
+            deadline_clock::WAIT => {
+                if !clock_subscription.as_mut().is_some_and(|s| s.wait(&msg)) {
+                    ipc_reply(IpcMsg::empty());
+                }
+            }
             SgpMsg::EVENT_POLL => {
                 let win_id = msg.words[0];
                 let mut wake = IpcMsg::with_label(SgpMsg::REPLY);
@@ -10190,6 +10214,8 @@ pub extern "C" fn _start() -> ! {
                 if let Some(win_idx) = event_poll_window_idx(&state, win_id)
                     .filter(|&idx| state.windows[idx].owner_pid == msg.badge)
                 {
+                    #[cfg(feature = "deadline-clock")]
+                    if let Some(s) = &mut clock_subscription { s.polled(&state, win_idx); }
                     // Resize-aware clients opt in and include the last surface
                     // generation they mapped. Allocate at most once per poll,
                     // using the latest logical geometry, so rapid pointer

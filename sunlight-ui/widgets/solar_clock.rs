@@ -706,3 +706,31 @@ mod tests {
         assert_eq!(layout.cy, 50);
     }
 }
+
+/// Analog variant for the deadline-clock experiment. Coordinates share the
+/// solar widget's Q10 ray table, including interpolation across twelve o'clock.
+#[cfg(feature = "deadline-clock")]
+pub fn draw_deadline_face(canvas: &mut Canvas, bounds: Rect, theme: &Theme, day_ns: u64) {
+    let layout = SolarClockLayout::compute(bounds);
+    for i in 0..60 {
+        draw_ray(canvas, &layout, i, if is_major_ray(i) { theme.text } else { theme.text_dim });
+    }
+    for (period, length, width, color) in [
+        (43_200_000_000_000, 48, 5, theme.text),
+        (3_600_000_000_000, 70, 3, theme.text),
+        (60_000_000_000, 88, 2, theme.accent),
+    ] {
+        let phase = (day_ns % period) * 60;
+        let index = (phase / period) as usize;
+        let fraction = (phase % period) as i64;
+        let (ax, ay) = RAY_UNIT[index];
+        let (bx, by) = RAY_UNIT[(index + 1) % 60];
+        let scale = |a: i16, b: i16| {
+            let unit = i64::from(a) + i64::from(b - a) * fraction / period as i64;
+            (unit * i64::from(layout.ray_inner_r) * length / (1024 * 100)) as i32
+        };
+        draw_line_thick(canvas, layout.cx, layout.cy, layout.cx + scale(ax, bx),
+            layout.cy + scale(ay, by), width, color);
+    }
+    fill_circle(canvas, layout.cx, layout.cy, 3, theme.accent);
+}
