@@ -780,6 +780,14 @@ impl RetainedStorage {
         withdrawal.map_err(|error| storage_errno(error.into()))
     }
 
+    pub fn needs_lease_check(&self, namespace: &DirectoryNamespace<Device>) -> bool {
+        !self.retained.is_empty()
+            || (sunlight_ipc::block_grant::VFS_READ_PROFILE
+                && namespace.attachment_owner().is_ok_and(|owner| {
+                    owner.lock().disconnected_attachment(|dev| dev.usb.is_some()).is_some()
+                }))
+    }
+
     pub fn reap_cancelled(&mut self, log: fn(&str)) {
         let retained = &mut self.retained;
         while let Some(index) = retained.iter().position(|(_, _, _, ready)| {

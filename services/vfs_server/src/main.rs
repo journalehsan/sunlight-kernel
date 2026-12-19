@@ -308,11 +308,6 @@ pub extern "C" fn _start() -> ! {
             ));
             sunlight_ipc::ProcessExit::exit(0);
         }
-        #[cfg(feature = "vfs-c1e2-test")]
-        let Some(msg) = sunlight_ipc::ipc_try_recv(ep) else {
-            sunlight_ipc::process_yield();
-            continue;
-        };
         #[cfg(feature = "vfs-d2b-test")]
         if state.retention.fixture_withdrew() {
             let handles = state.vfs.lock().open_handle_count();
@@ -326,6 +321,28 @@ pub extern "C" fn _start() -> ! {
             }
             sunlight_ipc::ProcessExit::exit(0);
         }
+        #[cfg(feature = "vfs-c1e2-test")]
+        let msg = if (sunlight_ipc::block_grant::VFS_READ_PROFILE && !checked_usb)
+            || state.storage.needs_lease_check(&state.namespace)
+        {
+            use sunlight_ipc::IpcReceiveError;
+            let deadline = if sunlight_ipc::block_grant::VFS_READ_PROFILE && !checked_usb {
+                next_usb_probe.saturating_mul(1_000_000)
+            } else {
+                sunlight_ipc::monotonic_millis().saturating_add(1000).saturating_mul(1_000_000)
+            };
+            match sunlight_ipc::ipc_recv_until(ep, deadline) {
+                Ok(msg) => msg,
+                Err(IpcReceiveError::Timeout | IpcReceiveError::Interrupted | IpcReceiveError::Cancelled) => continue,
+                Err(_) => receive_failed(),
+            }
+        } else {
+            match sunlight_ipc::ipc_recv_result(ep) {
+                Ok(msg) => msg,
+                Err(sunlight_ipc::IpcError::Cancelled) => continue,
+                Err(_) => receive_failed(),
+            }
+        };
         if sunlight_ipc::vfs_rpc::retention::transport::is_control_wakeup(&msg) {
             #[cfg(not(feature = "vfs-c1e2-test"))]
             { msg = ipc_recv(ep); }
@@ -337,6 +354,12 @@ pub extern "C" fn _start() -> ! {
         #[cfg(feature = "vfs-c1e2-test")]
         sunlight_ipc::ipc_reply(reply);
     }
+}
+
+#[cfg(feature = "vfs-c1e2-test")]
+fn receive_failed() -> ! {
+    debug_log("[VFS] receive failed");
+    sunlight_ipc::ProcessExit::exit(1)
 }
 
 #[cfg(feature = "vfs-c1e2-test")]
